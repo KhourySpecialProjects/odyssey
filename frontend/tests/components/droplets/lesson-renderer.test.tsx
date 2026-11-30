@@ -6,6 +6,7 @@ import {
   act,
   within,
 } from "@testing-library/react";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { LessonRenderer } from "@/components/droplets/lessons/lesson-renderer";
 import {
   createHighlight,
@@ -811,6 +812,42 @@ describe("LessonRenderer (viewer)", () => {
           prefix: "Mind the ON ",
           suffix: "",
         },
+      });
+    });
+
+    describe("callout text colour", () => {
+      const bodyOf = (color?: string) => {
+        const { unmount } = render(
+          <LessonRenderer
+            {...props}
+            lesson={withBlocks({ ...callout, color })}
+          />,
+        );
+        const body = screen.getByText(
+          (_, element) => element?.textContent === "Mind the ON clause",
+          { selector: "p" },
+        ).parentElement!.className;
+        unmount();
+        return body;
+      };
+
+      it.each(["bg-sky-50", "bg-purple-300", INFO_CALLOUT, undefined])(
+        "uses token text on the info callout (%s)",
+        (color) => {
+          const cls = bodyOf(color);
+          expect(cls).toContain("text-fg");
+          expect(cls).toContain("prose-li:marker:text-muted");
+          expect(cls).toContain("prose-a:text-accent-text");
+          expect(cls).not.toMatch(/(^|\s)text-black/);
+          expect(cls).not.toContain("text-slate-700");
+        },
+      );
+
+      it("keeps dark text on a pastel callout", () => {
+        const cls = bodyOf("bg-red-300");
+        expect(cls).toMatch(/(^|\s)text-black/);
+        expect(cls).not.toMatch(/(^|\s)text-fg/);
+        expect(cls).not.toContain("prose-a:text-accent-text");
       });
     });
 

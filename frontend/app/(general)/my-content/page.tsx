@@ -47,7 +47,7 @@ export default async function CreateRoute() {
         <h1 className="text-4xl leading-tight font-semibold text-black dark:text-white">
           My Content
         </h1>
-        <p className="mt-3 text-sm text-[#475569] md:text-[20px] dark:text-slate-400">
+        <p className="mt-3 text-sm text-[#475569] md:text-xl dark:text-slate-400">
           Create a new Droplet, Playlist, or Voyage draft
         </p>
       </div>

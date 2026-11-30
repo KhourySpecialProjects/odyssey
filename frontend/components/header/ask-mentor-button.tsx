@@ -25,7 +25,7 @@ export function AskMentorButton() {
       <span className="sr-only sm:not-sr-only">Ask Mentor</span>
       <span
         aria-hidden="true"
-        className="bg-mentor dark:bg-mentor-line hidden rounded-full px-1.5 text-[10px] leading-4 font-bold text-white sm:inline"
+        className="bg-mentor dark:bg-mentor-line hidden rounded-full px-1.5 text-xs leading-4 font-bold text-white sm:inline"
       >
         New
       </span>

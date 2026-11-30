@@ -90,8 +90,7 @@ export default async function GroupsPage({ searchParams }: Props) {
   });
 
   const roleColors = {
-    creator:
-      "bg-purple-100 text-purple-800 dark:hover:bg-purple-100 hover:bg-purple-100",
+    creator: "bg-accent-soft text-accent-strong hover:bg-accent-soft",
     admin:
       "bg-yellow-100 text-yellow-800 dark:hover:bg-yellow-100 hover:bg-yellow-100",
     manager:
@@ -120,7 +119,7 @@ export default async function GroupsPage({ searchParams }: Props) {
         <h1 className="text-4xl leading-tight font-semibold text-black dark:text-white">
           Groups
         </h1>
-        <p className="mt-3 text-sm text-[#475569] md:text-[20px] dark:text-slate-400">
+        <p className="mt-3 text-sm text-[#475569] md:text-xl dark:text-slate-400">
           View and manage your group information
         </p>
       </div>

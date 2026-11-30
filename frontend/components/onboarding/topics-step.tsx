@@ -41,7 +41,7 @@ export function TopicsStep({
     if (!own.length) return null;
     return (
       <section key={area} className="space-y-2">
-        <h3 className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+        <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
           {AREA_LABELS[area]}
         </h3>
         <ChipGroup

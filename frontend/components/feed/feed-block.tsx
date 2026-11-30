@@ -600,7 +600,7 @@ export function FeedBlock({
               href={`/g/${announcement.group.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="block w-full rounded-md bg-purple-600 px-4 py-2 text-center text-sm font-medium text-white hover:bg-purple-700 dark:bg-purple-700 dark:hover:bg-purple-800"
+              className="bg-accent text-on-accent hover:bg-accent-hover block w-full rounded-md px-4 py-2 text-center text-sm font-medium"
               onClick={() => setGroupPopupOpen(false)}
             >
               View Group

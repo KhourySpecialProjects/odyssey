@@ -5,7 +5,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { extractHeadings, parseSandpackFiles } from "@/lib/utils";
+import { cn, extractHeadings, parseSandpackFiles } from "@/lib/utils";
 import { User, Droplet, Lesson, AuthorizedUser } from "@/types";
 import { ArrowDownFromLineIcon } from "lucide-react";
 import { QuizBlock } from "./quiz";
@@ -32,6 +32,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LockIcon } from "lucide-react";
 import { CalloutIcon } from "@/components/ui/callout-icons";
+import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { OpenEndedQuizBlock } from "./open-ended-quiz";
 import { toast } from "sonner";
 import { Highlight, HighlightColor } from "@/types";
@@ -637,14 +638,17 @@ function blockContent({
         />
       );
 
-    case "droplets.callout":
+    case "droplets.callout": {
+      const color = calloutColor(block.color) || INFO_CALLOUT;
+      // The info tint is theme-aware, so it takes token text; pastels keep dark text.
+      const isInfo = color === INFO_CALLOUT;
       return (
         <div
-          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 dark:border-slate-500 ${block.color || "bg-sky-50 dark:bg-sky-800"}`}
+          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 ${color}`}
         >
           {block?.iconEnabled && (
             <div className="">
-              <CalloutIcon color={block.color || "bg-sky-300"}></CalloutIcon>
+              <CalloutIcon color={color}></CalloutIcon>
             </div>
           )}
 
@@ -654,11 +658,17 @@ function blockContent({
             <HighlightableHtml
               ids={highlightIdsOf(block)}
               html={DOMPurify.sanitize(blocksToHtml(block.content))}
-              className="prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit justify-left prose-li:marker:text-slate-700 mx-auto max-w-none text-black"
+              className={cn(
+                "prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit mx-auto max-w-none justify-start",
+                isInfo
+                  ? "text-fg prose-li:marker:text-muted prose-a:text-accent-text hover:prose-a:text-accent-text-hover"
+                  : "prose-li:marker:text-slate-700 text-black",
+              )}
             />
           </div>
         </div>
       );
+    }
 
     case "droplets.expandable":
       return (

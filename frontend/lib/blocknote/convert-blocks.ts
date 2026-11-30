@@ -4,6 +4,7 @@
  * (e.g., presentation mode) without duplicating 250+ lines of conversion logic.
  */
 import katex from "katex";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { Block, CustomBlockNoteBlock } from "@/types";
 import { SLIDE_BREAK_MARKER } from "@/lib/blocknote/slide-break";
 import { COLUMN_BREAK_MARKER } from "@/lib/blocknote/column-break";
@@ -357,9 +358,9 @@ function convertSingleBlock(blockAny: any, blockIndex: number): Block | null {
         question: "bg-blue-300",
         important: "bg-orange-300",
         definition: "bg-green-300",
-        "more-information": "bg-purple-300",
+        "more-information": INFO_CALLOUT,
         caution: "bg-amber-300",
-        default: "bg-sky-50 dark:bg-sky-200",
+        default: INFO_CALLOUT,
       };
 
       const calloutContent = (blockAny.content ??

@@ -1,5 +1,34 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
 import plugin from "tailwindcss/plugin";
+
+// Channel tokens take opacity modifiers; alpha tokens (-soft, -border, hl-*) don't.
+const ch = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+const full = (name: string) => `var(--${name})`;
+const group = (names: string[], prefix: string, fn = ch) =>
+  Object.fromEntries(names.map((n) => [n, fn(`${prefix}-${n}`)]));
+const semantic = (name: string, extra: Record<string, string> = {}) => ({
+  DEFAULT: ch(name),
+  soft: full(`${name}-soft`),
+  border: full(`${name}-border`),
+  icon: ch(`${name}-icon`),
+  ...extra,
+});
+
+// Brand scale; primary.300/500/600 reuse it.
+const brand = {
+  DEFAULT: "#2D7597",
+  50: "#EEF7FB",
+  100: "#D6ECF5",
+  200: "#AED8EA",
+  300: "#7DBFDC",
+  400: "#4AABCF",
+  500: "#3790B5",
+  600: "#2D7597",
+  700: "#265F7C",
+  800: "#204F66",
+  900: "#1B4155",
+};
 
 const config: Config = {
   safelist: [
@@ -30,7 +59,34 @@ const config: Config = {
       screens: {
         xs: "480px",
       },
+      // Corners snap to 6/8/12/16 (md 6, lg 8, xl 12, 2xl 16); names stay Tailwind's.
+      borderRadius: { sm: "0.375rem", DEFAULT: "0.375rem", "3xl": "1rem" },
+      // Three themed shadows: xs cards, md popovers, lg dialogs (values in globals.css).
+      boxShadow: {
+        xs: "var(--shadow-xs)",
+        sm: "var(--shadow-xs)",
+        DEFAULT: "var(--shadow-xs)",
+        md: "var(--shadow-md)",
+        lg: "var(--shadow-lg)",
+        xl: "var(--shadow-lg)",
+        "2xl": "var(--shadow-lg)",
+      },
+      transitionTimingFunction: { out: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      transitionDuration: { fast: "150ms", base: "200ms", slow: "280ms" },
+      maxWidth: { measure: "680px", container: "1200px" },
       fontSize: {
+        // Named steps in rem, nothing under 12px, so the browser font size scales them.
+        display: ["3.5rem", "3.75rem"],
+        title: ["1.875rem", "2.25rem"],
+        "title-sm": ["1.5rem", "2rem"],
+        "lesson-title": ["2rem", "2.5rem"],
+        section: ["1.25rem", "1.75rem"],
+        card: ["1.125rem", "1.5rem"],
+        lesson: ["1.125rem", "1.875rem"],
+        body: ["1rem", "1.5rem"],
+        ui: ["0.875rem", "1.25rem"],
+        meta: ["0.8125rem", "1.125rem"],
+        label: ["0.75rem", "1rem"],
         "5xl": ["3rem", { lineHeight: "3.5rem", letterSpacing: "-0.075rem" }],
         "6xl": [
           "3.75rem",
@@ -42,22 +98,107 @@ const config: Config = {
       },
       // Values live in app/globals.css (light on :root, dark on .dark)
       colors: {
-        background: "hsl(var(--background) / <alpha-value>)",
-        foreground: "hsl(var(--foreground) / <alpha-value>)",
-        primary: {
-          DEFAULT: "hsl(var(--primary) / <alpha-value>)",
-          300: "hsl(var(--primary-300) / <alpha-value>)",
-          500: "hsl(var(--primary-500) / <alpha-value>)",
-          600: "hsl(var(--primary-600) / <alpha-value>)",
+        // One grey family: gray, zinc and neutral are slate.
+        gray: colors.slate,
+        zinc: colors.slate,
+        neutral: colors.slate,
+        brand,
+        navy: "#0C3354",
+        accent: {
+          DEFAULT: ch("accent"),
+          hover: ch("accent-hover"),
+          active: ch("accent-active"),
+          text: ch("accent-text"),
+          "text-hover": ch("accent-text-hover"),
+          strong: ch("accent-strong-text"),
+          soft: full("accent-soft"),
+          "soft-border": full("accent-soft-border"),
         },
+        focus: ch("focus"),
+        success: semantic("success"),
+        warning: semantic("warning"),
+        danger: semantic("danger", {
+          fill: ch("danger-fill"),
+          "fill-hover": ch("danger-fill-hover"),
+        }),
+        info: semantic("info"),
+        fa: group(["technical", "professional", "personal"], "fa"),
+        sea: ch("sea"),
+        "sea-route": ch("sea-route"),
+        island: group(
+          "water land edge path path-done current done locked label tree sand shore flag node node-ring shadow glow".split(
+            " ",
+          ),
+          "island",
+        ),
+        avatar: Object.fromEntries(
+          ["brand", "indigo", "emerald", "amber"].flatMap((c) => [
+            [`${c}-bg`, full(`avatar-${c}-bg`)],
+            [`${c}-fg`, ch(`avatar-${c}-fg`)],
+          ]),
+        ),
+        code: group(["bg", "border", "text", "ln"], "code"),
+        "inline-code": {
+          bg: ch("inline-code-bg"),
+          text: ch("inline-code-text"),
+        },
+        tok: group(["keyword", "string", "number", "comment", "fn"], "tok"),
+        hl: group(["yellow", "green", "blue", "pink"], "hl", full),
+        inverse: group(["bg", "text"], "inverse"),
+        // Aliases so existing classes keep working (purple primary is gone).
+        background: ch("bg-canvas"),
+        foreground: ch("text"),
+        primary: {
+          DEFAULT: ch("accent"),
+          300: brand[300],
+          500: brand[500],
+          600: brand[600],
+        },
+        secondary: ch("text"),
+        destructive: ch("danger-fill"),
         onboarding: "hsl(var(--onboarding) / <alpha-value>)",
-        secondary: "hsl(var(--secondary) / <alpha-value>)",
-        destructive: "hsl(var(--destructive) / <alpha-value>)",
         mentor: {
           DEFAULT: "hsl(var(--mentor) / <alpha-value>)",
           text: "hsl(var(--mentor-text) / <alpha-value>)",
           soft: "hsl(var(--mentor-soft) / <alpha-value>)",
           line: "hsl(var(--mentor-line) / <alpha-value>)",
+        },
+      },
+      backgroundColor: {
+        canvas: ch("bg-canvas"),
+        surface: ch("bg-surface"),
+        subtle: ch("bg-subtle"),
+        muted: ch("bg-muted"),
+        raised: ch("bg-raised"),
+        overlay: full("bg-overlay"),
+      },
+      textColor: {
+        fg: ch("text"),
+        muted: ch("text-muted"),
+        "muted-foreground": ch("text-muted"),
+        subtle: ch("text-subtle"),
+        ink: ch("text-ink"),
+        "on-accent": ch("text-on-accent"),
+      },
+      borderColor: {
+        DEFAULT: ch("border"),
+        strong: ch("border-strong"),
+        input: ch("border-input"),
+      },
+      // Tailwind's ring parser can't read <alpha-value>, so use the function form.
+      ringColor: {
+        DEFAULT: (({ opacityValue }: { opacityValue?: string }) =>
+          `rgb(var(--focus) / ${opacityValue ?? 1})`) as unknown as string,
+      },
+      // Quotes follow the text tokens in both themes (replaces the .dark white rule).
+      typography: {
+        DEFAULT: {
+          css: {
+            "--tw-prose-quotes": "rgb(var(--text))",
+            "--tw-prose-quote-borders": "rgb(var(--border-strong))",
+            "--tw-prose-invert-quotes": "rgb(var(--text))",
+            "--tw-prose-invert-quote-borders": "rgb(var(--border-strong))",
+          },
         },
       },
       spacing: {

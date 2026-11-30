@@ -373,7 +373,7 @@ ${
           }
         >
           <div className="flex h-full w-full flex-col items-center justify-center gap-3">
-            <span className="text-3lg block text-center font-black text-slate-950 dark:text-slate-300">
+            <span className="block text-center font-black text-slate-950 dark:text-slate-300">
               {droplet.name}
             </span>
           </div>
@@ -389,9 +389,9 @@ ${
       <li className="h-full overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] p-2 transition-colors hover:border-slate-300 dark:border-slate-500 dark:bg-slate-800">
         <div className="flex h-full flex-col justify-between gap-3 p-4">
           <div className="space-y-3">
-            <div className="flex flex-0 flex-row flex-wrap gap-1.5">
+            <div className="flex flex-none flex-row flex-wrap gap-1.5">
               {droplet.status == "draft" ? (
-                <span className="inline-flex items-center rounded-[16px] bg-slate-200 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center rounded-[16px] bg-slate-200 px-[9px] py-[4px] text-sm leading-[18px] font-medium text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
                   Draft
                 </span>
               ) : null}
@@ -426,7 +426,7 @@ ${
                 <Badge
                   variant="outline"
                   className={cn(
-                    "pointer-events-none rounded-[16px] border bg-white px-[9px] py-[4px] text-[14px] leading-[18px] font-medium dark:bg-transparent",
+                    "pointer-events-none rounded-[16px] border bg-white px-[9px] py-[4px] text-sm leading-[18px] font-medium dark:bg-transparent",
                     getCompletionBadgeColor(),
                   )}
                 >
@@ -437,7 +437,7 @@ ${
               <Badge
                 variant="outline"
                 className={cn(
-                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getTagColors(droplet.focusArea).bg,
                   getTagColors(droplet.focusArea).text,
                 )}
@@ -447,7 +447,7 @@ ${
               <Badge
                 variant="outline"
                 className={cn(
-                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getTagColors(droplet.type).bg,
                   getTagColors(droplet.type).text,
                 )}
@@ -459,7 +459,7 @@ ${
                   key={tag.id}
                   variant="outline"
                   className={cn(
-                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                     getTagColors(tag.name).bg,
                     getTagColors(tag.name).text,
                   )}
@@ -470,7 +470,7 @@ ${
               {droplet.difficulty && (
                 <Badge
                   className={cn(
-                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                     getDifficultyBadgeColor(droplet.difficulty),
                   )}
                   variant="outline"
@@ -492,7 +492,7 @@ ${
                       ref={textRef}
                       className={`${
                         descriptionExpanded ? "line-clamp-none" : "line-clamp-2"
-                      } text-md text-slate-700 dark:text-slate-300`}
+                      } text-base text-slate-700 dark:text-slate-300`}
                     >
                       {strippedDescription}
                     </p>

@@ -207,7 +207,7 @@ export function SectionCard({
                 </span>
               )}
               {viewing && (
-                <span className="shrink-0 rounded-full bg-[#287697]/10 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#1F5E7A] dark:bg-sky-400/15 dark:text-sky-300">
+                <span className="shrink-0 rounded-full bg-[#287697]/10 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-[#1F5E7A] dark:bg-sky-400/15 dark:text-sky-300">
                   Viewing
                 </span>
               )}
@@ -216,11 +216,11 @@ export function SectionCard({
                   <>
                     <span
                       aria-hidden
-                      className="text-[11px] text-[#667085] dark:text-slate-400"
+                      className="text-xs text-[#667085] dark:text-slate-400"
                     >
                       ·
                     </span>
-                    <span className="text-[11px] text-[#667085] dark:text-slate-400">
+                    <span className="text-xs text-[#667085] dark:text-slate-400">
                       To confirm
                     </span>
                   </>
@@ -229,7 +229,7 @@ export function SectionCard({
                 ))}
               {status === "confirmed" &&
                 (expanded ? (
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#15803D] dark:text-green-400">
+                  <span className="inline-flex items-center gap-0.5 text-xs font-medium text-[#15803D] dark:text-green-400">
                     <IconCheck className="h-3 w-3" aria-hidden />
                     <span>Confirmed</span>
                   </span>

@@ -73,7 +73,7 @@ export const CriterionCircle = forwardRef<
         {band !== "unscored" && (
           <span
             aria-hidden
-            className="absolute -right-1 -bottom-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white dark:border-[#131c2e]"
+            className="absolute -right-1 -bottom-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white dark:border-[#131c2e]"
             style={{ backgroundColor: colors.text }}
           >
             {BADGE[band]}
@@ -82,7 +82,7 @@ export const CriterionCircle = forwardRef<
       </span>
       <span
         aria-hidden
-        className="text-[11px] leading-tight font-medium whitespace-nowrap text-[#344054] dark:text-slate-200"
+        className="text-xs leading-tight font-medium whitespace-nowrap text-[#344054] dark:text-slate-200"
       >
         {name}
       </span>
@@ -90,7 +90,7 @@ export const CriterionCircle = forwardRef<
         <span
           aria-hidden
           className={cn(
-            "text-[10px] leading-none whitespace-nowrap",
+            "text-xs leading-none whitespace-nowrap",
             issues ? COUNT_COLOR[band] : "text-[#667085] dark:text-slate-400",
           )}
         >

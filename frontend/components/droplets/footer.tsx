@@ -234,7 +234,7 @@ export default function DropletFooter({
     currentLessonId !== undefined && isViewed(currentLessonId);
 
   return (
-    <div className="justify-left flex w-full flex-col">
+    <div className="flex w-full flex-col justify-start">
       <div className="mt-2 flex w-full flex-row items-center justify-between gap-2 pb-12">
         {previous ? (
           <PaginationLinkWrapper link={previous.link} canProceed={true}>
@@ -342,14 +342,14 @@ const PaginationLinkWrapper = ({
       title={label}
       aria-label={label}
       className={cn(
-        "inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#d0d5dd] bg-white px-[14px] text-[14px] font-medium text-[#344054] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
+        "inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#d0d5dd] bg-white px-[14px] text-sm font-medium text-[#344054] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
         className,
       )}
     >
       {isSaving ? "Saving..." : children}
     </button>
   ) : (
-    <div className="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#d0d5dd] bg-white px-[14px] text-[14px] font-medium text-[#344054] opacity-40 shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+    <div className="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#d0d5dd] bg-white px-[14px] text-sm font-medium text-[#344054] opacity-40 shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
       <IconLock className="h-4 w-4" />
       Complete all quizzes to proceed
     </div>

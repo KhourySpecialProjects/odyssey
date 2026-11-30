@@ -218,7 +218,7 @@ export function ReviewTranscript({
         onChange={(e) => setNote(e.target.value)}
         className="mt-1 w-full resize-y rounded-md border border-slate-300 p-2 text-sm text-slate-900 placeholder:text-[#667085] focus:border-[#2D7597] focus:ring-1 focus:ring-[#2D7597] focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100 dark:placeholder:text-slate-500"
       />
-      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
         Kept in this browser. It pre-fills Send feedback.
       </p>
     </div>

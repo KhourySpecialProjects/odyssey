@@ -137,10 +137,10 @@ function GroupArchiveControls({
       `${group.groupName} restored for all members.`,
     );
 
-  // Outline + explicit purple text so labels stay readable against the card's
+  // Outline + explicit accent text so labels stay readable against the card's
   // slate-50/slate-800 background (the default variant's white text blended in).
   const buttonClassName =
-    "border-purple-300 bg-white text-purple-700 hover:bg-purple-50 hover:text-purple-800 dark:border-purple-400/60 dark:bg-slate-900 dark:text-purple-300 dark:hover:bg-slate-700 dark:hover:text-purple-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+    "border-accent-soft-border bg-surface text-accent-text hover:bg-accent-soft hover:text-accent-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
   // Active tabs (member/admin/manager/creator): every card gets an archive
   // control.
@@ -159,7 +159,7 @@ function GroupArchiveControls({
             archiveForMe();
           }}
         >
-          <Archive className="text-purple-500" />
+          <Archive className="text-muted" />
         </Button>
       );
     }
@@ -178,7 +178,7 @@ function GroupArchiveControls({
               className={buttonClassName}
               onClick={blockLinkActivation}
             >
-              <Archive className="text-purple-500" />
+              <Archive className="text-muted" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent onClick={stopLinkNavigation}>
@@ -267,7 +267,7 @@ function GroupArchiveControls({
             setConfirmDialog("unarchive-all");
           }}
         >
-          <ArchiveRestore className="text-purple-500" />
+          <ArchiveRestore className="text-muted" />
           Unarchive for all members
         </Button>
 
@@ -322,7 +322,7 @@ function GroupArchiveControls({
         unarchiveForMe();
       }}
     >
-      <ArchiveRestore className="text-purple-500" />
+      <ArchiveRestore className="text-muted" />
       Unarchive
     </Button>
   );

@@ -96,7 +96,7 @@ export const SlideBreak = createReactBlockSpec(
             <div className="h-0.5 flex-1 rounded-full bg-sky-300 dark:bg-sky-600" />
             <div className="flex items-center gap-1.5">
               <ArrowDown className="h-3 w-3 text-sky-500 dark:text-sky-400" />
-              <span className="text-[11px] font-bold tracking-widest text-sky-600 uppercase dark:text-sky-400">
+              <span className="text-xs font-bold tracking-widest text-sky-600 uppercase dark:text-sky-400">
                 New Slide
               </span>
               <ArrowDown className="h-3 w-3 text-sky-500 dark:text-sky-400" />
@@ -110,7 +110,7 @@ export const SlideBreak = createReactBlockSpec(
               type="button"
               onClick={toggleLayout}
               className={cn(
-                "flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-medium transition-colors",
+                "flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium transition-colors",
                 isTwoColumns
                   ? "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300"
                   : "text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-400",

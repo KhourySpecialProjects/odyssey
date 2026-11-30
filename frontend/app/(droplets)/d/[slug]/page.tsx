@@ -57,11 +57,11 @@ export default async function DropletRoute({ params }: Props) {
     <>
       <div className="min-h-screen bg-white pt-6 dark:bg-zinc-950">
         <div className="px-40">
-          <div className="flex flex-0 flex-row flex-wrap gap-1.5">
+          <div className="flex flex-none flex-row flex-wrap gap-1.5">
             <Badge
               variant="outline"
               className={cn(
-                "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                "rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                 getTagColors(droplet.focusArea).bg,
                 getTagColors(droplet.focusArea).text,
               )}
@@ -71,7 +71,7 @@ export default async function DropletRoute({ params }: Props) {
             <Badge
               variant="outline"
               className={cn(
-                "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                "rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                 getTagColors(droplet.type).bg,
                 getTagColors(droplet.type).text,
               )}
@@ -82,7 +82,7 @@ export default async function DropletRoute({ params }: Props) {
               <Badge
                 variant="outline"
                 className={cn(
-                  "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                  "rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getDifficultyBadgeColor(droplet.difficulty),
                 )}
               >
@@ -94,7 +94,7 @@ export default async function DropletRoute({ params }: Props) {
                 key={tag.id}
                 variant="outline"
                 className={cn(
-                  "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                  "rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getTagColors(tag.name).bg,
                   getTagColors(tag.name).text,
                 )}

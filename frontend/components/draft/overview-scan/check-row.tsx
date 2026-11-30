@@ -38,7 +38,7 @@ type FlagActions = {
 };
 
 const ACTION = cn(
-  "w-fit rounded text-[13px] font-medium text-[#2d7597] hover:underline aria-disabled:cursor-not-allowed aria-disabled:text-slate-400 aria-disabled:no-underline",
+  "w-fit rounded text-meta font-medium text-[#2d7597] hover:underline aria-disabled:cursor-not-allowed aria-disabled:text-slate-400 aria-disabled:no-underline",
   FOCUS,
 );
 
@@ -48,7 +48,7 @@ function FlagLink({ flag }: { flag: FlagView }) {
     <Link
       href={flag.href}
       className={cn(
-        "w-fit rounded text-[13px] font-medium text-[#2d7597] hover:underline",
+        "text-meta w-fit rounded font-medium text-[#2d7597] hover:underline",
         FOCUS,
       )}
     >
@@ -63,7 +63,7 @@ function FlagCard({ flag, actions }: { flag: FlagView; actions: FlagActions }) {
   return (
     <li
       className={cn(
-        "flex flex-col gap-0.5 rounded-md border-l-[3px] px-2.5 py-1.5 text-[12.5px] leading-[17.5px] text-[#475569]",
+        "text-meta flex flex-col gap-0.5 rounded-md border-l-[3px] px-2.5 py-1.5 leading-[17.5px] text-[#475569]",
         flag.severity === "warn"
           ? "border-l-[#f59e0b] bg-[#fffbeb]"
           : "border-l-[#94a3b8] bg-[#f8fafc]",
@@ -100,7 +100,7 @@ function DismissedCard({
   const busy = actions.busy(flag.key);
   const when = commentTime(flag.dismissedAt);
   return (
-    <li className="flex flex-col gap-0.5 rounded-md border-l-[3px] border-l-[#94a3b8] bg-[#f8fafc] px-2.5 py-1.5 text-[12.5px] leading-[17.5px] text-[#475569]">
+    <li className="text-meta flex flex-col gap-0.5 rounded-md border-l-[3px] border-l-[#94a3b8] bg-[#f8fafc] px-2.5 py-1.5 leading-[17.5px] text-[#475569]">
       <div className="flex flex-col gap-0.5 opacity-70">
         <p className="font-semibold text-[#344054]">{flag.label}</p>
         <p>{flag.message}</p>
@@ -214,14 +214,14 @@ export function CheckRow({
         hidden={!open}
         className={cn(open && "flex", "flex-col gap-1.5 pr-3 pb-3 pl-[38px]")}
       >
-        <p className="text-[13px] text-[#475569]">{check.description}</p>
+        <p className="text-meta text-[#475569]">{check.description}</p>
         <p className="text-xs text-[#475569]">Looks at: {check.scope}</p>
         <ul className="flex flex-col gap-2 pt-1">
           {check.rules.map((rule) => (
             <li key={rule.id}>
               <div
                 className={cn(
-                  "flex items-start gap-2 text-[13px] leading-[18.2px]",
+                  "text-meta flex items-start gap-2 leading-[18.2px]",
                   TINT[running ? "running" : rule.status],
                 )}
               >

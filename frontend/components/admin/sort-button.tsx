@@ -75,7 +75,7 @@ export function SortButton({
       >
         {/* Title */}
         <div className="px-4 pt-4 pb-3">
-          <p className="text-[15px] font-medium text-black">Sort by</p>
+          <p className="text-sm font-medium text-black">Sort by</p>
         </div>
 
         {/* Divider */}

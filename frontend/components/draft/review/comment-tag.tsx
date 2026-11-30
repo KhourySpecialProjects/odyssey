@@ -191,7 +191,7 @@ export function CommentTag({
     >
       <span
         className={cn(
-          "inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-[5px] px-[5px] text-[11px] font-bold tabular-nums",
+          "inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-[5px] px-[5px] text-xs font-bold tabular-nums",
           resolved
             ? "bg-slate-200 text-slate-600 dark:bg-[#26324a] dark:text-slate-300"
             : pending

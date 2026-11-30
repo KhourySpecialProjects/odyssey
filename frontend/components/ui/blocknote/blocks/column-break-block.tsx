@@ -25,18 +25,18 @@ export const ColumnBreak = createReactBlockSpec(
 
       return (
         <div className="pointer-events-none my-1 w-full select-none">
-          <div className="flex items-center justify-end pr-1 pb-0.5 text-[10px] font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
+          <div className="flex items-center justify-end pr-1 pb-0.5 text-xs font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
             Left Column
           </div>
           <div className="flex items-center gap-2">
             <div className="flex-1 border-t border-dotted border-slate-300 dark:border-slate-600" />
-            <div className="flex items-center gap-1 text-[10px] font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
+            <div className="flex items-center gap-1 text-xs font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
               <Columns2 className="h-2.5 w-2.5" />
               Column Break
             </div>
             <div className="flex-1 border-t border-dotted border-slate-300 dark:border-slate-600" />
           </div>
-          <div className="flex items-center justify-end pt-0.5 pr-1 text-[10px] font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
+          <div className="flex items-center justify-end pt-0.5 pr-1 text-xs font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
             Right Column
           </div>
           {isOverflowing && (

@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { parse } from "node-html-parser";
 import qs from "qs";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import {
   AuthorizedUserRoleTitle,
   AuthorizedUserAdminRoles,
@@ -9,6 +9,31 @@ import {
 import { JSONContent } from "@tiptap/react";
 import type { BlockNode, TextNode } from "@/types/strapi";
 import type { DropletDifficulty } from "@/types";
+
+// Custom scale names from tailwind.config.ts, so twMerge reads text-ui as a size, not a colour.
+export const CUSTOM_FONT_SIZES = [
+  "display",
+  "title",
+  "title-sm",
+  "lesson-title",
+  "section",
+  "card",
+  "lesson",
+  "body",
+  "ui",
+  "meta",
+  "label",
+];
+
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [{ text: CUSTOM_FONT_SIZES }],
+      duration: [{ duration: ["fast", "base", "slow"] }],
+      "max-w": [{ "max-w": ["measure", "container"] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

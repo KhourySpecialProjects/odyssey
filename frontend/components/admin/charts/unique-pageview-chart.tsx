@@ -37,7 +37,7 @@ function PageviewTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <div className="text-meta rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-700 dark:bg-slate-800">
       <p className="text-slate-500 dark:text-slate-400">{label}</p>
       <p className="font-medium text-black dark:text-white">
         Pageviews: {payload[0].value}
@@ -123,7 +123,7 @@ export function UniquePageviewBarChart({
   return (
     <div className="flex h-[280px] flex-col overflow-hidden rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
       <div className="flex items-start justify-between px-5 pt-4 pb-2">
-        <p className="text-[20px] font-normal text-black dark:text-white">
+        <p className="text-xl font-normal text-black dark:text-white">
           Daily Unique Pageviews
         </p>
         <TimeframeSelector
@@ -136,7 +136,7 @@ export function UniquePageviewBarChart({
       </div>
       <div className="min-h-0 flex-1 px-5 pt-2 pb-0">
         {formatted.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-[14px] text-slate-400">
+          <div className="flex h-full items-center justify-center text-sm text-slate-400">
             No pageview data available
           </div>
         ) : (
@@ -150,7 +150,7 @@ export function UniquePageviewBarChart({
                 dataKey="date"
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 11, fill: "#60646c" }}
+                tick={{ fontSize: 12, fill: "#60646c" }}
                 interval="preserveStartEnd"
                 height={30}
               />
@@ -169,7 +169,7 @@ export function UniquePageviewBarChart({
                   dataKey="count"
                   position="top"
                   fill="#60646c"
-                  fontSize={11}
+                  fontSize={12}
                   offset={4}
                 />
               </Bar>

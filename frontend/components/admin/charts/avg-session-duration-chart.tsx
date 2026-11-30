@@ -37,7 +37,7 @@ function AvgSessionTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <div className="text-meta rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-700 dark:bg-slate-800">
       <p className="text-slate-500 dark:text-slate-400">{label}</p>
       <p className="font-medium text-black dark:text-white">
         Average Duration: {payload[0].value} min
@@ -104,7 +104,7 @@ export function AvgSessionDurationChart({
   return (
     <Card className="flex h-[320px] flex-col overflow-hidden rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] md:h-[396px] dark:border-slate-600 dark:bg-slate-800">
       <CardHeader className="flex-row items-start justify-between px-6 pt-5 pb-1">
-        <CardTitle className="text-[20px] font-normal dark:text-white">
+        <CardTitle className="text-xl font-normal dark:text-white">
           Average Session Duration
         </CardTitle>
         <TimeframeSelector
@@ -117,7 +117,7 @@ export function AvgSessionDurationChart({
       </CardHeader>
       <CardContent className="min-h-0 flex-1 px-6 pb-2">
         {formatted.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-[14px] text-slate-400">
+          <div className="flex h-full items-center justify-center text-sm text-slate-400">
             No session data available
           </div>
         ) : (
@@ -137,7 +137,7 @@ export function AvgSessionDurationChart({
                 dataKey="date"
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 11, fill: "#60646c" }}
+                tick={{ fontSize: 12, fill: "#60646c" }}
                 interval="preserveStartEnd"
                 padding={{ left: 16, right: 10 }}
                 height={30}

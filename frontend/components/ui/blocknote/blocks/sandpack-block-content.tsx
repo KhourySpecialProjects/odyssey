@@ -274,7 +274,7 @@ export function CustomFileExplorer({
             }}
             className={`group flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs focus:ring-1 focus:ring-[#0078d4] focus:outline-none ${
               isActive
-                ? "bg-sky-50 text-gray-900"
+                ? "bg-info-soft text-fg"
                 : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
             }`}
           >
