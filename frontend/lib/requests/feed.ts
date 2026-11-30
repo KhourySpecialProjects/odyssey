@@ -27,6 +27,7 @@ import { getAuthorizedUserByEmail } from "./authorized-user";
 import { getCachedUserSocial } from "./cached";
 import { resolveDocumentId, strapiEntryUrl } from "../strapi-document-id";
 import { writeAnnouncementRead } from "../announcement-reads";
+import { writeReminderState } from "@/lib/reminders";
 
 const NEXT_PUBLIC_STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
@@ -827,7 +828,8 @@ export async function markAnnouncementRead(id: number) {
 
 /**
  * Mark an announcement as unread for the signed-in user only: removes their
- * read rows so it shows in the Unread feed again.
+ * read rows so it shows in the Unread feed again. A reminder also loses its
+ * snooze and mute.
  */
 export async function markAnnouncementUnread(id: number) {
   return setReadState(id, false);
@@ -840,6 +842,16 @@ async function setReadState(
   try {
     const access = await assertAnnouncementVisible(id);
     if (!access.ok) return { success: false, error: access.error };
+
+    if (!read && access.type === "reminder") {
+      // An unread reminder never keeps a snooze or mute (ODY-980)
+      await writeReminderState(
+        { id, documentId: access.documentId },
+        { read: false, reminderSnoozedUntil: null, reminderMutedUntil: null },
+        access.userId,
+      );
+      return { success: true };
+    }
 
     await writeAnnouncementRead(
       { id, documentId: access.documentId },
@@ -867,7 +879,7 @@ async function setReadState(
 async function assertAnnouncementVisible(
   id: number,
 ): Promise<
-  | { ok: true; userId: number; documentId: string }
+  | { ok: true; userId: number; documentId: string; type?: string }
   | { ok: false; error: string }
 > {
   const sessionUser = await getCurrentUser();
@@ -882,22 +894,26 @@ async function assertAnnouncementVisible(
   const orFilters = await buildVisibilityFilters(userId, sessionUser.email);
   // Filter the list endpoint by id: single-entry routes need a documentId, and
   // this needs no lookup.
-  const [announcement] = await fetchAPI<{ id: number; documentId?: string }[]>(
-    "/announcements",
-    {
-      urlParams: {
-        filters: { $and: [{ id: { $eq: id } }, { $or: orFilters }] },
-        fields: ["id"],
-        pagination: { pageSize: 1, page: 1 },
-      },
-      cache: "no-store",
+  const [announcement] = await fetchAPI<
+    { id: number; documentId?: string; type?: string }[]
+  >("/announcements", {
+    urlParams: {
+      filters: { $and: [{ id: { $eq: id } }, { $or: orFilters }] },
+      fields: ["id", "type"],
+      pagination: { pageSize: 1, page: 1 },
     },
-  );
+    cache: "no-store",
+  });
 
   if (!announcement?.documentId) {
     return { ok: false, error: "Announcement not found" };
   }
-  return { ok: true, userId, documentId: announcement.documentId };
+  return {
+    ok: true,
+    userId,
+    documentId: announcement.documentId,
+    type: announcement.type,
+  };
 }
 
 /**
