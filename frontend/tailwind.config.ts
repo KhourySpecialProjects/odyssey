@@ -155,8 +155,8 @@ const config: Config = {
       },
       // Tailwind's ring parser can't read <alpha-value>, so use the function form.
       ringColor: {
-        DEFAULT: ({ opacityValue }: { opacityValue?: string }) =>
-          `rgb(var(--focus) / ${opacityValue ?? 1})`,
+        DEFAULT: (({ opacityValue }: { opacityValue?: string }) =>
+          `rgb(var(--focus) / ${opacityValue ?? 1})`) as unknown as string,
       },
       spacing: {
         40: "10rem",
