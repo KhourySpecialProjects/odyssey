@@ -67,14 +67,14 @@ export default function DraggableDropletWideTile({
           <div className="flex flex-1 flex-col gap-2">
             <div className="flex flex-row flex-wrap gap-1.5">
               {droplet.status === "draft" && (
-                <span className="inline-flex items-center rounded-[16px] bg-slate-200 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center rounded-[16px] bg-slate-200 px-[9px] py-[4px] text-sm leading-[18px] font-medium text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
                   Draft
                 </span>
               )}
               <Badge
                 variant="outline"
                 className={cn(
-                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getTagColors(droplet.focusArea).bg,
                   getTagColors(droplet.focusArea).text,
                 )}
@@ -84,7 +84,7 @@ export default function DraggableDropletWideTile({
               <Badge
                 variant="outline"
                 className={cn(
-                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getTagColors(droplet.type).bg,
                   getTagColors(droplet.type).text,
                 )}
@@ -96,7 +96,7 @@ export default function DraggableDropletWideTile({
                   key={tag.id}
                   variant="outline"
                   className={cn(
-                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                     getTagColors(tag.name).bg,
                     getTagColors(tag.name).text,
                   )}
@@ -107,7 +107,7 @@ export default function DraggableDropletWideTile({
               {droplet.difficulty && (
                 <Badge
                   className={cn(
-                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                     getDifficultyBadgeColor(droplet.difficulty),
                   )}
                   variant="outline"

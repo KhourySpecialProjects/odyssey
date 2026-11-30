@@ -177,7 +177,7 @@ export function MentorSheet(p: SheetProps) {
                 </Dialog.Title>
                 <span
                   aria-hidden="true"
-                  className="bg-mentor dark:bg-mentor-line rounded-full px-1.5 text-[10px] leading-4 font-bold text-white"
+                  className="bg-mentor dark:bg-mentor-line rounded-full px-1.5 text-xs leading-4 font-bold text-white"
                 >
                   New
                 </span>
@@ -270,7 +270,7 @@ export function MentorSheet(p: SheetProps) {
                       key={s}
                       type="button"
                       onClick={() => p.onSend(s)}
-                      className="border-mentor-line text-mentor-text rounded-full border px-3 py-1 text-[12.5px] leading-[18px]"
+                      className="border-mentor-line text-mentor-text text-meta rounded-full border px-3 py-1 leading-[18px]"
                     >
                       {s}
                     </button>
@@ -364,7 +364,7 @@ export function MentorSheet(p: SheetProps) {
               </div>
               <p
                 id="mentor-fine-print"
-                className="mt-2 text-[11.5px] leading-[17px] text-slate-600 dark:text-slate-300"
+                className="mt-2 text-xs leading-[17px] text-slate-600 dark:text-slate-300"
               >
                 Answers come from Odyssey&apos;s lessons, with sources. In
                 check-ins Mentor gives hints, not answers.

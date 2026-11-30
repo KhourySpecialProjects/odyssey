@@ -60,7 +60,7 @@ export function PromptPreview({
             <ToggleGroupItem
               key={v}
               value={v}
-              className="mx-1 h-[37px] rounded-[35px] px-5 text-[16px] font-normal text-[#202630] hover:bg-transparent hover:text-[#2D7597] data-[state=on]:bg-[#2D7597] data-[state=on]:text-white data-[state=on]:hover:bg-[#2D7597] data-[state=on]:hover:text-white dark:text-slate-300 dark:hover:bg-transparent dark:data-[state=on]:bg-[#2D7597] dark:data-[state=on]:text-white"
+              className="mx-1 h-[37px] rounded-[35px] px-5 text-base font-normal text-[#202630] hover:bg-transparent hover:text-[#2D7597] data-[state=on]:bg-[#2D7597] data-[state=on]:text-white data-[state=on]:hover:bg-[#2D7597] data-[state=on]:hover:text-white dark:text-slate-300 dark:hover:bg-transparent dark:data-[state=on]:bg-[#2D7597] dark:data-[state=on]:text-white"
             >
               {v === "lesson" ? "Lesson" : "Overall"}
             </ToggleGroupItem>

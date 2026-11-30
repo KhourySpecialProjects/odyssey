@@ -135,7 +135,7 @@ export function CodeEditor({
         indentOnInput: true,
         autocompletion: false,
       }}
-      className={cn("text-[13px]", className)}
+      className={cn("text-meta", className)}
       style={{ minHeight }}
     />
   );

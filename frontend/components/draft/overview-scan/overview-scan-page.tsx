@@ -50,9 +50,9 @@ function errorText(r: { error: OverviewScanError; message?: string }) {
     : ERRORS[r.error];
 }
 
-const PILL = "rounded-full border px-2.5 py-1 text-[13px] font-medium";
+const PILL = "rounded-full border px-2.5 py-1 text-meta font-medium";
 const NEUTRAL = "border-[#d0d5dd] bg-white text-[#475569]";
-const NOTE = "text-[13px] text-[#475569]";
+const NOTE = "text-meta text-[#475569]";
 
 function finishedText({ counts }: ScanView) {
   return `Checks finished: ${counts.passed} passed, ${counts.needsAttention} need attention, ${counts.couldNotCheck} couldn't check.`;
@@ -222,7 +222,7 @@ export function OverviewScanPage({
         <Link
           href={`/draft/d/${slug}`}
           className={cn(
-            "flex w-fit items-center gap-1 rounded text-[13px] font-medium text-[#2d7597] hover:underline",
+            "text-meta flex w-fit items-center gap-1 rounded font-medium text-[#2d7597] hover:underline",
             FOCUS,
           )}
         >
@@ -231,7 +231,7 @@ export function OverviewScanPage({
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h1 className="text-[26px] leading-[31px] font-bold text-[#0f172a]">
+            <h1 className="text-2xl leading-[31px] font-bold text-[#0f172a]">
               Pre-publish checks
             </h1>
             <p className="text-sm text-[#475569]">
@@ -299,12 +299,12 @@ export function OverviewScanPage({
           </p>
         )}
         {loadError && (
-          <p className="text-[13px] text-red-700">
+          <p className="text-meta text-red-700">
             Couldn&apos;t load the last results.
           </p>
         )}
         {dismissalsError ? (
-          <p className="text-[13px] text-red-700">
+          <p className="text-meta text-red-700">
             Couldn&apos;t load the dismissed flags.
           </p>
         ) : (
@@ -315,7 +315,7 @@ export function OverviewScanPage({
             </p>
           )
         )}
-        <p role="alert" className="text-[13px] text-red-700 empty:hidden">
+        <p role="alert" className="text-meta text-red-700 empty:hidden">
           {error}
         </p>
         <p role="status" className="sr-only">
@@ -354,7 +354,7 @@ export function OverviewScanPage({
                 ))}
               </ul>
             ) : (
-              <p className="px-2 text-[13px] text-[#475569]">
+              <p className="text-meta px-2 text-[#475569]">
                 No checks in this column yet.
               </p>
             )}

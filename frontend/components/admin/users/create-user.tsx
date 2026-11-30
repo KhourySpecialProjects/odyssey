@@ -121,13 +121,13 @@ export function CreateUser() {
         <DialogTitle className="sr-only">Create User</DialogTitle>
         <div className="px-14 py-10">
           {/* Title */}
-          <h2 className="text-[40px] font-semibold text-black">Create User</h2>
+          <h2 className="text-4xl font-semibold text-black">Create User</h2>
           <hr className="mt-4 mb-8 border-[#eaecf0]" />
 
           {/* Add User section */}
           <div className="mb-8">
-            <h3 className="text-[26px] font-medium text-black">Add User</h3>
-            <p className="mt-1 text-[20px] text-[#475569]">
+            <h3 className="text-2xl font-medium text-black">Add User</h3>
+            <p className="mt-1 text-xl text-[#475569]">
               Invite a new user by entering their email address.
             </p>
             <div className="mt-4 flex items-center gap-4">
@@ -142,12 +142,12 @@ export function CreateUser() {
                     handleAddSingleUser();
                   }
                 }}
-                className="h-[44px] flex-1 rounded-[30px] border border-[#efeff0] bg-[#fcfcfd] px-5 text-[16px] text-slate-900 outline-none placeholder:text-[#667085] focus:border-[#2D7597]"
+                className="h-[44px] flex-1 rounded-[30px] border border-[#efeff0] bg-[#fcfcfd] px-5 text-base text-slate-900 outline-none placeholder:text-[#667085] focus:border-[#2D7597]"
               />
               <button
                 onClick={handleAddSingleUser}
                 disabled={singleLoading || !singleEmail.trim()}
-                className="flex h-[44px] w-[121px] items-center justify-center gap-[6px] rounded-[8px] border border-[#2D7597] bg-[#2D7597] text-[16px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78] disabled:pointer-events-none disabled:opacity-50"
+                className="flex h-[44px] w-[121px] items-center justify-center gap-[6px] rounded-[8px] border border-[#2D7597] bg-[#2D7597] text-base font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78] disabled:pointer-events-none disabled:opacity-50"
               >
                 <IconPlus className="h-5 w-5" />
                 {singleLoading ? "Adding..." : "Add User"}
@@ -157,10 +157,8 @@ export function CreateUser() {
 
           {/* Batch Add Users section */}
           <div>
-            <h3 className="text-[26px] font-medium text-black">
-              Batch Add Users
-            </h3>
-            <p className="mt-1 text-[20px] text-[#475569]">
+            <h3 className="text-2xl font-medium text-black">Batch Add Users</h3>
+            <p className="mt-1 text-xl text-[#475569]">
               Enter multiple email addresses or upload a CSV file.
             </p>
 
@@ -170,7 +168,7 @@ export function CreateUser() {
               onChange={(e) => setBatchEmails(e.target.value)}
               placeholder="Enter email addresses separated by commas or new lines."
               rows={4}
-              className="mt-4 w-full rounded-[30px] border border-[#efeff0] bg-[#fcfcfd] px-5 py-4 text-[16px] text-slate-900 outline-none placeholder:text-[#667085] focus:border-[#2D7597]"
+              className="mt-4 w-full rounded-[30px] border border-[#efeff0] bg-[#fcfcfd] px-5 py-4 text-base text-slate-900 outline-none placeholder:text-[#667085] focus:border-[#2D7597]"
             />
 
             {/* Drag & Drop area */}
@@ -189,7 +187,7 @@ export function CreateUser() {
               className="mt-3 flex h-[56px] cursor-pointer items-center gap-[10px] rounded-[30px] border border-dashed border-[#efeff0] bg-[#fcfcfd] px-5 transition-colors hover:border-[#2D7597]"
             >
               <IconUpload className="h-5 w-5 text-[#667085]" />
-              <p className="text-[16px] text-[#667085]">
+              <p className="text-base text-[#667085]">
                 Drag and Drop files here or{" "}
                 <span className="text-[#2D7597] underline">choose file</span>
               </p>
@@ -210,7 +208,7 @@ export function CreateUser() {
               <button
                 onClick={handleAddBatchUsers}
                 disabled={batchLoading || !batchEmails.trim()}
-                className="flex h-[44px] w-[127px] items-center justify-center gap-[6px] rounded-[8px] border border-[#2D7597] bg-[#2D7597] text-[16px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78] disabled:pointer-events-none disabled:opacity-50"
+                className="flex h-[44px] w-[127px] items-center justify-center gap-[6px] rounded-[8px] border border-[#2D7597] bg-[#2D7597] text-base font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78] disabled:pointer-events-none disabled:opacity-50"
               >
                 <IconPlus className="h-5 w-5" />
                 {batchLoading ? "Adding..." : "Add Users"}

@@ -163,7 +163,7 @@ export function FeedContainer({
                             <AvatarImage
                               src={friend.profilePhoto || undefined}
                             />
-                            <AvatarFallback className="text-[10px]">
+                            <AvatarFallback className="text-xs">
                               {getInitials(
                                 `${friend.firstName} ${friend.lastName}`,
                               )}

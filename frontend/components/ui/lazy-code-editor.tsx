@@ -30,7 +30,7 @@ function CodeEditorFallback() {
   return (
     <div
       className={cn(
-        "flex overflow-x-auto bg-white font-[monospace] text-[13px] leading-[1.4] text-[#24292e] dark:bg-[#0d1117] dark:text-[#c9d1d9]",
+        "text-meta flex overflow-x-auto bg-white font-[monospace] leading-[1.4] text-[#24292e] dark:bg-[#0d1117] dark:text-[#c9d1d9]",
         className,
       )}
       style={{ minHeight }}

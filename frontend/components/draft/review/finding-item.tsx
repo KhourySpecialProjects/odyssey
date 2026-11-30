@@ -62,14 +62,14 @@ export function FindingItem({
     >
       <div className="flex items-start gap-2 p-1.5">
         <span
-          className="mt-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white"
+          className="mt-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-xs font-semibold text-white"
           style={{ background: colour }}
         >
           {number}
         </span>
         <div className="min-w-0 flex-1">
           {lessonLabel && (
-            <span className="mb-1 inline-block rounded bg-slate-100 px-1.5 py-px text-[10px] font-semibold text-[#344054] dark:bg-slate-800 dark:text-slate-200">
+            <span className="mb-1 inline-block rounded bg-slate-100 px-1.5 py-px text-xs font-semibold text-[#344054] dark:bg-slate-800 dark:text-slate-200">
               {lessonLabel}
             </span>
           )}

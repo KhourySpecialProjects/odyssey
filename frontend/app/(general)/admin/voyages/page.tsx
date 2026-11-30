@@ -7,10 +7,10 @@ export default function Page() {
   return (
     <div className="w-full px-4 py-4 md:px-[56px] md:py-8">
       <div className="mb-6">
-        <h1 className="text-2xl leading-tight font-semibold text-black md:text-[40px] dark:text-white">
+        <h1 className="text-2xl leading-tight font-semibold text-black md:text-4xl dark:text-white">
           Voyages
         </h1>
-        <p className="mt-1 text-sm text-[#475569] md:text-[20px] dark:text-slate-400">
+        <p className="mt-1 text-sm text-[#475569] md:text-xl dark:text-slate-400">
           The following voyages have been created.
         </p>
       </div>
@@ -69,7 +69,7 @@ function TableSkeleton() {
               ].map((h) => (
                 <th
                   key={h}
-                  className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] first:pl-[30px] dark:text-slate-400"
+                  className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] first:pl-[30px] dark:text-slate-400"
                 >
                   {h}
                 </th>

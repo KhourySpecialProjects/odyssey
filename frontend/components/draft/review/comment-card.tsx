@@ -174,7 +174,7 @@ export function CommentCard({
         <span
           aria-hidden
           className={cn(
-            "inline-grid h-5 min-w-[22px] shrink-0 place-items-center rounded-[5px] px-1.5 text-[11px] font-bold tabular-nums",
+            "inline-grid h-5 min-w-[22px] shrink-0 place-items-center rounded-[5px] px-1.5 text-xs font-bold tabular-nums",
             resolved
               ? "bg-slate-200 text-slate-600 dark:bg-[#26324a] dark:text-slate-300"
               : pending
@@ -218,7 +218,7 @@ export function CommentCard({
                   rows={3}
                   maxLength={5000}
                   autoFocus
-                  className="min-h-[76px] w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[var(--rc-accent)] focus:ring-2 focus:ring-[var(--rc-accent)]/30 focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100"
+                  className="focus:ring-brand/30 min-h-[76px] w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[var(--rc-accent)] focus:ring-2 focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100"
                 />
               ) : (
                 <p className={cn(bubble(mine), resolved && RESOLVED)}>
@@ -241,7 +241,7 @@ export function CommentCard({
       />
 
       {addressed && !resolved && (
-        <p className="flex items-start gap-1.5 text-[13px] text-slate-600 dark:text-slate-300">
+        <p className="text-meta flex items-start gap-1.5 text-slate-600 dark:text-slate-300">
           <IconCheck
             className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--rc-accent-text)]"
             aria-hidden
@@ -254,7 +254,7 @@ export function CommentCard({
 
       {/* Once replied to, the creator has seen it: nothing is hidden */}
       {mode === "view" && pending && replies.length === 0 && (
-        <p className="flex items-start gap-1.5 text-[13px] text-slate-600 dark:text-slate-300">
+        <p className="text-meta flex items-start gap-1.5 text-slate-600 dark:text-slate-300">
           <IconEye className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           Only you can see this until you request changes.
         </p>

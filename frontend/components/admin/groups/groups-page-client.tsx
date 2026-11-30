@@ -90,7 +90,7 @@ function GroupTableRow({ group }: { group: Group }) {
         <Link
           href={`/g/${group.slug}`}
           prefetch={false}
-          className="truncate text-[16px] font-medium text-[#101828] underline hover:text-[#2D7597] dark:text-white"
+          className="truncate text-base font-medium text-[#101828] underline hover:text-[#2D7597] dark:text-white"
         >
           {group.groupName}
         </Link>
@@ -98,7 +98,7 @@ function GroupTableRow({ group }: { group: Group }) {
 
       {/* Creator */}
       <td className="h-[56px] px-6 py-3">
-        <span className="truncate text-[16px] text-[#101828] dark:text-white">
+        <span className="truncate text-base text-[#101828] dark:text-white">
           {group.creator?.email ?? (
             <span className="text-slate-400">&mdash;</span>
           )}
@@ -107,7 +107,7 @@ function GroupTableRow({ group }: { group: Group }) {
 
       {/* Members */}
       <td className="h-[56px] px-6 py-3">
-        <span className="text-[16px] text-[#101828] dark:text-white">
+        <span className="text-base text-[#101828] dark:text-white">
           {membersCount}
         </span>
       </td>
@@ -118,7 +118,7 @@ function GroupTableRow({ group }: { group: Group }) {
           <Badge
             variant="outline"
             className={cn(
-              "rounded-[16px] border-0 bg-[#f2f4f7] px-[9px] py-[4px] text-[14px] leading-[18px] font-medium text-[#60646c]",
+              "rounded-[16px] border-0 bg-[#f2f4f7] px-[9px] py-[4px] text-sm leading-[18px] font-medium text-[#60646c]",
             )}
           >
             {group.semester}

@@ -588,7 +588,7 @@ export function VoyageTreeIsland({
         )}
         {/* Completed checkmark */}
         {isCompleted && (
-          <div className="absolute -top-1 right-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-500 text-[10px] text-white shadow-md">
+          <div className="absolute -top-1 right-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-500 text-xs text-white shadow-md">
             ✓
           </div>
         )}

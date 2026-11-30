@@ -98,14 +98,14 @@ function ReportRow({ report }: { report: Report }) {
     >
       {/* Name */}
       <td className="h-[56px] py-3 pr-6 pl-[30px]">
-        <p className="truncate text-[16px] font-medium text-[#101828] dark:text-white">
+        <p className="truncate text-base font-medium text-[#101828] dark:text-white">
           {report.fullName}
         </p>
       </td>
 
       {/* Description */}
       <td className="h-[56px] px-6 py-[11px]">
-        <p className="text-[16px] leading-[20px] font-normal text-[#101828] dark:text-white">
+        <p className="text-base leading-[20px] font-normal text-[#101828] dark:text-white">
           {displayDescription}
           {isTruncated && !expanded && (
             <button
@@ -129,7 +129,7 @@ function ReportRow({ report }: { report: Report }) {
       {/* Path */}
       <td className="h-[56px] px-6 py-[11px]">
         {pathExpanded ? (
-          <p className="text-[16px] font-normal break-all text-[#101828] dark:text-white">
+          <p className="text-base font-normal break-all text-[#101828] dark:text-white">
             {report.path}{" "}
             <button
               onClick={() => setPathExpanded(false)}
@@ -139,7 +139,7 @@ function ReportRow({ report }: { report: Report }) {
             </button>
           </p>
         ) : (
-          <div className="flex min-w-0 items-center gap-1 text-[16px] font-normal text-[#101828] dark:text-white">
+          <div className="flex min-w-0 items-center gap-1 text-base font-normal text-[#101828] dark:text-white">
             <span className="min-w-0 truncate">{report.path}</span>
             {isPathLong && (
               <button

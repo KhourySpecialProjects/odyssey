@@ -57,13 +57,13 @@ export default function UsersLoading() {
             </colgroup>
             <thead>
               <tr className="border-b border-[#eaecf0] bg-[#fcfcfd]">
-                <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-[16px] font-medium text-[#667085]">
+                <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-base font-medium text-[#667085]">
                   Name
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085]">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085]">
                   Roles
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085]">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085]">
                   Actions
                 </th>
               </tr>

@@ -411,13 +411,13 @@ export default async function VoyagePage({ params }: Props) {
                                   {branch.label}
                                 </p>
                                 <p
-                                  className={`text-[10px] ${branchIsPlaceholder ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`}
+                                  className={`text-xs ${branchIsPlaceholder ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`}
                                 >
                                   {branchSubtitle}
                                 </p>
                               </div>
                               <span
-                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase ${
+                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-bold uppercase ${
                                   branch.branchType === "optional"
                                     ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
                                     : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
@@ -439,7 +439,7 @@ export default async function VoyagePage({ params }: Props) {
                                   {branch.label}
                                 </p>
                                 <p
-                                  className={`text-[10px] ${branchIsPlaceholder ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`}
+                                  className={`text-xs ${branchIsPlaceholder ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`}
                                 >
                                   {branchSubtitle}
                                 </p>
@@ -462,7 +462,7 @@ export default async function VoyagePage({ params }: Props) {
                                 </span>
                               )}
                               <span
-                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase ${
+                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-bold uppercase ${
                                   branch.branchType === "optional"
                                     ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
                                     : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"

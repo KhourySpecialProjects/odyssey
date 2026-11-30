@@ -198,7 +198,7 @@ export function AiStatusBar({
       )}
       <ul
         aria-label="Key"
-        className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#475467] dark:text-slate-300"
+        className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475467] dark:text-slate-300"
       >
         {LEGEND.map(({ band, label, glyph }) => (
           <li
@@ -215,7 +215,7 @@ export function AiStatusBar({
             {glyph && (
               <span
                 aria-hidden
-                className={cn("text-[11px] leading-none", BAND_TEXT_DARK[band])}
+                className={cn("text-xs leading-none", BAND_TEXT_DARK[band])}
                 style={{ color: BAND_COLORS[band].text }}
               >
                 {glyph}

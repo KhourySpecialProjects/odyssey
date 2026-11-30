@@ -54,27 +54,25 @@ export function RoleSwitcher({
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 rounded border border-white/30 px-2 py-0.5 text-[10px] transition-colors hover:bg-white/10"
+        className="flex items-center gap-1.5 rounded border border-white/30 px-2 py-0.5 text-xs transition-colors hover:bg-white/10"
       >
         <span className="opacity-60">Role:</span>
         <span className="font-bold">
           {activePersona ?? currentRoles.join(", ")}
         </span>
-        <span className="text-[8px]">{open ? "▲" : "▼"}</span>
+        <span className="text-xs">{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (
         <div className="absolute top-full left-0 z-[100] mt-1 min-w-56 rounded-md border border-slate-600 bg-slate-900 py-1 shadow-xl">
           <button
             onClick={() => setPersona(null)}
-            className={`flex w-full flex-col px-3 py-1.5 text-left text-[11px] hover:bg-white/10 ${
+            className={`flex w-full flex-col px-3 py-1.5 text-left text-xs hover:bg-white/10 ${
               !activePersona ? "bg-white/10" : ""
             }`}
           >
             <span className="font-semibold">Default (My Roles)</span>
-            <span className="text-[9px] opacity-50">
-              Use actual session roles
-            </span>
+            <span className="text-xs opacity-50">Use actual session roles</span>
           </button>
 
           <div className="mx-2 my-1 border-t border-white/10" />
@@ -83,12 +81,12 @@ export function RoleSwitcher({
             <button
               key={persona.label}
               onClick={() => setPersona(persona)}
-              className={`flex w-full flex-col px-3 py-1.5 text-left text-[11px] hover:bg-white/10 ${
+              className={`flex w-full flex-col px-3 py-1.5 text-left text-xs hover:bg-white/10 ${
                 activePersona === persona.label ? "bg-white/10" : ""
               }`}
             >
               <span className="font-semibold">{persona.label}</span>
-              <span className="text-[9px] opacity-50">
+              <span className="text-xs opacity-50">
                 {persona.roles.join(" + ")}
               </span>
             </button>

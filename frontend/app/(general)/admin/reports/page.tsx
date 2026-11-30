@@ -10,7 +10,7 @@ export default function Page() {
         <h1 className="text-4xl leading-tight font-semibold text-black dark:text-white">
           Reports
         </h1>
-        <p className="mt-3 text-sm text-[#475569] md:text-[20px] dark:text-slate-400">
+        <p className="mt-3 text-sm text-[#475569] md:text-xl dark:text-slate-400">
           The following reports have been received from users.
         </p>
       </div>
@@ -57,16 +57,16 @@ function TableSkeleton() {
           </colgroup>
           <thead>
             <tr className="border-b border-[#eaecf0] bg-[#fcfcfd] dark:border-slate-700 dark:bg-slate-800">
-              <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+              <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-base font-medium text-[#667085] dark:text-slate-400">
                 Name
               </th>
-              <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+              <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                 Description
               </th>
-              <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+              <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                 Path
               </th>
-              <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+              <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                 Actions
               </th>
             </tr>

@@ -34,7 +34,7 @@ export function MiniCriterionCircle({
       {band !== "unscored" && (
         <span
           data-mini-badge
-          className="absolute -right-1 -bottom-1 flex h-2.5 w-2.5 items-center justify-center rounded-full border border-white text-[7px] leading-none font-bold text-white dark:border-[#131c2e]"
+          className="absolute -right-1 -bottom-1 flex h-2.5 w-2.5 items-center justify-center rounded-full border border-white text-xs leading-none font-bold text-white dark:border-[#131c2e]"
           style={{ backgroundColor: colors.text }}
         >
           {BADGE[band]}

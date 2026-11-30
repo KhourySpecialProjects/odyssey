@@ -726,7 +726,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 }
 
 .draft-tour-popover .driver-popover-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #111827;
   margin-bottom: 6px;
@@ -735,7 +735,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 }
 
 .draft-tour-popover .driver-popover-description {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #4b5563;
   line-height: 1.6;
   text-align: left;
@@ -748,7 +748,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 }
 
 .draft-tour-popover .driver-popover-progress-text {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #9ca3af;
 }
 
@@ -756,7 +756,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .draft-tour-popover .driver-popover-prev-btn,
 .draft-tour-popover .driver-popover-done-btn {
   border-radius: 7px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500 !important;
   padding: 6px 14px;
   border: none;
@@ -788,7 +788,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 
 .draft-tour-popover .driver-popover-close-btn {
   color: #9ca3af;
-  font-size: 18px;
+  font-size: 1.125rem;
   top: 14px;
   right: 14px;
 }

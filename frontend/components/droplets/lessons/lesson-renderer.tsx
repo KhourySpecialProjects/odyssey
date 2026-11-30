@@ -659,7 +659,7 @@ function blockContent({
               ids={highlightIdsOf(block)}
               html={DOMPurify.sanitize(blocksToHtml(block.content))}
               className={cn(
-                "prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit justify-left mx-auto max-w-none",
+                "prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit mx-auto max-w-none justify-start",
                 isInfo
                   ? "text-fg prose-li:marker:text-muted prose-a:text-accent-text hover:prose-a:text-accent-text-hover"
                   : "prose-li:marker:text-slate-700 text-black",

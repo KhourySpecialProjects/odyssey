@@ -120,7 +120,7 @@ function PlaylistTableRow({ playlist }: { playlist: PlaylistWithCounts }) {
         <Link
           href={`/p/${playlist.slug}`}
           prefetch={false}
-          className="truncate text-[16px] font-medium text-[#101828] underline hover:text-[#2D7597] dark:text-white"
+          className="truncate text-base font-medium text-[#101828] underline hover:text-[#2D7597] dark:text-white"
         >
           {playlist.name}
         </Link>
@@ -128,21 +128,21 @@ function PlaylistTableRow({ playlist }: { playlist: PlaylistWithCounts }) {
 
       {/* Groups */}
       <td className="h-[56px] px-6 py-3">
-        <span className="text-[16px] text-[#101828] dark:text-white">
+        <span className="text-base text-[#101828] dark:text-white">
           {playlist.groupsCount}
         </span>
       </td>
 
       {/* Droplets */}
       <td className="h-[56px] px-6 py-3">
-        <span className="text-[16px] text-[#101828] dark:text-white">
+        <span className="text-base text-[#101828] dark:text-white">
           {playlist.dropletsCount}
         </span>
       </td>
 
       {/* Lessons */}
       <td className="h-[56px] px-6 py-3">
-        <span className="text-[16px] text-[#101828] dark:text-white">
+        <span className="text-base text-[#101828] dark:text-white">
           {playlist.lessonsCount}
         </span>
       </td>
@@ -153,7 +153,7 @@ function PlaylistTableRow({ playlist }: { playlist: PlaylistWithCounts }) {
           <Badge
             variant="outline"
             className={cn(
-              "rounded-[16px] px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+              "rounded-[16px] px-[9px] py-[4px] text-sm leading-[18px] font-medium",
               durationConfig.className,
             )}
           >

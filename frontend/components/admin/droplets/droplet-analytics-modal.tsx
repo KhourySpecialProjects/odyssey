@@ -46,17 +46,17 @@ function StatCard({
 }) {
   return (
     <div className="flex h-[135px] flex-1 flex-col justify-between rounded-[20px] bg-[#fcfcfd] px-[20px] py-[14px] shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] dark:bg-slate-800">
-      <p className="text-[16px] leading-none font-normal text-black dark:text-white">
+      <p className="text-base leading-none font-normal text-black dark:text-white">
         {title}
       </p>
       <div className="flex items-center gap-[6px]">
-        <span className="text-[40px] leading-none font-semibold text-black dark:text-white">
+        <span className="text-4xl leading-none font-semibold text-black dark:text-white">
           {value}
         </span>
         {trend && (
           <span
             className={cn(
-              "flex items-center gap-[5px] rounded-[36px] px-[8px] py-[4px] text-[12px] font-normal",
+              "flex items-center gap-[5px] rounded-[36px] px-[8px] py-[4px] text-xs font-normal",
               trend.direction === "up"
                 ? "bg-[#f0f9f5] text-[#1ea438] dark:bg-[#1ea438]/10"
                 : "bg-[#fcefe9] text-[#ce3131] dark:bg-[#ce3131]/10",
@@ -71,7 +71,7 @@ function StatCard({
           </span>
         )}
       </div>
-      <p className="text-[16px] font-normal text-black dark:text-slate-300">
+      <p className="text-base font-normal text-black dark:text-slate-300">
         Last month: {lastMonth}
       </p>
     </div>
@@ -173,15 +173,15 @@ function ScrollDepthChart({
     <div className="mt-6 rounded-[20px] bg-[#fcfcfd] p-8 shadow dark:bg-slate-800">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h4 className="text-[22px] font-bold text-black dark:text-white">
+          <h4 className="text-xl font-bold text-black dark:text-white">
             Scroll Depth
           </h4>
-          <p className="mt-1 text-[16px] text-[#475569] dark:text-slate-400">
+          <p className="mt-1 text-base text-[#475569] dark:text-slate-400">
             Showing growth/decline in users as they progress through a lesson
           </p>
         </div>
         {scrollDepth[activeIndex].estimated && (
-          <span className="mt-1 shrink-0 rounded-full bg-[#2D7597] px-3 py-1 text-[13px] text-white">
+          <span className="text-meta mt-1 shrink-0 rounded-full bg-[#2D7597] px-3 py-1 text-white">
             Estimated — real tracking in progress
           </span>
         )}
@@ -203,7 +203,7 @@ function ScrollDepthChart({
               }}
               onClick={() => onTabChange(i)}
               className={cn(
-                "relative z-10 shrink-0 rounded-[97px] px-4 py-1.5 text-[14px] font-medium whitespace-nowrap transition-colors duration-200",
+                "relative z-10 shrink-0 rounded-[97px] px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200",
                 i === activeIndex
                   ? "text-white"
                   : "text-[#475569] hover:text-black dark:text-slate-300 dark:hover:text-white",
@@ -291,18 +291,18 @@ export function DropletAnalyticsModal({
           <div className="sticky top-0 z-10 rounded-t-[20px] bg-white pt-10 pr-10 pb-0 pl-14 dark:bg-slate-900">
             <div className="flex items-baseline justify-between pr-8">
               <div>
-                <h2 className="text-[40px] font-semibold text-black dark:text-white">
+                <h2 className="text-4xl font-semibold text-black dark:text-white">
                   Analytics
                 </h2>
-                <p className="text-[20px] text-[#475569] dark:text-slate-400">
+                <p className="text-xl text-[#475569] dark:text-slate-400">
                   View droplet-level analytics
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-[32px] font-semibold text-black dark:text-white">
+                <p className="text-lesson-title font-semibold text-black dark:text-white">
                   {droplet.name}
                 </p>
-                <p className="text-[14px] text-[#475569] dark:text-slate-400">
+                <p className="text-sm text-[#475569] dark:text-slate-400">
                   Last updated:{" "}
                   {new Date().toLocaleDateString("en-US", {
                     month: "short",
@@ -319,7 +319,7 @@ export function DropletAnalyticsModal({
           <div className="px-14 pb-10">
             {loading || !analytics ? (
               <div className="mt-12 flex items-center justify-center py-20">
-                <p className="text-[18px] text-[#475569] dark:text-slate-400">
+                <p className="text-lg text-[#475569] dark:text-slate-400">
                   {loading ? "Loading analytics…" : "No data available."}
                 </p>
               </div>
@@ -381,15 +381,15 @@ export function DropletAnalyticsModal({
                 {/* Lesson-level analytics */}
                 {analytics.lessonCompletion.length > 0 && (
                   <>
-                    <h3 className="mt-8 text-[32px] font-semibold text-black dark:text-white">
+                    <h3 className="text-lesson-title mt-8 font-semibold text-black dark:text-white">
                       Lesson-level Analytics
                     </h3>
 
                     <div className="mt-6 rounded-[20px] bg-[#fcfcfd] p-8 shadow dark:bg-slate-800">
-                      <h4 className="text-[22px] font-bold text-[#1c2024] dark:text-white">
+                      <h4 className="text-xl font-bold text-[#1c2024] dark:text-white">
                         Marked Complete
                       </h4>
-                      <p className="mt-1 text-[20px] text-[#60646c] dark:text-slate-400">
+                      <p className="mt-1 text-xl text-[#60646c] dark:text-slate-400">
                         Showing the number of users who marked a lesson complete
                       </p>
 

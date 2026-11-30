@@ -57,19 +57,19 @@ export default function GroupsLoading() {
             </colgroup>
             <thead>
               <tr className="border-b border-[#eaecf0] bg-[#fcfcfd] dark:border-slate-700 dark:bg-slate-800">
-                <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Title
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Creator
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Members
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Semester
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Actions
                 </th>
               </tr>

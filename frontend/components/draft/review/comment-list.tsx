@@ -69,7 +69,7 @@ export function CommentList({
             >
               <span
                 aria-hidden
-                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-[#344054]"
+                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-[#344054]"
               >
                 {index + 1}
               </span>
