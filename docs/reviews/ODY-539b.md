@@ -34,3 +34,33 @@ Nits:
 - frontend/components/voyages/voyage-tree-map.tsx:341 and frontend/app/(voyages)/v/[slug]/page.tsx:420 · These still need the 390px overflow/wrap check from Review 1. Do it in the screenshot pass.
 - frontend/components/droplets/reports/bug/dialog.tsx:246 · The tooltip goes from 14px to 16px (`text-base`). It still needs to go on the PR's visible-changes list.
 - frontend/testing/lib/tailwind-classes-guard.test.ts:16 · The dead-class rule is a fixed list of known names, not the compile-every-class check in plan Task 9. That fits this ticket ("a small set"), but plan AC 539 #2 is not met yet. Say so in the PR rather than closing ODY-527 as fully covered.
+
+## Final review
+
+verdict: fix
+
+Blocking:
+
+1. frontend/testing/lib/tailwind-classes-guard.test.ts:57 · Task 9 and the ticket ask the guard for "no `rounded-[`/`shadow-[`". The guard has no such rule, and 193 `rounded-[…]`/`shadow-[…]` classes remain under components, app, lib and hooks (for example `rounded-[30px]` in admin/search-bar.tsx:45 and `shadow-[0px_0px_4px_#2D7597]` in admin/filter-button.tsx:71). A planted `rounded-[8px]` and a planted `shadow-[0_1px_2px_red]` both pass the guard. · Fix: add the rule. Because 193 sites are left, either sweep them onto the scale in this PR, or (only if Jaylen agrees to defer) add the rule as a ratchet with baseline 193 like `HEX_BASELINE`, and open a follow-up ticket.
+
+   Fixed: added a rounded/shadow arbitrary-class ratchet (`ROUNDED_SHADOW_BASELINE = 193`, fails on a rise and a fall); no sweep, per the developer's choice.
+
+2. frontend/components/ui/badge.tsx:6 · `focus:ring-ring` still generates no CSS. There is no `ring` colour key. Plan §1.3 and Task 8 list it as a 539b call-site fix (`ring-focus`), and ODY-527 fixed this file. Badges still show no focus ring colour. · Fix: change it to `focus:ring-focus`.
+
+   Fixed: `focus:ring-ring` is now `focus:ring-focus`, and the compiled-class check confirms it generates CSS.
+
+3. frontend/testing/lib/tailwind-classes-guard.test.ts:12 · The ticket asks for "no class that generates nothing (with an allowlist)" and "no v4 `(--var)` syntax". `DEAD_CLASS` is a fixed list of names that were already removed, so it can't catch anything new, and it already misses a real dead class (`focus:ring-ring`, finding 2). I compiled every className token in the four directories with the repo config (postcss + tailwindcss, 2,584 tokens, a few seconds): after the hook classes, that is the only dashed utility left that generates nothing. The v4 branch only matches `bg|border|text|fill|stroke|ring`, so planted `w-(--sidebar)`, `shadow-(--s)` and `outline-(--o)` pass. Planted `stroke-border`, `fill-muted` and `border-border/50` (the chart.tsx keys this PR removed) pass too. · Fix: widen the v4 pattern to any utility (`(?<![\w-])[\w-]+-\(--[\w-]+\)`), and either compile the tokens in the test against `tailwind.config.ts` with a named allowlist (`note-block`, `ph-no-capture`, `grip-handle`, `trash-icon`, `chevron-toggle`, `trigger-icon`, `lesson-wrapper`, `notes-bar`, `quiz-rich-text-input`, `inline-content`, `group`, `peer`, …), or at minimum add `ring-ring|stroke-border|fill-muted|border-border` to the list and say in the PR that plan AC 539 #2 is still open, so ODY-527 isn't closed as covered.
+
+   Fixed: the v4 rule now matches any utility, and the fixed list is replaced by a postcss + tailwindcss compile of every class-like token (about 4 s) with a named allowlist.
+
+Nits:
+
+- frontend/components/ui/chart.tsx:47 and :162 · The shadcn keys became fixed `slate-*` colours with `dark:` pairs. The plan's §1.3 used tokens (`stroke-[rgb(var(--border))]`, `fill-[rgb(var(--bg-muted))]`). These compile and follow ODY-527, but they won't follow a token retint.
+- frontend/testing/lib/tailwind-classes-guard.test.ts:62 · The px rule misses `text-[length:11px]`. No such site exists today.
+  Builder: fixed, the px rule now matches `text-[length:Npx]`.
+- frontend/components/droplets/notes-summary.tsx:69 and :89 · `bg-[${highlight.color}]` is built at runtime and generates no CSS. This was already the case before this PR and is out of this ticket's sweep, but a compile-based guard (finding 3) would need it allowlisted or fixed.
+- frontend/components/draft/overview-scan/status-circle.tsx:27 · twMerge drops `leading-none` from the base string because both branches set a text size (this predates the PR). The 12px glyph gets a 16px line box in the 15px circle. It's centred and not clipped, so it looks fine, but `leading-none` does nothing there.
+- frontend/components/draft/review/criterion-circle.tsx:76 · The badge goes 10px → 12px in an 18px dot with a 2px border (14px inside). The glyph fits. Include it in the screenshot pass with the mini badge.
+- Checked: all 254 `text-[Npx]` replacements match the ticket's mapping (7–12 → xs, 12.5/13 → meta, 14/15 → sm, 16 → base, 18 → lg, 20/22 → xl, 26 → 2xl, 32 → lesson-title, 40 → 4xl). I compiled every changed token before and after. The only declarations that change are `font-size`/`line-height`, the listed no-op fixes (`flex:none`, `align-items`, `justify-content:flex-start`, `font-weight:400`, `gap:1px`, the `text-md` → `text-base` size), the chart colours, `ring-brand/30`, the mini dot size (88b32b52), and the dropped `md:scale-x-100` transform (accepted in Review 2). twMerge drops no new size, leading or colour class in any `cn()` call in the changed files (checked before and after with the repo's `CUSTOM_FONT_SIZES` config). The `globals.css` tour sizes are rem. The purple and hex rules still scan only `components` and `app`, as before. `npx jest testing/lib` passes (96 suites).
+- I accept the Review 1/2 answers (`ring-brand/30`, `-?translate-x-90`, the mini dot at `h-3.5 w-3.5`). There were no "won't fix" items.
+- frontend/components/droplets/reports/bug/dialog.tsx:33 · The tooltip going 14 → 16px, and the comment rings now following brand instead of `--rc-accent`, still need to go on the PR's visible-changes list.
