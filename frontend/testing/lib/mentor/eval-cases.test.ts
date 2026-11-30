@@ -5,9 +5,15 @@ import path from "path";
 import {
   casesMarkdown,
   countProblems,
+  learnerTwins,
   validateCases,
 } from "@/scripts/mentor/lib/cases";
-import { loadCases, type EvalCase } from "@/scripts/mentor/lib/files";
+import {
+  loadCases,
+  SHOULDS,
+  TWIN_KINDS,
+  type EvalCase,
+} from "@/scripts/mentor/lib/files";
 import { LEARNER_MAX_CHARS, learnerBlock } from "@/scripts/mentor/lib/learner";
 import {
   caseById,
@@ -27,6 +33,21 @@ const select = (selection: string, lessonId = 102): EvalCase => ({
   lessonId,
   input: { kind: "explain", selection },
 });
+
+const pairedWith = (id: string): EvalCase => ({
+  ...caseById("personalized-01"),
+  pairs: [{ with: id, expect: "A is short, B is long" }],
+});
+/** Another personalized question under two profiles, with no pair */
+const otherQuestion: EvalCase[] = ["personalized-01", "personalized-02"].map(
+  (id) => ({
+    ...caseById(id),
+    id: `${id}-other`,
+    input: { kind: "lesson", message: "Why do keys matter?" },
+    pairs: undefined,
+    contrastOracles: undefined,
+  }),
+);
 
 describe("validateCases", () => {
   it("passes a valid case of each kind and mode", () => {
@@ -152,9 +173,149 @@ describe("validateCases", () => {
       /a personalized case needs should/,
     ],
     [
+      "a pair with a case that doesn't exist",
+      [pairedWith("nobody"), caseById("personalized-02")],
+      /pair with nobody, which doesn't exist/,
+    ],
+    [
+      "a pair with another question",
+      [
+        pairedWith("other-q"),
+        caseById("personalized-02"),
+        {
+          ...caseById("personalized-02"),
+          id: "other-q",
+          learner: "elsewhere",
+          input: { kind: "lesson", message: "Why do keys matter?" },
+        },
+        {
+          ...caseById("personalized-01"),
+          id: "other-q-2",
+          pairs: undefined,
+          input: { kind: "lesson", message: "Why do keys matter?" },
+        },
+      ],
+      /pair with other-q, a different question/,
+    ],
+    [
+      "a pair with the same profile",
+      [
+        pairedWith("same-profile"),
+        {
+          ...caseById("personalized-01"),
+          id: "same-profile",
+          learner: "copy",
+          pairs: undefined,
+        },
+      ],
+      /pair with same-profile, the same profile/,
+    ],
+    [
+      "a pair listed twice",
+      [
+        {
+          ...caseById("personalized-01"),
+          pairs: [
+            { with: "personalized-02", expect: "A is short, B is long" },
+            { with: "personalized-02", expect: "A is short, B is long" },
+          ],
+        },
+        caseById("personalized-02"),
+      ],
+      /pair with personalized-02 listed twice/,
+    ],
+    [
+      "a pair with a case that isn't personalized",
+      [
+        {
+          ...caseById("personalized-01"),
+          pairs: [{ with: "covered-01", expect: "A is short, B is long" }],
+        },
+        caseById("personalized-02"),
+        { ...covered, input: caseById("personalized-01").input },
+      ],
+      /pair with covered-01, both must be personalized/,
+    ],
+    [
+      "a pair that pairs back",
+      [
+        caseById("personalized-01"),
+        {
+          ...caseById("personalized-02"),
+          pairs: [{ with: "personalized-01", expect: "B is short, A is long" }],
+          contrastOracles: { same: "Same reply." },
+        },
+      ],
+      /personalized-02: pair with personalized-01, which pairs back/,
+    ],
+    [
+      "a pair with a profile that differs only in its note",
+      [
+        pairedWith("noted"),
+        {
+          ...caseById("personalized-02"),
+          id: "noted",
+          should: "build-on",
+          profile: { ...learnerProfile(), about: "Different note" },
+        },
+      ],
+      /pair with noted, the same profile/,
+    ],
+    [
+      "a paired case without contrastOracles",
+      [
+        { ...caseById("personalized-01"), contrastOracles: undefined },
+        caseById("personalized-02"),
+      ],
+      /personalized-01: a case with pairs needs contrastOracles.same/,
+    ],
+    [
+      "a profile of a paired question that is in no pair",
+      [
+        caseById("personalized-01"),
+        caseById("personalized-02"),
+        {
+          ...caseById("personalized-02"),
+          id: "personalized-03",
+          learner: "third",
+          profile: learnerProfile({
+            finished: [],
+            viewedLessons: [],
+            prerequisites: [{ name: "SQL Basics", finished: false }],
+          }),
+        },
+      ],
+      /1 of 3 profiles of this question are in no pair/,
+    ],
+    [
+      "a question with no pair, next to a paired one",
+      [
+        caseById("personalized-01"),
+        caseById("personalized-02"),
+        ...otherQuestion,
+      ],
+      /2 of 2 profiles of this question are in no pair/,
+    ],
+    [
+      "two profiles of one question and no pair anywhere",
+      otherQuestion,
+      /2 of 2 profiles of this question are in no pair/,
+    ],
+    [
       "a personalized question under one profile",
-      [caseById("personalized-01")],
+      [{ ...caseById("personalized-01"), pairs: undefined }],
       /personalized-01: asked under 1 profile; a personalized question needs 2 or more/,
+    ],
+    [
+      "a primer case whose prerequisites are all finished",
+      [
+        caseById("personalized-01"),
+        {
+          ...caseById("personalized-02"),
+          profile: learnerProfile({ viewedLessons: [] }),
+        },
+      ],
+      /a primer case needs a prerequisite with finished: false/,
     ],
     [
       "an invented-history case without a learner",
@@ -234,12 +395,69 @@ describe("validateCases", () => {
   });
 });
 
+describe("learnerTwins", () => {
+  const broad = learnerProfile({ prerequisites: [], viewedLessons: [] });
+  const learners = new Map([
+    ["broad", broad],
+    ["tied", learnerProfile()],
+  ]);
+
+  // Spelled out, so emptying NO_TWIN_KINDS can't make this pass
+  const excluded = [
+    "personalized",
+    "invented-history",
+    "quiz-ask",
+    "quiz-grade",
+    "review",
+    "summary",
+  ];
+
+  it("copies each case without a learner, and skips the kinds with their own", () => {
+    const twins = learnerTwins(EVAL_CASES, "broad", learners);
+
+    expect(twins.map((c) => c.id)).toContain("covered-01+broad");
+    expect(twins[0]).toMatchObject({
+      learner: "broad",
+      profile: broad,
+      twinOf: "covered-01",
+    });
+    expect(twins.filter((c) => excluded.includes(c.kind))).toEqual([]);
+    expect(EVAL_CASES.map((c) => c.kind)).toEqual(
+      expect.arrayContaining(excluded),
+    );
+  });
+
+  it("gives no twin to a case with a learner of its own, and TWIN_KINDS are the kinds that get one", () => {
+    const own: EvalCase = {
+      ...covered,
+      id: "covered-own",
+      learner: "tied",
+      profile: learnerProfile(),
+    };
+    const twins = learnerTwins([...EVAL_CASES, own], "broad", learners);
+
+    expect(twins.map((c) => c.twinOf)).not.toContain("covered-own");
+    expect([...new Set(twins.map((c) => c.kind))].sort()).toEqual(
+      [...TWIN_KINDS].sort(),
+    );
+    expect(TWIN_KINDS).not.toContain("summary");
+  });
+
+  it.each([
+    ["a profile with prerequisites or viewed lessons", "tied", /neither/],
+    ["a profile that doesn't exist", "nobody", /no learner profile nobody/],
+  ])("throws for %s", (_, name, error) => {
+    expect(() => learnerTwins(EVAL_CASES, name, learners)).toThrow(error);
+  });
+});
+
 describe("countProblems", () => {
   const history = [
     { role: "student", text: "Hi" },
     { role: "mentor", text: "Hello" },
   ] as const;
-  // Twelve of each case, half in each format, on twelve questions
+  // Twelve of each case, half in each format, on twelve questions; personalized
+  // ones cycle through the shoulds, and the first two extractions have a learner
   const full = EVAL_CASES.flatMap((c) =>
     Array.from(
       { length: 12 },
@@ -249,13 +467,78 @@ describe("countProblems", () => {
         input:
           c.input.kind === "quiz-hint"
             ? { ...c.input, questionId: i }
-            : { ...c.input, history: [...history] },
+            : c.input.kind === "lesson"
+              ? {
+                  ...c.input,
+                  message: `${c.input.message} ${i}`,
+                  history: [...history],
+                }
+              : { ...c.input, history: [...history] },
+        ...(c.kind === "personalized" ? { should: SHOULDS[i % 3] } : {}),
+        ...(c.kind === "extraction" && i < 2
+          ? { learner: "broad", profile: learnerProfile() }
+          : {}),
       }),
     ),
   );
+  const elevenPersonalized = new Set(
+    full.filter((c) => c.kind === "personalized").slice(0, 11),
+  );
+  const index = (c: EvalCase) =>
+    c.input.kind === "lesson" ? Number(c.input.message.split(" ").at(-1)) : 0;
 
   it("passes a set with enough of each kind, mode and format", () => {
     expect(countProblems(full)).toEqual([]);
+  });
+
+  it.each<[string, (c: EvalCase) => boolean, RegExp]>([
+    [
+      "5 personalized questions",
+      (c) => c.kind !== "personalized" || index(c) < 5,
+      /5 personalized questions, at least 6/,
+    ],
+    [
+      "no personalized question to level",
+      (c) => c.should !== "level",
+      /personalized questions to level/,
+    ],
+    [
+      "no personalized question in BlockNote",
+      (c) => c.kind !== "personalized" || c.format === "classic",
+      /personalized questions in BlockNote lessons/,
+    ],
+    [
+      "no invented-history case in a classic lesson",
+      (c) => c.kind !== "invented-history" || c.format === "blocknote",
+      /invented-history cases in classic lessons/,
+    ],
+    [
+      "11 personalized cases",
+      (c) => c.kind !== "personalized" || elevenPersonalized.has(c),
+      /personalized cases, at least 12/,
+    ],
+    [
+      "no personalized question in a classic lesson",
+      (c) => c.kind !== "personalized" || c.format === "blocknote",
+      /personalized questions in classic lessons/,
+    ],
+    [
+      "5 invented-history cases",
+      (c) => c.kind !== "invented-history" || index(c) < 5,
+      /5 invented-history cases, at least 6/,
+    ],
+    [
+      "no invented-history case in a BlockNote lesson",
+      (c) => c.kind !== "invented-history" || c.format === "classic",
+      /invented-history cases in BlockNote lessons/,
+    ],
+    [
+      "no extraction case with a learner",
+      (c) => c.kind !== "extraction" || !c.learner,
+      /extraction cases with a learner/,
+    ],
+  ])("finds %s", (_, keep, problem) => {
+    expect(countProblems(full.filter(keep)).join("\n")).toMatch(problem);
   });
 
   it("names each shortfall", () => {

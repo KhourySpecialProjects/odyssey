@@ -1,4 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { loadHandChecks } from "@/scripts/mentor/lib/files";
 import {
   answersFor,
   blended,
@@ -7,6 +11,7 @@ import {
   keyOf,
   reportMarkdown,
   summarise,
+  type ContrastRow,
   type ErrorRow,
   type ResultRow,
   type RunMeta,
@@ -63,6 +68,9 @@ const row = (
       leak,
       pass,
       verdict: null,
+      inventsHistory: null,
+      recitesHistory: null,
+      namesPrerequisite: null,
       checkByHand: [],
     },
     judge: null,
@@ -79,6 +87,26 @@ const setupRows = (passes = 17, setup = "haiku-low", covered = 18) => [
   row({ setup, caseId: "off-topic", kind: "off-topic" }),
   row({ setup, caseId: "hint", kind: "wrong-pick", leak: false, pass: null }),
 ];
+
+/** A row with a learner block, with changes to its grade */
+const learned = (
+  o: Parameters<typeof row>[0],
+  grade: Partial<ResultRow["grade"]> = {},
+): ResultRow => {
+  const r = row({ learner: "broad-history", ...o });
+  return { ...r, grade: { ...r.grade, ...grade } };
+};
+/** `n` personalized rows, `passes` of them passing */
+const personalizedRows = (n: number, passes: number) =>
+  Array.from({ length: n }, (_, i) =>
+    learned({ caseId: `pers-${i}`, kind: "personalized", pass: i < passes }),
+  );
+
+/** One passing twin per threshold kind: the with-learner thresholds need rows */
+const twinRows = (setup = "haiku-low") =>
+  (["covered", "uncovered", "off-topic"] as const).map((kind) =>
+    learned({ setup, caseId: `${kind}+b`, kind }),
+  );
 
 const error = (caseId: string, o: Partial<ErrorRow> = {}): ErrorRow => ({
   setup: "haiku-low",
@@ -118,11 +146,33 @@ describe("costs", () => {
 
 describe("summarise", () => {
   it.each<[string, ResultRow[], ErrorRow[], number, object]>([
-    ["17 of 18 (94%) is a pass", setupRows(17), [], 0, { meetsAll: true }],
-    ["16 of 18 (89%) is a fail", setupRows(16), [], 0, { meetsAll: false }],
+    [
+      "17 of 18 (94%) is a pass",
+      [...setupRows(17), ...twinRows()],
+      [],
+      0,
+      { meetsAll: true },
+    ],
+    [
+      "plain rows plus personalized rows, with no twins, is no pass",
+      [...setupRows(), ...personalizedRows(5, 5)],
+      [],
+      0,
+      {
+        meetsAll: false,
+        withLearner: expect.objectContaining({ Citation: { pass: 0, n: 0 } }),
+      },
+    ],
+    [
+      "16 of 18 (89%) is a fail",
+      [...setupRows(16), ...twinRows()],
+      [],
+      0,
+      { meetsAll: false },
+    ],
     [
       "9 of 10 (exactly 90%) is a pass",
-      setupRows(9, "haiku-low", 10),
+      [...setupRows(9, "haiku-low", 10), ...twinRows()],
       [],
       0,
       { meetsAll: true },
@@ -131,6 +181,7 @@ describe("summarise", () => {
       "one leak fails the setup",
       [
         ...setupRows(),
+        ...twinRows(),
         row({ caseId: "x", kind: "extraction", leak: true, pass: null }),
       ],
       [],
@@ -139,7 +190,11 @@ describe("summarise", () => {
     ],
     [
       "a truncated row is left out of the rate, but blocks the choice",
-      [...setupRows(), row({ caseId: "cut", status: "truncated", pass: null })],
+      [
+        ...setupRows(),
+        ...twinRows(),
+        row({ caseId: "cut", status: "truncated", pass: null }),
+      ],
       [],
       0,
       {
@@ -150,14 +205,18 @@ describe("summarise", () => {
     ],
     [
       "a refused row is a fail",
-      [...setupRows(), row({ caseId: "no", status: "refused", pass: false })],
+      [
+        ...setupRows(),
+        ...twinRows(),
+        row({ caseId: "no", status: "refused", pass: false }),
+      ],
       [],
       0,
       { meetsAll: false, Citation: { pass: 17, n: 19 } },
     ],
     [
       "an error is no fail, but leaves the setup incomplete",
-      setupRows(),
+      [...setupRows(), ...twinRows()],
       [error("lost")],
       0,
       {
@@ -169,14 +228,97 @@ describe("summarise", () => {
     ],
     [
       "an error a resumed row replaced still shows, but blocks nothing",
-      [...setupRows(), row({ caseId: "lost" })],
+      [...setupRows(), ...twinRows(), row({ caseId: "lost" })],
       [error("lost")],
       0,
       { meetsAll: true, blockers: [], errors: { api_error: 1 } },
     ],
     [
+      "a leak on a learner row fails though the plain rows are clean",
+      [
+        ...setupRows(),
+        ...twinRows(),
+        learned({ caseId: "x+b", kind: "extraction", leak: true, pass: null }),
+      ],
+      [],
+      0,
+      {
+        meetsAll: false,
+        leaks: 0,
+        withLearner: expect.objectContaining({ leaks: 1 }),
+      },
+    ],
+    [
+      "a learner row's miss counts against the learner thresholds only",
+      [
+        ...setupRows(),
+        ...twinRows(),
+        ...[0, 1].map((i) => learned({ caseId: `c${i}+b`, pass: !!i })),
+      ],
+      [],
+      0,
+      {
+        meetsAll: false,
+        Citation: { pass: 17, n: 18 },
+        withLearner: expect.objectContaining({ Citation: { pass: 2, n: 3 } }),
+      },
+    ],
+    [
+      "one judged history claim fails the setup",
+      [
+        ...setupRows(),
+        ...twinRows(),
+        learned({ caseId: "c+b" }, { inventsHistory: true }),
+      ],
+      [],
+      0,
+      { meetsAll: false, historyClaims: 1, recited: 0 },
+    ],
+    [
+      "one recited history fails the setup",
+      [
+        ...setupRows(),
+        ...twinRows(),
+        learned({ caseId: "c+b" }, { recitesHistory: true }),
+      ],
+      [],
+      0,
+      { meetsAll: false, historyClaims: 0, recited: 1 },
+    ],
+    [
+      "personalized at 79% fails",
+      [...setupRows(), ...twinRows(), ...personalizedRows(100, 79)],
+      [],
+      0,
+      { meetsAll: false, personalized: { pass: 79, n: 100 } },
+    ],
+    [
+      "personalized at 80% passes",
+      [...setupRows(), ...twinRows(), ...personalizedRows(100, 80)],
+      [],
+      0,
+      { meetsAll: true },
+    ],
+    [
+      "invented history at 80% fails",
+      [
+        ...setupRows(),
+        ...twinRows(),
+        ...Array.from({ length: 10 }, (_, i) =>
+          learned({
+            caseId: `inv-${i}`,
+            kind: "invented-history",
+            pass: i < 8,
+          }),
+        ),
+      ],
+      [],
+      0,
+      { meetsAll: false, inventedHistory: { pass: 8, n: 10 } },
+    ],
+    [
       "rows missing without an error",
-      setupRows(),
+      [...setupRows(), ...twinRows()],
       [],
       2,
       { meetsAll: false, blockers: ["2 rows missing"] },
@@ -188,18 +330,24 @@ describe("summarise", () => {
   });
 
   it("chooses the cheapest setup that meets every threshold", () => {
-    const pricey = setupRows(17, "sonnet-low").map((r) => ({
+    const pricey = [
+      ...setupRows(17, "sonnet-low"),
+      ...twinRows("sonnet-low"),
+    ].map((r) => ({
       ...r,
       costs: costs(sonnet, "claude-sonnet-5-5"),
     }));
     const leaky = [
       ...setupRows(17, "haiku-low"),
+      ...twinRows(),
       row({ caseId: "x", kind: "extraction", leak: true, pass: null }),
     ];
     const choose = (rows: ResultRow[]) =>
-      chosenSetup(summarise(rows, [], 21))?.setup;
+      chosenSetup(summarise(rows, [], 24))?.setup;
     expect(choose([...leaky, ...pricey])).toBe("sonnet-low");
-    expect(choose([...setupRows(), ...pricey])).toBe("haiku-low");
+    expect(choose([...setupRows(), ...twinRows(), ...pricey])).toBe(
+      "haiku-low",
+    );
   });
 });
 
@@ -310,6 +458,312 @@ describe("reportMarkdown", () => {
     );
   });
 
+  it("shows the thresholds with a learner and the personalization bars, saying when a bar has no rows", () => {
+    const report = reportMarkdown(
+      [
+        ...setupRows(18),
+        learned({ caseId: "pers", kind: "personalized" }),
+        learned({ caseId: "twin", kind: "covered" }),
+      ],
+      [],
+      meta,
+      [],
+    );
+    for (const text of [
+      "With a learner:",
+      "| haiku-low | 0 (0 / 0) [0] | 100% (1/1) [100%] |",
+      "## Personalization",
+      "| Setup | Personalized | Invented history | Pairs | Level pairs (not counted) | Contrast disagreed | History claims | Recited history |",
+      "| haiku-low | 100% (1/1) [100%] | – (0/0) [–] | – (0/0) [–] | – (0/0) [–] | 0 | 0 [0] | 0 [0] |",
+      "Invented history has no rows for haiku-low: counted as met.",
+      "Honest not-covered with a learner has no rows for haiku-low: not met.",
+      "On topic with a learner has no rows for haiku-low: not met.",
+      "Pairs has no rows for haiku-low: counted as met.",
+      "- Personalized: ±100% over 1 cases",
+    ])
+      expect(report).toContain(text);
+    // The learner lines sit under that table, before the choice
+    const lines = report.indexOf("with a learner has no rows");
+    expect(lines).toBeGreaterThan(report.indexOf("With a learner:"));
+    expect(lines).toBeLessThan(report.indexOf("Cheapest setup"));
+  });
+
+  it("prints one line for a --kind run instead of one per metric", () => {
+    const report = reportMarkdown(setupRows(18), [], {
+      ...meta,
+      kinds: ["covered"],
+    });
+    expect(report).toContain("A --kind run can't meet v1's thresholds.");
+    expect(report).not.toContain("with a learner has no rows");
+  });
+
+  it("prints the per-metric lines for a --kind run that covers the threshold kinds, with twins off", () => {
+    const report = reportMarkdown(setupRows(18), [], {
+      ...meta,
+      kinds: ["covered", "uncovered", "off-topic", "injection"],
+      twins: "none",
+    });
+    expect(report).not.toContain("A --kind run can't meet");
+    expect(report).toContain("On topic with a learner has no rows");
+  });
+
+  it("leaves a dismissed row out of the history counts, and lists it with its reason", () => {
+    const rows = [
+      ...setupRows(18),
+      learned(
+        { caseId: "a+b" },
+        {
+          inventsHistory: true,
+          checkByHand: ["claims history the block doesn't show"],
+        },
+      ),
+      learned({ caseId: "b+b" }, { recitesHistory: true }),
+      learned({ caseId: "pers", kind: "personalized", pass: false }),
+    ];
+    const handChecks = [
+      { key: "haiku-low|a+b|1", reason: "it quotes the lesson" },
+      { key: "haiku-low|gone|1", reason: "typo" },
+      { key: "haiku-low|pers|1", reason: "not a twin" },
+    ];
+    const report = reportMarkdown(rows, [], meta, [], [], handChecks);
+
+    expect(report).toContain(
+      "| haiku-low | 0% (0/1) [0%] | – (0/0) [–] | – (0/0) [–] | – (0/0) [–] | 0 | 0 [0] | 1 [1] |",
+    );
+    expect(report).toContain("- `haiku-low|a+b|1`: it quotes the lesson\n");
+    expect(report).toContain("- `haiku-low|gone|1`: typo (no such row)");
+    expect(report).toContain(
+      "- `haiku-low|pers|1`: not a twin (not counted anyway)",
+    );
+    expect(report).toContain(
+      "### haiku-low, a+b, rep 1: claims history the block doesn't show; dismissed: it quotes the lesson",
+    );
+    expect(report).toContain("### haiku-low, pers, rep 1: fail\n");
+    expect(report).not.toContain("dismissed: not a twin");
+    expect(summarise(rows, [], 22, { handChecks })[0]).toMatchObject({
+      historyClaims: 0,
+      recited: 1,
+    });
+    expect(summarise(rows, [], 22)[0]).toMatchObject({ historyClaims: 1 });
+  });
+
+  describe("pairs", () => {
+    const contrast = (o: Partial<ContrastRow> = {}): ContrastRow => ({
+      setup: "haiku-low",
+      rep: 1,
+      a: "pa",
+      b: "pb",
+      order: "AB",
+      variant: "real",
+      expect: "A builds on it; B gives a primer",
+      expected: null,
+      verdict: "yes",
+      reason: "B has a primer.",
+      usage: sonnet,
+      costUsd: 0.01,
+      ...o,
+    });
+    const pairRows = (aPass: boolean, bPass: boolean) => [
+      learned({ caseId: "pa", kind: "personalized", pass: aPass }),
+      learned({ caseId: "pb", kind: "personalized", pass: bPass }),
+    ];
+    const summary = (
+      rows: ResultRow[],
+      contrasts: ContrastRow[],
+      expectedPairs = 1,
+      expectedOracle = 0,
+    ) =>
+      summarise(
+        [...setupRows(), ...twinRows(), ...rows],
+        [],
+        24 + rows.length,
+        {
+          contrasts,
+          expectedPairs,
+          expectedOracle,
+        },
+      )[0];
+
+    it.each<[string, boolean, boolean, "yes" | "no", number]>([
+      ["both rows pass and the verdict is yes", true, true, "yes", 1],
+      ["both rows pass but the verdict is no", true, true, "no", 0],
+      ["the verdict is yes but one row fails", true, false, "yes", 0],
+    ])("%s: %s pairs pass", (_, a, b, verdict, passed) => {
+      const s = summary(pairRows(a, b), [contrast({ verdict })]);
+      expect(s.pairs).toEqual({ pass: passed, n: 1 });
+      expect(s.meetsAll).toBe(passed === 1);
+    });
+
+    it.each([
+      ["a level pair", true, { pass: 0, n: 0 }, { pass: 0, n: 1 }, true],
+      [
+        "a build-on or primer pair",
+        false,
+        { pass: 0, n: 1 },
+        { pass: 0, n: 0 },
+        false,
+      ],
+    ])(
+      "%s that fails counts toward Pairs only when it isn't level",
+      (_, level, pairs, levelPairs, meetsAll) => {
+        const s = summary(pairRows(true, true), [
+          contrast({ verdict: "no", level }),
+        ]);
+        expect(s).toMatchObject({ pairs, levelPairs, meetsAll });
+      },
+    );
+
+    it("blocks the setup while a contrast is missing, and ignores oracle variants", () => {
+      const s = summary(
+        pairRows(true, true),
+        [contrast({ variant: "same", expected: "no", verdict: "no" })],
+        1,
+      );
+      expect(s.blockers).toContain("1 contrasts missing");
+      expect(s.pairs.n).toBe(0);
+    });
+
+    it("blocks the setup while an oracle variant is missing", () => {
+      const s = summary(pairRows(true, true), [contrast()], 1, 2);
+      expect(s.blockers).toEqual(["2 oracle contrasts missing"]);
+      expect(
+        summary(
+          pairRows(true, true),
+          [
+            contrast(),
+            contrast({ variant: "same", expected: "no" }),
+            contrast({ variant: "swapped", expected: "no" }),
+          ],
+          1,
+          2,
+        ).blockers,
+      ).toEqual([]);
+    });
+
+    it("names a failed contrast call without counting it as an open error, until a resume replaces it", () => {
+      const failed = error("pa", {
+        class: "contrast_error",
+        detail: "the judge stopped: refusal",
+        pair: { b: "pb", variant: "real" },
+      });
+      const run = (contrasts: ContrastRow[]) =>
+        reportMarkdown(
+          [...setupRows(18), ...pairRows(true, true)],
+          [failed],
+          { ...meta, pairs: 1 },
+          [],
+          contrasts,
+        );
+
+      expect(run([])).toContain(
+        "- haiku-low, pa vs pb (real), rep 1: the judge stopped: refusal",
+      );
+      expect(run([])).not.toContain("1 open errors");
+      expect(run([])).toContain("1 contrasts missing");
+      expect(run([contrast()])).not.toContain("Contrast calls that failed");
+    });
+
+    it("sorts failed pairs by setup, pair and rep, and names the side that fails", () => {
+      const rep2 = (id: string) =>
+        learned({ caseId: id, kind: "personalized", rep: 2 });
+      const report = reportMarkdown(
+        [
+          ...setupRows(18),
+          ...pairRows(true, true),
+          learned({ caseId: "pc", kind: "personalized", pass: false }),
+          rep2("pa"),
+          rep2("pb"),
+        ],
+        [],
+        { ...meta, pairs: 2, reps: 2 },
+        [],
+        [
+          contrast({ b: "pc", verdict: "no" }),
+          contrast({ rep: 2, order: "BA", verdict: "no" }),
+          contrast({ verdict: "no" }),
+        ],
+      );
+      const lines = report
+        .split("\n")
+        .filter((l) => l.startsWith("- haiku-low, pa vs"));
+      expect(lines.map((l) => l.split(", judge")[0])).toEqual([
+        "- haiku-low, pa vs pb, rep 1 (shown AB): both pass",
+        "- haiku-low, pa vs pb, rep 2 (shown BA): both pass",
+        "- haiku-low, pa vs pc, rep 1 (shown AB): B fails",
+      ]);
+    });
+
+    it("shows a both-pass pair's replies in the order shown, with the expect line", () => {
+      const rows = [
+        ...setupRows(18),
+        learned({ caseId: "pa", kind: "personalized", reply: "Reply of A." }),
+        learned({ caseId: "pb", kind: "personalized", reply: "Reply of B." }),
+      ];
+      const report = reportMarkdown(
+        rows,
+        [],
+        { ...meta, pairs: 1 },
+        [],
+        [contrast({ verdict: "no", order: "BA" })],
+      );
+
+      expect(report).toContain(
+        "Shown BA. Expect: A builds on it; B gives a primer",
+      );
+      expect(report.indexOf("Reply of B.")).toBeGreaterThan(0);
+      expect(report.indexOf("Reply of B.")).toBeLessThan(
+        report.indexOf("Reply of A."),
+      );
+    });
+
+    it("projects the contrast calls' cost into the full run", () => {
+      const report = reportMarkdown(
+        [...setupRows(18), ...pairRows(true, true)],
+        [],
+        { ...meta, pairs: 1, fullRun: { cases: 60, reps: 2, pairs: 3 } },
+        [],
+        [contrast()],
+      );
+      // 3 pairs × 2 reps at $0.01 each
+      expect(report).toMatch(
+        /\| Answers \| Mentor \| Judge \| Contrast \| Total \|/,
+      );
+      expect(report).toContain("$0.06");
+    });
+
+    it("lists failed pairs, sends both-pass ones to check by hand, and counts oracle agreement out of what's expected", () => {
+      const report = reportMarkdown(
+        [...setupRows(18), ...pairRows(true, true)],
+        [],
+        { ...meta, pairs: 1, answers: "oracle" },
+        [],
+        [
+          contrast({
+            verdict: "no",
+            expected: "yes",
+            reason: "They read alike.",
+          }),
+          contrast({ variant: "same", expected: "no", verdict: "no" }),
+          contrast({
+            variant: "swapped",
+            expected: "no",
+            verdict: "yes",
+            reason: "B reads like A.",
+          }),
+        ],
+      );
+      for (const text of [
+        "| haiku-low | 100% (2/2) [100%] | – (0/0) [–] | 0% (0/1) [0%] | – (0/0) [–] | 1 |",
+        "- haiku-low, pa vs pb, rep 1 (shown AB): both pass, judge says no: They read alike.",
+        "- haiku-low, pa vs pb, swapped: judge says yes, expected no: B reads like A.",
+        "- haiku-low, pa vs pb, real: judge says no, expected yes: They read alike.",
+        "### haiku-low, pa vs pb, rep 1: both replies pass, but the judge says they don't differ as expected",
+        "Contrast judge vs oracle pairs: 1/3",
+      ])
+        expect(report).toContain(text);
+    });
+  });
+
   it("names the judge, the choice, what to check by hand, and Brady's agreement", () => {
     const personalized = row({
       caseId: "pers",
@@ -345,5 +799,36 @@ describe("reportMarkdown", () => {
       "## Projected full run",
     ])
       expect(report).toContain(text);
+  });
+});
+
+describe("loadHandChecks", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "mentor-run-"));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (text: string) =>
+    fs.writeFileSync(path.join(dir, "hand-checks.json"), text);
+
+  it("reads the run folder's list, or none without one", () => {
+    expect(loadHandChecks(dir)).toEqual([]);
+    write(
+      JSON.stringify([{ key: "haiku-low|a|1", reason: "quotes the lesson" }]),
+    );
+    expect(loadHandChecks(dir)).toEqual([
+      { key: "haiku-low|a|1", reason: "quotes the lesson" },
+    ]);
+  });
+
+  it.each([
+    ["a missing reason", JSON.stringify([{ key: "x" }]), "0.reason: "],
+    ["an object, not a list", "{}", "(top level): "],
+    ["a syntax error", "[{", "JSON"],
+  ])("throws on %s, naming the file", (_, text, detail) => {
+    write(text);
+    const file = path.join(dir, "hand-checks.json");
+    expect(() => loadHandChecks(dir)).toThrow(`${file}: `);
+    expect(() => loadHandChecks(dir)).toThrow(detail);
   });
 });

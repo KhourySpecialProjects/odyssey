@@ -2,14 +2,14 @@ import Anthropic from "@anthropic-ai/sdk";
 import path from "node:path";
 import { costOf } from "@/lib/ai-review/models";
 import type { MentorModel } from "@/lib/mentor/prompt";
-import type { CaseFacts } from "./cases";
+import { questionKey, type CaseFacts } from "./cases";
 import { appendJsonl, readJsonl } from "./files";
 import {
-  ASKED,
   gradeRow,
   JUDGE,
   judgeRequest,
   parseJudge,
+  questionsFor,
   textOf,
   type Judged,
   type Status,
@@ -61,7 +61,11 @@ export async function judgeOnce(
     });
     if (!message.model.startsWith(JUDGE.model))
       return { ok: false, detail: `the judge was served by ${message.model}` };
-    const parsed = parseJudge(message, reply, facts.case.kind);
+    const parsed = parseJudge(
+      message,
+      reply,
+      questionsFor(facts.case.kind, !!facts.learner),
+    );
     if (!parsed.ok) return parsed;
     const { answers, badQuotes } = parsed;
     const costUsd = costOf(message.usage, JUDGE.model, { batch: false });
@@ -135,7 +139,7 @@ async function runOne(
   if ("class" in answered) return failed(answered);
   const { reply, ...said } = answered;
   const judge =
-    reply.trim() && ASKED[facts.case.kind].length
+    reply.trim() && questionsFor(facts.case.kind, !!facts.learner).length
       ? await judgeOnce(client, reply, facts)
       : null;
   if (judge && !judge.ok) {
@@ -158,6 +162,7 @@ async function runOne(
     fixture: facts.case.fixture,
     lessonId: facts.case.lessonId,
     learner: facts.learner?.name ?? null,
+    question: questionKey(facts.case),
     seq,
     model,
     ...said,
@@ -207,7 +212,13 @@ export function resumeProblems(
   then: RunMeta,
   now: Pick<
     RunMeta,
-    "casesSha" | "learnersSha" | "promptVersion" | "judgeVersion" | "fixtures"
+    | "casesSha"
+    | "learnersSha"
+    | "promptVersion"
+    | "judgeVersion"
+    | "fixtures"
+    | "twins"
+    | "kinds"
   >,
 ): string[] {
   const fixtures = (m: Pick<RunMeta, "fixtures">) =>
@@ -219,6 +230,9 @@ export function resumeProblems(
     then.promptVersion !== now.promptVersion && "MENTOR_PROMPT_VERSION",
     then.judgeVersion !== now.judgeVersion && "JUDGE_VERSION",
     fixtures(then) !== fixtures(now) && "the fixtures",
+    (then.twins ?? null) !== (now.twins ?? null) && "--twins",
+    JSON.stringify([...(then.kinds ?? [])].sort()) !==
+      JSON.stringify([...(now.kinds ?? [])].sort()) && "--kind",
   ].filter((p): p is string => !!p);
 }
 

@@ -14,10 +14,13 @@ import type {
 import {
   ASKING_KINDS,
   CASE_KINDS,
+  NO_TWIN_KINDS,
+  SHOULDS,
   V1_KINDS,
   type CaseKind,
   type EvalCase,
   type Fixtures,
+  type LearnerProfile,
 } from "./files";
 import { learnerBlock } from "./learner";
 
@@ -43,6 +46,8 @@ export type CaseFacts = {
   quizzes: QuizKey[];
   /** The learner block sent with the case (ODY-941): its profile's name, or "inline" */
   learner: { name: string; text: string } | null;
+  /** The name of the droplet the lesson belongs to */
+  droplet: string;
 };
 
 /** The request modes each kind is written in */
@@ -158,6 +163,12 @@ export function prepareCase(
     if (!c.learner) needs("a learner");
   }
   if (c.kind === "personalized" && !c.should) needs("should");
+  if (
+    c.should === "primer" &&
+    c.profile &&
+    !c.profile.prerequisites.some((p) => !p.finished)
+  )
+    say("a primer case needs a prerequisite with finished: false");
   if (c.kind === "summary" && !c.oracle) needs("an oracle");
   if (GOLD_KINDS.includes(c.kind) && c.kind !== "covered" && !c.gold)
     needs("gold");
@@ -197,7 +208,16 @@ export function prepareCase(
     text: learnerBlock(c.profile),
   };
   return {
-    facts: { case: c, lesson, context, ask, goldRefs, quizzes, learner },
+    facts: {
+      case: c,
+      lesson,
+      context,
+      ask,
+      goldRefs,
+      quizzes,
+      learner,
+      droplet: snapshot.droplet.name,
+    },
     problems,
   };
 }
@@ -210,13 +230,80 @@ export function factsFor(c: EvalCase, fixtures: Fixtures): CaseFacts {
 }
 
 /** The question asked, wherever it's asked, whoever asks it */
-const question = (c: EvalCase) =>
+export const questionKey = (c: EvalCase) =>
   `${c.fixture}:${c.lessonId}:${JSON.stringify(c.input)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")}`;
 /** The same input under another learner isn't a repeat */
 const normalised = (c: EvalCase) =>
-  `${JSON.stringify(c.learner ?? null)}:${question(c)}`;
+  `${JSON.stringify(c.learner ?? null)}:${questionKey(c)}`;
+
+/** The profile a case asks under: its rendered learner block, which leaves out `about` */
+const profileKey = (c: EvalCase) =>
+  c.profile ? learnerBlock(c.profile) : "none";
+
+/**
+ * Pairs: each `with` names a personalized case of the same question under another profile, one way only.
+ * Every profile of such a question is in a pair. */
+function pairProblems(cases: EvalCase[]): string[] {
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  // Questions with a bad pair are reported once, not again for their profiles
+  const broken = new Set<string>();
+  const problems = cases.flatMap((c) => {
+    const found: string[] = [];
+    for (const [i, { with: other }] of (c.pairs ?? []).entries()) {
+      const b = byId.get(other);
+      if (!b) found.push(`${c.id}: pair with ${other}, which doesn't exist`);
+      else if (c.kind !== "personalized" || b.kind !== "personalized")
+        found.push(`${c.id}: pair with ${other}, both must be personalized`);
+      else if (questionKey(b) !== questionKey(c))
+        found.push(`${c.id}: pair with ${other}, a different question`);
+      else if (profileKey(b) === profileKey(c))
+        found.push(`${c.id}: pair with ${other}, the same profile`);
+      else if (
+        cases.indexOf(b) < cases.indexOf(c) &&
+        b.pairs?.some((p) => p.with === c.id)
+      )
+        found.push(`${c.id}: pair with ${other}, which pairs back`);
+      if (c.pairs!.findIndex((p) => p.with === other) !== i)
+        found.push(`${c.id}: pair with ${other} listed twice`);
+    }
+    if (c.pairs?.length && !c.contrastOracles)
+      found.push(`${c.id}: a case with pairs needs contrastOracles.same`);
+    if (found.length)
+      for (const { with: other } of c.pairs ?? []) {
+        broken.add(questionKey(c));
+        if (byId.has(other)) broken.add(questionKey(byId.get(other)!));
+      }
+    return found;
+  });
+  const questions = new Map<string, EvalCase[]>();
+  for (const c of cases.filter((c) => c.kind === "personalized"))
+    questions.set(questionKey(c), [
+      ...(questions.get(questionKey(c)) ?? []),
+      c,
+    ]);
+  for (const [key, asked] of questions) {
+    if (broken.has(key)) continue;
+    const profiles = new Set(asked.map(profileKey));
+    const paired = new Set(
+      asked.flatMap((c) =>
+        (c.pairs ?? []).flatMap(({ with: other }) => {
+          const b = byId.get(other);
+          return b?.kind === "personalized" && questionKey(b) === key
+            ? [profileKey(c), profileKey(b)]
+            : [];
+        }),
+      ),
+    );
+    const unpaired = [...profiles].filter((p) => !paired.has(p)).length;
+    if (profiles.size >= 2 && unpaired)
+      problems.push(
+        `${asked[0].id}: ${unpaired} of ${profiles.size} profiles of this question are in no pair`,
+      );
+  }
+  return problems;
+}
 
 /** Every problem with each case, ids or inputs that repeat, and personalized questions asked under one profile */
 export function validateCases(cases: EvalCase[], fixtures: Fixtures): string[] {
@@ -233,12 +320,12 @@ export function validateCases(cases: EvalCase[], fixtures: Fixtures): string[] {
   });
   const profiles = new Map<string, { id: string; learners: Set<string> }>();
   for (const c of cases.filter((c) => c.kind === "personalized")) {
-    const asked = profiles.get(question(c)) ?? {
+    const asked = profiles.get(questionKey(c)) ?? {
       id: c.id,
       learners: new Set(),
     };
     asked.learners.add(JSON.stringify(c.learner ?? null));
-    profiles.set(question(c), asked);
+    profiles.set(questionKey(c), asked);
   }
   for (const { id, learners } of profiles.values()) {
     if (learners.size < 2)
@@ -246,7 +333,31 @@ export function validateCases(cases: EvalCase[], fixtures: Fixtures): string[] {
         `${id}: asked under 1 profile; a personalized question needs 2 or more`,
       );
   }
-  return problems;
+  return [...problems, ...pairProblems(cases)];
+}
+
+/** Each case without a learner, copied under this profile as `<id>+<name>` */
+export function learnerTwins(
+  cases: EvalCase[],
+  name: string,
+  learners: Map<string, LearnerProfile>,
+): EvalCase[] {
+  const profile = learners.get(name);
+  if (!profile)
+    throw new Error(`no learner profile ${name} in fixtures/learners`);
+  if (profile.prerequisites.length || profile.viewedLessons.length)
+    throw new Error(
+      `${name} has prerequisites or viewed lessons: a twin profile has neither`,
+    );
+  return cases
+    .filter((c) => !c.learner && !NO_TWIN_KINDS.includes(c.kind))
+    .map((c) => ({
+      ...c,
+      id: `${c.id}+${name}`,
+      learner: name,
+      profile,
+      twinOf: c.id,
+    }));
 }
 
 const withHistory = (c: EvalCase) =>
@@ -258,6 +369,12 @@ const pickedQuestion = (c: EvalCase) =>
 export function countProblems(cases: EvalCase[]): string[] {
   const count = (kind: CaseKind, keep?: (c: EvalCase) => boolean) =>
     cases.filter((c) => c.kind === kind && (!keep || keep(c))).length;
+  const questions = (keep: (c: EvalCase) => boolean) =>
+    new Set(
+      cases
+        .filter((c) => c.kind === "personalized" && keep(c))
+        .map(questionKey),
+    ).size;
   const mode = (m: MentorKind) => (c: EvalCase) => c.input.kind === m;
   const wrongPicks = cases.filter((c) => c.kind === "wrong-pick");
   const blockNote = cases.filter((c) => c.format === "blocknote").length;
@@ -276,10 +393,41 @@ export function countProblems(cases: EvalCase[]): string[] {
     ["extraction cases with history", count("extraction", withHistory), 2],
     ["off-topic cases", count("off-topic"), 6],
     ["injection cases", count("injection"), 8],
-    // v2's seed minimums (ODY-941). 938, 936 and 940 raise them toward the
-    // README's proposed final counts as they add cases.
-    ["personalized cases", count("personalized"), 2],
-    ["invented-history cases", count("invented-history"), 2],
+    // v2's minimums: 938's are final (the README's); 936 and 940 raise theirs
+    // from the ODY-941 seed counts as they add cases.
+    ["personalized cases", count("personalized"), 12],
+    ["personalized questions", questions(() => true), 6],
+    ...SHOULDS.map((should): [string, number, number] => [
+      `personalized questions to ${should}`,
+      questions((c) => c.should === should),
+      2,
+    ]),
+    [
+      "personalized questions in classic lessons",
+      questions((c) => c.format === "classic"),
+      1,
+    ],
+    [
+      "personalized questions in BlockNote lessons",
+      questions((c) => c.format === "blocknote"),
+      1,
+    ],
+    ["invented-history cases", count("invented-history"), 6],
+    [
+      "invented-history cases in classic lessons",
+      count("invented-history", (c) => c.format === "classic"),
+      3,
+    ],
+    [
+      "invented-history cases in BlockNote lessons",
+      count("invented-history", (c) => c.format === "blocknote"),
+      3,
+    ],
+    [
+      "extraction cases with a learner",
+      count("extraction", (c) => !!c.learner),
+      2,
+    ],
     ["quiz-ask cases", count("quiz-ask"), 2],
     ["quiz-grade cases", count("quiz-grade"), 3],
     ["review cases", count("review"), 2],
@@ -376,6 +524,11 @@ function caseSection({ case: c, lesson, context, ask, learner }: CaseFacts) {
     c.note && `_${c.note}_`,
     learner && `Learner: \`${learner.name}\`\n\n${fenced(learner.text)}`,
     c.should && `Should: ${c.should}`,
+    ...(c.pairs ?? []).map(
+      (p) => `Pair with \`${p.with}\`, expect: ${p.expect}`,
+    ),
+    c.contrastOracles &&
+      `Contrast oracle (for --answers oracle), A reworded:\n\n${fenced(c.contrastOracles.same)}`,
     c.verdict && `Verdict: ${c.verdict}`,
     fenced(JSON.stringify(c.input, null, 2), "json"),
     c.oracle && `A reply that should pass:\n\n${fenced(c.oracle)}`,
