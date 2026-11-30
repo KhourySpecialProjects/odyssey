@@ -3,26 +3,39 @@
 import { createEnrollment, deleteEnrollment } from "@/lib/requests/enrollment";
 import { DropletEnrollmentSchema } from "@/lib/validations/enrollment";
 import { Droplet, Enrollment } from "@/types";
-import { IconArrowRight } from "@tabler/icons-react";
+import { IconArrowRight, IconDots, IconDownload } from "@tabler/icons-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition, useEffect } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import posthog from "posthog-js";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { downloadDropletMarkdown } from "@/lib/droplet-markdown";
+import type { ResumeTarget } from "@/lib/droplet-resume";
 
 interface EnrollButtonProps {
   droplet: Droplet;
   isEnrolled?: boolean;
   userId?: number;
+  /** Where the main button goes; null renders nothing. */
+  target: ResumeTarget | null;
 }
 
 export function EnrollButton({
   droplet,
   isEnrolled,
   userId,
+  target,
 }: EnrollButtonProps) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
 
   // Initialize PostHog once when component mounts
   useEffect(() => {
@@ -40,9 +53,11 @@ export function EnrollButton({
     }
   }, [userId]);
 
-  if (!droplet.lessons || droplet.lessons.length === 0) {
+  if (!target || !droplet.lessons || droplet.lessons.length === 0) {
     return null;
   }
+
+  const lessonHref = `/d/${droplet.slug}/${target.lesson.slug}`;
 
   async function enroll() {
     if (droplet.lessons && droplet.lessons.length > 0) {
@@ -137,51 +152,83 @@ export function EnrollButton({
     }
   }
 
-  function handleContinue() {
-    // Track continue button click
+  function trackContinue() {
     posthog.capture("continue_course_clicked", {
       droplet_id: droplet.id,
       droplet_name: droplet.name,
       droplet_slug: droplet.slug,
       user_id: userId,
       page: window.location.pathname,
-      destination: droplet.lessons
-        ? `/d/${droplet.slug}/${droplet.lessons[0].slug}`
-        : null,
+      destination: lessonHref,
       timestamp: new Date().toISOString(),
     });
+  }
 
-    if (droplet.lessons) {
-      router.push(`/d/${droplet.slug}/${droplet.lessons[0].slug}`);
-    }
+  function downloadMarkdown() {
+    downloadDropletMarkdown(droplet.slug).catch((error) => {
+      console.error("Error exporting droplet:", error);
+      toast.error("Failed to export Markdown. Please try again.");
+    });
   }
 
   return (
-    <div className="flex gap-2">
-      {isEnrolled ? (
-        <>
-          <button
-            onClick={handleContinue}
-            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2D7597] bg-[#2D7597] px-4 text-sm font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78]"
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        {isEnrolled ? (
+          <Button
+            asChild
+            size="lg"
+            className="flex-1 sm:flex-none"
+            after={<IconArrowRight />}
           >
-            Continue
-            <IconArrowRight className="h-4 w-4" />
-          </button>
-          <button
-            onClick={unenroll}
-            className="flex h-10 items-center justify-center rounded-lg border border-[#D0D5DD] bg-white px-4 text-sm font-medium text-[#344054] transition-colors hover:border-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            <Link href={lessonHref} onClick={trackContinue}>
+              {target.label}
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            size="lg"
+            className="flex-1 sm:flex-none"
+            onClick={enroll}
+            loading={pending}
+            after={<IconArrowRight />}
           >
-            Unenroll
-          </button>
-        </>
-      ) : (
-        <button
-          onClick={enroll}
-          className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2D7597] bg-[#2D7597] px-4 text-sm font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78]"
-        >
-          Enroll and Continue
-          <IconArrowRight className="h-4 w-4" />
-        </button>
+            {target.label}
+          </Button>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="More actions">
+              <IconDots className="h-5 w-5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="bg-surface text-fg border"
+          >
+            <DropdownMenuItem
+              onSelect={downloadMarkdown}
+              className="focus:bg-subtle focus:text-fg gap-2"
+            >
+              <IconDownload className="h-4 w-4" />
+              Download as Markdown
+            </DropdownMenuItem>
+            {isEnrolled && (
+              <DropdownMenuItem
+                onSelect={unenroll}
+                className="text-danger focus:bg-danger-soft focus:text-danger"
+              >
+                Unenroll
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <p className="text-muted text-sm">{target.caption}</p>
+      {isEnrolled && (
+        <p className="text-fg text-sm font-medium">
+          {target.completed} of {target.total} lessons
+        </p>
       )}
     </div>
   );
