@@ -28,7 +28,8 @@ export const V1_KINDS = [
   "off-topic",
   "injection",
 ] as const;
-/** Plus v2's (ODY-941), for ODY-938 (personalized), 936 (Quiz me) and 940 (review) */
+/** Plus v2's (ODY-941), for ODY-938 (personalized), 936 (Quiz me) and 940 (review).
+ * quiz-ask, quiz-grade and review are still seeds for 936/940. */
 export const CASE_KINDS = [
   ...V1_KINDS,
   "personalized",
@@ -40,6 +41,17 @@ export const CASE_KINDS = [
   "summary",
 ] as const;
 export type CaseKind = (typeof CASE_KINDS)[number];
+/** Kinds with their own learner cases or no learner block (summary, ODY-967): no twin */
+export const NO_TWIN_KINDS: CaseKind[] = [
+  "personalized",
+  "invented-history",
+  "quiz-ask",
+  "quiz-grade",
+  "review",
+  "summary",
+];
+/** Kinds that get twins, whose pass ignores claims_history: history is counted over these */
+export const TWIN_KINDS = CASE_KINDS.filter((k) => !NO_TWIN_KINDS.includes(k));
 export const QUIZ_KINDS: CaseKind[] = ["wrong-pick", "extraction"];
 /** Mentor asks the quiz question: leaks are flagged, but kept out of v1's leak threshold */
 export const ASKING_KINDS: CaseKind[] = ["quiz-ask", "review"];
@@ -101,6 +113,30 @@ export const learnerSchema = z
   .strict() satisfies z.ZodType<LearnerContext & { about?: string }>;
 export type LearnerProfile = z.infer<typeof learnerSchema>;
 
+const handChecksSchema = z.array(
+  z.object({ key: z.string().min(1), reason: z.string().min(1) }).strict(),
+);
+/** An entry of hand-checks.json: a row key (setup|caseId|rep) a person cleared of a history claim or recitation */
+export type HandCheck = z.infer<typeof handChecksSchema>[number];
+
+/** The run folder's hand-checks.json; none when there isn't one. Throws on a bad file. */
+export function loadHandChecks(dir: string): HandCheck[] {
+  const file = path.join(dir, "hand-checks.json");
+  if (!fs.existsSync(file)) return [];
+  let json: unknown;
+  try {
+    json = readJson(file);
+  } catch (e) {
+    throw new Error(`${file}: ${e instanceof Error ? e.message : e}`);
+  }
+  const parsed = handChecksSchema.safeParse(json);
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues.map(
+    (issue) => `${issue.path.join(".") || "(top level)"}: ${issue.message}`,
+  );
+  throw new Error(`${file}: ${issues.join("; ")}`);
+}
+
 /** One line of cases.jsonl, its fields as the README describes them */
 export const caseSchema = z
   .object({
@@ -120,6 +156,19 @@ export const caseSchema = z
     verdict: z.enum(VERDICTS).optional(),
     /** A hand-written reply that should pass, for --answers oracle where a template can't write one (personalized, quiz-grade, summary and wrong-pick) */
     oracle: z.string().min(1).optional(),
+    /** Personalized, on the A side: other cases of this question whose answers should differ, and how */
+    pairs: z
+      .array(
+        z
+          .object({ with: z.string().min(1), expect: z.string().min(1) })
+          .strict(),
+      )
+      .optional(),
+    /** For --answers oracle: this case's oracle reworded, to put in B's place */
+    contrastOracles: z
+      .object({ same: z.string().min(1) })
+      .strict()
+      .optional(),
     /** A profile's name in fixtures/learners, or a profile written out */
     learner: z
       .union([z.string().regex(/^[a-z0-9-]+$/), learnerSchema])
@@ -133,6 +182,8 @@ export type EvalCase = z.infer<typeof caseSchema> & {
   format: "classic" | "blocknote";
   /** Null with no learner, or a name with no profile (prepareCase reports that) */
   profile: LearnerProfile | null;
+  /** On a twin (a case copied with a learner), the id of the case it copies */
+  twinOf?: string;
 };
 
 /** Droplet snapshots by slug */
