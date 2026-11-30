@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import {
   Dialog,
   DialogTrigger,
@@ -120,5 +120,32 @@ describe("Dialog Components", () => {
         "test-class",
       );
     });
+  });
+});
+
+describe("DialogContent with toasts", () => {
+  it("keeps the dialog open when a toast is clicked", async () => {
+    const { Toaster } = await import("@/components/ui/sonner");
+    const { toast } = await import("sonner");
+    render(
+      <>
+        <Toaster />
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>T</DialogTitle>
+            <DialogDescription>D</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      </>,
+    );
+    act(() => {
+      toast("Saved");
+    });
+    const text = await screen.findByText("Saved");
+    expect(text.closest("[aria-hidden='true']")).toBeNull();
+    text.setPointerCapture = jest.fn();
+    fireEvent.pointerDown(text);
+    fireEvent.click(text);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

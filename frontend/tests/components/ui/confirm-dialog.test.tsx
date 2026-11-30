@@ -1,0 +1,83 @@
+import * as React from "react";
+import { render, screen, waitFor, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+
+function Harness({
+  onConfirm,
+  destructive,
+}: {
+  onConfirm: () => void | Promise<void>;
+  destructive?: boolean;
+}) {
+  const [open, setOpen] = React.useState(true);
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={setOpen}
+      title="Delete it?"
+      description="This cannot be undone."
+      confirmLabel="Delete"
+      destructive={destructive}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
+describe("ConfirmDialog", () => {
+  it("focuses Cancel on open", async () => {
+    render(<Harness onConfirm={jest.fn()} />);
+    const cancel = await screen.findByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+  });
+
+  it("closes on Esc without confirming", async () => {
+    const onConfirm = jest.fn();
+    render(<Harness onConfirm={onConfirm} />);
+    await screen.findByRole("alertdialog");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("closes after a sync confirm", async () => {
+    const onConfirm = jest.fn();
+    render(<Harness onConfirm={onConfirm} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Delete" }),
+    );
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("shows loading until an async confirm resolves, then closes", async () => {
+    let resolve!: () => void;
+    const onConfirm = jest.fn(() => new Promise<void>((r) => (resolve = r)));
+    render(<Harness onConfirm={onConfirm} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Delete" }),
+    );
+    const busy = await screen.findByRole("button", { name: /working/i });
+    expect(busy).toBeDisabled();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await act(async () => resolve());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("stays open when the async confirm rejects", async () => {
+    const onConfirm = jest.fn(() => Promise.reject(new Error("nope")));
+    render(<Harness onConfirm={onConfirm} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Delete" }),
+    );
+    const again = await screen.findByRole("button", { name: "Delete" });
+    await waitFor(() => expect(again).toBeEnabled());
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("styles the confirm button as destructive when asked", async () => {
+    render(<Harness onConfirm={jest.fn()} destructive />);
+    const btn = await screen.findByRole("button", { name: "Delete" });
+    expect(btn.className).toContain("bg-red-500");
+  });
+});
