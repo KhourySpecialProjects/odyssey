@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
 import plugin from "tailwindcss/plugin";
 
 // Channel tokens take opacity modifiers; alpha tokens (-soft, -border, hl-*) don't.
@@ -58,7 +59,34 @@ const config: Config = {
       screens: {
         xs: "480px",
       },
+      // Corners snap to 6/8/12/16 (md 6, lg 8, xl 12, 2xl 16); names stay Tailwind's.
+      borderRadius: { sm: "0.375rem", DEFAULT: "0.375rem", "3xl": "1rem" },
+      // Three themed shadows: xs cards, md popovers, lg dialogs (values in globals.css).
+      boxShadow: {
+        xs: "var(--shadow-xs)",
+        sm: "var(--shadow-xs)",
+        DEFAULT: "var(--shadow-xs)",
+        md: "var(--shadow-md)",
+        lg: "var(--shadow-lg)",
+        xl: "var(--shadow-lg)",
+        "2xl": "var(--shadow-lg)",
+      },
+      transitionTimingFunction: { out: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      transitionDuration: { fast: "150ms", base: "200ms", slow: "280ms" },
+      maxWidth: { measure: "680px", container: "1200px" },
       fontSize: {
+        // Named steps in rem, nothing under 12px, so the browser font size scales them.
+        display: ["3.5rem", "3.75rem"],
+        title: ["1.875rem", "2.25rem"],
+        "title-sm": ["1.5rem", "2rem"],
+        "lesson-title": ["2rem", "2.5rem"],
+        section: ["1.25rem", "1.75rem"],
+        card: ["1.125rem", "1.5rem"],
+        lesson: ["1.125rem", "1.875rem"],
+        body: ["1rem", "1.5rem"],
+        ui: ["0.875rem", "1.25rem"],
+        meta: ["0.8125rem", "1.125rem"],
+        label: ["0.75rem", "1rem"],
         "5xl": ["3rem", { lineHeight: "3.5rem", letterSpacing: "-0.075rem" }],
         "6xl": [
           "3.75rem",
@@ -70,6 +98,10 @@ const config: Config = {
       },
       // Values live in app/globals.css (light on :root, dark on .dark)
       colors: {
+        // One grey family: gray, zinc and neutral are slate.
+        gray: colors.slate,
+        zinc: colors.slate,
+        neutral: colors.slate,
         brand,
         navy: "#0C3354",
         accent: {
