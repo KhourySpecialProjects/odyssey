@@ -32,9 +32,6 @@ describe("OrderedListTool", () => {
   it("applies active styling when list is active", () => {
     mockEditor.isActive.mockReturnValue(true);
     const { container } = render(<OrderedListTool editor={mockEditor} />);
-    expect(container.firstChild).toHaveClass(
-      "bg-slate-200",
-      "dark:bg-slate-700",
-    );
+    expect(container.firstChild).toHaveAttribute("aria-pressed", "true");
   });
 });

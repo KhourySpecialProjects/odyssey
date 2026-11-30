@@ -1,18 +1,17 @@
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Editor } from "@tiptap/react";
 import { ListOrderedIcon } from "lucide-react";
 
 export default function OrderedListTool({ editor }: { editor: Editor }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="icon-sm"
       onClick={() => editor.chain().focus().toggleOrderedList().run()}
-      className={cn(
-        editor?.isActive("orderedList") ? "bg-slate-200 dark:bg-slate-700" : "",
-        "rounded-md border border-transparent p-2.5 hover:border-slate-200",
-      )}
+      aria-pressed={editor?.isActive("orderedList")}
       title="Ordered list"
     >
       <ListOrderedIcon size={17} />
-    </button>
+    </Button>
   );
 }

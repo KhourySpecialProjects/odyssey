@@ -35,9 +35,6 @@ describe("ItalicTool", () => {
     mockEditor.isActive.mockReturnValue(true);
     const { container } = render(<ItalicTool editor={mockEditor} />);
 
-    expect(container.firstChild).toHaveClass(
-      "bg-slate-200",
-      "dark:bg-slate-700",
-    );
+    expect(container.firstChild).toHaveAttribute("aria-pressed", "true");
   });
 });

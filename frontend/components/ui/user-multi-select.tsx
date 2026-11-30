@@ -60,16 +60,18 @@ export function UserMultiSelect({
               className="border-info-border bg-info-soft text-fg inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm"
             >
               {getUserLabel(user)}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() =>
                   onChange(selectedIds.filter((id) => id !== user.id))
                 }
-                className="ml-0.5 rounded-full p-0.5 hover:bg-sky-100 dark:hover:bg-sky-800"
+                className="ml-0.5 h-5 w-5 rounded-full p-0"
                 aria-label={`Remove ${getUserLabel(user)}`}
               >
                 <X className="h-3 w-3" />
-              </button>
+              </Button>
             </span>
           ))}
         </div>

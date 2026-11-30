@@ -87,8 +87,7 @@ describe("CodeTool", () => {
       const { container } = render(<CodeTool editor={mockEditor} />);
 
       const button = container.firstChild;
-      expect(button).toHaveClass("bg-slate-200");
-      expect(button).toHaveClass("dark:bg-slate-700");
+      expect(button).toHaveAttribute("aria-pressed", "true");
     });
 
     it("does not apply active styling when code block is inactive", () => {
@@ -96,7 +95,7 @@ describe("CodeTool", () => {
       const { container } = render(<CodeTool editor={mockEditor} />);
 
       const button = container.firstChild;
-      expect(button).not.toHaveClass("bg-slate-200");
+      expect(button).toHaveAttribute("aria-pressed", "false");
     });
 
     it("applies base styling classes", () => {
@@ -104,15 +103,14 @@ describe("CodeTool", () => {
 
       const button = container.firstChild;
       expect(button).toHaveClass("rounded-md");
-      expect(button).toHaveClass("border");
-      expect(button).toHaveClass("p-2.5");
+      expect(button).toHaveClass("h-8", "w-8");
     });
 
     it("applies hover styling", () => {
       const { container } = render(<CodeTool editor={mockEditor} />);
 
       const button = container.firstChild;
-      expect(button).toHaveClass("hover:border-slate-200");
+      expect(button).toHaveClass("hover:bg-subtle");
     });
 
     it("calls isActive with codeBlock parameter", () => {
@@ -491,13 +489,13 @@ describe("CodeTool Button", () => {
       const { container, rerender } = render(<CodeTool editor={mockEditor} />);
 
       let button = container.firstChild;
-      expect(button).not.toHaveClass("bg-slate-200");
+      expect(button).toHaveAttribute("aria-pressed", "false");
 
       mockEditor.isActive.mockReturnValue(true);
       rerender(<CodeTool editor={mockEditor} />);
 
       button = container.firstChild;
-      expect(button).toHaveClass("bg-slate-200");
+      expect(button).toHaveAttribute("aria-pressed", "true");
     });
   });
 });

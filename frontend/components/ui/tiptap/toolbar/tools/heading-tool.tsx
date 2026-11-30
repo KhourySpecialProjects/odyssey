@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Editor } from "@tiptap/react";
 import { Heading1 } from "lucide-react";
 import { Heading2 } from "lucide-react";
@@ -12,7 +12,9 @@ export default function HeadingTool({
   number: number;
 }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="icon-sm"
       onClick={() =>
         editor
           .chain()
@@ -20,12 +22,7 @@ export default function HeadingTool({
           .toggleHeading({ level: number as 1 | 2 | 3 })
           .run()
       }
-      className={cn(
-        editor?.isActive("heading", { level: number })
-          ? "bg-slate-200 dark:bg-slate-700"
-          : "",
-        "rounded-md border border-transparent p-2.5 hover:border-slate-200",
-      )}
+      aria-pressed={editor?.isActive("heading", { level: number })}
       title={
         number === 1 ? "Heading 1" : number === 2 ? "Heading 2" : "Heading 3"
       }
@@ -40,6 +37,6 @@ export default function HeadingTool({
             return <Heading3 size={17} />;
         }
       })()}
-    </button>
+    </Button>
   );
 }

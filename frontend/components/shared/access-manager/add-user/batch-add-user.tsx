@@ -110,13 +110,16 @@ export function BatchAddUser() {
               <ul className="mt-2 text-sm text-gray-600">
                 {csvFiles.map((file, index) => (
                   <li key={index} className="mb-1 flex items-center space-x-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="destructive"
+                      size="icon-sm"
+                      aria-label={`Remove ${file.name}`}
                       onClick={() => removeFile(index)}
-                      className="flex h-4 w-4 items-center justify-center rounded-full bg-red-500 hover:bg-red-600 focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:outline-none"
+                      className="h-4 w-4 rounded-full p-0"
                     >
-                      <span className="h-0.5 w-2 bg-white"></span>
-                    </button>
+                      <span className="bg-on-accent h-0.5 w-2"></span>
+                    </Button>
                     <span>{file.name}</span>
                   </li>
                 ))}
