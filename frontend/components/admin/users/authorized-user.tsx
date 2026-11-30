@@ -449,7 +449,7 @@ export function AuthorizedUserBlock({
                           : isLessonCompletion
                             ? "border-blue-300 bg-blue-50 hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950 dark:hover:bg-blue-900"
                             : isQuiz
-                              ? "border-purple-300 bg-purple-50 hover:bg-purple-100 dark:border-purple-700 dark:bg-purple-950 dark:hover:bg-purple-900"
+                              ? "border-accent-soft-border bg-accent-soft hover:bg-accent-soft"
                               : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
                       }`}
                     >
@@ -464,7 +464,7 @@ export function AuthorizedUserBlock({
                               : isLessonCompletion
                                 ? "text-blue-700 dark:text-blue-400"
                                 : isQuiz
-                                  ? "text-purple-700 dark:text-purple-400"
+                                  ? "text-accent-text"
                                   : "text-slate-900 dark:text-slate-100"
                           }`}
                         >

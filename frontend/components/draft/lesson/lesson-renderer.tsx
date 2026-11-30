@@ -773,7 +773,7 @@ export function LessonRenderer({
             Question: "bg-blue-300",
             Important: "bg-orange-300",
             Definition: "bg-green-300",
-            Information: "bg-purple-300",
+            Information: "bg-info-soft border-info-border text-fg",
             Caution: "bg-amber-300",
             Default: "bg-sky-100",
           };
@@ -944,7 +944,7 @@ export function LessonRenderer({
         role="status"
         className={cn(
           liveMessage &&
-            "mx-auto mb-4 flex max-w-2xl items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200",
+            "border-info-border bg-info-soft text-fg mx-auto mb-4 flex max-w-2xl items-center gap-2 rounded-lg border px-4 py-3 text-sm",
         )}
       >
         {liveMessage && <span className="flex-1">{liveMessage}</span>}

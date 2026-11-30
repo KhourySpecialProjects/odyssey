@@ -11,7 +11,7 @@ import { Block } from "@/types";
 import { QuizBlock } from "@/components/droplets/lessons/quiz";
 import { OpenEndedQuizBlock } from "@/components/droplets/lessons/open-ended-quiz";
 import { CodeBlockViewer } from "@/components/draft/lesson/code-block-viewer";
-import { CalloutIcon } from "@/components/ui/callout-icons";
+import { CalloutIcon, calloutColor } from "@/components/ui/callout-icons";
 import { BlocksRenderer } from "@strapi/blocks-react-renderer";
 import { TableRenderer } from "@/components/droplets/lessons/table-renderer";
 import DOMPurify from "isomorphic-dompurify";
@@ -131,10 +131,12 @@ export function PresentationBlockRenderer({
     case "droplets.callout":
       return (
         <div
-          className={`my-6 flex items-start gap-4 rounded-lg p-6 text-lg ${block.color}`}
+          className={`my-6 flex items-start gap-4 rounded-lg p-6 text-lg ${calloutColor(block.color)}`}
         >
-          {block.iconEnabled && <CalloutIcon color={block.color} />}
-          <div className="flex-1 text-slate-900">
+          {block.iconEnabled && (
+            <CalloutIcon color={calloutColor(block.color) ?? ""} />
+          )}
+          <div className="text-fg flex-1">
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <BlocksRenderer content={block.content as any} />
           </div>

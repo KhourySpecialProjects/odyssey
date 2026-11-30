@@ -57,7 +57,7 @@ export function BlockToolbar({
         variant="outline"
         className={buttonClass}
       >
-        <ChevronDown size={16} className="text-purple-600" />
+        <ChevronDown size={16} className="text-accent-text" />
         Expandable
       </Button>
 
@@ -170,16 +170,16 @@ export function BlockToolbar({
                         children: [{ type: "text", text: "" }],
                       },
                     ],
-                    color: "bg-purple-300",
+                    color: "bg-info-soft border-info-border text-fg",
                     type: "info",
                   });
                 }}
                 variant="outline"
                 size="sm"
-                className="w-full justify-between bg-purple-300 dark:bg-purple-300 dark:text-black"
+                className="bg-info-soft border-info-border text-fg w-full justify-between"
               >
                 More Information
-                <CalloutIcon color="bg-purple-300" />
+                <CalloutIcon color="bg-info-soft" />
               </Button>
               <Button
                 onClick={() => {

@@ -215,7 +215,7 @@ export function Datasets({
             className={cn(
               "flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed px-5 py-5 transition-colors",
               isDragging
-                ? "border-sky-400 bg-sky-50 dark:border-sky-500 dark:bg-sky-950/30"
+                ? "border-info-border bg-info-soft"
                 : "border-[#D0D5DD] bg-[#fcfcfd] hover:border-[#2D7597] dark:border-slate-600 dark:bg-slate-800 dark:hover:border-[#2D7597]",
               isPending && "pointer-events-none opacity-60",
             )}

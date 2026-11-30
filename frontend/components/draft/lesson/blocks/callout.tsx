@@ -9,7 +9,7 @@ import { CalloutBlockInput } from "@/components/ui/tiptap/callout-block-input";
 import { useState } from "react";
 import CalloutTypeTool from "@/components/ui/tiptap/toolbar/tools/callout-type-tool";
 import { Button } from "@/components/ui/button";
-import { CalloutIcon } from "@/components/ui/callout-icons";
+import { CalloutIcon, calloutColor } from "@/components/ui/callout-icons";
 import { BlockNode } from "@/types/strapi";
 import { revalidateLesson } from "@/lib/requests/lesson";
 
@@ -59,7 +59,7 @@ export function CalloutEditor({
 
   return (
     <div
-      className={`w-full rounded-md border border-[#D0D5DD] p-4 hover:shadow-md dark:border-slate-600 ${block.color || "bg-sky-50 dark:bg-sky-200"} `}
+      className={`w-full rounded-md border p-4 hover:shadow-md ${calloutColor(block.color) || "bg-info-soft border-info-border text-fg"} `}
     >
       <div className={`mb-4 flex w-full flex-row items-center justify-between`}>
         <div className="flex flex-row items-center">
@@ -72,7 +72,9 @@ export function CalloutEditor({
                 onClick={handleToggleIcon}
                 role="toggleButton"
               >
-                <CalloutIcon color={block.color || "bg-sky-300"}></CalloutIcon>
+                <CalloutIcon
+                  color={calloutColor(block.color) || "bg-info-soft"}
+                ></CalloutIcon>
                 {!iconEnabled && (
                   <Ban className="absolute top-0 left-0 h-full w-full text-red-500" />
                 )}

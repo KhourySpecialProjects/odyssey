@@ -105,15 +105,15 @@
     --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
   }
 
-  /* .mentor-on-white keeps the light theme's Mentor colours on a surface
+  /* Mentor uses the brand scale. .mentor-on-white keeps the light values on a surface
      that stays white in dark mode, such as the lesson's selection toolbar.
      Before .dark, which overrides them on the page. */
   :root,
   .mentor-on-white {
-    --mentor: 259 63% 59%;
-    --mentor-text: 258 54% 52%;
-    --mentor-soft: 264 100% 98%;
-    --mentor-line: 268 95% 92%;
+    --mentor: 199 54% 38%;
+    --mentor-text: 200 55% 26%;
+    --mentor-soft: 198 53% 96%;
+    --mentor-line: 198 54% 80%;
     --onboarding: 198 53% 39%;
   }
 
@@ -193,10 +193,10 @@
     --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
-    --mentor: 260 77% 70%;
-    --mentor-text: 265 89% 86%;
-    --mentor-soft: 256 48% 20%;
-    --mentor-line: 256 48% 42%;
+    --mentor: 197 66% 65%;
+    --mentor-text: 198 54% 80%;
+    --mentor-soft: 200 45% 17%;
+    --mentor-line: 199 54% 38%;
     --onboarding: 198 55% 55%;
   }
 
@@ -243,37 +243,9 @@
   animation: slideInFromRight 300ms ease-out; /* ease-out for smooth animation */
 }
 
-/* Ensure dark mode compatibility for prose and bg-sky-50 elements */
+/* Callout lists follow the text tokens in both themes */
 .callout-bullet-list li::marker {
-  color: #334155;
-}
-
-/* Fix for invisible text in dark mode (non-code elements only).
-   Code blocks handle their own dark-mode colors via .dark .hljs below. */
-.dark .prose blockquote,
-.dark .prose blockquote *,
-.dark .bg-sky-50,
-.dark .bg-sky-50 * {
-  color: white;
-}
-
-/* Prevent the global dark-mode color override from breaking Sandpack/CodeMirror syntax highlighting */
-.dark .sp-wrapper pre,
-.dark .sp-wrapper pre *,
-.dark .sp-wrapper code,
-.dark .sp-wrapper code * {
-  color: unset;
-}
-
-/* Specific fix for callout bullet list items in dark mode */
-.dark .callout-bullet-list li {
-  color: #334155;
-}
-
-/* Dark background for sky-50 elements */
-.dark .bg-sky-50,
-.dark [class*="bg-sky-50"] {
-  background-color: rgb(15 23 42) !important;
+  color: rgb(var(--text-muted));
 }
 
 @keyframes slideInLeft {
@@ -340,18 +312,11 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
 .prose :where(code):not(:where([class~="not-prose"] *)):not(:where(pre *)) {
   padding: 0.15em 0.35em;
   border-radius: 4px;
-  border: 1px solid #e0e0e0;
-  background-color: #f8f8f8;
+  border: 1px solid rgb(var(--border));
+  background-color: rgb(var(--inline-code-bg));
   font-size: 0.9em;
-  color: #e01e5a;
+  color: rgb(var(--inline-code-text));
   font-weight: inherit;
-}
-.dark
-  .prose
-  :where(code):not(:where([class~="not-prose"] *)):not(:where(pre *)) {
-  border-color: #4a4a4a;
-  background-color: #2d2d2d;
-  color: #e06b85;
 }
 
 /* Lesson highlights (generic-block-renderer.tsx). A highlight is one piece
@@ -699,15 +664,34 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .hljs {
   background: transparent;
 }
+/* Typography defaults pre text to light grey; the code tokens set it for both themes. */
 .prose pre {
-  background-color: #f6f8fa;
-  border: 1px solid #e1e4e8;
-  color: #24292e; /* Typography's --tw-prose-pre-code defaults to light gray for dark bg; override for our light bg */
+  background-color: rgb(var(--code-bg));
+  border: 1px solid rgb(var(--code-border));
+  color: rgb(var(--code-text));
 }
-.dark .prose pre {
-  background-color: #161b22;
-  border-color: #30363d;
-  color: #c9d1d9; /* Restore readable light text for dark background */
+
+/* The five token colours, one rule set for both themes */
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ {
+  color: rgb(var(--tok-keyword));
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-meta .hljs-string {
+  color: rgb(var(--tok-string));
+}
+.hljs-number,
+.hljs-literal {
+  color: rgb(var(--tok-number));
+}
+.hljs-title.function_ {
+  color: rgb(var(--tok-fn));
 }
 
 /* github.css was designed for #ffffff — three of its token colors fall
@@ -726,7 +710,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .hljs-comment,
 .hljs-code,
 .hljs-formula {
-  color: #57606a; /* was #6a737d (4.1:1) → now 5.4:1 */
+  color: rgb(var(--tok-comment));
 }
 
 /* driver.js tour — custom popover styling */
@@ -813,53 +797,29 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
   color: #374151;
 }
 
-/* Dark-mode syntax highlighting: github-dark token colors.
-   These override the github.css light theme imported at the top.
-   Placed last so they win on equal specificity. */
+/* Dark-mode syntax highlighting: github-dark colours for tokens without a shared token. */
 .dark .hljs {
-  color: #c9d1d9;
+  color: rgb(var(--code-text));
   background: transparent;
-}
-.dark .hljs-doctag,
-.dark .hljs-keyword,
-.dark .hljs-meta .hljs-keyword,
-.dark .hljs-template-tag,
-.dark .hljs-template-variable,
-.dark .hljs-type,
-.dark .hljs-variable.language_ {
-  color: #ff7b72;
 }
 .dark .hljs-title,
 .dark .hljs-title.class_,
-.dark .hljs-title.class_.inherited__,
-.dark .hljs-title.function_ {
-  color: #d2a8ff;
+.dark .hljs-title.class_.inherited__ {
+  color: rgb(var(--tok-fn));
 }
 .dark .hljs-attr,
 .dark .hljs-attribute,
-.dark .hljs-literal,
 .dark .hljs-meta,
-.dark .hljs-number,
 .dark .hljs-operator,
 .dark .hljs-variable,
 .dark .hljs-selector-attr,
 .dark .hljs-selector-class,
 .dark .hljs-selector-id {
-  color: #79c0ff;
-}
-.dark .hljs-regexp,
-.dark .hljs-string,
-.dark .hljs-meta .hljs-string {
-  color: #a5d6ff;
+  color: rgb(var(--tok-number));
 }
 .dark .hljs-built_in,
 .dark .hljs-symbol {
   color: #ffa657;
-}
-.dark .hljs-code,
-.dark .hljs-comment,
-.dark .hljs-formula {
-  color: #8b949e;
 }
 .dark .hljs-name,
 .dark .hljs-quote,

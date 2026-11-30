@@ -14,21 +14,6 @@ const semantic = (name: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
-// Brand scale; primary.300/500/600 reuse it.
-const brand = {
-  DEFAULT: "#2D7597",
-  50: "#EEF7FB",
-  100: "#D6ECF5",
-  200: "#AED8EA",
-  300: "#7DBFDC",
-  400: "#4AABCF",
-  500: "#3790B5",
-  600: "#2D7597",
-  700: "#265F7C",
-  800: "#204F66",
-  900: "#1B4155",
-};
-
 const config: Config = {
   safelist: [
     {
@@ -70,7 +55,19 @@ const config: Config = {
       },
       // Values live in app/globals.css (light on :root, dark on .dark)
       colors: {
-        brand,
+        brand: {
+          DEFAULT: "#2D7597",
+          50: "#EEF7FB",
+          100: "#D6ECF5",
+          200: "#AED8EA",
+          300: "#7DBFDC",
+          400: "#4AABCF",
+          500: "#3790B5",
+          600: "#2D7597",
+          700: "#265F7C",
+          800: "#204F66",
+          900: "#1B4155",
+        },
         navy: "#0C3354",
         accent: {
           DEFAULT: ch("accent"),
@@ -118,9 +115,9 @@ const config: Config = {
         foreground: ch("text"),
         primary: {
           DEFAULT: ch("accent"),
-          300: brand[300],
-          500: brand[500],
-          600: brand[600],
+          300: "#7DBFDC",
+          500: "#3790B5",
+          600: "#2D7597",
         },
         secondary: ch("text"),
         destructive: ch("danger-fill"),
@@ -153,10 +150,17 @@ const config: Config = {
         strong: ch("border-strong"),
         input: ch("border-input"),
       },
-      // Tailwind's ring parser can't read <alpha-value>, so use the function form.
-      ringColor: {
-        DEFAULT: (({ opacityValue }: { opacityValue?: string }) =>
-          `rgb(var(--focus) / ${opacityValue ?? 1})`) as unknown as string,
+      ringColor: { DEFAULT: ch("focus") },
+      // Quotes follow the text tokens in both themes (replaces the .dark white rule).
+      typography: {
+        DEFAULT: {
+          css: {
+            "--tw-prose-quotes": "rgb(var(--text))",
+            "--tw-prose-quote-borders": "rgb(var(--border-strong))",
+            "--tw-prose-invert-quotes": "rgb(var(--text))",
+            "--tw-prose-invert-quote-borders": "rgb(var(--border-strong))",
+          },
+        },
       },
       spacing: {
         40: "10rem",

@@ -423,7 +423,7 @@ function UserTableRow({ user: initialUser }: { user: AuthorizedUser }) {
                         isCompletion
                           ? "border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950"
                           : isQuiz
-                            ? "border-purple-200 bg-purple-50 dark:border-purple-800 dark:bg-purple-950"
+                            ? "border-accent-soft-border bg-accent-soft text-accent-strong"
                             : "border-slate-200 dark:border-slate-700",
                       )}
                     >

@@ -113,6 +113,28 @@ const NON_TEXT_PAIRS: [string, string][] = SURFACES.flatMap((s) => [
   ["--focus", s] as [string, string],
 ]);
 
+// Mentor keeps HSL variables; convert them to RGB channels for contrast().
+function mentorTheme(block: RegExp, surface: string): Record<string, string> {
+  const out: Record<string, string> = {
+    "--surface": surface,
+    "--white": "255 255 255",
+  };
+  for (const d of css
+    .match(block)![1]
+    .matchAll(/(--mentor[\w-]*):\s*([\d.]+) ([\d.]+)% ([\d.]+)%;/g)) {
+    const [h, sat, l] = [+d[2], +d[3] / 100, +d[4] / 100];
+    const a = sat * Math.min(l, 1 - l);
+    const f = (n: number) => {
+      const k = (n + h / 30) % 12;
+      return Math.round(
+        255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))),
+      );
+    };
+    out[d[1]] = `${f(0)} ${f(8)} ${f(4)}`;
+  }
+  return out;
+}
+
 describe("design tokens", () => {
   it("lists the token names", () => {
     expect(Object.keys(light).sort()).toMatchSnapshot();
@@ -162,5 +184,33 @@ describe("design tokens", () => {
 
   it("keeps the brand accent at #2D7597", () => {
     expect(light["--accent"]).toBe("45 117 151");
+  });
+
+  // Pairs Mentor components use: text on the page, text on soft, white on the badge.
+  it.each([
+    [
+      "light",
+      /:root,\s*\.mentor-on-white\s*\{([^}]*)\}/,
+      "255 255 255",
+      "--mentor",
+    ],
+    [
+      "dark",
+      /\n\s*\.dark\s*\{([^}]*--mentor:[^}]*)\}/,
+      dark["--bg-surface"],
+      "--mentor-line",
+    ],
+  ])("Mentor pairs reach 4.5:1 in %s mode", (_n, block, surface, badge) => {
+    const t = mentorTheme(block, surface);
+    const pairs = [
+      ["--mentor", "--surface"],
+      ["--mentor-text", "--surface"],
+      ["--mentor-text", "--mentor-soft"],
+      ["--white", badge],
+    ];
+    const low = pairs
+      .map(([fg, bg]) => [fg, bg, contrast(t, fg, bg, "--surface")] as const)
+      .filter(([, , r]) => r < 4.5);
+    expect(low).toEqual([]);
   });
 });

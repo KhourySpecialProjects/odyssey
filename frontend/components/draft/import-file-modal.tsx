@@ -783,7 +783,7 @@ const SortableSectionCard = memo(function SortableSectionCard({
                         }
                       }}
                       disabled={isExpanding}
-                      className="flex items-center gap-1 text-xs text-purple-500 hover:text-purple-600 disabled:opacity-50 dark:text-purple-400 dark:hover:text-purple-300"
+                      className="text-accent-text hover:text-accent-text-hover flex items-center gap-1 text-xs disabled:opacity-50"
                     >
                       {isExpanding ? (
                         <>
@@ -829,10 +829,10 @@ const SortableSectionCard = memo(function SortableSectionCard({
                           </div>
                         </div>
                         <div>
-                          <p className="mb-1 text-xs font-medium text-purple-600 dark:text-purple-400">
+                          <p className="text-accent-text mb-1 text-xs font-medium">
                             Expanded
                           </p>
-                          <div className="rounded border border-purple-200 bg-white p-2 dark:border-purple-700 dark:bg-slate-900">
+                          <div className="border-accent-soft-border bg-surface rounded border p-2">
                             <div className={PROSE_CLASSES}>
                               <Markdown>{cleanExpandedContent}</Markdown>
                             </div>
@@ -878,7 +878,7 @@ const SortableSectionCard = memo(function SortableSectionCard({
                       className="absolute top-0 right-0 left-0 z-10 flex flex-col gap-1 rounded-t-md border-b border-slate-300 bg-white p-2 shadow-md dark:border-slate-600 dark:bg-slate-800"
                     >
                       <div className="flex items-center gap-1">
-                        <Sparkles className="h-3 w-3 shrink-0 text-purple-500" />
+                        <Sparkles className="text-accent-text h-3 w-3 shrink-0" />
                         <span className="truncate text-xs text-slate-500 dark:text-slate-400">
                           &ldquo;
                           {selectedPreview}
@@ -915,12 +915,12 @@ const SortableSectionCard = memo(function SortableSectionCard({
                           }}
                           maxLength={500}
                           placeholder="e.g., explain in more detail"
-                          className="flex-1 rounded border border-slate-300 bg-transparent px-2 py-1 text-xs outline-none focus:border-purple-400 dark:border-slate-600"
+                          className="focus:border-accent flex-1 rounded border border-slate-300 bg-transparent px-2 py-1 text-xs outline-none dark:border-slate-600"
                         />
                         <button
                           onClick={() => void handlePromptSubmit()}
                           disabled={isPrompting || !promptText.trim()}
-                          className="flex items-center gap-1 rounded bg-purple-600 px-2 py-1 text-xs font-medium text-white hover:bg-purple-700 disabled:opacity-50"
+                          className="bg-accent text-on-accent hover:bg-accent-hover flex items-center gap-1 rounded px-2 py-1 text-xs font-medium disabled:opacity-50"
                           aria-label="Submit prompt"
                         >
                           {isPrompting ? (

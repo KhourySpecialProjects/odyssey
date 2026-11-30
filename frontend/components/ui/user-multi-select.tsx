@@ -57,7 +57,7 @@ export function UserMultiSelect({
           {selectedUsers.map((user) => (
             <span
               key={user.id}
-              className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-3 py-1 text-sm text-sky-700 dark:bg-sky-900/30 dark:text-sky-300"
+              className="border-info-border bg-info-soft text-fg inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm"
             >
               {getUserLabel(user)}
               <button

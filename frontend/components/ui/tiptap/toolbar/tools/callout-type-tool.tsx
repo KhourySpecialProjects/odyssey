@@ -119,14 +119,14 @@ export default function CalloutTypeTool({
                 __component: "droplets.callout",
                 content: block.content,
                 type: "info",
-                color: "bg-purple-300",
+                color: "bg-info-soft border-info-border text-fg",
               });
             }}
             variant={dropdownVariants}
-            className="mb-1 w-full border border-slate-200 bg-purple-300 dark:bg-purple-300 dark:text-black"
+            className="bg-info-soft border-info-border text-fg mb-1 w-full border"
           >
             More Information
-            {<CalloutIcon color={"bg-purple-300"}></CalloutIcon>}
+            {<CalloutIcon color={"bg-info-soft"}></CalloutIcon>}
           </Button>
           <Button
             onClick={(e) => {
