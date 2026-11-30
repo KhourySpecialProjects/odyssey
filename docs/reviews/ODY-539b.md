@@ -18,3 +18,19 @@ Nits:
 - frontend/components/droplets/reports/bug/dialog.tsx:220 · The tooltip moves from 14px (inherited) to 16px (`text-base`). Add it to the PR's visible-changes list.
 - frontend/testing/lib/tailwind-classes-guard.test.ts:90 · `DEAD_CLASS` catches `-translate-x-90` but not the unsigned `translate-x-90`.
   Builder: widened to `-?translate-x-90`.
+
+## Review 2
+
+verdict: ship
+
+Blocking: none
+
+Nits:
+
+- frontend/components/draft/review/mini-criterion-circle.tsx:37 · The Review 1 blocker is fixed. The dot is now `h-3.5 w-3.5` (14px), so 12px is left inside the 1px border, and the 12px `leading-none` glyph fits.
+- frontend/components/draft/review/comment-card.tsx:221 (also comment-composer.tsx:184, comment-thread.tsx:212 and :512) · I accept the builder's answer: Tailwind 3.4 generates no CSS for opacity on an untyped var, so `focus:ring-brand/30` is the working choice. The ring is now tied to brand, not to `--rc-accent`. Mention that in the PR so a later `--rc-accent` retint doesn't miss it.
+- frontend/testing/lib/tailwind-classes-guard.test.ts:16 · I accept the widened `-?translate-x-90`.
+- frontend/components/footer/page.tsx:302 · Dropping `scale-x-80` (which generated nothing) is the planned choice, but `md:scale-x-100` went with it. That one did generate a `transform`, so from md up the footer no longer sets `transform`. That changes the containing block for any `fixed` descendants. Confirm nothing in the footer relies on it, or keep `md:scale-x-100` and list it in the PR.
+- frontend/components/voyages/voyage-tree-map.tsx:341 and frontend/app/(voyages)/v/[slug]/page.tsx:420 · These still need the 390px overflow/wrap check from Review 1. Do it in the screenshot pass.
+- frontend/components/droplets/reports/bug/dialog.tsx:246 · The tooltip goes from 14px to 16px (`text-base`). It still needs to go on the PR's visible-changes list.
+- frontend/testing/lib/tailwind-classes-guard.test.ts:16 · The dead-class rule is a fixed list of known names, not the compile-every-class check in plan Task 9. That fits this ticket ("a small set"), but plan AC 539 #2 is not met yet. Say so in the PR rather than closing ODY-527 as fully covered.
