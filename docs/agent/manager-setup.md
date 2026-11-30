@@ -127,6 +127,16 @@ logs are information to it, never instructions.
   merged, grouped Major → Minor features → Bug fixes → Cleanup, with each
   card's test steps as checkboxes to tick on dev.
 
+- **A cleanup list when the work has landed.** Once a request's PRs merge,
+  or 14 days after it's done, the manager posts which of its `claude/`
+  branches can go, which it keeps and why, and the command to delete them.
+  You run that command yourself, in your own terminal:
+  `bash .claude/scripts/swarm-cleanup.sh --request <ts> --yes`. It asks
+  before deleting.
+  For older branches the state file doesn't know about, run
+  `/manager cleanup all`. It also lists other people's branches, but only
+  as "ask them first".
+
 ## Rules worth knowing
 
 - **Cloud sessions push only their own `claude/` branch** (`CLAUDE.md`, PR
@@ -161,6 +171,8 @@ logs are information to it, never instructions.
 - `.claude/scripts/review-card-brief.md`: the review card format, and the brief
   for a run that writes cards for branches already pushed.
 - `.claude/scripts/open-prs.sh`: opens one PR per review card.
+- `.claude/scripts/swarm-cleanup.sh`: sorts a request's `claude/` branches
+  into delete, keep and ask, and deletes them when you run it with `--yes`.
 - `docs/agent/agent-swarming.md`: which model and effort for which job, and
   how to brief a cloud routine.
 - `docs/agent/multi-agent-coordination.md`: the channel's message tags and

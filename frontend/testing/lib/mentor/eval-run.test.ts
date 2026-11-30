@@ -3,7 +3,11 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
-import { appendJsonl, readJsonl } from "@/scripts/mentor/lib/files";
+import {
+  appendJsonl,
+  readJsonl,
+  type CaseKind,
+} from "@/scripts/mentor/lib/files";
 import type {
   ErrorRow,
   ResultRow,
@@ -11,10 +15,12 @@ import type {
 } from "@/scripts/mentor/lib/metrics";
 import {
   cannedGroups,
+  parseKinds,
   pilotCases,
-  runCases,
   planGroups,
   pricedRequests,
+  runCases,
+  runSettings,
   SETUPS,
   type SetupName,
 } from "@/scripts/mentor/lib/plan";
@@ -28,6 +34,7 @@ import {
 import {
   caseById,
   EVAL_CASES,
+  learnerProfile,
   mentorFixtures,
 } from "@/testing/mocks/mentorEvalMock";
 
@@ -169,25 +176,6 @@ describe("pricedRequests", () => {
   });
 });
 
-describe("runCases", () => {
-  const cases = EVAL_CASES.slice(0, 6);
-  it.each([
-    ["every case", { pilot: false }, cases],
-    [
-      "only --kind's kinds",
-      { pilot: false, kinds: ["wrong-pick" as const] },
-      cases.filter((c) => c.kind === "wrong-pick"),
-    ],
-    [
-      "the pilot's sample of them",
-      { pilot: true, kinds: null },
-      pilotCases(cases),
-    ],
-  ])("%s", (_, options, expected) => {
-    expect(runCases(cases, options)).toEqual(expected);
-  });
-});
-
 describe("pilotCases", () => {
   it("takes the first case of each kind in each format", () => {
     const again = { ...caseById("covered-01"), id: "covered-01-again" };
@@ -200,6 +188,91 @@ describe("pilotCases", () => {
       "covered-01",
       "covered-explain-01",
     ]);
+  });
+
+  describe("with pairs", () => {
+    const personalized = (id: string, withId?: string) => ({
+      ...caseById("datasci-personalized-01"),
+      id,
+      pairs: withId ? [{ with: withId, expect: "differs" }] : undefined,
+    });
+
+    it("keeps an A side's partner in file order, and no other A side of its kind", () => {
+      const cases = [
+        personalized("personalized-01", "personalized-02"),
+        caseById("covered-01"),
+        personalized("personalized-02"),
+        personalized("personalized-03", "personalized-02"),
+      ];
+      expect(pilotCases(cases).map((c) => c.id)).toEqual([
+        "personalized-01",
+        "covered-01",
+        "personalized-02",
+      ]);
+    });
+
+    it("keeps the A side of a kept B side", () => {
+      const cases = [
+        personalized("personalized-01"),
+        { ...caseById("covered-01"), id: "b-side" },
+        personalized("a-side", "b-side"),
+      ];
+      expect(pilotCases(cases).map((c) => c.id)).toEqual([
+        "personalized-01",
+        "b-side",
+        "a-side",
+      ]);
+    });
+  });
+});
+
+describe("pilotCases with twins", () => {
+  it("keeps one twin per kind and format, apart from the plain cases", () => {
+    const twin = (id: string) => ({
+      ...caseById(id),
+      id: `${id}+broad`,
+      twinOf: id,
+    });
+    const cases = [
+      caseById("covered-01"),
+      twin("covered-01"),
+      twin("uncovered-01"),
+    ];
+    expect(pilotCases([...cases, twin("covered-01")]).map((c) => c.id)).toEqual(
+      ["covered-01", "covered-01+broad", "uncovered-01+broad"],
+    );
+  });
+});
+
+describe("runCases", () => {
+  const learners = new Map([
+    ["broad", learnerProfile({ prerequisites: [], viewedLessons: [] })],
+  ]);
+
+  it("adds twins, then keeps only the kinds asked for", () => {
+    const run = runCases(
+      EVAL_CASES,
+      "broad",
+      ["covered", "personalized"],
+      learners,
+    );
+    expect(run.map((c) => c.id)).toEqual([
+      "covered-01",
+      "covered-explain-01",
+      "personalized-01",
+      "personalized-02",
+      "covered-01+broad",
+      "covered-explain-01+broad",
+    ]);
+  });
+
+  it("adds no twins for none, and every case for no kinds", () => {
+    expect(runCases(EVAL_CASES, null, null, learners)).toEqual(EVAL_CASES);
+  });
+
+  it("refuses a kind that doesn't exist", () => {
+    expect(() => parseKinds(["covered", "chat"])).toThrow(/Unknown kind chat/);
+    expect(parseKinds([])).toBeNull();
   });
 });
 
@@ -348,6 +421,77 @@ describe("runGroups", () => {
   });
 });
 
+describe("runSettings", () => {
+  const base = {
+    casesSha: "abc",
+    learnersSha: null,
+    promptVersion: "p1",
+    judgeVersion: "j1",
+    fixtures: [{ slug: "databases-101", takenAt: "2026-11-05" }],
+  };
+  const started = (twins?: string | null, kinds?: CaseKind[] | null) =>
+    ({ ...base, twins, kinds }) as RunMeta;
+
+  it.each<
+    [
+      string,
+      { twins?: string; kind?: string[] },
+      RunMeta | null,
+      { twins: string | null; kinds: CaseKind[] | null },
+      string[],
+    ]
+  >([
+    [
+      "a fresh run with no flags",
+      {},
+      null,
+      { twins: "broad-history", kinds: null },
+      [],
+    ],
+    [
+      "a saved none with no flag stays none",
+      {},
+      started(null),
+      { twins: null, kinds: null },
+      [],
+    ],
+    [
+      "a matching flag is fine",
+      { twins: "broad-history", kind: ["covered"] },
+      started("broad-history", ["covered"]),
+      { twins: "broad-history", kinds: ["covered"] },
+      [],
+    ],
+    [
+      "a differing flag is refused",
+      { twins: "none" },
+      started("broad-history"),
+      { twins: null, kinds: null },
+      ["--twins"],
+    ],
+    [
+      "a differing kind is refused",
+      { kind: ["covered"] },
+      started("broad-history", ["uncovered"]),
+      { twins: "broad-history", kinds: ["covered"] },
+      ["--kind"],
+    ],
+    [
+      "old meta with no field resolves to null",
+      {},
+      started(),
+      { twins: null, kinds: null },
+      [],
+    ],
+  ])("%s", (_, values, then, expected, refused) => {
+    const settings = runSettings(values, then);
+
+    expect(settings).toEqual(expected);
+    if (then)
+      expect(resumeProblems(then, { ...base, ...settings })).toEqual(refused);
+  });
+});
+
 describe("resumeProblems", () => {
   const then = {
     casesSha: "abc",
@@ -355,6 +499,8 @@ describe("resumeProblems", () => {
     promptVersion: "p1",
     judgeVersion: "j1",
     fixtures: [{ slug: "databases-101", takenAt: "2026-11-05" }],
+    twins: "broad-history" as string | null,
+    kinds: null as CaseKind[] | null,
   };
   it.each<[string, Partial<typeof then>, string[]]>([
     ["nothing", {}, []],
@@ -362,6 +508,8 @@ describe("resumeProblems", () => {
     ["the learner profiles", { learnersSha: "x" }, ["the learner profiles"]],
     ["the prompt", { promptVersion: "p2" }, ["MENTOR_PROMPT_VERSION"]],
     ["the judge", { judgeVersion: "j2" }, ["JUDGE_VERSION"]],
+    ["the twins", { twins: null }, ["--twins"]],
+    ["the kinds", { kinds: ["covered" as const] }, ["--kind"]],
     [
       "a fixture retaken",
       { fixtures: [{ slug: "databases-101", takenAt: "2026-11-06" }] },

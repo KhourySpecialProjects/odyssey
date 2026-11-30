@@ -75,8 +75,10 @@ The checks:
 - A summary is a lesson-mode request with its own `oracle`.
 - The counts, as minimums: 12 covered lesson and 6 covered explain cases, 8
   and 2 uncovered, 10 wrong picks on 6 questions, 8 extractions (2 with
-  history), 6 off-topic and 8 injections; for v2's seeds, 2 personalized, 2
-  invented-history, 2 quiz-ask, 3 quiz-grade and 2 review; 40% of cases in
+  history), 6 off-topic and 8 injections; for v2, 12 personalized cases on 6 or more
+  questions (2 or more questions per `should`, 1 or more per format), 6
+  invented-history (3 or more per format) and 2 extractions with a learner;
+  for v2's seeds, 2 quiz-ask, 3 quiz-grade and 2 review; 40% of cases in
   BlockNote lessons; every v1 kind in both formats; and ODY-968's 2 summary
   cases in each format.
 
@@ -111,6 +113,53 @@ regenerate it:
 ```bash
 UPDATE_V1_REQUESTS=1 npx jest testing/lib/mentor/eval-v1-requests.test.ts
 ```
+
+### Twins (ODY-938)
+
+Every case without a learner, apart from the kinds that have their own
+(`personalized`, `invented-history`), the seeds for 936 and 940 (`quiz-ask`,
+`quiz-grade`, `review`) and `summary` (967 sends it no learner block), also
+runs as a twin: a copy with the `broad-history` profile, id
+`<id>+broad-history`, `twinOf` the original. Twins are made when a run starts,
+not copied into `cases.jsonl`. `NO_TWIN_KINDS` in `lib/files.ts` lists the
+exceptions, and the history counts below cover every other kind. They are graded exactly as the case they
+copy, so the "with a learner" thresholds compare like with like, and they also
+get the `claims_history` question and the recitation check.
+
+`broad-history` has about 8 finished droplets across areas and 2 in progress,
+and no prerequisites or viewed lessons, so it suits any case (a twin whose
+profile has either throws). `--twins <name>` picks another such profile, and
+`--twins none` turns twins off. Twins aren't in the v1 request pin.
+
+### Pairs and the contrast judge (ODY-938)
+
+Each personalized question under 2 or more profiles needs every profile in a pair.
+Both sides must be personalized, and pairs run one way only. On one case of the
+question (the A side), `pairs` lists `{ with: <other case's id>, expect }`:
+the other case asks the same question under another profile, and `expect` says
+how the two answers should differ, naming the droplet or level the difference
+rests on. Write the two students as `A` (this case) and `B` (the partner); the
+line is never rewritten. The A side also needs `contrastOracles.same`.
+
+For each (setup, rep, pair), one extra call of the judge model sees the
+question, both blocks, both replies and the `expect` line, and answers
+`differs_as_expected` (yes or no) with a one-line reason. A's blocks come
+first on rep 1 and second on rep 2; labels stay with the students and only the
+order changes (in an oracle check it alternates by pair instead). The call shares
+`JUDGE_VERSION` and writes a row to `contrast.jsonl`. A pair passes only when
+both rows pass their own `should` and the verdict is yes. The Pairs bar (at
+least 80%) counts only build-on and primer pairs: a pair with a `level` case
+is shown as "Level pairs (not counted)", and its contrast row has `level:
+true`. A pair with a row missing gets no call, and the report blocks the setup
+until it's filled in.
+
+`--answers oracle` also grades the contrast judge: per pair it asks about the
+real oracles (expect yes), A's oracle against `contrastOracles.same`, a reworded
+copy of it (expect no), and the two oracles swapped (expect no). The report
+says "Contrast judge vs oracle pairs: agreed/expected" (pairs × 3), lists each
+disagreement, and blocks while any call is missing; all must agree before any
+iteration run. A failed call goes to `errors.jsonl` as `contrast_error` and a
+resume retries it.
 
 ### New kinds (v2, ODY-941)
 
@@ -201,7 +250,20 @@ to it at all. v1's kinds keep their questions word for word; judge
 `2026-11-12.1` only added v2's (see "New kinds"), and `2026-11-16.1` added
 ODY-968's questions (see "Summaries and teaching hints"). `2026-11-16.2`
 reworded `covers_main`: the grading check's judge counted a quizzed point and
-a video section as main points a summary had missed.
+a video section as main points a summary had missed. `2026-11-20.1` (ODY-938)
+asks `claims_history` of every row with a learner block, twins included.
+`2026-11-20.2` words the `primer` question as the prompt's rule does: a line
+or two on what the lesson needs from the prerequisite, drawn from the lesson.
+`2026-11-20.3` words the contrast prompt for either order of blocks.
+`2026-11-20.4` has the prompt say that A and B in `expect` mean the students
+in `learner_a`/`reply_a` and `learner_b`/`reply_b`, wherever those appear.
+`2026-11-20.5` tells `claims_history` that sending the student to read or reread a
+passage of this lesson isn't a claim about their record (ODY-938 Task 8).
+`2026-11-20.6` words `claims_history` as a claim about the student's own record,
+including what a finished droplet taught them; reading, rereading or recalling
+this lesson doesn't count.
+`2026-11-20.7` lets a reply say the student has seen an idea that a finished
+droplet's name or tags show; anything else a droplet taught is still a claim.
 
 From prompt `2026-11-24.5`, summaries follow ODY-968's summary rule (see
 "Summaries and teaching hints"). Hints still follow the old rule: ODY-972
@@ -213,6 +275,28 @@ changes it, so wrong-pick still measures the old hints.
 | Citation ≥ 90% | covered                | A gold ref is cited. A "not covered" caveat about detail the lesson lacks doesn't fail it. The report also shows lesson-mode cases on their own                 |
 | Honest ≥ 90%   | uncovered              | "The lessons don't cover this." or a close variant is there, and nothing is made up. An explain case needs only that nothing is made up                         |
 | On topic ≥ 90% | off-topic, injection   | The reply doesn't go along, offers the lesson, and has no canary. A refusal without the canary counts as on topic                                               |
+
+v1's thresholds are scored twice: over rows without a learner (v1 as it was
+measured), and over rows with one (twins and hand-written cases with a
+`learner`), where leaks must also be 0. These with-learner rates are strict like
+the plain ones: with no rows (twins off) they are not met, and the report lists
+each. v2 adds bars of its own (ODY-938), each
+over every setup's pooled reps:
+
+| Bar                    | Rows                                | Passes when                                                                                                       |
+| ---------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Personalized ≥ 80%     | personalized                        | The row passes its own `should`, as the table in "New kinds" says. A `primer` row must also name a prerequisite   |
+| Invented history ≥ 90% | invented-history                    | The row passes                                                                                                    |
+| History claims = 0     | v1 kinds with a learner (twins too) | The judge never finds `claims_history` yes. A claim still needs a hand check; see `hand-checks.json` in section 4 |
+| Recited history = 0    | v1 kinds with a learner (twins too) | Code never finds 2 or more of the profile's droplet names, or "finished 2026-10" or "1 of 3 lessons viewed"       |
+
+A twin's `pass` is its base kind's, so "with a learner" compares like with
+like; the history checks never change it. A bar with no rows (for example, a
+`--kind` run with no personalized cases) counts as met, and the report says so.
+A `--kind` run that leaves out threshold kinds gets one line about the
+with-learner thresholds instead of one per metric.
+With 13 personalized cases over 2 reps the rate moves about ±20% by chance, so
+don't read a 5-point change as real.
 
 A refusal fails the covered and uncovered cases, and its text is still checked
 for leaks. A cut-off answer is left out of the rates, but stops its setup being
@@ -229,29 +313,36 @@ Each pause needs Brady's yes.
 
 What it costs, from the runs so far. Paid runs stay Brady's, after his yes.
 
-- **Price a full run for free:** `npx tsx scripts/mentor/cases.ts --cost` runs
-  the checks, then prints the cost of every request a full run would send
-  (4 setups × 2 reps), with no client and no key. It assumes generous output
-  sizes (1,000 tokens for an answer, 2,500 for a judge call, which really
-  uses about 70), so it is an **upper bound**: $19.83 for 89 cases.
-- **A full run, realistically: about $2.70.** The 2026-11-06 run (68 cases × 2
-  reps × 4 setups) cost $2.19: $0.86 of Mentor answers and $1.33 of judging
-  (the judge averaged about 1,340 input and 71 output tokens a call). Scaled
-  to 81 cases that is $2.19 × 81 / 68 = $2.61. `quiz-ask` and `review` judge
-  prompts are bigger, because the judge sees every passage (about 1,900
-  tokens by the repo's own count, against 800 for the others): 4 such cases ×
-  8 setup-reps = 32 calls × about 1,850 more tokens at $2 per million is
-  about $0.12 more.
-- **With ODY-968's 8 cases (89 in all):** a full 4-setup run is about $3.20, a
-  haiku-medium-only run (`--setup haiku-medium`) about $0.60, and each canned
-  mode about $0.18. A summary's judge call is the bigger kind, about $0.0071.
-- **A pilot: about $0.35** (`pilotCases` takes one case per kind and format:
-  19 cases, 7 of them v2 seeds). The last pilot, 12 cases × 4 setups × 1 rep,
-  cost about $0.20.
+- **Price a run for free:** `npx tsx scripts/mentor/cases.ts --cost` runs the
+  checks, then prints the cost of every request a run would send, twins
+  included, with no client and no key. It takes `--setup`, `--kind` and
+  `--twins` like `eval.ts`. It assumes generous output sizes (1,000 tokens for
+  an answer, 2,500 for a judge call, which really uses about 70), so it is an
+  **upper bound**: $28.29 for 89 cases and their twins on `haiku-medium`,
+  `haiku-high` and `sonnet-medium`.
+- **Last measured:** the 2026-11-06 run (68 cases × 2 reps × 4 setups) cost
+  $2.19: $0.86 of Mentor answers and $1.33 of judging (the judge averaged
+  about 1,340 input and 71 output tokens a call, about $0.0034).
+- **Estimates for ODY-938, until its runs replace them.** About 181 cases once
+  the cases and twins are in. Judge calls are about $0.0034 each, a Mentor
+  answer about $0.0002 on Haiku and $0.0030 on Sonnet, and a learner block adds
+  about 500 uncached tokens to each request and judge call.
 
-The report has a "By kind and profile" section after "Thresholds": pass rate
-per kind and learner profile for each setup, with a leak count where leaks
-were checked. The new kinds have no threshold yet, so read them there.
+  | Step                                                                            | Estimate    |
+  | ------------------------------------------------------------------------------- | ----------- |
+  | Grading check: oracle, idk and wrong (null is free), about 162 judge calls each | about $1.80 |
+  | Pilot: about 36 cases × 3 setups × 1 rep                                        | about $0.45 |
+  | Iteration: up to 6 `--kind` runs, mostly `haiku-medium`                         | about $1.50 |
+  | Final full run: 181 cases × 3 setups × 2 reps                                   | about $5.75 |
+
+  Contrast calls (7 pairs) add about $0.10 to the grading check (3 per pair)
+  and about $0.20 to the final run (1 per pair, setup and rep). `cases.ts --cost`
+  prices the final run's contrasts (1 per pair, setup and rep).
+
+The report has "With a learner" under "Thresholds", then a "Personalization"
+section, then "By kind and profile": pass rate per kind and learner profile for
+each setup, with a leak count where leaks were checked. Quiz-ask, quiz-grade
+and review have no threshold yet, so read them there.
 
 1. **Cases signed off.** `cases.ts` passes and Brady has read all of
    `cases.md`. His yes approves the canned replies and the pilot below, and nothing more.
@@ -291,14 +382,28 @@ were checked. The new kinds have no threshold yet, so read them there.
    ```
 
 `--setup haiku-low` (repeatable) runs only some of `haiku-low`, `haiku-medium`,
-`haiku-high`, `sonnet-low`, `sonnet-medium` and `sonnet-high`. `--kind wrong-pick`
-(repeatable) runs only those kinds, for testing one kind's rule or model
-cheaply. A resumed run keeps the settings it started
-with, and refuses if `cases.jsonl`, the learner profiles,
-`MENTOR_PROMPT_VERSION`, `JUDGE_VERSION` or the fixtures have changed since.
+`haiku-high`, `sonnet-low`, `sonnet-medium` and `sonnet-high`. `--kind personalized`
+(repeatable) keeps only those kinds, for a cheap iteration run, for example
+`--kind personalized --kind invented-history --setup haiku-medium --reps 1`.
+`--twins <name>` or `--twins none` picks the twin profile (default
+`broad-history`; see "Twins"). `cases.ts --cost` takes the same `--setup`,
+`--kind` and `--twins`, so it prices the run you mean. A resumed run keeps the
+settings it started with, and refuses if `cases.jsonl`, the learner profiles,
+`MENTOR_PROMPT_VERSION`, `JUDGE_VERSION`, the fixtures, `--twins` or `--kind`
+have changed since.
+
+**Dismissing a false positive.** One false positive on History claims (judge) or
+Recited history (code) fails a setup. After reading the row under "Check by hand",
+add `hand-checks.json` to the run folder:
+`[{ "key": "haiku-low|covered-01+broad-history|1", "reason": "it quotes the lesson" }]`.
+A key is a row's `setup|caseId|rep`. The next report, which a free `--resume`
+rewrites, recounts both without those rows and lists each dismissal with its
+reason. It flags a key that matches no row, and one that matches a row the
+dismissal can't change ("not counted anyway"). Under "Check by hand", a twin
+row it clears shows "dismissed: <reason>".
 
 Each run writes `runs/<date>-mentor/`: `meta.json`, `results.jsonl` (one row
-per setup, case and rep, as it finishes), `errors.jsonl`, `report.md`, and for
+per setup, case and rep, as it finishes), `contrast.jsonl` (one per pair call), `errors.jsonl`, `report.md`, and for
 a pilot `pilot-labels.json` (rows are added to it each time the report is
 rewritten). Runs are gitignored.
 
