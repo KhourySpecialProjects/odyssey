@@ -5,33 +5,104 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
-  }
-}
-
-/* Theme colors (HSL channels) behind the `background`, `foreground`,
-   `primary`, `secondary` and `destructive` Tailwind colors, plus the page
-   base colors. Formerly injected by the @lemonsqueezy/wedges plugin. */
+/* Shared colour tokens. Themed values are RGB channels (`rgb(var(--x) / <alpha-value>)`);
+   tokens that carry their own alpha are full colours. Light on :root, dark on .dark. */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 12% 8%;
-    --primary: 255 80% 60%;
-    --primary-300: 255 80% 76%;
-    --primary-500: 255 80% 60%;
-    --primary-600: 255 80% 52%;
-    --secondary: 240 12% 8%;
-    --destructive: 345 90% 60%;
+    color-scheme: light;
+    --bg-canvas: 255 255 255;
+    --bg-surface: 255 255 255;
+    --bg-subtle: 241 245 249;
+    --bg-muted: 226 232 240;
+    --bg-raised: 255 255 255;
+    --bg-overlay: rgba(15, 23, 42, 0.5);
+    --text: 15 23 42;
+    --text-muted: 71 85 105;
+    /* text-subtle: only on canvas, surface or raised (4.3:1 on bg-subtle). */
+    --text-subtle: 100 116 139;
+    --text-ink: 12 51 84;
+    --text-on-accent: 255 255 255;
+    --border: 226 232 240;
+    --border-strong: 203 213 225;
+    --border-input: 123 139 161;
+    --accent: 45 117 151;
+    --accent-hover: 38 95 124;
+    --accent-active: 32 79 102;
+    --accent-text: 45 117 151;
+    --accent-text-hover: 31 84 112;
+    --accent-strong-text: 29 74 98;
+    --accent-soft: #eef7fb;
+    --accent-soft-border: #aed8ea;
+    --focus: 45 117 151;
+    --success: 4 120 87;
+    --success-icon: 5 150 105;
+    --success-soft: #ecfdf5;
+    --success-border: #a7f3d0;
+    --warning: 180 83 9;
+    --warning-icon: 217 119 6;
+    --warning-soft: #fffbeb;
+    --warning-border: #fde68a;
+    --danger: 185 28 28;
+    --danger-icon: 220 38 38;
+    --danger-soft: #fef2f2;
+    --danger-border: #fecaca;
+    --danger-fill: 220 38 38;
+    --danger-fill-hover: 185 28 28;
+    --info: 3 105 161;
+    --info-icon: 2 132 199;
+    --info-soft: #f0f9ff;
+    --info-border: #bae6fd;
+    --fa-technical: 37 99 235;
+    --fa-professional: 79 70 229;
+    --fa-personal: 5 150 105;
+    --sea: 242 248 251;
+    --sea-route: 156 197 216;
+    --island-water: 214 236 245;
+    --island-land: 238 247 251;
+    --island-edge: 174 216 234;
+    --island-path: 203 213 225;
+    --island-path-done: 45 117 151;
+    --island-current: 45 117 151;
+    --island-done: 5 150 105;
+    --island-locked: 148 163 184;
+    --island-label: 12 51 84;
+    --island-tree: 52 150 120;
+    --island-sand: 253 230 138;
+    --island-shore: 255 255 255;
+    --island-flag: 220 38 38;
+    --island-node: 255 255 255;
+    --island-node-ring: 45 117 151;
+    --island-shadow: 15 23 42;
+    --island-glow: 125 191 220;
+    --avatar-brand-bg: #d6ecf5;
+    --avatar-brand-fg: 29 74 98;
+    --avatar-indigo-bg: #e0e7ff;
+    --avatar-indigo-fg: 55 48 163;
+    --avatar-emerald-bg: #d1fae5;
+    --avatar-emerald-fg: 6 95 70;
+    --avatar-amber-bg: #fef3c7;
+    --avatar-amber-fg: 146 64 14;
+    --code-bg: 246 248 250;
+    --code-border: 208 215 222;
+    --code-text: 36 41 47;
+    /* code-ln: #57606a (5.4:1); the prototype's #6e7781 is 4.27:1. */
+    --code-ln: 87 96 106;
+    --inline-code-bg: 238 247 251;
+    --inline-code-text: 29 74 98;
+    --tok-keyword: 207 34 46;
+    --tok-string: 10 48 105;
+    --tok-number: 5 80 174;
+    --tok-comment: 87 96 106;
+    --tok-fn: 130 80 223;
+    --hl-yellow: rgba(250, 204, 21, 0.35);
+    --hl-green: rgba(74, 222, 128, 0.3);
+    --hl-blue: rgba(125, 191, 220, 0.4);
+    --hl-pink: rgba(244, 114, 182, 0.3);
+    --inverse-bg: 15 23 42;
+    --inverse-text: 248 250 252;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
+    --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
   }
 
   /* .mentor-on-white keeps the light theme's Mentor colours on a surface
@@ -47,11 +118,81 @@
   }
 
   .dark {
-    --background: 240 12% 8%;
-    --foreground: 0 0% 100%;
-    --primary: 255 80% 68%;
-    --primary-600: 255 80% 60%;
-    --secondary: 0 0% 100%;
+    color-scheme: dark;
+    --bg-canvas: 11 18 32;
+    --bg-surface: 15 24 41;
+    --bg-subtle: 24 37 59;
+    --bg-muted: 38 50 74;
+    --bg-raised: 18 29 49;
+    --bg-overlay: rgba(2, 6, 14, 0.7);
+    --text: 226 232 240;
+    --text-muted: 170 182 200;
+    --text-subtle: 138 153 174;
+    --text-ink: 230 241 248;
+    --text-on-accent: 255 255 255;
+    --border: 34 48 71;
+    --border-strong: 51 65 90;
+    --border-input: 100 116 139;
+    --accent: 45 117 151;
+    --accent-hover: 59 135 170;
+    --accent-active: 42 106 137;
+    --accent-text: 108 192 224;
+    --accent-text-hover: 143 208 232;
+    --accent-strong-text: 174 216 234;
+    --accent-soft: rgba(74, 171, 207, 0.14);
+    --accent-soft-border: rgba(74, 171, 207, 0.42);
+    --focus: 125 191 220;
+    --success: 52 211 153;
+    --success-icon: 52 211 153;
+    --success-soft: rgba(52, 211, 153, 0.12);
+    --success-border: rgba(52, 211, 153, 0.35);
+    --warning: 251 191 36;
+    --warning-icon: 251 191 36;
+    --warning-soft: rgba(251, 191, 36, 0.12);
+    --warning-border: rgba(251, 191, 36, 0.35);
+    --danger: 248 113 113;
+    --danger-icon: 248 113 113;
+    --danger-soft: rgba(248, 113, 113, 0.12);
+    --danger-border: rgba(248, 113, 113, 0.35);
+    --info: 56 189 248;
+    --info-icon: 56 189 248;
+    --info-soft: rgba(56, 189, 248, 0.12);
+    --info-border: rgba(56, 189, 248, 0.35);
+    --fa-technical: 96 165 250;
+    --fa-professional: 129 140 248;
+    --fa-personal: 52 211 153;
+    --sea: 15 27 45;
+    --sea-route: 58 95 120;
+    --island-current: 108 192 224;
+    --island-done: 52 211 153;
+    --avatar-brand-bg: rgba(74, 171, 207, 0.22);
+    --avatar-brand-fg: 174 216 234;
+    --avatar-indigo-bg: rgba(129, 140, 248, 0.22);
+    --avatar-indigo-fg: 199 210 254;
+    --avatar-emerald-bg: rgba(52, 211, 153, 0.2);
+    --avatar-emerald-fg: 167 243 208;
+    --avatar-amber-bg: rgba(251, 191, 36, 0.2);
+    --avatar-amber-fg: 253 230 138;
+    --code-bg: 13 17 23;
+    --code-border: 48 54 61;
+    --code-text: 230 237 243;
+    --code-ln: 139 148 158;
+    --inline-code-bg: 22 48 64;
+    --inline-code-text: 174 216 234;
+    --tok-keyword: 255 123 114;
+    --tok-string: 165 214 255;
+    --tok-number: 121 192 255;
+    --tok-comment: 139 148 158;
+    --tok-fn: 210 168 255;
+    --hl-yellow: rgba(250, 204, 21, 0.28);
+    --hl-green: rgba(74, 222, 128, 0.24);
+    --hl-blue: rgba(125, 191, 220, 0.3);
+    --hl-pink: rgba(244, 114, 182, 0.24);
+    --inverse-bg: 226 232 240;
+    --inverse-text: 15 23 42;
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
     --mentor: 260 77% 70%;
     --mentor-text: 265 89% 86%;
     --mentor-soft: 256 48% 20%;
@@ -60,8 +201,8 @@
   }
 
   html {
-    color: hsl(var(--foreground));
-    background-color: hsl(var(--background));
+    color: rgb(var(--text));
+    background-color: rgb(var(--bg-canvas));
   }
 }
 

@@ -1,6 +1,19 @@
 import type { Config } from "tailwindcss";
 import plugin from "tailwindcss/plugin";
 
+// Channel tokens take opacity modifiers; alpha tokens (-soft, -border, hl-*) don't.
+const ch = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+const full = (name: string) => `var(--${name})`;
+const group = (names: string[], prefix: string, fn = ch) =>
+  Object.fromEntries(names.map((n) => [n, fn(`${prefix}-${n}`)]));
+const semantic = (name: string, extra: Record<string, string> = {}) => ({
+  DEFAULT: ch(name),
+  soft: full(`${name}-soft`),
+  border: full(`${name}-border`),
+  icon: ch(`${name}-icon`),
+  ...extra,
+});
+
 const config: Config = {
   safelist: [
     {
@@ -42,17 +55,73 @@ const config: Config = {
       },
       // Values live in app/globals.css (light on :root, dark on .dark)
       colors: {
-        background: "hsl(var(--background) / <alpha-value>)",
-        foreground: "hsl(var(--foreground) / <alpha-value>)",
-        primary: {
-          DEFAULT: "hsl(var(--primary) / <alpha-value>)",
-          300: "hsl(var(--primary-300) / <alpha-value>)",
-          500: "hsl(var(--primary-500) / <alpha-value>)",
-          600: "hsl(var(--primary-600) / <alpha-value>)",
+        brand: {
+          DEFAULT: "#2D7597",
+          50: "#EEF7FB",
+          100: "#D6ECF5",
+          200: "#AED8EA",
+          300: "#7DBFDC",
+          400: "#4AABCF",
+          500: "#3790B5",
+          600: "#2D7597",
+          700: "#265F7C",
+          800: "#204F66",
+          900: "#1B4155",
         },
+        navy: "#0C3354",
+        accent: {
+          DEFAULT: ch("accent"),
+          hover: ch("accent-hover"),
+          active: ch("accent-active"),
+          text: ch("accent-text"),
+          "text-hover": ch("accent-text-hover"),
+          strong: ch("accent-strong-text"),
+          soft: full("accent-soft"),
+          "soft-border": full("accent-soft-border"),
+        },
+        focus: ch("focus"),
+        success: semantic("success"),
+        warning: semantic("warning"),
+        danger: semantic("danger", {
+          fill: ch("danger-fill"),
+          "fill-hover": ch("danger-fill-hover"),
+        }),
+        info: semantic("info"),
+        fa: group(["technical", "professional", "personal"], "fa"),
+        sea: ch("sea"),
+        "sea-route": ch("sea-route"),
+        island: group(
+          "water land edge path path-done current done locked label tree sand shore flag node node-ring shadow glow".split(
+            " ",
+          ),
+          "island",
+        ),
+        avatar: Object.fromEntries(
+          ["brand", "indigo", "emerald", "amber"].flatMap((c) => [
+            [`${c}-bg`, full(`avatar-${c}-bg`)],
+            [`${c}-fg`, ch(`avatar-${c}-fg`)],
+          ]),
+        ),
+        code: group(["bg", "border", "text", "ln"], "code"),
+        "inline-code": {
+          bg: ch("inline-code-bg"),
+          text: ch("inline-code-text"),
+        },
+        tok: group(["keyword", "string", "number", "comment", "fn"], "tok"),
+        hl: group(["yellow", "green", "blue", "pink"], "hl", full),
+        inverse: group(["bg", "text"], "inverse"),
+        // Aliases so existing classes keep working (purple primary is gone).
+        background: ch("bg-canvas"),
+        foreground: ch("text"),
+        primary: {
+          DEFAULT: ch("accent"),
+          300: "#7DBFDC",
+          500: "#3790B5",
+          600: "#2D7597",
+        },
+        secondary: ch("text"),
+        destructive: ch("danger-fill"),
         onboarding: "hsl(var(--onboarding) / <alpha-value>)",
-        secondary: "hsl(var(--secondary) / <alpha-value>)",
-        destructive: "hsl(var(--destructive) / <alpha-value>)",
         mentor: {
           DEFAULT: "hsl(var(--mentor) / <alpha-value>)",
           text: "hsl(var(--mentor-text) / <alpha-value>)",
@@ -60,6 +129,28 @@ const config: Config = {
           line: "hsl(var(--mentor-line) / <alpha-value>)",
         },
       },
+      backgroundColor: {
+        canvas: ch("bg-canvas"),
+        surface: ch("bg-surface"),
+        subtle: ch("bg-subtle"),
+        muted: ch("bg-muted"),
+        raised: ch("bg-raised"),
+        overlay: full("bg-overlay"),
+      },
+      textColor: {
+        fg: ch("text"),
+        muted: ch("text-muted"),
+        "muted-foreground": ch("text-muted"),
+        subtle: ch("text-subtle"),
+        ink: ch("text-ink"),
+        "on-accent": ch("text-on-accent"),
+      },
+      borderColor: {
+        DEFAULT: ch("border"),
+        strong: ch("border-strong"),
+        input: ch("border-input"),
+      },
+      ringColor: { DEFAULT: ch("focus") },
       spacing: {
         40: "10rem",
         56: "14rem",
