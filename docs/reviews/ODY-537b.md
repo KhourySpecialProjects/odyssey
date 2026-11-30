@@ -18,3 +18,5 @@ Nits:
 - frontend/app/(general)/about/page.tsx:78,123 · `light:border-transparent` and `border-info-border` set the same property. Keep one so the light-mode border is clear.
 - frontend/testing/lib/design-tokens.test.ts:767-793 · The Mentor pairs leave out `mentor-notice.tsx`'s `text-slate-900` / `dark:text-slate-100` on `bg-mentor-soft`. Add them so the "every Mentor text/background pair" claim in Q3 is fully covered.
 ```
+
+Builder's answers to review 1: blocking 1-3 fixed in 33d1661c (calloutColor maps `bg-purple-300` and `bg-sky-50*` to the info token, convert-blocks writes the token, `tests/lib/callout-color.test.ts` added, `.dark .hljs-variable.language_` keeps the keyword colour). Nits fixed except: `LEGACY_INFO` join trick replaced by the plain literal; `case "purple"` removed.
