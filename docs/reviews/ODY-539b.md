@@ -64,3 +64,22 @@ Nits:
 - Checked: all 254 `text-[Npx]` replacements match the ticket's mapping (7–12 → xs, 12.5/13 → meta, 14/15 → sm, 16 → base, 18 → lg, 20/22 → xl, 26 → 2xl, 32 → lesson-title, 40 → 4xl). I compiled every changed token before and after. The only declarations that change are `font-size`/`line-height`, the listed no-op fixes (`flex:none`, `align-items`, `justify-content:flex-start`, `font-weight:400`, `gap:1px`, the `text-md` → `text-base` size), the chart colours, `ring-brand/30`, the mini dot size (88b32b52), and the dropped `md:scale-x-100` transform (accepted in Review 2). twMerge drops no new size, leading or colour class in any `cn()` call in the changed files (checked before and after with the repo's `CUSTOM_FONT_SIZES` config). The `globals.css` tour sizes are rem. The purple and hex rules still scan only `components` and `app`, as before. `npx jest testing/lib` passes (96 suites).
 - I accept the Review 1/2 answers (`ring-brand/30`, `-?translate-x-90`, the mini dot at `h-3.5 w-3.5`). There were no "won't fix" items.
 - frontend/components/droplets/reports/bug/dialog.tsx:33 · The tooltip going 14 → 16px, and the comment rings now following brand instead of `--rc-accent`, still need to go on the PR's visible-changes list.
+
+## Review after final
+
+verdict: fix
+
+Blocking:
+
+1. frontend/testing/lib/tailwind-classes-guard.test.ts (`UTILITY_PREFIX`) · The dead-class check only compiles tokens whose prefix is on `UTILITY_PREFIX`, and that list leaves out real Tailwind utility prefixes. `align` is missing, so a planted `align-center` passes the guard. `table`, `ms`/`me`/`ps`/`pe`, `start`/`end`, `float`, `indent`, `skew`, `auto-cols`/`auto-rows`, `underline-offset` and `will-change` are also missing. · Fix: add `align|auto-cols|auto-rows|end|float|indent|inline|me|ms|pe|ps|skew|start|table|underline-offset|will-change` to `UTILITY_PREFIX`, re-run, and allowlist any real hook class it surfaces.
+
+   Builder: fixed, the prefixes are added.
+
+Nits:
+
+- The `// Arbitrary hex colours…` comment is separated from `HEX_BASELINE` by the new constants. Move it back.
+- Most `HOOK_CLASSES` entries can never match `CLASS_LIKE`, so the allowlist doesn't affect anything today.
+- The px rule does not cover `text-[0.6rem]`-style values or inline `fontSize` numbers. No such site exists today.
+- `V4_SYNTAX` misses the `bg-(color:--x)` form. No such site exists today.
+- Earlier rounds: findings 1 and 2 accepted; finding 3 accepted apart from the prefix gap. No "won't fix" items.
+- PR visible-changes list still needs the bug-dialog tooltip 14 → 16px, comment rings following brand, the dropped `md:scale-x-100`, and the 390px screenshot checks.
