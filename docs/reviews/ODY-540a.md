@@ -29,3 +29,20 @@ Builder's answer, round 1:
 - Won't fix: the hard-coded `Sections` label on the deprecated `AdminSelector`; the wrapper is meant to keep the same props.
 - Won't fix: the blank line in `ODY-537.md`; it makes `prettier --check` pass, which CI needs.
 - The `statistics-selector.tsx` deletion request goes in the card.
+
+## Review 2
+
+```
+verdict: ship
+
+Blocking: none
+
+Nits:
+- frontend/components/shared/selector.tsx:16 · I accept the won't-fix ("the wrapper is meant to keep the same props"). `AdminSelector` is `@deprecated`, the only caller is the faculty page, and the label is still announced. Page tickets can switch that caller to `Tabs` with its own `aria-label`.
+- docs/reviews/ODY-537.md:9 · I accept the won't-fix ("it makes `prettier --check` pass, which CI needs"). Prettier puts a blank line between a paragraph and a list, so the line is formatting, not scope creep.
+- frontend/package-lock.json:5700-5728 · The `@radix-ui/react-tabs` entry still has no `"license": "MIT"`, which its Radix neighbours all have. The dependency pins do match the existing lock entries: primitive 1.2.0, presence 1.1.11, roving-focus 1.2.1, use-controllable-state 1.3.0. But `npm ci --dry-run` doesn't download tarballs or check `integrity`. Run a real `npm ci` once, or `npm view @radix-ui/react-tabs@1.2.1 dist.integrity`, before merge, so the hash is known to be right.
+- frontend/components/ui/badge.tsx:35 and frontend/components/ui/tabs.tsx:18 · `text-xs`/`text-sm` are a temporary step away from the plan's `text-meta`/`text-label`/`text-ui` (Task 13/15). Post an `[OPEN]` item or a Linear comment on 539a so that it changes these to the named sizes and adds `extendTailwindMerge` to `cn()` at the same time.
+- frontend/components/ui/badge.tsx:33 · The legacy `outline: "border text-fg"` repeats the `border` already in the cva base. This is the same thing that was fixed for `neutral`.
+- frontend/tests/components/ui/tabs.test.tsx:31-34 · The "renders counts" test is already covered by the `getByRole("tab", { name: "Alpha 3" })` query in "keeps a font size on triggers and counts". Drop it or merge the two.
+- Review card · As Task 15 says, list `frontend/components/admin/statistics-selector.tsx` as a deletion candidate (0 importers, needs Jaylen's okay) and note the expected npm 10.7.0 `libc` churn.
+```
