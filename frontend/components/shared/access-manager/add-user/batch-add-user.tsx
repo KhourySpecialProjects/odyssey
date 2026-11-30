@@ -118,7 +118,7 @@ export function BatchAddUser() {
                       onClick={() => removeFile(index)}
                       className="h-4 w-4 rounded-full p-0"
                     >
-                      <span className="bg-white h-0.5 w-2"></span>
+                      <span className="h-0.5 w-2 bg-white"></span>
                     </Button>
                     <span>{file.name}</span>
                   </li>
