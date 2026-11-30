@@ -19,7 +19,7 @@ function Slideshow({ images }: { images: string[] }) {
         size="icon"
         aria-label="Previous slide"
         onClick={() => setSlideshowPosition((prev) => prev - 1)}
-        className={`z-50 h-auto p-0 ${slideshowPosition <= 0 ? "opacity-0" : ""}`}
+        className={`z-50 h-auto p-0 ${slideshowPosition <= 0 ? "opacity-0 disabled:opacity-0" : ""}`}
         disabled={slideshowPosition <= 0}
       >
         <ChevronLeft size={arrowSize} color={arrowColor} />
@@ -54,7 +54,7 @@ function Slideshow({ images }: { images: string[] }) {
         size="icon"
         aria-label="Next slide"
         onClick={() => setSlideshowPosition((prev) => prev + 1)}
-        className={`z-50 h-auto p-0 ${slideshowPosition >= images.length - 1 ? "opacity-0" : ""}`}
+        className={`z-50 h-auto p-0 ${slideshowPosition >= images.length - 1 ? "opacity-0 disabled:opacity-0" : ""}`}
         disabled={slideshowPosition >= images.length - 1}
       >
         <ChevronRight size={arrowSize} color={arrowColor} />

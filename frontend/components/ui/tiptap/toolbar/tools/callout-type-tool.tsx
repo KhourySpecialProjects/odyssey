@@ -36,7 +36,6 @@ export default function CalloutTypeTool({
           variant="ghost"
           size="icon-sm"
           aria-label="Callout type"
-          aria-pressed={open}
           onClick={() => {
             setOpen(!open);
           }}

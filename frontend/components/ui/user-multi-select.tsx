@@ -67,7 +67,7 @@ export function UserMultiSelect({
                 onClick={() =>
                   onChange(selectedIds.filter((id) => id !== user.id))
                 }
-                className="ml-0.5 h-5 w-5 rounded-full p-0"
+                className="ml-0.5 h-5 w-5 rounded-full p-0 text-inherit"
                 aria-label={`Remove ${getUserLabel(user)}`}
               >
                 <X className="h-3 w-3" />
