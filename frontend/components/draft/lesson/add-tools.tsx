@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import {
   Plus,
   X,
@@ -92,7 +93,7 @@ export default function AddLessonBlock({ onAddBlock }: AddLessonBlockProps) {
     {
       label: "Information",
       icon: Info,
-      color: "bg-info-soft border-info-border text-fg",
+      color: INFO_CALLOUT,
       textColor: "text-gray-900",
     },
     {

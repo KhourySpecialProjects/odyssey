@@ -10,7 +10,7 @@ import { useState } from "react";
 import CalloutTypeTool from "@/components/ui/tiptap/toolbar/tools/callout-type-tool";
 import { Button } from "@/components/ui/button";
 import { CalloutIcon } from "@/components/ui/callout-icons";
-import { calloutColor } from "@/lib/callout-color";
+import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { BlockNode } from "@/types/strapi";
 import { revalidateLesson } from "@/lib/requests/lesson";
 
@@ -60,7 +60,7 @@ export function CalloutEditor({
 
   return (
     <div
-      className={`w-full rounded-md border p-4 hover:shadow-md ${calloutColor(block.color) || "bg-info-soft border-info-border text-fg"} `}
+      className={`w-full rounded-md border p-4 hover:shadow-md ${calloutColor(block.color) || INFO_CALLOUT} `}
     >
       <div className={`mb-4 flex w-full flex-row items-center justify-between`}>
         <div className="flex flex-row items-center">

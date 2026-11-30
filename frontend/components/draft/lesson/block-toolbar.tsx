@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import {
   Popover,
   PopoverContent,
@@ -170,7 +171,7 @@ export function BlockToolbar({
                         children: [{ type: "text", text: "" }],
                       },
                     ],
-                    color: "bg-info-soft border-info-border text-fg",
+                    color: INFO_CALLOUT,
                     type: "info",
                   });
                 }}

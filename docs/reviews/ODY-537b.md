@@ -20,3 +20,17 @@ Nits:
 ```
 
 Builder's answers to review 1: blocking 1-3 fixed in 33d1661c (calloutColor maps `bg-purple-300` and `bg-sky-50*` to the info token, convert-blocks writes the token, `tests/lib/callout-color.test.ts` added, `.dark .hljs-variable.language_` keeps the keyword colour). Nits fixed except: `LEGACY_INFO` join trick replaced by the plain literal; `case "purple"` removed.
+
+## Review 2
+
+```
+verdict: fix
+
+Blocking:
+1. frontend/components/presentation/presentation-block-renderer.tsx:140 · Dark-mode regression for every non-info callout in presentation mode. The callout body changed from `text-slate-900` to `text-fg`. The shell supports dark mode (presentation-shell.tsx:5, `dark:bg-[#191919] dark:text-white`), so `text-fg` turns light there. The stored pastel colours (`bg-blue-300`, `bg-orange-300`, `bg-green-300`, `bg-amber-300`, `bg-red-300`, `bg-sky-100`) are still passed through unchanged by `calloutColor`, so their text becomes light-on-pastel. That breaks the ticket's "every text and background pair passes WCAG AA". Before this diff, `text-slate-900` kept them readable. Only the info callout needs `text-fg`, and it already gets it from `INFO_CALLOUT` on the outer div. · Fix: keep `text-slate-900` on the inner div unless the colour is the info token, e.g. `className={cn("flex-1", calloutColor(block.color) !== INFO_CALLOUT && "text-slate-900")}`.
+
+Nits:
+- frontend/components/draft/lesson/add-tools.tsx:95, block-toolbar.tsx:173, lesson-renderer.tsx (draft):776, callout-type-tool.tsx:122, lib/blocknote/convert-blocks.ts:360,362 · The string `"bg-info-soft border-info-border text-fg"` is copied by hand in 6 places, even though `INFO_CALLOUT` is exported from `lib/callout-color.ts`. Import the constant so the stored value and the mapping can't drift apart.
+- frontend/components/droplets/lessons/lesson-renderer.tsx:644 and frontend/components/draft/lesson/blocks/callout.tsx:63 · The `|| INFO_CALLOUT`-style fallbacks repeat the literal too. Same fix: use `INFO_CALLOUT`.
+- frontend/app/(general)/about/page.tsx:78,123 · `hover:border-sky-600` is a raw palette colour next to the new info tokens. Consider `hover:border-accent` (only if the ticket wants this card fully tokenised).
+```

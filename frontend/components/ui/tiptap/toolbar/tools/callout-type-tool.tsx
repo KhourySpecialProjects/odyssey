@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 import {
@@ -119,7 +120,7 @@ export default function CalloutTypeTool({
                 __component: "droplets.callout",
                 content: block.content,
                 type: "info",
-                color: "bg-info-soft border-info-border text-fg",
+                color: INFO_CALLOUT,
               });
             }}
             variant={dropdownVariants}

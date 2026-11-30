@@ -32,7 +32,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LockIcon } from "lucide-react";
 import { CalloutIcon } from "@/components/ui/callout-icons";
-import { calloutColor } from "@/lib/callout-color";
+import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { OpenEndedQuizBlock } from "./open-ended-quiz";
 import { toast } from "sonner";
 import { Highlight, HighlightColor } from "@/types";
@@ -641,7 +641,7 @@ function blockContent({
     case "droplets.callout":
       return (
         <div
-          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 ${calloutColor(block.color) || "bg-info-soft border-info-border text-fg"}`}
+          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 ${calloutColor(block.color) || INFO_CALLOUT}`}
         >
           {block?.iconEnabled && (
             <div className="">

@@ -12,14 +12,14 @@ import { QuizBlock } from "@/components/droplets/lessons/quiz";
 import { OpenEndedQuizBlock } from "@/components/droplets/lessons/open-ended-quiz";
 import { CodeBlockViewer } from "@/components/draft/lesson/code-block-viewer";
 import { CalloutIcon } from "@/components/ui/callout-icons";
-import { calloutColor } from "@/lib/callout-color";
+import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { BlocksRenderer } from "@strapi/blocks-react-renderer";
 import { TableRenderer } from "@/components/droplets/lessons/table-renderer";
 import DOMPurify from "isomorphic-dompurify";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import dynamic from "next/dynamic";
-import { parseSandpackFiles } from "@/lib/utils";
+import { cn, parseSandpackFiles } from "@/lib/utils";
 
 const SandpackViewer = dynamic(
   () =>
@@ -137,7 +137,12 @@ export function PresentationBlockRenderer({
           {block.iconEnabled && (
             <CalloutIcon color={calloutColor(block.color) ?? ""} />
           )}
-          <div className="text-fg flex-1">
+          <div
+            className={cn(
+              "flex-1",
+              calloutColor(block.color) !== INFO_CALLOUT && "text-slate-900",
+            )}
+          >
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <BlocksRenderer content={block.content as any} />
           </div>

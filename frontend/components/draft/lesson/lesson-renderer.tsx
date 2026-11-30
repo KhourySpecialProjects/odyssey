@@ -1,6 +1,7 @@
 "use client";
 
 import { Lesson, OpenEndedQuizQuestion, type AiFinding } from "@/types";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { debounce } from "lodash";
 import { useRouter } from "next/navigation";
@@ -773,7 +774,7 @@ export function LessonRenderer({
             Question: "bg-blue-300",
             Important: "bg-orange-300",
             Definition: "bg-green-300",
-            Information: "bg-info-soft border-info-border text-fg",
+            Information: INFO_CALLOUT,
             Caution: "bg-amber-300",
             Default: "bg-sky-100",
           };
