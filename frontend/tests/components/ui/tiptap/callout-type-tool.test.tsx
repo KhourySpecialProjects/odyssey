@@ -55,7 +55,7 @@ describe("CalloutTypeTool", () => {
     { name: "Question", color: "bg-blue-300" },
     { name: "Important", color: "bg-orange-300" },
     { name: "Definition", color: "bg-green-300" },
-    { name: "More Information", color: "bg-purple-300" },
+    { name: "More Information", color: "bg-info-soft border-info-border text-fg" },
     { name: "Caution", color: "bg-amber-300" },
     { name: "Default", color: "bg-sky-100" },
   ];
