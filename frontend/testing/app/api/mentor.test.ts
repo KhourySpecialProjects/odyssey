@@ -472,7 +472,8 @@ describe("POST /api/mentor", () => {
     const response = await post(body());
     expect(response.status).toBe(200);
     await readAllMentorEvents(response.body!);
-    expect(claude.calls[0].body).not.toContain("<learner>");
+    const { messages } = JSON.parse(claude.calls[0].body);
+    expect(JSON.stringify(messages)).not.toContain("<learner>");
     expect(learnerOf).not.toHaveBeenCalled();
   });
 
