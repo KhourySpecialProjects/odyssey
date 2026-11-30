@@ -9,7 +9,8 @@ import { CalloutBlockInput } from "@/components/ui/tiptap/callout-block-input";
 import { useState } from "react";
 import CalloutTypeTool from "@/components/ui/tiptap/toolbar/tools/callout-type-tool";
 import { Button } from "@/components/ui/button";
-import { CalloutIcon, calloutColor } from "@/components/ui/callout-icons";
+import { CalloutIcon } from "@/components/ui/callout-icons";
+import { calloutColor } from "@/lib/callout-color";
 import { BlockNode } from "@/types/strapi";
 import { revalidateLesson } from "@/lib/requests/lesson";
 

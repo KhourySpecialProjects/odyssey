@@ -31,7 +31,8 @@ import {
 } from "@/lib/highlight-regions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LockIcon } from "lucide-react";
-import { CalloutIcon, calloutColor } from "@/components/ui/callout-icons";
+import { CalloutIcon } from "@/components/ui/callout-icons";
+import { calloutColor } from "@/lib/callout-color";
 import { OpenEndedQuizBlock } from "./open-ended-quiz";
 import { toast } from "sonner";
 import { Highlight, HighlightColor } from "@/types";
