@@ -1,6 +1,7 @@
 import * as React from "react";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 function Harness({
@@ -36,6 +37,16 @@ describe("ConfirmDialog", () => {
     render(<Harness onConfirm={onConfirm} />);
     await screen.findByRole("alertdialog");
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("closes on Cancel without confirming", async () => {
+    const onConfirm = jest.fn();
+    render(<Harness onConfirm={onConfirm} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Cancel" }),
+    );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -78,6 +89,8 @@ describe("ConfirmDialog", () => {
   it("styles the confirm button as destructive when asked", async () => {
     render(<Harness onConfirm={jest.fn()} destructive />);
     const btn = await screen.findByRole("button", { name: "Delete" });
-    expect(btn.className).toContain("bg-red-500");
+    for (const c of buttonVariants({ variant: "destructive" }).split(" ")) {
+      expect(btn).toHaveClass(c);
+    }
   });
 });

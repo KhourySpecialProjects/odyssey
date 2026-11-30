@@ -127,10 +127,11 @@ describe("DialogContent with toasts", () => {
   it("keeps the dialog open when a toast is clicked", async () => {
     const { Toaster } = await import("@/components/ui/sonner");
     const { toast } = await import("sonner");
+    const onOpenChange = jest.fn();
     render(
       <>
         <Toaster />
-        <Dialog open>
+        <Dialog open onOpenChange={onOpenChange}>
           <DialogContent>
             <DialogTitle>T</DialogTitle>
             <DialogDescription>D</DialogDescription>
@@ -146,6 +147,9 @@ describe("DialogContent with toasts", () => {
     text.setPointerCapture = jest.fn();
     fireEvent.pointerDown(text);
     fireEvent.click(text);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    // Control: a pointer-down on any other outside element still dismisses.
+    fireEvent.pointerDown(document.body);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

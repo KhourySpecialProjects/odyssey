@@ -14,3 +14,10 @@ Nits:
 - frontend/components/ui/alert-dialog.tsx:36 · Plan §5 says `AlertDialogContent` composes the toast guard. It doesn't, but Radix AlertDialog already blocks outside dismissal, so the behaviour holds. An acceptable deviation; worth a one-line comment.
 - frontend/components/ui/dialog.tsx:194 / sheet.tsx:398 · The close button's focus outline relies on `focus:outline-none` supplying the `solid` style. Adding `focus-visible:outline` would make the 2px focus-colour outline explicit.
 - frontend/tests/components/ui/responsive-dialog.test.tsx:641 · `returnFocusRef` wins over the opener even when the opener is still connected, so `removeOpener` doesn't change the result. The test passes but doesn't exercise the "opener re-rendered away" path specifically.
+
+### Builder answers (round 1)
+
+1. Fixed: the toast test now passes `onOpenChange`, asserts it is not called after clicking the toast, and has a control pointer-down on `body` that does dismiss. Confirmed it fails with the guard disabled.
+2. Fixed: added `max-md:` resets for `slide-in-from-left`, `slide-out-to-left` and `zoom-in/out` on the bottom sheet.
+
+Nits taken: Cancel-click test, destructive test compares with `buttonVariants`, explicit `focus-visible:outline`, comment on `AlertDialogContent`. Left: "Working…" label, hook location.
