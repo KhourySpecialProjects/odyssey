@@ -86,3 +86,19 @@ Acceptance criteria (537b scope):
 ```
 
 Fixed (nits): presentation callout uses one `const color` with an `INFO_CALLOUT` fallback; the stray blank-line edit to `docs/reviews/ODY-537.md` is removed; `--accent-text` and `--text` on `--accent-soft` added to the token test. Skipped: `lib` in the guard, the guard-comment note.
+
+## Review after final
+
+```
+verdict: fix
+
+Blocking:
+1. frontend/components/droplets/lessons/lesson-renderer.tsx:661-666 · Links in an info callout fail AA in dark mode, and this branch causes it. `blocksToHtml` writes `<a href>` for link nodes (frontend/lib/strapi-blocks-html.ts:40). The body classes are `prose prose-sky`, so links take `--tw-prose-links`, which is sky-600 `#0284c7`. The new `text-fg` doesn't reach them, and there is no `prose-a:` override. On develop, `.dark .bg-sky-50 *{color:white}` made these links white. That rule is gone, so in dark mode a link sits on `--info-soft` `rgba(56,189,248,0.12)` over the `11 18 32` canvas at about 3.7:1. The ticket says "the info callout body must use token text … passing AA on `--info-soft` in both themes". Light mode is already about 3.9:1 on `#f0f9ff`, the same as on develop. · Fix: in the `isInfo` branch, add `prose-a:text-accent-text hover:prose-a:text-accent-text-hover`, or `prose-a:text-inherit` plus an underline. Add a `--accent-text` / `--info-soft` pair to `TEXT_PAIRS` in design-tokens.test.ts. Extend the "callout text colour" test so the info body class includes the link class and the pastel body doesn't.
+
+Nits:
+- docs/reviews/ODY-537.md:8 · The builder's note says the stray blank line under `Nits:` was removed. The diff against `origin/claude/ody-537-tokens` still adds it (`+` empty line after `Nits:`). Drop it so 537b doesn't touch 537a's review file.
+- frontend/components/draft/lesson/blocks/callout.tsx:85 · The icon fallback is `calloutColor(block.color) || "bg-info-soft"`, but the `color` const declared above already holds that value with the `INFO_CALLOUT` fallback. Pass `color`, as lesson-renderer and presentation-block-renderer do.
+- frontend/tests/components/draft/callout.test.tsx:1261 and frontend/tests/components/droplets/lesson-renderer.test.tsx:1297 · Neither test covers the new token value itself (`INFO_CALLOUT`, which is what new callouts store). Add it to the `it.each` lists.
+- frontend/testing/lib/blocknote/convert-blocks-coverage.test.ts:484,529,541 and frontend/tests/components/ui/tiptap/callout-type-tool.test.tsx:58-61 · These still type out the `INFO_CALLOUT` string by hand (review 3 nit, not addressed).
+- Earlier items: I accept leaving `hover:border-sky-600` on the about page (out of scope, not purple). I also accept skipping `lib` in the guard's `SOURCE_DIRS` and the ratchet-comment note. Both were nits, the acceptance criterion scopes the guard to components and app, and Task 9 extends it. Final-review blocking 1 (lesson body uses `text-fg` and `prose-li:marker:text-muted` for info, pastels keep `text-black`) and blocking 2 (editor heading drops `dark:text-black` for info) are fixed and tested, apart from links (blocking 1 above).
+```
