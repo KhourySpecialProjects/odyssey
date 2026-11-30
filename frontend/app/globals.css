@@ -18,7 +18,7 @@
     --bg-overlay: rgba(15, 23, 42, 0.5);
     --text: 15 23 42;
     --text-muted: 71 85 105;
-    /* text-subtle: only on canvas, surface or raised (4.3:1 on bg-subtle). */
+    /* text-subtle: only on canvas, surface or raised (below 4.5:1 on bg-subtle/bg-muted). */
     --text-subtle: 100 116 139;
     --text-ink: 12 51 84;
     --text-on-accent: 255 255 255;
@@ -134,7 +134,7 @@
     --border-strong: 51 65 90;
     --border-input: 100 116 139;
     --accent: 45 117 151;
-    --accent-hover: 59 135 170;
+    --accent-hover: 38 95 124;
     --accent-active: 42 106 137;
     --accent-text: 108 192 224;
     --accent-text-hover: 143 208 232;

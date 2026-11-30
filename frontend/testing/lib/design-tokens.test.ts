@@ -6,6 +6,7 @@ const css = fs.readFileSync(
   path.join(__dirname, "../../app/globals.css"),
   "utf8",
 );
+// The rc-, mentor and onboarding blocks are excluded on purpose.
 const OWN_TOKEN = /^--(?!mentor|onboarding|rc-)/;
 
 function tokens(selector: string): Record<string, string> {
@@ -84,6 +85,8 @@ const TEXT_PAIRS: [string, string][] = [
   ["--text-muted", "--bg-muted"],
   ["--text-muted", "--sea"],
   ["--text-on-accent", "--accent"],
+  ["--text-on-accent", "--accent-hover"],
+  ["--text-on-accent", "--accent-active"],
   ["--text-on-accent", "--danger-fill"],
   ["--accent-strong-text", "--accent-soft"],
   ["--success", "--success-soft"],
@@ -145,6 +148,16 @@ describe("design tokens", () => {
       ([fg, bg]) => [fg, bg, contrast(theme, fg, bg)] as const,
     ).filter(([, , r]) => r < 3);
     expect(low).toEqual([]);
+  });
+
+  it("bare ring compiles to the focus colour", async () => {
+    const postcss = (await import("postcss")).default;
+    const tailwind = (await import("tailwindcss")).default;
+    const cfg = (await import("../../tailwind.config")).default;
+    const out = await postcss([
+      tailwind({ ...cfg, content: [{ raw: "ring focus:ring-2" }] }),
+    ]).process("@tailwind base;@tailwind utilities;", { from: undefined });
+    expect(out.css).toContain("--tw-ring-color: rgb(var(--focus) / 0.5)");
   });
 
   it("keeps the brand accent at #2D7597", () => {
