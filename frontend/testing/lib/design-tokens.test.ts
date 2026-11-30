@@ -118,6 +118,8 @@ function mentorTheme(block: RegExp, surface: string): Record<string, string> {
   const out: Record<string, string> = {
     "--surface": surface,
     "--white": "255 255 255",
+    "--slate-900": "15 23 42",
+    "--slate-100": "241 245 249",
   };
   for (const d of css
     .match(block)![1]
@@ -193,24 +195,30 @@ describe("design tokens", () => {
       /:root,\s*\.mentor-on-white\s*\{([^}]*)\}/,
       "255 255 255",
       "--mentor",
+      "--slate-900",
     ],
     [
       "dark",
       /\n\s*\.dark\s*\{([^}]*--mentor:[^}]*)\}/,
       dark["--bg-surface"],
       "--mentor-line",
+      "--slate-100",
     ],
-  ])("Mentor pairs reach 4.5:1 in %s mode", (_n, block, surface, badge) => {
-    const t = mentorTheme(block, surface);
-    const pairs = [
-      ["--mentor", "--surface"],
-      ["--mentor-text", "--surface"],
-      ["--mentor-text", "--mentor-soft"],
-      ["--white", badge],
-    ];
-    const low = pairs
-      .map(([fg, bg]) => [fg, bg, contrast(t, fg, bg, "--surface")] as const)
-      .filter(([, , r]) => r < 4.5);
-    expect(low).toEqual([]);
-  });
+  ])(
+    "Mentor pairs reach 4.5:1 in %s mode",
+    (_n, block, surface, badge, body) => {
+      const t = mentorTheme(block, surface);
+      const pairs = [
+        ["--mentor", "--surface"],
+        ["--mentor-text", "--surface"],
+        ["--mentor-text", "--mentor-soft"],
+        ["--white", badge],
+        [body, "--mentor-soft"], // mentor-notice body text
+      ];
+      const low = pairs
+        .map(([fg, bg]) => [fg, bg, contrast(t, fg, bg, "--surface")] as const)
+        .filter(([, , r]) => r < 4.5);
+      expect(low).toEqual([]);
+    },
+  );
 });

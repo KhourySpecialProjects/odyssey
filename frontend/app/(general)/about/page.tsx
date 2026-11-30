@@ -75,7 +75,7 @@ export default async function AboutPage() {
               {types.map((type) => (
                 <div
                   key={type.name.toLowerCase()}
-                  className="light:border-transparent border-info-border bg-info-soft rounded-md border p-5 transition-colors hover:border-sky-600"
+                  className="border-info-border bg-info-soft rounded-md border p-5 transition-colors hover:border-sky-600"
                 >
                   <dt className="flex flex-row items-center gap-3">
                     <type.icon
@@ -120,7 +120,7 @@ export default async function AboutPage() {
               {focusAreas.map((type) => (
                 <div
                   key={type.name.toLowerCase()}
-                  className="light:border-transparent border-info-border bg-info-soft rounded-md border p-5 transition-colors hover:border-sky-600"
+                  className="border-info-border bg-info-soft rounded-md border p-5 transition-colors hover:border-sky-600"
                 >
                   <dt className="flex flex-row items-center gap-3">
                     <type.icon

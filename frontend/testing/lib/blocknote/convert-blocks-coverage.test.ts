@@ -481,7 +481,7 @@ describe("callout blocks", () => {
     question: "bg-blue-300",
     important: "bg-orange-300",
     definition: "bg-green-300",
-    "more-information": "bg-purple-300",
+    "more-information": "bg-info-soft border-info-border text-fg",
     caution: "bg-amber-300",
   };
 
@@ -526,7 +526,7 @@ describe("callout blocks", () => {
     ]);
     const block = result[0];
     if (block.__component === "droplets.callout") {
-      expect(block.color).toBe("bg-sky-50 dark:bg-sky-200");
+      expect(block.color).toBe("bg-info-soft border-info-border text-fg");
     } else {
       throw new Error("Expected droplets.callout");
     }
@@ -538,7 +538,7 @@ describe("callout blocks", () => {
     ]);
     const block = result[0];
     if (block.__component === "droplets.callout") {
-      expect(block.color).toBe("bg-sky-50 dark:bg-sky-200");
+      expect(block.color).toBe("bg-info-soft border-info-border text-fg");
     } else {
       throw new Error("Expected droplets.callout");
     }

@@ -817,6 +817,9 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .dark .hljs-selector-id {
   color: rgb(var(--tok-number));
 }
+.dark .hljs-variable.language_ {
+  color: rgb(var(--tok-keyword));
+}
 .dark .hljs-built_in,
 .dark .hljs-symbol {
   color: #ffa657;

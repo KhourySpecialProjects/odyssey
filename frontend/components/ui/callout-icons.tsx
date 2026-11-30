@@ -22,8 +22,6 @@ export function CalloutIcon({ color }: { color: string }) {
         return <CircleAlert className={iconStyle} />;
       case "green":
         return <BookOpenText className={iconStyle} />;
-      case "purple":
-        return <BadgeInfo className={iconStyle} />;
       case "amber":
         return <Bell className={iconStyle} />;
       default:

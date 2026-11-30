@@ -357,9 +357,9 @@ function convertSingleBlock(blockAny: any, blockIndex: number): Block | null {
         question: "bg-blue-300",
         important: "bg-orange-300",
         definition: "bg-green-300",
-        "more-information": "bg-purple-300",
+        "more-information": "bg-info-soft border-info-border text-fg",
         caution: "bg-amber-300",
-        default: "bg-sky-50 dark:bg-sky-200",
+        default: "bg-info-soft border-info-border text-fg",
       };
 
       const calloutContent = (blockAny.content ??
