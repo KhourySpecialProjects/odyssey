@@ -15,14 +15,14 @@ export type TabItem = {
 const listClass =
   "flex gap-6 overflow-x-auto border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const tabClass =
-  "group inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent text-ui text-muted hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-55";
+  "group inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent text-sm text-muted hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-55";
 const activeClass =
   "data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-fg aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-fg";
 
 function Count({ count }: { count?: number }) {
   if (count === undefined) return null;
   return (
-    <span className="bg-muted text-label text-muted group-data-[state=active]:bg-accent-soft group-data-[state=active]:text-accent-strong group-aria-[current=page]:bg-accent-soft group-aria-[current=page]:text-accent-strong rounded-full px-2">
+    <span className="bg-muted text-muted group-data-[state=active]:bg-accent-soft group-data-[state=active]:text-accent-strong group-aria-[current=page]:bg-accent-soft group-aria-[current=page]:text-accent-strong rounded-full px-2 text-xs">
       {count}
     </span>
   );
@@ -75,7 +75,7 @@ export function Tabs({
   );
 }
 
-/** URL-driven tabs: plain links, no tab roles. Server-safe. */
+/** URL-driven tabs: plain links, no tab roles. */
 export function TabLinks({
   items,
   value,
@@ -83,7 +83,7 @@ export function TabLinks({
   "aria-label": ariaLabel,
 }: {
   "aria-label": string;
-  items: (TabItem & { href: string })[];
+  items: (Omit<TabItem, "disabled"> & { href: string })[];
   value: string;
   className?: string;
 }) {

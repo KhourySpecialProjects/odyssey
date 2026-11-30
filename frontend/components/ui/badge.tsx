@@ -10,7 +10,7 @@ const statusTones = {
   changes: "border-warning-border bg-warning-soft text-warning",
   published: "border-success-border bg-success-soft text-success",
   overdue: "border-danger-border bg-danger-soft text-danger",
-  neutral: "border bg-subtle text-muted",
+  neutral: "bg-subtle text-muted",
 } as const;
 
 const focusDots = {
@@ -54,7 +54,7 @@ function Badge(props: BadgeProps) {
       <span
         className={cn(
           base,
-          "text-meta rounded-full px-2",
+          "rounded-full px-2 text-xs",
           statusTones[tone],
           className,
         )}
@@ -68,7 +68,7 @@ function Badge(props: BadgeProps) {
       <span
         className={cn(
           base,
-          "text-meta text-muted gap-2 border-transparent font-medium",
+          "text-muted gap-2 border-transparent text-xs font-medium",
           className,
         )}
         {...rest}
@@ -85,7 +85,7 @@ function Badge(props: BadgeProps) {
     const { variant: _v, className, ...rest } = props;
     return (
       <span
-        className={cn(base, "text-label text-muted rounded-md px-2", className)}
+        className={cn(base, "text-muted rounded-md px-2 text-xs", className)}
         {...rest}
       />
     );

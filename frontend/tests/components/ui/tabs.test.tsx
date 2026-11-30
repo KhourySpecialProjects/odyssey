@@ -22,6 +22,12 @@ describe("Tabs", () => {
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Panel A");
   });
 
+  it("keeps a font size on triggers and counts", () => {
+    render(<Tabs aria-label="Sections" items={items} />);
+    expect(screen.getByRole("tab", { name: "Alpha 3" })).toHaveClass("text-sm");
+    expect(screen.getByText("3")).toHaveClass("text-xs");
+  });
+
   it("renders counts", () => {
     render(<Tabs aria-label="Sections" items={items} />);
     expect(screen.getByRole("tab", { name: "Alpha 3" })).toBeInTheDocument();

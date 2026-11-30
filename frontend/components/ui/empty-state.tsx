@@ -25,8 +25,10 @@ export function EmptyState({
         {icon}
       </div>
       <p className="text-fg text-base font-medium">{title}</p>
-      {message && <p className="text-muted mt-1 text-sm">{message}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      {message != null && message !== "" && (
+        <p className="text-muted mt-1 text-sm">{message}</p>
+      )}
+      {action != null && <div className="mt-4">{action}</div>}
     </div>
   );
 }

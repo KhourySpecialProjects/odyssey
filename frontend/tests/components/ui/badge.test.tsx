@@ -75,3 +75,22 @@ describe("Badge", () => {
     expect(el.className).not.toContain("focus:");
   });
 });
+
+describe("Badge font size", () => {
+  it("keeps a font-size class next to the colour after cn()", () => {
+    render(
+      <>
+        <Badge variant="status" tone="review">
+          S
+        </Badge>
+        <Badge variant="tag">T</Badge>
+        <Badge variant="focus" area="personal">
+          F
+        </Badge>
+      </>,
+    );
+    for (const name of ["S", "T", "F"]) {
+      expect(screen.getByText(name)).toHaveClass("text-xs");
+    }
+  });
+});
