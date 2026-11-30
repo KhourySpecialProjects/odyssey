@@ -661,7 +661,7 @@ function blockContent({
               className={cn(
                 "prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit justify-left mx-auto max-w-none",
                 isInfo
-                  ? "text-fg prose-li:marker:text-muted"
+                  ? "text-fg prose-li:marker:text-muted prose-a:text-accent-text hover:prose-a:text-accent-text-hover"
                   : "prose-li:marker:text-slate-700 text-black",
               )}
             />

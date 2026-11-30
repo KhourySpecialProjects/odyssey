@@ -77,9 +77,7 @@ export function CalloutEditor({
                 onClick={handleToggleIcon}
                 role="toggleButton"
               >
-                <CalloutIcon
-                  color={calloutColor(block.color) || "bg-info-soft"}
-                ></CalloutIcon>
+                <CalloutIcon color={color}></CalloutIcon>
                 {!iconEnabled && (
                   <Ban className="absolute top-0 left-0 h-full w-full text-red-500" />
                 )}

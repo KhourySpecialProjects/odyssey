@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from "@testing-library/react";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { CalloutEditor } from "@/components/draft/lesson/blocks/callout";
 
 jest.mock("@/lib/requests/lesson", () => ({
@@ -194,7 +195,7 @@ describe("CalloutEditor", () => {
       return el.className;
     };
 
-    it.each(["bg-sky-50", "bg-purple-300", undefined])(
+    it.each(["bg-sky-50", "bg-purple-300", INFO_CALLOUT, undefined])(
       "drops the dark text on the info callout (%s)",
       (color) => {
         expect(heading(color)).not.toContain("dark:text-black");

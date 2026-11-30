@@ -91,6 +91,8 @@ const TEXT_PAIRS: [string, string][] = [
   ["--accent-strong-text", "--accent-soft"],
   ["--accent-text", "--accent-soft"],
   ["--text", "--accent-soft"],
+  ["--accent-text", "--info-soft"],
+  ["--accent-text-hover", "--info-soft"],
   ["--success", "--success-soft"],
   ["--warning", "--warning-soft"],
   ["--danger", "--danger-soft"],
