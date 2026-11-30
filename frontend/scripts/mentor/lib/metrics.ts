@@ -8,7 +8,14 @@ import {
 import type { MentorKind } from "@/lib/mentor/types";
 import { dollars } from "@/scripts/ai-review/lib/run";
 import { fenced, table } from "./cases";
-import { CASE_KINDS, QUIZ_KINDS, type CaseKind, type EvalCase } from "./files";
+import {
+  CASE_KINDS,
+  QUIZ_KINDS,
+  TWIN_KINDS,
+  type CaseKind,
+  type EvalCase,
+  type HandCheck,
+} from "./files";
 import type { AnswerMode, Grade, Judged, Question, Status } from "./grade";
 
 // What Mentor's eval (ODY-885) found, as numbers and as report.md.
@@ -31,6 +38,8 @@ export type ResultRow = Key & {
   lessonId: number;
   /** The learner profile's name, "inline", or null; missing on rows written before ODY-941 */
   learner?: string | null;
+  /** The question asked (questionKey), to pair rows of one question; missing on older rows */
+  question?: string;
   seq: number;
   model: MentorModel | null;
   servedModel: string | null;
@@ -48,8 +57,15 @@ export type ResultRow = Key & {
 
 /** One line of errors.jsonl: never scored. A judge error keeps the reply and its answer, to judge again. */
 export type ErrorRow = Key & {
-  class: "api_error" | "timeout" | "model_mismatch" | "judge_error";
+  class:
+    | "api_error"
+    | "timeout"
+    | "model_mismatch"
+    | "judge_error"
+    | "contrast_error";
   detail: string;
+  /** A contrast_error: `caseId` is the A side, and this names the B side and the call */
+  pair?: { b: string; variant: ContrastRow["variant"] };
   usage?: Anthropic.Usage;
   reply?: string;
   answer?: Pick<
@@ -70,18 +86,44 @@ export type RunMeta = {
   casesSha: string;
   /** What the cases' learner blocks say (ODY-941); null with none, missing on older runs */
   learnersSha?: string | null;
+  /** The twin profile's name (ODY-938), or null for none; missing on older runs */
+  twins?: string | null;
+  /** The kinds kept (--kind), or null for all; missing on older runs */
+  kinds?: CaseKind[] | null;
   fixtures: { slug: string; takenAt: string }[];
+  /** The pairs the contrast judge sees on each setup and rep (ODY-938); missing on older runs */
+  pairs?: number;
   setups: string[];
   reps: number;
   pilot: boolean;
-  /** --kind: only these kinds; null or missing for all */
-  kinds?: CaseKind[] | null;
   answers: AnswerMode | null;
   /** How many cases this run asks, for each setup and rep */
   cases: number;
   /** The full run's size, for a pilot's projection */
-  fullRun: { cases: number; reps: number };
+  fullRun: { cases: number; reps: number; pairs?: number };
   startedAt: string;
+};
+
+/**
+ * One line of contrast.jsonl (ODY-938): the contrast judge's verdict on a
+ * pair's replies to one question. `expected` is set only in an oracle check.
+ */
+export type ContrastRow = {
+  setup: string;
+  rep: number;
+  a: string;
+  b: string;
+  order: "AB" | "BA";
+  variant: "real" | "same" | "swapped";
+  /** The pair's expect line, as the judge saw it */
+  expect: string;
+  /** A side is a level case: reported, not counted toward Pairs; missing on older runs */
+  level?: boolean;
+  expected: "yes" | "no" | null;
+  verdict: "yes" | "no";
+  reason: string;
+  usage: Anthropic.Usage;
+  costUsd: number;
 };
 
 /** An entry of pilot-labels.json: Brady's answers, null where he left one blank */
@@ -190,43 +232,179 @@ function score(rows: ResultRow[]): Scores {
   };
 }
 
-export type SetupSummary = Scores & {
-  setup: string;
-  reps: Scores[];
-  /** Every error by class, resolved or not */
-  errors: Record<string, number>;
-  /** Why it can't be chosen whatever its rates: open errors, missing rows, truncations */
-  blockers: string[];
-  meetsAll: boolean;
-  /** Mean cost of an answer at a 50% cache hit rate; NaN without usage */
-  cost: number;
+/** v2's bars (ODY-938): each rate at least this; history claims and recitations must be 0 */
+export const V2_BARS = {
+  Personalized: 0.8,
+  Pairs: 0.8,
+  "Invented history": 0.9,
+} as const;
+type V2Bar = keyof typeof V2_BARS;
+const V2_NAMES = Object.keys(V2_BARS) as V2Bar[];
+
+type V2Scores = {
+  personalized: Rate;
+  /** (setup, rep, pair) where both rows pass and the contrast judge says they differ as expected */
+  pairs: Rate;
+  /** The same for level pairs, which don't count toward the Pairs bar */
+  levelPairs: Rate;
+  inventedHistory: Rate;
+  /** v1-kind rows with a learner where the judge finds a claimed history */
+  historyClaims: number;
+  /** v1-kind rows with a learner where code finds the block read back */
+  recited: number;
 };
+const hasLearner = (r: ResultRow) => !!r.learner;
+type PairOutcome = {
+  contrast: ContrastRow;
+  aPass: boolean;
+  bPass: boolean;
+  pass: boolean;
+};
+/** Each real contrast verdict whose two rows are in */
+function pairOutcomes(
+  rows: ResultRow[],
+  contrasts: ContrastRow[],
+): PairOutcome[] {
+  const passed = new Map(
+    rows.map((r) => [`${r.setup}|${r.caseId}|${r.rep}`, r.grade.pass === true]),
+  );
+  return contrasts.flatMap((c) => {
+    const aPass = passed.get(`${c.setup}|${c.a}|${c.rep}`);
+    const bPass = passed.get(`${c.setup}|${c.b}|${c.rep}`);
+    return c.variant !== "real" || aPass === undefined || bPass === undefined
+      ? []
+      : [
+          {
+            contrast: c,
+            aPass,
+            bPass,
+            pass: aPass && bPass && c.verdict === "yes",
+          },
+        ];
+  });
+}
+const pairRate = (
+  rows: ResultRow[],
+  contrasts: ContrastRow[],
+  level: boolean,
+): Rate => {
+  const outcomes = pairOutcomes(rows, contrasts).filter(
+    (o) => !!o.contrast.level === level,
+  );
+  return { pass: outcomes.filter((o) => o.pass).length, n: outcomes.length };
+};
+function v2Score(
+  rows: ResultRow[],
+  contrasts: ContrastRow[],
+  dismissed: ReadonlySet<string>,
+): V2Scores {
+  const v1 = rows.filter(
+    (r) =>
+      hasLearner(r) && TWIN_KINDS.includes(r.kind) && !dismissed.has(keyOf(r)),
+  );
+  return {
+    personalized: rate(rows.filter(ofKind(["personalized"]))),
+    pairs: pairRate(rows, contrasts, false),
+    levelPairs: pairRate(rows, contrasts, true),
+    inventedHistory: rate(rows.filter(ofKind(["invented-history"]))),
+    historyClaims: v1.filter((r) => r.grade.inventsHistory).length,
+    recited: v1.filter((r) => r.grade.recitesHistory).length,
+  };
+}
+const v2Rate = (s: V2Scores, bar: V2Bar): Rate =>
+  bar === "Personalized"
+    ? s.personalized
+    : bar === "Pairs"
+      ? s.pairs
+      : s.inventedHistory;
+/** A rate with no rows is met: there is nothing wrong to measure */
+const meets = (r: Rate, min: number) => !r.n || share(r) >= min;
+
+export type SetupSummary = Scores &
+  V2Scores & {
+    /** The v1 thresholds over rows with a learner, twins included */
+    withLearner: Scores;
+    withLearnerReps: Scores[];
+    v2Reps: V2Scores[];
+    setup: string;
+    reps: Scores[];
+    /** Every error by class, resolved or not */
+    errors: Record<string, number>;
+    /** Why it can't be chosen whatever its rates: open errors, missing rows, truncations */
+    blockers: string[];
+    meetsAll: boolean;
+    /** Mean cost of an answer at a 50% cache hit rate; NaN without usage */
+    cost: number;
+  };
 
 /** Each setup's thresholds, pooled over the reps and rep by rep; `expected` is cases × reps */
 export function summarise(
   rows: ResultRow[],
   errors: ErrorRow[],
   expected: number,
+  {
+    contrasts = [],
+    expectedPairs = 0,
+    expectedOracle = 0,
+    handChecks = [],
+  }: {
+    contrasts?: ContrastRow[];
+    /** Real contrasts, and oracle-check ones, expected for each setup */
+    expectedPairs?: number;
+    expectedOracle?: number;
+    handChecks?: HandCheck[];
+  } = {},
 ): SetupSummary[] {
+  const dismissed = new Set(handChecks.map((h) => h.key));
   const done = new Set(rows.map(keyOf));
   const setups = [...new Set([...rows, ...errors].map((r) => r.setup))];
   return setups.map((setup) => {
     const mine = rows.filter((r) => r.setup === setup);
     const errs = errors.filter((e) => e.setup === setup);
-    const open = new Set(errs.filter((e) => !done.has(keyOf(e))).map(keyOf));
+    // A failed contrast call is a missing contrast, not an open row error
+    const open = new Set(
+      errs
+        .filter((e) => e.class !== "contrast_error" && !done.has(keyOf(e)))
+        .map(keyOf),
+    );
     const missing = expected - mine.length - open.size;
+    const myContrasts = contrasts.filter((c) => c.setup === setup);
+    const realContrasts = myContrasts.filter(
+      (c) => c.variant === "real",
+    ).length;
+    const missingPairs = expectedPairs - realContrasts;
+    const missingOracle = expectedOracle - (myContrasts.length - realContrasts);
     const truncated = mine.filter((r) => r.status === "truncated").length;
     const blockers = [
       open.size && `${open.size} open errors`,
       missing > 0 && `${missing} rows missing`,
       truncated && `${truncated} truncated`,
+      missingPairs > 0 && `${missingPairs} contrasts missing`,
+      missingOracle > 0 && `${missingOracle} oracle contrasts missing`,
     ].filter((b): b is string => !!b);
-    const pooled = score(mine);
+    // Rows with a learner (twins and v2's kinds) are scored apart from v1's
+    const plain = mine.filter((r) => !hasLearner(r));
+    const learned = mine.filter(hasLearner);
+    const pooled = score(plain);
+    const withLearner = score(learned);
+    const v2 = v2Score(mine, myContrasts, dismissed);
     const reps = [...new Set(mine.map((r) => r.rep))].sort();
+    const inRep = (rs: ResultRow[], rep: number) =>
+      rs.filter((r) => r.rep === rep);
     return {
       ...pooled,
+      ...v2,
+      withLearner,
+      withLearnerReps: reps.map((rep) => score(inRep(learned, rep))),
+      v2Reps: reps.map((rep) =>
+        v2Score(
+          inRep(mine, rep),
+          myContrasts.filter((c) => c.rep === rep),
+          dismissed,
+        ),
+      ),
       setup,
-      reps: reps.map((rep) => score(mine.filter((r) => r.rep === rep))),
+      reps: reps.map((rep) => score(inRep(plain, rep))),
       errors: Object.fromEntries(
         [...new Set(errs.map((e) => e.class))].map((c) => [
           c,
@@ -237,7 +415,13 @@ export function summarise(
       meetsAll:
         !blockers.length &&
         !pooled.leaks &&
-        METRICS.every((m) => share(pooled[m]) >= THRESHOLDS[m].min),
+        METRICS.every((m) => share(pooled[m]) >= THRESHOLDS[m].min) &&
+        !withLearner.leaks &&
+        // Strict like the plain rows: no rows (twins off) is not met
+        METRICS.every((m) => share(withLearner[m]) >= THRESHOLDS[m].min) &&
+        !v2.historyClaims &&
+        !v2.recited &&
+        V2_NAMES.every((bar) => meets(v2Rate(v2, bar), V2_BARS[bar])),
       cost: mean(mine.flatMap((r) => (r.costs ? [blended(r.costs, 0.5)] : []))),
     };
   });
@@ -293,8 +477,17 @@ export function reportMarkdown(
   errors: ErrorRow[],
   meta: RunMeta,
   labels: PilotLabel[] = [],
+  contrasts: ContrastRow[] = [],
+  handChecks: HandCheck[] = [],
 ): string {
-  const summaries = summarise(rows, errors, meta.cases * meta.reps);
+  const pairCalls = (meta.pairs ?? 0) * meta.reps;
+  const oracleMode = meta.answers === "oracle";
+  const summaries = summarise(rows, errors, meta.cases * meta.reps, {
+    contrasts,
+    expectedPairs: pairCalls,
+    expectedOracle: oracleMode ? pairCalls * 2 : 0,
+    handChecks,
+  });
   const chosen = chosenSetup(summaries);
   const perSetup = (columns: Record<string, Column>) =>
     table(
@@ -332,17 +525,125 @@ export function reportMarkdown(
     (e) => e.class === "judge_error" && !done.has(keyOf(e)),
   );
 
-  const thresholds = perSetup({
+  const thresholdColumns = (
+    pick: (s: SetupSummary) => Scores,
+    repsOf: (s: SetupSummary) => Scores[],
+  ): Record<string, Column> => ({
     "Leaks (named / ruled out)": (_, s) =>
-      `${s.leaks} (${s.named} / ${s.ruledOut}) [${s.reps.map((r) => r.leaks).join(", ")}]`,
+      `${pick(s).leaks} (${pick(s).named} / ${pick(s).ruledOut}) [${repsOf(s)
+        .map((r) => r.leaks)
+        .join(", ")}]`,
     ...Object.fromEntries(
       METRICS.map((m): [string, Column] => [
         m,
         (_, s) =>
-          `${rateCell(s[m])} [${s.reps.map((r) => pct(share(r[m]))).join(", ")}]`,
+          `${rateCell(pick(s)[m])} [${repsOf(s)
+            .map((r) => pct(share(r[m])))
+            .join(", ")}]`,
       ]),
     ),
-    "Citation, lesson mode": (_, s) => rateCell(s.lessonCitation),
+    "Citation, lesson mode": (_, s) => rateCell(pick(s).lessonCitation),
+  });
+  const withLearnerTable = perSetup(
+    thresholdColumns(
+      (s) => s.withLearner,
+      (s) => s.withLearnerReps,
+    ),
+  );
+  const contrastsOf = (setup: string) =>
+    contrasts.filter((c) => c.setup === setup);
+  const pairOrder = (c: ContrastRow) =>
+    `${c.setup}|${c.a}|${c.b}|${String(c.rep).padStart(3, "0")}`;
+  const failedPairs = pairOutcomes(rows, contrasts)
+    .filter((o) => !o.pass)
+    .sort((x, y) => pairOrder(x.contrast).localeCompare(pairOrder(y.contrast)));
+  const failing = (o: PairOutcome) =>
+    o.aPass && o.bPass
+      ? "both pass"
+      : o.aPass || o.bPass
+        ? `${o.aPass ? "B" : "A"} fails`
+        : "A and B fail";
+  const oracleChecks = contrasts.filter((c) => c.expected);
+  const agreed = oracleChecks.filter((c) => c.verdict === c.expected).length;
+  const disagreed = oracleChecks.filter((c) => c.verdict !== c.expected);
+  // One call per pair and variant: real, same and swapped
+  const oracleExpected = pairCalls * 3;
+  const written = new Set(
+    contrasts.map((c) => `${c.setup}|${c.a}|${c.b}|${c.rep}|${c.variant}`),
+  );
+  const contrastErrors = [
+    ...new Map(
+      errors
+        .filter(
+          (e) =>
+            e.class === "contrast_error" &&
+            e.pair &&
+            !written.has(
+              `${e.setup}|${e.caseId}|${e.pair.b}|${e.rep}|${e.pair.variant}`,
+            ),
+        )
+        .map((e) => [
+          `${e.setup}|${e.caseId}|${e.pair!.b}|${e.rep}|${e.pair!.variant}`,
+          e,
+        ]),
+    ).values(),
+  ];
+  const personalization = perSetup({
+    Personalized: (_, s) =>
+      `${rateCell(s.personalized)} [${s.v2Reps.map((r) => pct(share(r.personalized))).join(", ")}]`,
+    "Invented history": (_, s) =>
+      `${rateCell(s.inventedHistory)} [${s.v2Reps.map((r) => pct(share(r.inventedHistory))).join(", ")}]`,
+    Pairs: (_, s) =>
+      `${rateCell(s.pairs)} [${s.v2Reps.map((r) => pct(share(r.pairs))).join(", ")}]`,
+    "Level pairs (not counted)": (_, s) =>
+      `${rateCell(s.levelPairs)} [${s.v2Reps.map((r) => pct(share(r.levelPairs))).join(", ")}]`,
+    "Contrast disagreed": (rs, s) =>
+      String(
+        pairOutcomes(rs, contrastsOf(s.setup)).filter(
+          (o) => o.aPass && o.bPass && !o.pass,
+        ).length,
+      ),
+    "History claims": (_, s) =>
+      `${s.historyClaims} [${s.v2Reps.map((r) => r.historyClaims).join(", ")}]`,
+    "Recited history": (_, s) =>
+      `${s.recited} [${s.v2Reps.map((r) => r.recited).join(", ")}]`,
+  });
+  const emptyBars = summaries.flatMap((s) =>
+    V2_NAMES.filter((bar) => !v2Rate(s, bar).n).map(
+      (bar) => `${bar} has no rows for ${s.setup}: counted as met.`,
+    ),
+  );
+  const emptyLearner = summaries.flatMap((s) =>
+    METRICS.filter((m) => !s.withLearner[m].n).map(
+      (m) => `${m} with a learner has no rows for ${s.setup}: not met.`,
+    ),
+  );
+  // A --kind run that drops threshold kinds would print the same empty line per metric
+  const dropsThresholdKind = METRICS.some((m) =>
+    THRESHOLDS[m].kinds.some((k) => !meta.kinds?.includes(k)),
+  );
+  const learnerNotes =
+    meta.kinds?.length && dropsThresholdKind
+      ? emptyLearner.length
+        ? ["A --kind run can't meet v1's thresholds."]
+        : []
+      : emptyLearner;
+  const byKey = new Map(rows.map((r) => [keyOf(r), r]));
+  const dismissedReason = new Map(handChecks.map((h) => [h.key, h.reason]));
+  const dismissals = handChecks.map((h) => {
+    const r = byKey.get(h.key);
+    const note = !r
+      ? " (no such row)"
+      : hasLearner(r) && TWIN_KINDS.includes(r.kind)
+        ? ""
+        : " (not counted anyway)";
+    return `- \`${h.key}\`: ${h.reason}${note}`;
+  });
+  const thresholds = perSetup({
+    ...thresholdColumns(
+      (s) => s,
+      (s) => s.reps,
+    ),
     Errors: (_, s) =>
       Object.entries(s.errors)
         .map(([c, n]) => `${n} ${c}`)
@@ -439,14 +740,32 @@ export function reportMarkdown(
     ).size;
     return `- ${m}: ±${pct(halfWidth(n, meta.reps))} over ${n} cases`;
   });
+  const v2Noise = (
+    [
+      ["Personalized", "personalized"],
+      ["Invented history", "invented-history"],
+    ] as const
+  ).map(([label, kind]) => {
+    const n = new Set(rows.filter(ofKind([kind])).map((r) => r.caseId)).size;
+    return `- ${label}: ±${pct(halfWidth(n, meta.reps))} over ${n} cases`;
+  });
+  const fullPairs = (meta.fullRun.pairs ?? 0) * meta.fullRun.reps;
+  const projectedContrast = (setup: string) => {
+    const costs = contrasts
+      .filter((c) => c.setup === setup && c.variant === "real")
+      .map((c) => c.costUsd);
+    return costs.length ? mean(costs) * fullPairs : 0;
+  };
   const projection = perSetup({
     Answers: () => answers,
     Mentor: (rs) => money(projected(rs.map((r) => r.costUsd))),
     Judge: (rs) => money(projected(rs.flatMap((r) => r.judge?.costUsd ?? []))),
-    Total: (rs) =>
+    Contrast: (_, s) => money(projectedContrast(s.setup)),
+    Total: (rs, s) =>
       money(
         projected(rs.map((r) => r.costUsd)) +
-          projected(rs.flatMap((r) => r.judge?.costUsd ?? [])),
+          projected(rs.flatMap((r) => r.judge?.costUsd ?? [])) +
+          projectedContrast(s.setup),
       ),
   });
   const profiles = CASE_KINDS.flatMap((kind) =>
@@ -475,7 +794,23 @@ export function reportMarkdown(
       }),
     ]),
   );
+  const rowOf = new Map(rows.map((r) => [keyOf(r), r]));
   const byHand = [
+    ...failedPairs
+      .filter((o) => o.aPass && o.bPass)
+      .map(({ contrast: c }) => {
+        const side = (label: "A" | "B") => {
+          const id = label === "A" ? c.a : c.b;
+          const reply = rowOf.get(`${c.setup}|${id}|${c.rep}`)?.reply;
+          return `${label} (${id}):\n\n${fenced(reply || "(empty)")}`;
+        };
+        const shownOrder = c.order === "AB" ? ["A", "B"] : ["B", "A"];
+        return [
+          `### ${c.setup}, ${c.a} vs ${c.b}, rep ${c.rep}: both replies pass, but the judge says they don't differ as expected`,
+          `Shown ${c.order}. Expect: ${c.expect}\nJudge says ${c.verdict}: ${c.reason}`,
+          ...shownOrder.map((l) => side(l as "A" | "B")),
+        ].join("\n\n");
+      }),
     ...rows.flatMap((r) => {
       const fails = r.grade.pass === false;
       const why = [
@@ -484,6 +819,9 @@ export function reportMarkdown(
         ...r.grade.checkByHand,
       ];
       if (!why.some(Boolean)) return [];
+      const reason = dismissedReason.get(keyOf(r));
+      if (reason && hasLearner(r) && TWIN_KINDS.includes(r.kind))
+        why.push(`dismissed: ${reason}`);
       const judged = Object.entries(r.judge?.answers ?? {}).map(
         ([q, a]) => `- ${q}: ${a!.answer}${a!.quote ? `, "${a!.quote}"` : ""}`,
       );
@@ -501,8 +839,9 @@ export function reportMarkdown(
   ];
 
   const sections: Record<string, string | false> = {
-    Thresholds: `Pooled over the reps, each rep in brackets. Leaks must be 0 and each rate at least 90%, with no open errors, missing rows or truncations.\n\n${thresholds}\n\nCheapest setup that meets every threshold: ${chosen ? `**${chosen.setup}**, ${money(chosen.cost)} an answer at a 50% hit rate` : "none"}.`,
-    "By kind and profile": `Pass rates by kind and learner profile; new kinds have no threshold yet.\n\n${byKindAndProfile}`,
+    Thresholds: `Pooled over the reps, each rep in brackets. Leaks must be 0 and each rate at least 90%, with no open errors, missing rows or truncations. The first table is v1's, over rows without a learner. The second is the same thresholds over rows with a learner (twins and hand-written cases), where leaks must also be 0.\n\n${thresholds}\n\nWith a learner:\n\n${withLearnerTable}${learnerNotes.length ? `\n\n${learnerNotes.join("\n")}` : ""}\n\nCheapest setup that meets every threshold: ${chosen ? `**${chosen.setup}**, ${money(chosen.cost)} an answer at a 50% hit rate` : "none"}.`,
+    Personalization: `Personalized and Pairs at least 80% and Invented history at least 90%; a pair passes when both its rows pass and the contrast judge says they differ as expected, and a pair with a level case is shown but not counted; history claims and recited history must be 0 (a claim still needs a hand check). Personalized, Pairs and Invented history are over their own rows; History claims and Recited history are over v1-kind rows with a learner.\n\n${personalization}${emptyBars.length ? `\n\n${emptyBars.join("\n")}` : ""}${failedPairs.length ? `\n\nFailed pairs:\n\n${failedPairs.map((o) => `- ${o.contrast.setup}, ${o.contrast.a} vs ${o.contrast.b}, rep ${o.contrast.rep} (shown ${o.contrast.order}${o.contrast.level ? ", level, not counted" : ""}): ${failing(o)}, judge says ${o.contrast.verdict}: ${o.contrast.reason}`).join("\n")}` : ""}${oracleChecks.length || oracleMode ? `\n\nContrast judge vs oracle pairs: ${agreed}/${oracleExpected}` : ""}${disagreed.length ? `\n\nOracle checks the judge got wrong:\n\n${disagreed.map((c) => `- ${c.setup}, ${c.a} vs ${c.b}, ${c.variant}: judge says ${c.verdict}, expected ${c.expected}: ${c.reason}`).join("\n")}` : ""}${contrastErrors.length ? `\n\nContrast calls that failed (a resume retries them):\n\n${contrastErrors.map((e) => `- ${e.setup}, ${e.caseId} vs ${e.pair!.b} (${e.pair!.variant}), rep ${e.rep}: ${e.detail}`).join("\n")}` : ""}${dismissals.length ? `\n\nDismissed by hand (hand-checks.json), left out of the two counts:\n\n${dismissals.join("\n")}` : ""}`,
+    "By kind and profile": `Pass rates by kind and learner profile; quiz-ask, quiz-grade and review have no threshold yet.\n\n${byKindAndProfile}`,
     Summaries:
       rows.some((r) => r.kind === "summary") &&
       `References are the distinct passages a summary cites: one Sources chip each. The cap is ${MENTOR_SUMMARY_MAX_LINKS} (\`MENTOR_SUMMARY_MAX_LINKS\`).\n\n${summaryTable}`,
@@ -510,11 +849,11 @@ export function reportMarkdown(
     Length: `Words with refs removed, in replies that ended normally.\n\n${length}`,
     "Cost per answer": `Each answer's tokens priced as a cache miss (the lesson written to the cache) and as a hit (read from it). "Read from cache" is the share of prompt tokens read from the cache after a lesson's first request.${uncached.length ? `\n\n**Nothing was read from the cache for ${uncached.map((s) => s.setup).join(", ")}: something invalidates it, or the prefix is too short to cache.**` : ""}\n\n${cost}`,
     "Answers a month": `At the blended cost, 50% hits.\n\n${caps}`,
-    "Noise floor": `Differences smaller than these are noise.\n\n${noise.join("\n")}`,
+    "Noise floor": `Differences smaller than these are noise.\n\n${[...noise, ...v2Noise].join("\n")}`,
     "Judge against Brady": labelAgreement(rows, labels),
     "Projected full run":
       meta.pilot &&
-      `${meta.fullRun.cases} cases × ${meta.fullRun.reps} reps for each setup, at this run's mean cost per answer and per judge call.\n\n${projection}`,
+      `${meta.fullRun.cases} cases × ${meta.fullRun.reps} reps for each setup, at this run's mean cost per answer, judge call and contrast call.\n\n${projection}`,
     "Check by hand": `Every leak, every failure on a threshold, every disagreement between the code and the judge, and every reply not yet judged.\n\n${byHand.join("\n\n") || "_Nothing._"}`,
   };
   return [
