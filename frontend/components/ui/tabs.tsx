@@ -1,0 +1,105 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { cn } from "@/lib/utils";
+
+export type TabItem = {
+  value: string;
+  label: React.ReactNode;
+  count?: number;
+  disabled?: boolean;
+};
+
+const listClass =
+  "flex gap-6 overflow-x-auto border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+const tabClass =
+  "group inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent text-ui text-muted hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-55";
+const activeClass =
+  "data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-fg aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-fg";
+
+function Count({ count }: { count?: number }) {
+  if (count === undefined) return null;
+  return (
+    <span className="bg-muted text-label text-muted group-data-[state=active]:bg-accent-soft group-data-[state=active]:text-accent-strong group-aria-[current=page]:bg-accent-soft group-aria-[current=page]:text-accent-strong rounded-full px-2">
+      {count}
+    </span>
+  );
+}
+
+export function Tabs({
+  items,
+  className,
+  "aria-label": ariaLabel,
+  ...root
+}: {
+  "aria-label": string;
+  items: (TabItem & { content: React.ReactNode })[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  className?: string;
+}) {
+  const uncontrolled =
+    root.value === undefined && root.defaultValue === undefined;
+  return (
+    <TabsPrimitive.Root
+      className={className}
+      {...root}
+      defaultValue={uncontrolled ? items[0]?.value : root.defaultValue}
+    >
+      <TabsPrimitive.List aria-label={ariaLabel} className={listClass}>
+        {items.map((item) => (
+          <TabsPrimitive.Trigger
+            key={item.value}
+            value={item.value}
+            disabled={item.disabled}
+            className={cn(tabClass, activeClass)}
+          >
+            {item.label}
+            <Count count={item.count} />
+          </TabsPrimitive.Trigger>
+        ))}
+      </TabsPrimitive.List>
+      {items.map((item) => (
+        <TabsPrimitive.Content
+          key={item.value}
+          value={item.value}
+          className="mt-4"
+        >
+          {item.content}
+        </TabsPrimitive.Content>
+      ))}
+    </TabsPrimitive.Root>
+  );
+}
+
+/** URL-driven tabs: plain links, no tab roles. Server-safe. */
+export function TabLinks({
+  items,
+  value,
+  className,
+  "aria-label": ariaLabel,
+}: {
+  "aria-label": string;
+  items: (TabItem & { href: string })[];
+  value: string;
+  className?: string;
+}) {
+  return (
+    <nav aria-label={ariaLabel} className={cn(listClass, className)}>
+      {items.map((item) => (
+        <Link
+          key={item.value}
+          href={item.href}
+          aria-current={item.value === value ? "page" : undefined}
+          className={cn(tabClass, activeClass)}
+        >
+          {item.label}
+          <Count count={item.count} />
+        </Link>
+      ))}
+    </nav>
+  );
+}
