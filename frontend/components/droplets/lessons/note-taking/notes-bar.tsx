@@ -1,7 +1,7 @@
 "use client";
 
 import { Enrollment, Lesson, Note } from "@/types";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   deleteNote,
   getNotesByAuthorizedUserAndLesson,
@@ -10,6 +10,22 @@ import { NoteBlock } from "./note-block";
 import { createNote } from "@/lib/requests/notes";
 import { updateNotePosition } from "@/lib/requests/notes";
 import { IconPlus } from "@tabler/icons-react";
+import { Button } from "@/components/ui/button";
+
+/** How long a deleted note can be brought back before the delete is final */
+export const UNDO_WINDOW_MS = 10_000;
+
+function DeletedNoteRow({ onUndo }: { onUndo: () => void }) {
+  return (
+    // "note-block" keeps clicks here from opening the create-a-note popover
+    <div className="note-block bg-subtle text-fg mr-8 ml-12 flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+      <span>Note deleted ·</span>
+      <Button variant="link" size="sm" autoFocus onClick={onUndo}>
+        Undo
+      </Button>
+    </div>
+  );
+}
 
 export function NotesBar({
   userId,
@@ -30,6 +46,13 @@ export function NotesBar({
   const [focused, setFocused] = useState<number | null>(null);
   const [popoverY, setPopoverY] = useState<number | null>(null);
   const [popoverX, setPopoverX] = useState<number | null>(null);
+
+  // Deleted notes wait here for UNDO_WINDOW_MS; the request is only sent when it ends
+  const [pendingIds, setPendingIds] = useState<number[]>([]);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const [announcement, setAnnouncement] = useState("");
+  const [restoredId, setRestoredId] = useState<number | null>(null);
+  const notesRef = useRef<HTMLDivElement>(null);
 
   if (!enrollmentId) {
     enrollmentId = "";
@@ -158,33 +181,76 @@ export function NotesBar({
     setNoteDisabled(false);
   };
 
-  const handleDeleteNote = async (id: number) => {
-    try {
-      setNotes((currentNotes) => currentNotes.filter((note) => note.id !== id));
-
-      const result = await deleteNote(id, userId);
-      if (!result.ok) {
-        const updatedNotes = await getNotesByAuthorizedUserAndLesson(
-          userId,
-          lesson.slug,
-        );
-        setNotes(updatedNotes);
+  const finishDelete = useCallback(
+    async (id: number) => {
+      timers.current.delete(id);
+      try {
+        const result = await deleteNote(id, userId);
+        if (result.ok) {
+          setNotes((current) => current.filter((note) => note.id !== id));
+          setPendingIds((ids) => ids.filter((x) => x !== id));
+          return;
+        }
+      } catch (error) {
+        console.error("Failed to delete note:", error);
       }
-    } catch (error) {
-      console.error("Failed to delete note:", error);
-      const updatedNotes = await getNotesByAuthorizedUserAndLesson(
-        userId,
-        lesson.slug,
-      );
-      setNotes(updatedNotes);
-    }
+      // The delete failed: the note is back, as the server still has it
+      setPendingIds((ids) => ids.filter((x) => x !== id));
+      setNotes(await getNotesByAuthorizedUserAndLesson(userId, lesson.slug));
+    },
+    [userId, lesson.slug],
+  );
+
+  const handleDeleteNote = (id: number) => {
+    setPendingIds((ids) => [...ids, id]);
+    setAnnouncement("Note deleted");
+    timers.current.set(
+      id,
+      setTimeout(() => finishDelete(id), UNDO_WINDOW_MS),
+    );
   };
+
+  const handleUndo = (id: number) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setPendingIds((ids) => ids.filter((x) => x !== id));
+    setAnnouncement("Note restored");
+    setRestoredId(id);
+  };
+
+  // Focus the restored note once it is back in the DOM
+  useEffect(() => {
+    if (restoredId === null) return;
+    notesRef.current
+      ?.querySelector<HTMLElement>(`[data-note-id="${restoredId}"] button`)
+      ?.focus();
+    setRestoredId(null);
+  }, [restoredId]);
+
+  // Leaving the lesson (or closing the tab) makes pending deletes final
+  useEffect(() => {
+    const pending = timers.current;
+    const flush = () => {
+      for (const [id, timer] of pending) {
+        clearTimeout(timer);
+        finishDelete(id);
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [finishDelete]);
 
   return (
     <div className="">
       <div className="mt-5 mb-10 flex items-center justify-between px-8 pl-12">
         <h1 className="text-2xl font-extrabold">My Notes</h1>
-        <button
+        <Button
+          variant="outline"
+          size="icon"
+          className="rounded-full"
           onClick={() => {
             const maxY =
               notes.length > 0
@@ -193,13 +259,14 @@ export function NotesBar({
             createNoteAtY(notes.length > 0 ? maxY + 180 : 30);
           }}
           title="Create a note"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#d0d5dd] bg-white text-[#344054] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-slate-50"
+          aria-label="Create a note"
         >
           <IconPlus className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
 
       <div
+        ref={notesRef}
         className="notes-bar relative w-full space-y-4"
         style={{ height: pageHeight + "px" }}
         onClick={(e) => {
@@ -218,21 +285,26 @@ export function NotesBar({
           setPopoverX(relativeX);
         }}
       >
-        <p className="pointer-events-none absolute top-2 right-0 left-0 text-center text-sm text-slate-400">
+        {/* aria-live, not role="status": the footer counts [role="status"] as answered quizzes */}
+        <div aria-live="polite" className="sr-only">
+          {announcement}
+        </div>
+        <p className="text-muted pointer-events-none absolute top-2 right-0 left-0 text-center text-sm">
           Click anywhere to create a note
         </p>
 
         {popoverY !== null && (
           <div
-            className="absolute z-30 rounded border border-slate-200 bg-white px-3 py-2 shadow-md"
+            className="bg-surface absolute z-30 rounded-lg border px-3 py-2 shadow-md"
             style={{
               top: `${popoverY}px`,
               right: `${Math.abs(popoverX ?? 0)}px`,
             }}
           >
-            <button
+            <Button
               type="button"
-              className="text-sm font-medium text-slate-700 hover:text-slate-900"
+              variant="ghost"
+              size="sm"
               onClick={async (e) => {
                 e.stopPropagation();
                 setPopoverY(null);
@@ -241,13 +313,14 @@ export function NotesBar({
               }}
             >
               Create a Note?
-            </button>
+            </Button>
           </div>
         )}
 
         {notes.map((note) => (
           <div
             key={note.id}
+            data-note-id={note.id}
             className={`absolute w-full -translate-y-1/2 transform transition-transform ${draggedNote?.id === note.id ? "cursor-grabbing" : ""} ${focused === note.id ? "z-20" : "z-0"}`}
             style={{
               top: `${note.positionY}px`,
@@ -258,13 +331,17 @@ export function NotesBar({
             <div
               className={`flex flex-row items-center justify-center ${!focused || focused === note.id ? "opacity-100" : "opacity-30"} ${draggedNote?.id !== note.id ? "scale-100" : "scale-105"}`}
             >
-              <NoteBlock
-                note={note}
-                authorizedUserId={userId}
-                onUpdate={fetchNotes}
-                onDelete={handleDeleteNote}
-                onFocus={setFocused}
-              />
+              {pendingIds.includes(note.id) ? (
+                <DeletedNoteRow onUndo={() => handleUndo(note.id)} />
+              ) : (
+                <NoteBlock
+                  note={note}
+                  authorizedUserId={userId}
+                  onUpdate={fetchNotes}
+                  onDelete={handleDeleteNote}
+                  onFocus={setFocused}
+                />
+              )}
             </div>
           </div>
         ))}
