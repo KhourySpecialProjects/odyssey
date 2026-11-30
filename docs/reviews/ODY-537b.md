@@ -34,3 +34,5 @@ Nits:
 - frontend/components/droplets/lessons/lesson-renderer.tsx:644 and frontend/components/draft/lesson/blocks/callout.tsx:63 · The `|| INFO_CALLOUT`-style fallbacks repeat the literal too. Same fix: use `INFO_CALLOUT`.
 - frontend/app/(general)/about/page.tsx:78,123 · `hover:border-sky-600` is a raw palette colour next to the new info tokens. Consider `hover:border-accent` (only if the ticket wants this card fully tokenised).
 ```
+
+Builder's answers to review 2: blocking 1 fixed in 2e4fae09 (the presentation callout body keeps `text-slate-900` unless the colour is the info token). `INFO_CALLOUT` is now used in place of the copied string for stored colours and fallbacks. Not changed: `hover:border-sky-600` on the about page (out of this ticket's scope).
