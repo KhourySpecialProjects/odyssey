@@ -25,24 +25,19 @@ import { findCachedReply } from "@/lib/mentor/cached-reply-store";
 import { buildLessonContext } from "@/lib/mentor/context";
 import type { MentorInput } from "@/lib/mentor/types";
 import type { MentorHttpError, MentorHttpErrorCode } from "@/lib/mentor/events";
-import { learnerBlock } from "@/lib/mentor/learner";
-import {
-  getLearnerContext,
-  studentAllowsPersonalization,
-} from "@/lib/mentor/learner-source";
+import { learnerFor } from "@/lib/mentor/learner-for";
 import {
   buildMentorRequest,
   MENTOR_SETUP,
   MENTOR_SUMMARY_SETUP,
 } from "@/lib/mentor/prompt";
-import { getMentorSource, type MentorSource } from "@/lib/mentor/source";
+import { getMentorSource } from "@/lib/mentor/source";
 import { isSummaryRequest } from "@/lib/mentor/summary-request";
 import {
   checkMentorAccess,
   checkMentorAllowance,
   recordMentorUsage,
 } from "@/lib/mentor/usage";
-import { getMentorSetting } from "@/lib/requests/mentor-setting";
 import { mentorRequestSchema } from "@/lib/validations/mentor";
 
 // POST /api/mentor (ODY-886): every Mentor answer, streamed as server-sent
@@ -109,24 +104,6 @@ function startNote(chat: MentorChatRow, lessonId: number): string | null {
   return lesson && droplet
     ? `This chat started in ${lesson} (${droplet}).`
     : "This chat started in another lesson.";
-}
-
-/** ODY-938: the learner block when both switches are on; undefined on any failure */
-async function learnerFor(
-  userId: number,
-  droplet: MentorSource["droplet"],
-): Promise<string | undefined> {
-  try {
-    const { personalize } = await getMentorSetting();
-    if (!personalize || !(await studentAllowsPersonalization(userId))) {
-      return undefined;
-    }
-    const learner = await getLearnerContext(userId, droplet);
-    return learner ? learnerBlock(learner) : undefined;
-  } catch (error) {
-    console.error("[mentor] learner block failed:", errorName(error));
-    return undefined;
-  }
 }
 
 /** Kinds that get the learner block; hints are shared saved replies, so never them */

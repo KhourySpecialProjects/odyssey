@@ -43,6 +43,7 @@ import {
 } from "@/lib/mentor/usage";
 import { getMentorSetting } from "@/lib/requests/mentor-setting";
 import { fakeClaude } from "@/testing/mocks/claudeStreamMock";
+import { learnerContextData } from "@/testing/mocks/mentorLearnerMock";
 import {
   mentorText,
   readAllMentorEvents,
@@ -381,19 +382,7 @@ describe("POST /api/mentor", () => {
     });
   });
 
-  const LEARNER = {
-    finished: [
-      {
-        name: "SQL Basics",
-        tags: ["sql"],
-        difficulty: "Beginner",
-        month: "2026-09",
-      },
-    ],
-    inProgress: [],
-    prerequisites: [],
-    viewedLessons: [],
-  };
+  const LEARNER = learnerContextData();
   it.each<[string, boolean, boolean, "context" | "null" | "throws", boolean]>([
     ["the switch off", false, true, "context", false],
     ["the student not allowing it", true, false, "context", false],
