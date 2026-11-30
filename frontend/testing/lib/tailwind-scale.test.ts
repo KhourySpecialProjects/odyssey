@@ -16,6 +16,11 @@ describe("cn() with the named type scale", () => {
     expect(cn("text-ui", "text-sm")).toBe("text-sm");
   });
 
+  it("dedupes the named durations and measures", () => {
+    expect(cn("duration-200", "duration-fast")).toBe("duration-fast");
+    expect(cn("max-w-xl", "max-w-measure")).toBe("max-w-measure");
+  });
+
   it("registers every named size from the config", () => {
     const named = Object.keys(extend.fontSize).filter((k) => !/^\dxl$/.test(k));
     expect([...named].sort()).toEqual([...CUSTOM_FONT_SIZES].sort());

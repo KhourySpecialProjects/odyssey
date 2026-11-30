@@ -6,7 +6,7 @@ import * as ts from "typescript";
 // Class-name guard: no purple scale, and the arbitrary hex colours only go down (ODY-537).
 const ROOT = path.join(__dirname, "../..");
 const SOURCE_DIRS = ["components", "app"];
-// Arbitrary hex colours in class strings, e.g. bg-[#667085]. Lower this as pages move to tokens.
+// Arbitrary hex colours in class strings, e.g. bg-[#667085]. Lower to the new count as pages move to tokens.
 const HEX_BASELINE = 1275;
 
 function sourceFiles(dir: string): string[] {
@@ -53,6 +53,7 @@ describe("tailwind class guard", () => {
         (n, s) => n + (s.match(/-\[#[0-9a-fA-F]{3,8}\]/g)?.length ?? 0),
         0,
       );
-    expect(count).toBeLessThanOrEqual(HEX_BASELINE);
+    // Ratchet: fails on a rise, and on a fall until the baseline is lowered to match.
+    expect(count).toBe(HEX_BASELINE);
   });
 });
