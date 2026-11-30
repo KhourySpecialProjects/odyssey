@@ -9,6 +9,7 @@ import { CalloutBlockInput } from "@/components/ui/tiptap/callout-block-input";
 import { useState } from "react";
 import CalloutTypeTool from "@/components/ui/tiptap/toolbar/tools/callout-type-tool";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { CalloutIcon } from "@/components/ui/callout-icons";
 import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { BlockNode } from "@/types/strapi";
@@ -58,13 +59,16 @@ export function CalloutEditor({
     setIconEnabled(!iconEnabled);
   };
 
+  const color = calloutColor(block.color) || INFO_CALLOUT;
+  const isInfo = color === INFO_CALLOUT;
+
   return (
-    <div
-      className={`w-full rounded-md border p-4 hover:shadow-md ${calloutColor(block.color) || INFO_CALLOUT} `}
-    >
+    <div className={`w-full rounded-md border p-4 hover:shadow-md ${color} `}>
       <div className={`mb-4 flex w-full flex-row items-center justify-between`}>
         <div className="flex flex-row items-center">
-          <h2 className="text-lg dark:text-black">Callout Block</h2>
+          <h2 className={cn("text-lg", !isInfo && "dark:text-black")}>
+            Callout Block
+          </h2>
           {block.color && !block.color.includes("sky") && (
             <div className="relative">
               <Button

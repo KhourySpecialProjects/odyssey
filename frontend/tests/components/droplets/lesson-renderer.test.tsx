@@ -814,6 +814,40 @@ describe("LessonRenderer (viewer)", () => {
       });
     });
 
+    describe("callout text colour", () => {
+      const bodyOf = (color?: string) => {
+        const { unmount } = render(
+          <LessonRenderer
+            {...props}
+            lesson={withBlocks({ ...callout, color })}
+          />,
+        );
+        const body = screen.getByText(
+          (_, element) => element?.textContent === "Mind the ON clause",
+          { selector: "p" },
+        ).parentElement!.className;
+        unmount();
+        return body;
+      };
+
+      it.each(["bg-sky-50", "bg-purple-300", undefined])(
+        "uses token text on the info callout (%s)",
+        (color) => {
+          const cls = bodyOf(color);
+          expect(cls).toContain("text-fg");
+          expect(cls).toContain("prose-li:marker:text-muted");
+          expect(cls).not.toMatch(/(^|\s)text-black/);
+          expect(cls).not.toContain("text-slate-700");
+        },
+      );
+
+      it("keeps dark text on a pastel callout", () => {
+        const cls = bodyOf("bg-red-300");
+        expect(cls).toMatch(/(^|\s)text-black/);
+        expect(cls).not.toMatch(/(^|\s)text-fg/);
+      });
+    });
+
     it("saves a highlight in an expandable once it's open", async () => {
       render(<LessonRenderer {...props} lesson={withBlocks(expandable)} />);
 

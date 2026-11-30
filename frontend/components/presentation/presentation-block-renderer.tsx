@@ -129,25 +129,22 @@ export function PresentationBlockRenderer({
     case "droplets.generic":
       return <GenericBlockDisplay block={block} />;
 
-    case "droplets.callout":
+    case "droplets.callout": {
+      const color = calloutColor(block.color) || INFO_CALLOUT;
       return (
         <div
-          className={`my-6 flex items-start gap-4 rounded-lg p-6 text-lg ${calloutColor(block.color)}`}
+          className={`my-6 flex items-start gap-4 rounded-lg p-6 text-lg ${color}`}
         >
-          {block.iconEnabled && (
-            <CalloutIcon color={calloutColor(block.color) ?? ""} />
-          )}
+          {block.iconEnabled && <CalloutIcon color={color} />}
           <div
-            className={cn(
-              "flex-1",
-              calloutColor(block.color) !== INFO_CALLOUT && "text-slate-900",
-            )}
+            className={cn("flex-1", color !== INFO_CALLOUT && "text-slate-900")}
           >
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <BlocksRenderer content={block.content as any} />
           </div>
         </div>
       );
+    }
 
     case "droplets.quiz":
       return (

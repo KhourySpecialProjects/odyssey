@@ -5,7 +5,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { extractHeadings, parseSandpackFiles } from "@/lib/utils";
+import { cn, extractHeadings, parseSandpackFiles } from "@/lib/utils";
 import { User, Droplet, Lesson, AuthorizedUser } from "@/types";
 import { ArrowDownFromLineIcon } from "lucide-react";
 import { QuizBlock } from "./quiz";
@@ -638,16 +638,17 @@ function blockContent({
         />
       );
 
-    case "droplets.callout":
+    case "droplets.callout": {
+      const color = calloutColor(block.color) || INFO_CALLOUT;
+      // The info tint is theme-aware, so it takes token text; pastels keep dark text.
+      const isInfo = color === INFO_CALLOUT;
       return (
         <div
-          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 ${calloutColor(block.color) || INFO_CALLOUT}`}
+          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 ${color}`}
         >
           {block?.iconEnabled && (
             <div className="">
-              <CalloutIcon
-                color={calloutColor(block.color) || "bg-info-soft"}
-              ></CalloutIcon>
+              <CalloutIcon color={color}></CalloutIcon>
             </div>
           )}
 
@@ -657,11 +658,17 @@ function blockContent({
             <HighlightableHtml
               ids={highlightIdsOf(block)}
               html={DOMPurify.sanitize(blocksToHtml(block.content))}
-              className="prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit justify-left prose-li:marker:text-slate-700 mx-auto max-w-none text-black"
+              className={cn(
+                "prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit justify-left mx-auto max-w-none",
+                isInfo
+                  ? "text-fg prose-li:marker:text-muted"
+                  : "prose-li:marker:text-slate-700 text-black",
+              )}
             />
           </div>
         </div>
       );
+    }
 
     case "droplets.expandable":
       return (
