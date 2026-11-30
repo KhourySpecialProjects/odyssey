@@ -273,7 +273,7 @@ describe("fetchUserAnnouncements", () => {
 
 describe("announcement read state", () => {
   let fetchMock: jest.MockedFunction<typeof fetch>;
-  let visible: { id: number; documentId: string }[];
+  let visible: { id: number; documentId: string; type?: string }[];
   let existingReads: { id: number; documentId: string }[];
 
   beforeEach(() => {
@@ -289,8 +289,15 @@ describe("announcement read state", () => {
     jest
       .mocked(getCachedUserSocial)
       .mockResolvedValue({ friendships: [] } as never);
-    jest.mocked(fetchAPI).mockImplementation((async (path: string) => {
-      if (path === "/announcements") return visible;
+    jest.mocked(fetchAPI).mockImplementation((async (
+      path: string,
+      opts?: { urlParams?: { fields?: string[] } },
+    ) => {
+      // Like Strapi, return `type` only when the query asks for it
+      if (path === "/announcements")
+        return visible.map(({ type, ...row }) =>
+          opts?.urlParams?.fields?.includes("type") ? { ...row, type } : row,
+        );
       if (path === "/announcement-reads") return existingReads;
       return [];
     }) as never);
@@ -299,6 +306,8 @@ describe("announcement read state", () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
+
+  const reminderRow = { id: 11, documentId: "doc11", type: "reminder" };
 
   const lookup = () =>
     jest
@@ -398,6 +407,68 @@ describe("announcement read state", () => {
     expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.userFeed(5));
     expect(revalidateTag).not.toHaveBeenCalledWith(CACHE_TAGS.announcements);
   });
+
+  it("marking a reminder unread also clears its snooze and mute", async () => {
+    visible = [reminderRow];
+    existingReads = [{ id: 70, documentId: "doc70" }];
+    fetchMock.mockImplementation((async (_url: unknown, init?: RequestInit) =>
+      init?.method === "DELETE"
+        ? makeEmptyResponse(204)
+        : makeFetchResponse({ data: {} })) as never);
+
+    const result = await markAnnouncementUnread(11);
+
+    expect(result).toEqual({ success: true });
+    const put = fetchMock.mock.calls.find(([, i]) => i?.method === "PUT")!;
+    expect(put[0]).toContain("/api/announcements/doc11");
+    expect(JSON.parse(put[1]?.body as string)).toEqual({
+      data: {
+        reminderSnoozedUntil: null,
+        reminderMutedUntil: null,
+        readAt: null,
+      },
+    });
+    const del = fetchMock.mock.calls.find(([, i]) => i?.method === "DELETE")!;
+    expect(del[0]).toContain("/api/announcement-reads/doc70");
+    expect(revalidateTag).toHaveBeenCalledTimes(1);
+    expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.userFeed(5));
+  });
+
+  it("marking a reminder read leaves its snooze and mute alone", async () => {
+    visible = [reminderRow];
+
+    const result = await markAnnouncementRead(11);
+
+    expect(result).toEqual({ success: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain("/api/announcement-reads");
+  });
+
+  it.each([
+    ["the PUT", 500, 200],
+    ["the read-row DELETE after the PUT", 200, 500],
+  ])(
+    "returns the unread error, with no revalidate, when %s fails",
+    async (_label, putStatus, deleteStatus) => {
+      visible = [reminderRow];
+      existingReads = [{ id: 70, documentId: "doc70" }];
+      fetchMock.mockImplementation((async (
+        _url: unknown,
+        init?: RequestInit,
+      ) =>
+        init?.method === "DELETE"
+          ? makeFetchResponse({}, deleteStatus)
+          : makeFetchResponse({}, putStatus)) as never);
+
+      const result = await markAnnouncementUnread(11);
+
+      expect(result).toEqual({
+        success: false,
+        error: "Failed to mark as unread",
+      });
+      expect(revalidateTag).not.toHaveBeenCalled();
+    },
+  );
 
   it("marking unread with nothing to remove succeeds without a write", async () => {
     const result = await markAnnouncementUnread(11);
