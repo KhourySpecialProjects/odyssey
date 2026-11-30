@@ -11,3 +11,5 @@ Nits:
 - frontend/lib/utils.ts:36-38 · The `duration` and `max-w` additions to twMerge have no `cn()` test. Add one `it.each` row each, e.g. `cn("duration-200","duration-fast")` → `"duration-fast"`.
 - frontend/testing/lib/tailwind-scale.test.ts:133-163 · The radius, shadow and grey-alias tests just re-read config constants, which .claude/rules/testing.md says not to test. The rem / ≥0.75rem check is the one that guards real behaviour. Consider keeping only that one.
 - frontend/testing/lib/tailwind-scale.test.ts:116-124 · These `cn()` cases fit in the existing frontend/testing/lib/utils.test.ts as one `it.each` table, rather than in a new file.
+
+Builder answer: finding 1 fixed (ratchet now asserts equality, baseline 1275 is the current count). Nits: added the duration/max-w `cn()` test; the coloured-shadow change (`dark:shadow-blue-500/10`) is for the PR text; the other nits are left as is.
