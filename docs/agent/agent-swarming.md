@@ -201,6 +201,13 @@ auth and server actions, where being right matters more than cost.
    open or merge PRs.
 8. **Audit:** for 🔴 work, an Audit routine runs after the loop and before
    the owner sees the card.
+9. **Cleanup:** once the request's PRs have merged (or 14 days after it's
+   done), the Manager runs
+   `bash .claude/scripts/swarm-cleanup.sh --request <ts>` and posts which of
+   its `claude/` branches can go. The owner runs the same command with
+   `--yes` in their own terminal. See "Cleanup" in
+   `.claude/commands/manager.md`. Without this step, the 2026-11-10 to 11-23
+   swarms left 95 `claude/` branches on origin.
 
 ## Review loop
 
