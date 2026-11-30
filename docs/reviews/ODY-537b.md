@@ -36,3 +36,16 @@ Nits:
 ```
 
 Builder's answers to review 2: blocking 1 fixed in 2e4fae09 (the presentation callout body keeps `text-slate-900` unless the colour is the info token). `INFO_CALLOUT` is now used in place of the copied string for stored colours and fallbacks. Not changed: `hover:border-sky-600` on the about page (out of this ticket's scope).
+
+## Review 3
+
+```
+verdict: ship
+
+Blocking: none
+
+Nits:
+- frontend/components/presentation/presentation-block-renderer.tsx:135-144 · `calloutColor(block.color)` runs three times in one case. Store it once in a `const` so the outer class, the icon and the `!== INFO_CALLOUT` check use the same value. The review 2 blocking fix is in place: pastel callouts keep `text-slate-900` and the info callout gets `text-fg`.
+- frontend/testing/lib/blocknote/convert-blocks-coverage.test.ts:484,529,541 and frontend/tests/components/ui/tiptap/callout-type-tool.test.tsx:58-61 · The tests type out `"bg-info-soft border-info-border text-fg"` by hand. Importing `INFO_CALLOUT` would keep them in step with `frontend/lib/callout-color.ts`.
+- frontend/app/(general)/about/page.tsx:78,123 · I accept leaving `hover:border-sky-600` out of scope. It isn't a purple class, and the ticket doesn't ask to tokenise this hover state.
+```
