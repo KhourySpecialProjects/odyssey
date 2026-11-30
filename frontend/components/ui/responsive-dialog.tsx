@@ -66,7 +66,7 @@ export function ResponsiveDialog({
         className={cn(
           "max-md:data-[state=closed]:slide-out-to-bottom max-md:data-[state=open]:slide-in-from-bottom max-md:data-[state=closed]:slide-out-to-left-0 max-md:data-[state=open]:slide-in-from-left-0 max-md:data-[state=closed]:zoom-out-100 max-md:data-[state=open]:zoom-in-100 max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[86vh] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-2xl max-md:rounded-b-none",
           "md:w-[min(480px,100vw-32px)] md:max-w-none",
-          size === "lg" && "lg:w-[560px]",
+          size === "lg" && "md:w-[min(560px,100vw-32px)]",
           className,
         )}
       >
@@ -76,7 +76,9 @@ export function ResponsiveDialog({
         />
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+          {description != null && (
+            <DialogDescription>{description}</DialogDescription>
+          )}
         </DialogHeader>
         {children}
         {footer && <DialogFooter>{footer}</DialogFooter>}

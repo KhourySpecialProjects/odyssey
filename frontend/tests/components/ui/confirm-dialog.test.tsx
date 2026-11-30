@@ -76,14 +76,47 @@ describe("ConfirmDialog", () => {
   });
 
   it("stays open when the async confirm rejects", async () => {
-    const onConfirm = jest.fn(() => Promise.reject(new Error("nope")));
+    let reject!: (e: Error) => void;
+    const onConfirm = jest.fn(
+      () => new Promise<void>((_, rej) => (reject = rej)),
+    );
     render(<Harness onConfirm={onConfirm} />);
     await userEvent.click(
       await screen.findByRole("button", { name: "Delete" }),
     );
+    await screen.findByRole("button", { name: /working/i });
+    await act(async () => reject(new Error("nope")));
     const again = await screen.findByRole("button", { name: "Delete" });
     await waitFor(() => expect(again).toBeEnabled());
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Cancel", async () => userEvent.click(await screen.findByText("Cancel"))],
+    ["Esc", async () => userEvent.keyboard("{Escape}")],
+  ])("returns focus to the opener after %s", async (_name, dismiss) => {
+    function Opener() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open it</button>
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Delete it?"
+            confirmLabel="Delete"
+            onConfirm={jest.fn()}
+          />
+        </>
+      );
+    }
+    render(<Opener />);
+    const opener = screen.getByText("Open it");
+    await userEvent.click(opener);
+    await screen.findByRole("alertdialog");
+    await dismiss();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("styles the confirm button as destructive when asked", async () => {

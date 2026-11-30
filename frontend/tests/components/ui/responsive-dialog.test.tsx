@@ -49,6 +49,11 @@ describe("ResponsiveDialog", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog.className).toContain("max-md:bottom-0");
     expect(dialog.className).toContain("max-md:rounded-t-2xl");
+    // Reset the desktop diagonal slide and zoom on phones.
+    expect(dialog.className).toContain(
+      "max-md:data-[state=open]:slide-in-from-left-0",
+    );
+    expect(dialog.className).toContain("max-md:data-[state=open]:zoom-in-100");
     expect(dialog.querySelector(".md\\:hidden")).not.toBeNull();
   });
 
