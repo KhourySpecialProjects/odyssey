@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Editor, NodeViewContent, NodeViewWrapper } from "@tiptap/react";
 import { CodeIcon } from "lucide-react";
 import { NodeViewProps } from "@tiptap/react";
@@ -78,16 +78,15 @@ function CodeBlockComponent({
 
 function CodeTool({ editor }: { editor: Editor }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="icon-sm"
       onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-      className={cn(
-        editor?.isActive("codeBlock") ? "bg-slate-200 dark:bg-slate-700" : "",
-        "rounded-md border border-transparent p-2.5 hover:border-slate-200",
-      )}
+      aria-pressed={editor?.isActive("codeBlock")}
       title="Code"
     >
       <CodeIcon size={17} />
-    </button>
+    </Button>
   );
 }
 

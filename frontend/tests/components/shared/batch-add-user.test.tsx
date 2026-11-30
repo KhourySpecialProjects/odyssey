@@ -69,7 +69,9 @@ describe("BatchAddUser", () => {
 
     expect(screen.getByText("test.csv")).toBeInTheDocument();
 
-    const removeButton = screen.getByRole("button", { name: "" });
+    const removeButton = screen.getByRole("button", {
+      name: "Remove test.csv",
+    });
     fireEvent.click(removeButton);
 
     expect(screen.queryByText("test.csv")).not.toBeInTheDocument();

@@ -8,7 +8,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 import { CalloutIcon } from "@/components/ui/callout-icons";
 import { BlockNode } from "@/types/strapi";
 
@@ -33,14 +32,16 @@ export default function CalloutTypeTool({
   return (
     <Popover open={open}>
       <PopoverTrigger asChild disabled={false}>
-        <button
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Callout type"
           onClick={() => {
             setOpen(!open);
           }}
-          className={cn(open ? "" : "", "rounded-md border border-transparent")}
         >
-          <Menu color="#000000" />
-        </button>
+          <Menu />
+        </Button>
       </PopoverTrigger>
       <PopoverContent>
         <div>

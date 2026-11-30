@@ -1,37 +1,50 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:ring-offset-slate-950 dark:focus-visible:ring-slate-300",
+  // Focus is an outline, so it needs no ring-offset colour. The ::before widens the hit area.
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-[.55] disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:pointer-events-none aria-disabled:opacity-[.55] aria-disabled:shadow-none",
   {
     variants: {
       variant: {
-        default:
-          "bg-slate-900 text-slate-50 hover:bg-slate-900/90 dark:bg-slate-50 dark:text-slate-900 dark:hover:bg-slate-50/90",
-        destructive:
-          "bg-red-500 text-slate-50 hover:bg-red-500/90 dark:bg-red-900 dark:text-slate-50 dark:hover:bg-red-900/90",
+        brand:
+          "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-active",
         outline:
-          "border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-        secondary:
-          "bg-slate-100 text-slate-900 hover:bg-slate-100/80 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-800/80",
+          "border border-input bg-surface text-fg hover:bg-subtle aria-pressed:border-accent-soft-border aria-pressed:bg-accent-soft aria-pressed:text-accent-text",
         ghost:
-          "hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-        link: "text-slate-900 underline-offset-4 hover:underline dark:text-slate-50",
+          "text-fg hover:bg-subtle aria-pressed:bg-accent-soft aria-pressed:text-accent-text",
+        destructive: "bg-danger-fill text-on-accent hover:bg-danger-fill-hover",
+        "danger-ghost": "text-danger hover:bg-danger-soft",
+        link: "text-accent-text underline-offset-4 hover:text-accent-text-hover hover:underline",
+        /** @deprecated use "brand" */
+        default:
+          "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-active",
+        /** @deprecated use "outline" */
+        secondary:
+          "border border-input bg-surface text-fg hover:bg-subtle aria-pressed:border-accent-soft-border aria-pressed:bg-accent-soft aria-pressed:text-accent-text",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        xs: "h-7 px-3 text-xs",
-        sm: "h-9 px-3",
-        lg: "h-11 px-8",
+        sm: "relative h-8 px-3 before:absolute before:-inset-1.5 before:content-['']",
+        md: "h-10 px-4",
+        lg: "h-12 px-6 text-base",
         icon: "h-10 w-10",
+        "icon-sm":
+          "relative h-8 w-8 before:absolute before:-inset-1.5 before:content-['']",
+        /** @deprecated use "md" */
+        default: "h-10 px-4",
+        /** @deprecated use "sm" */
+        xs: "relative h-8 px-3 before:absolute before:-inset-1.5 before:content-['']",
       },
+      block: { true: "w-full", false: "" },
     },
     defaultVariants: {
-      variant: "default",
-      size: "default",
+      variant: "brand",
+      size: "md",
+      block: false,
     },
   },
 );
@@ -42,6 +55,7 @@ export interface ButtonProps
   after?: React.ReactElement<HTMLElement>;
   asChild?: boolean;
   before?: React.ReactElement<HTMLElement>;
+  loading?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -54,6 +68,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       variant,
       size,
+      block,
+      loading = false,
       ...props
     },
     ref,
@@ -69,12 +85,24 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       return <Component className={iconClasses}>{icon}</Component>;
     };
 
+    // A link can't be `disabled`, so asChild gets aria-disabled instead.
+    const loadingProps = loading
+      ? asChild
+        ? { "aria-disabled": true, "aria-busy": true }
+        : { disabled: true, "aria-busy": true }
+      : {};
+    const beforeIcon = loading ? (
+      <Loader2 className="animate-spin motion-reduce:animate-none" />
+    ) : (
+      before
+    );
+
     const innerContent = useAsChild ? (
       React.cloneElement(asChildElement, {
         className: cn(asChildElement.props.className, "gap-2"),
         children: (
           <>
-            {before ? renderIcon(before) : null}
+            {beforeIcon ? renderIcon(beforeIcon) : null}
             {children && <>{asChildElement.props.children}</>}
             {after ? renderIcon(after) : null}
           </>
@@ -82,7 +110,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       })
     ) : (
       <>
-        {before ? renderIcon(before) : null}
+        {beforeIcon ? renderIcon(beforeIcon) : null}
         {children && <>{children}</>}
         {after ? renderIcon(after) : null}
       </>
@@ -91,9 +119,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <>
         <Comp
-          className={cn(buttonVariants({ variant, size, className }))}
+          className={cn(buttonVariants({ variant, size, block, className }))}
+          draggable={false}
           ref={ref}
           {...props}
+          {...loadingProps}
         >
           {innerContent}
         </Comp>
