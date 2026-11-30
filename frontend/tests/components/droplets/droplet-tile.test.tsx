@@ -242,7 +242,7 @@ describe("DropletTile", () => {
         />,
       );
 
-      const badge = screen.getByText("0% Complete").closest("div");
+      const badge = screen.getByText("0% Complete").closest("span");
       expect(badge).toHaveClass("border-red-400");
     });
 
@@ -255,7 +255,7 @@ describe("DropletTile", () => {
         />,
       );
 
-      const badge = screen.getByText("50% Complete").closest("div");
+      const badge = screen.getByText("50% Complete").closest("span");
       expect(badge).toHaveClass("border-amber-400");
     });
 
@@ -268,7 +268,7 @@ describe("DropletTile", () => {
         />,
       );
 
-      const badge = screen.getByText("100% Complete").closest("div");
+      const badge = screen.getByText("100% Complete").closest("span");
       expect(badge).toHaveClass("border-emerald-400");
     });
   });
