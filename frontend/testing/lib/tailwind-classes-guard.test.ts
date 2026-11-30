@@ -10,7 +10,7 @@ const SOURCE_DIRS = ["components", "app"];
 const CLASS_DIRS = [...SOURCE_DIRS, "lib", "hooks"];
 // Known class names that generate no CSS, plus Tailwind v4 `bg-(--x)` syntax.
 const DEAD_CLASS =
-  /(?<![\w-])(?:flex-0|text-md|text-3lg|align-center|justify-left|font-regular|gap-0\.25|scale-x-80|-translate-x-90|space-x-0\.4|(?:bg|border|text|fill|stroke|ring)-\(--[\w-]+\))(?![\w-])/;
+  /(?<![\w-])(?:flex-0|text-md|text-3lg|align-center|justify-left|font-regular|gap-0\.25|scale-x-80|-?translate-x-90|space-x-0\.4|(?:bg|border|text|fill|stroke|ring)-\(--[\w-]+\))(?![\w-])/;
 // Arbitrary hex colours in class strings, e.g. bg-[#667085]. Lower to the new count as pages move to tokens.
 const HEX_BASELINE = 1275;
 
