@@ -48,6 +48,11 @@ expect 2 true 'git push --delete origin claude/x'
 expect 2 false 'git push -u origin claude/ody-527-tailwind-classes'
 expect 2 "" 'git push origin claude/x'
 
+# Branch cleanup: agents may dry-run it, only a person deletes
+expect 0 false 'bash .claude/scripts/swarm-cleanup.sh --request 1794498652.373109'
+expect 2 false 'bash .claude/scripts/swarm-cleanup.sh --request 1794498652.373109 --yes'
+expect 2 true 'CLAUDECODE= bash .claude/scripts/swarm-cleanup.sh --all --yes'
+
 # Other rules are unchanged
 expect 2 true 'git merge develop'
 expect 2 true 'git worktree add ../x'

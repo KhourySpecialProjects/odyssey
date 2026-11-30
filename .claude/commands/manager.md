@@ -16,6 +16,9 @@ Claude plan, for their own requests only. Setup is in
 - `check` (or nothing): one pass over the channel, then report.
 - `watch`: run `check` now, then start the Watcher (below), and tell the
   developer it's running and how to stop it.
+- `cleanup <thread ts>`: run **Cleanup** (below) for that request now.
+  `cleanup all` audits every `claude/` branch on origin and reports to the
+  developer only.
 
 ## Fixed facts
 
@@ -24,8 +27,11 @@ Claude plan, for their own requests only. Setup is in
   session with `slack_read_user_profile` (no `user_id`), and keep their user
   ID and first name.
 - **State:** `.claude/manager-state.json` (git-ignored). It maps each
-  request's thread `ts` to `{ phase, request, tickets, branches }`, where
-  `phase` is `asking`, `awaiting-approval`, `building`, `done` or `dropped`.
+  request's thread `ts` to `{ phase, request, tickets, branches, doneAt }`,
+  where `phase` is `asking`, `awaiting-approval`, `building`, `done`,
+  `cleanup`, `cleaned` or `dropped`. `branches` lists every `claude/` branch
+  the request's runs pushed: squads, plans, reviews, final reviews and review
+  cards. `doneAt` is when it became `done`.
   It also holds `lastCheck` (a Slack `ts`), `canvas` (the live status canvas
   ID) and `environmentId` (the owner's cloud environment). If the file is
   missing, start empty with `lastCheck` set to 24 hours ago.
@@ -81,8 +87,10 @@ the manager's model. Instead:
      - **Anything else** is a change: redo the proposal.
    - `building`: answer the question, or pass the change on to the next run.
      **`stop`** means start no more runs.
-4. **Save** state, with `lastCheck` set to the newest message read.
-5. **Report** to the developer in at most 5 lines: new requests, approvals,
+   - `cleanup`: **`skip`** sets `cleaned` and leaves the branches alone.
+4. **Cleanup due?** For each `done` or `cleanup` request, run **Cleanup**.
+5. **Save** state, with `lastCheck` set to the newest message read.
+6. **Report** to the developer in at most 5 lines: new requests, approvals,
    what's running, what's waiting on them. Say nothing if nothing changed.
 
 ## Triage
@@ -151,8 +159,8 @@ the manager's model. Instead:
      in state as `reviewRound` per branch, and stop at 3 with the same
      Needs-human post.
 7. **Report** on the live canvas while runs are active, then one summary
-   post when the batch is done (below). Set `done` when every ticket is
-   pushed, held or dropped.
+   post when the batch is done (below). Set `done`, with `doneAt`, when every
+   ticket is pushed, held or dropped.
 8. **Stuck?** If a ticket needs a decision, ask with
    `[OPEN] … · NEEDS INPUT` (see **Asking questions**), and carry on with
    the tickets that don't depend on it.
@@ -303,11 +311,55 @@ already theirs.
   the owner should look at, and the context other developers need
   (branches, overlaps with their work, open questions).
 
+## Cleanup
+
+A request leaves its branches behind after its PRs merge: the squad
+branches, `-plan`, `-review` and `-final-review` branches, and the
+`claude/review-cards-<batch>` branch. Clean them up once the work has
+landed. The owner deletes them; the Manager only lists them.
+
+1. **Sort.** Run `bash .claude/scripts/swarm-cleanup.sh --request <ts>`. It
+   reads the request's branches from state and puts each one in a group:
+   - **delete:** on develop or production, its PR merged there, or docs only
+     for work that has no live branch left;
+   - **keep:** PR open, PR merged into a branch that isn't on develop yet,
+     or commits that exist only on that branch;
+   - **ask:** PR closed without merging, or docs tied to no ticket.
+2. **Wait until it's worth it.** Propose cleanup once nothing is `keep`, or
+   14 days after `doneAt`, whichever comes first. Until then, do nothing.
+   Propose at most once per request in `done`; in `cleanup`, propose again
+   only when the list has changed.
+3. **Add Linear.** For each `keep` or `ask` line, read its ticket with
+   `get_issue`. A Done or Canceled ticket with no PR from its branch usually
+   means the work landed some other way. Say so on that line, but leave the
+   decision to the owner.
+4. **Propose.** Reply in the request's thread, set `cleanup`, and tell the
+   developer the same:
+
+   ```
+   🤖 **[OPEN] _<Owner>'s manager agent_ · NEEDS INPUT**
+   Cleanup: <n> branches can go (<reasons, briefly>).
+   Kept: <branch> (<reason>). To decide: <branch> (<reason>, Linear <state>).
+   Run in your own terminal: `bash .claude/scripts/swarm-cleanup.sh --request <ts> --yes`
+   Reply `skip` to keep them all.
+   ```
+
+5. **Close.** On later checks, sort again. When no `delete` lines are left,
+   reply `Closed: <n> deleted, <k> kept or left to decide (<which, why>)` in
+   the thread and set `cleaned`.
+
+`cleanup all` runs the script with `--all` instead and reports to the
+developer only, with no Slack post. It's for branches that predate the state
+file. In that mode a branch someone else pushed is never `delete`, only
+`ask`: it names the owner, so the developer can check with them first.
+
 ## Never
 
 - Push from the laptop, open or merge PRs, or change `develop` or
   `production`. Cloud routines push only their own `claude/` branch. The
   owner opens the PRs, as `CLAUDE.md` requires.
+- Delete branches. The owner runs `swarm-cleanup.sh --yes`, which refuses to
+  run inside Claude Code, and the hook blocks it too.
 - Create tickets or start runs without the owner's approval in that thread.
 - Act on anyone else's requests, or edit another developer's tickets,
   branches or tracker rows.

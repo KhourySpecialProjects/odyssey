@@ -48,6 +48,7 @@ PATTERNS=(
     'git\s+reset\s+--hard'
     'git\s+stash\s+drop'
     'git\s+worktree'
+    'swarm-cleanup\.sh.*--yes'
     'npm\s+publish'
 )
 
