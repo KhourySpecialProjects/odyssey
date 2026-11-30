@@ -49,3 +49,40 @@ Nits:
 - frontend/testing/lib/blocknote/convert-blocks-coverage.test.ts:484,529,541 and frontend/tests/components/ui/tiptap/callout-type-tool.test.tsx:58-61 · The tests type out `"bg-info-soft border-info-border text-fg"` by hand. Importing `INFO_CALLOUT` would keep them in step with `frontend/lib/callout-color.ts`.
 - frontend/app/(general)/about/page.tsx:78,123 · I accept leaving `hover:border-sky-600` out of scope. It isn't a purple class, and the ticket doesn't ask to tokenise this hover state.
 ```
+
+## Final review
+
+```
+verdict: fix
+
+Blocking:
+1. frontend/components/droplets/lessons/lesson-renderer.tsx:660 · Dark-mode regression in the student lesson view for every info callout. That covers each stored default (`bg-sky-50`, which is Strapi's `callout.color` default), each legacy `bg-purple-300` Information callout and every new one. The body `HighlightableHtml` keeps `text-black`, along with `prose-code:text-inherit`, `prose-strong:text-inherit` and `prose-li:marker:text-slate-700`. On develop, `.dark .bg-sky-50 *{color:white}` turned that text white on slate-900. This branch deletes that rule, and `calloutColor` now draws the dark `bg-info-soft` tint. The outer `text-fg` doesn't help, because the inner `text-black` wins. I compiled this branch's `tailwind.config.ts` and `globals.css` and rendered the callout markup in Chromium with `.dark` set. The paragraph computes to `rgb(0, 0, 0)` on `rgba(56, 189, 248, 0.12)` over the dark canvas, about 1.3:1. That breaks "every text and background pair passes WCAG AA" and the Task 5 check "a callout is an info tint with readable text including italics". Inline code inside the callout inherits the same black. · Fix: do what review 2's presentation fix did. Use `text-fg` and `prose-li:marker:text-muted` when `calloutColor(block.color)` is `INFO_CALLOUT` (or the value is empty), and keep `text-black`/`slate-700` only for the pastel colours. Add a render test that asserts the body has `text-fg` and no `text-black` for `bg-sky-50`, `bg-purple-300` and `undefined` colours.
+   Fixed: the info callout body now uses `text-fg` with `prose-li:marker:text-muted` (pastels keep `text-black`); tests cover sky-50, purple-300, undefined and a pastel (98ce85b9).
+2. frontend/components/draft/lesson/blocks/callout.tsx:67 · The same regression in the editor. The `Callout Block` heading has `dark:text-black`, which suited the light purple-300 background. Now every Information or default callout renders on the dark info tint, so in dark mode the heading is black on near-black. Before, sky-50 callouts were saved by the deleted white rule. · Fix: drop `dark:text-black` when `calloutColor(block.color)` is `INFO_CALLOUT` (or the value is empty), so the heading inherits `text-fg`. Keep it for the pastel colours.
+   Fixed: the heading drops `dark:text-black` for the info callout and keeps it for pastels; tests added (98ce85b9).
+
+Nits:
+- frontend/components/presentation/presentation-block-renderer.tsx:135-143 · An empty `block.color` renders the class `undefined`, and the body gets `text-slate-900` on the transparent dark shell (#191919). The lesson and editor renderers fall back to `INFO_CALLOUT`; use `calloutColor(block.color) || INFO_CALLOUT` here too, once, in a `const` (review 3's nit about the triple call still applies).
+- frontend/testing/lib/tailwind-classes-guard.test.ts:7 · `SOURCE_DIRS` is `components` and `app` only, so purple in `lib` isn't guarded. `lib/feed-colors.ts:41-45` still gives the feed's `group` type `purple-*` classes, and `lib` is where the callout colours now live. The acceptance criterion scopes the guard to components and app, so this isn't blocking. Consider adding `lib` and `hooks` when Task 9 extends the guard.
+- frontend/testing/lib/tailwind-classes-guard.test.ts:9 · The ratchet works. I added one `bg-purple-500` and one `bg-[#123456]` to a temporary file, and both tests failed (1276 > 1275). The baseline equals today's AST count exactly. The regex counts only the `-[#…]` form, so hex in `style` props or a bare `[#fff]` isn't counted. That's fine for a ratchet, but say so in the comment.
+- docs/reviews/ODY-537.md:8 · The only edit to 537a's review file is a blank line added by Prettier, based on an older copy of that file. It nets to a no-op only if the merge goes cleanly. Drop it so 537b doesn't touch 537a's file.
+- frontend/testing/lib/design-tokens.test.ts:73-105 · Pairs the new call sites use aren't in the table: `--accent-text` on `--accent-soft` (authorized-user quiz label, group-card buttons, import-file-modal) and `--text` on `--accent-soft`. They pass today (light about 4.9:1), but nothing guards them.
+
+Previous "won't fix" items: review 2's `hover:border-sky-600` on the about page (out of scope) is accepted. It isn't purple, and the ticket doesn't ask for that hover state to be tokenised.
+
+Cherry-picked 537a fixes: still intact. A two-dot diff against `origin/claude/ody-537-tokens` shows no change to `ringColor.DEFAULT` (function form with the cast) or to dark `--accent-hover: 38 95 124`, and the ring compile test passes.
+
+Acceptance criteria (537b scope):
+- No `purple-` in components/app, guarded: met. The guard fails on a regression.
+- `--primary` resolves to brand: met.
+- No dark `!important`, and the sky-50, blockquote and callout-bullet overrides are gone: met.
+- Checkboxes and `bg-sky-500` buttons render their own colours in dark mode: met (the substring rule is gone).
+- Code blocks, hljs and inline code use tokens: met, and dark `this`/`self` keep the keyword colour. `github.css` is imported first, so the unscoped token rules win.
+- Sandpack keeps its syntax colours: met (the white rule and its unset are both gone).
+- Callouts readable in dark mode: not met in the lesson and editor views (blocking 1 and 2). Presentation mode is met.
+- Mentor retinted to brand in both themes, with its class names and AA pairs tested: met.
+- Tailwind v3.4 config only, no `@theme`: met.
+- `npx jest testing/lib` plus the callout tests: 97 suites and 2,559 tests pass.
+```
+
+Fixed (nits): presentation callout uses one `const color` with an `INFO_CALLOUT` fallback; the stray blank-line edit to `docs/reviews/ODY-537.md` is removed; `--accent-text` and `--text` on `--accent-soft` added to the token test. Skipped: `lib` in the guard, the guard-comment note.
