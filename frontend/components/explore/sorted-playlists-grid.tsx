@@ -8,6 +8,8 @@ import { AdminPagination } from "@/components/admin/admin-pagination";
 import { useSortKey } from "@/hooks/use-sort-key";
 import { useUrlPage } from "@/hooks/use-url-page";
 import { sortPlaylists } from "@/lib/playlist-sort";
+import { IconLayoutList } from "@tabler/icons-react";
+import { NoResults } from "@/components/explore/no-results";
 
 const ITEMS_PER_PAGE = 9;
 
@@ -41,6 +43,16 @@ export function SortedPlaylistsGrid({
     startIndex,
     startIndex + ITEMS_PER_PAGE,
   );
+
+  if (filteredPlaylists.length === 0) {
+    return (
+      <NoResults
+        icon={<IconLayoutList className="text-muted h-7 w-7" stroke={1.5} />}
+        title="No playlists found"
+        message="There are no playlists that match your search."
+      />
+    );
+  }
 
   return (
     <section>

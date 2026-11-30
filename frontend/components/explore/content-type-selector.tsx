@@ -1,7 +1,21 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { usePathname, useSearchParams } from "next/navigation";
+import { TabLinks } from "@/components/ui/tabs";
+import { FACET_PARAMS } from "@/lib/explore-filters";
+
+const hrefFor = (
+  pathname: string,
+  searchParams: URLSearchParams,
+  value: string,
+) => {
+  const params = new URLSearchParams(searchParams);
+  params.set("contentType", value);
+  // The other tab has its own pages (ODY-865), facets and sort options. The
+  // search carries over.
+  [...FACET_PARAMS, "sort", "page"].forEach((name) => params.delete(name));
+  return `${pathname}?${params.toString()}`;
+};
 
 export function ContentTypeSelector({
   droplets,
@@ -12,49 +26,27 @@ export function ContentTypeSelector({
   playlists: number;
   voyages?: number;
 }) {
-  const contentTypes = [
-    { name: `Droplets (${droplets})`, value: "droplets" },
-    { name: `Playlists (${playlists})`, value: "playlists" },
-    {
-      name: `Voyages${voyages !== undefined ? ` (${voyages})` : ""}`,
-      value: "voyages",
-    },
-  ];
-  const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const searchParams = useSearchParams() ?? new URLSearchParams();
+  const items = [
+    { value: "droplets", label: "Droplets", count: droplets },
+    { value: "playlists", label: "Playlists", count: playlists },
+    { value: "voyages", label: "Voyages", count: voyages },
+  ];
   // Unknown values fall back to droplets, matching the Explore page
-  const requestedType = searchParams.get("contentType");
-  const currentType = contentTypes.some((t) => t.value === requestedType)
-    ? requestedType
+  const requested = searchParams.get("contentType");
+  const current = items.some((item) => item.value === requested)
+    ? (requested as string)
     : "droplets";
 
-  const createQueryString = (value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set("contentType", value);
-    // The other tab has its own pages (ODY-865)
-    params.delete("page");
-    return params.toString();
-  };
-
   return (
-    <div className="flex flex-wrap gap-2">
-      {contentTypes.map((type) => (
-        <button
-          key={type.value}
-          onClick={() => {
-            router.push(`${pathname}?${createQueryString(type.value)}`);
-          }}
-          className={cn(
-            "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
-            currentType === type.value
-              ? "border-[#287697] bg-[#287697] text-white"
-              : "border-[#D0D5DD] text-[#667085] hover:bg-slate-50 dark:border-slate-600 dark:text-slate-400 dark:hover:bg-slate-800",
-          )}
-        >
-          {type.name}
-        </button>
-      ))}
-    </div>
+    <TabLinks
+      aria-label="Content type"
+      value={current}
+      items={items.map((item) => ({
+        ...item,
+        href: hrefFor(pathname, searchParams, item.value),
+      }))}
+    />
   );
 }

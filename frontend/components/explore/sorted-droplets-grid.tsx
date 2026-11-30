@@ -3,11 +3,8 @@
 import { Droplet, DueDate } from "@/types";
 import { DropletTile } from "../droplets/droplet-tile";
 import { useMemo } from "react";
-import {
-  Message,
-  MessageDescription,
-  MessageHeader,
-} from "@/components/message";
+import { IconDroplet } from "@tabler/icons-react";
+import { NoResults } from "@/components/explore/no-results";
 import { useSearch } from "@/contexts/SearchContext";
 import { AdminPagination } from "@/components/admin/admin-pagination";
 import { useSortKey } from "@/hooks/use-sort-key";
@@ -140,14 +137,15 @@ export function SortedDropletsGrid({
 
   if (!filteredDroplets || filteredDroplets.length === 0) {
     return (
-      <Message className="mb-8 rounded-md border border-dashed border-slate-200 dark:border-slate-500 dark:bg-slate-800">
-        <MessageHeader subtitle="No Results" title="No Droplets Found" />
-        <MessageDescription>
-          {searchValue
-            ? `There are no Droplets that match "${searchValue}".`
-            : "There are no droplets that match those filters."}
-        </MessageDescription>
-      </Message>
+      <NoResults
+        icon={<IconDroplet className="text-muted h-7 w-7" stroke={1.5} />}
+        title="No droplets found"
+        message={
+          searchValue
+            ? `There are no droplets that match "${searchValue}".`
+            : "There are no droplets that match those filters."
+        }
+      />
     );
   }
 
