@@ -75,3 +75,17 @@ Acceptance criteria for 540b:
 - No `tailwind.config.ts`, `globals.css` or `@theme` edits: met.
 
 `npx jest tests/components/ui testing/lib tests/components/draft/lesson-renderer.test.tsx` on `origin/claude/ody-540-dialogs`: 152 suites, 3050 tests passed.
+
+## Review 3
+
+verdict: ship
+
+Blocking: none
+
+Nits:
+
+- frontend/tests/components/ui/overlay-reduced-motion.test.ts:5-13 · The test compiles all four files into one stylesheet. If any one file still has the new `motion-reduce:data-[state=…]:animate-none` classes, the rules exist and the test passes. So it would not catch `sheet.tsx` or `alert-dialog.tsx` dropping them, as long as the bare form doesn't come back. Asserting the two classes per file (or on the rendered content of each primitive) would close that gap.
+- frontend/tests/components/ui/responsive-dialog.test.tsx:877 · The `returnFocusRef` test still can't tell "opener removed" apart from "ref always wins". `useReturnFocus` tries the ref first even when the opener is still connected. This has been open since round 1.
+- frontend/components/ui/sheet.tsx:487 · No test covers the toast guard on `SheetContent`. Only the Dialog path is tested. This has been open since round 2.
+- frontend/components/ui/confirm-dialog.tsx:204 · While pending, "Working…" replaces `confirmLabel` and there is no spinner. That differs from the 538 Button `loading` contract. The builder kept this as a nit; I accept that.
+- frontend/components/ui/confirm-dialog.tsx:15 · `useReturnFocus` is still imported from `responsive-dialog.tsx`. It would sit better in `dialog.tsx` or `hooks/`. The builder kept this as a nit; I accept that.
