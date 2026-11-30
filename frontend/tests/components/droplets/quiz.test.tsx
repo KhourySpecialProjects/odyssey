@@ -24,10 +24,14 @@ describe("QuizBlock", () => {
     ],
   };
 
-  it("renders quiz title and description", () => {
+  it("renders the check-in section and description", () => {
     render(<QuizBlock data={mockQuizData} lessonId={1} />);
 
-    expect(screen.getByText(/check in/i)).toBeInTheDocument();
+    // One labelled, focusable check-in section; no repeated "Check In" heading
+    expect(screen.queryByRole("heading", { name: /check in/i })).toBeNull();
+    const section = screen.getByRole("region", { name: "Check-in" });
+    expect(section).toHaveAttribute("data-check-in");
+    expect(section).toHaveAttribute("tabindex", "-1");
     expect(
       screen.getByText("Test your knowledge and see what you just learned."),
     ).toBeInTheDocument();

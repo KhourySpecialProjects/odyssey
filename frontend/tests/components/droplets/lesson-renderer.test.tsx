@@ -215,7 +215,7 @@ describe("LessonRenderer (viewer)", () => {
     Range.prototype.getBoundingClientRect = originalRangeRect;
   });
 
-  it("shows where the learner is in the droplet above the title", () => {
+  it("shows where the learner is in the droplet above the title, without a progress bar", () => {
     const lessons = [
       { id: 9, name: "Intro", slug: "intro", orderIndex: 0 },
       { id: 1, name: "Test Lesson", slug: "test-lesson", orderIndex: 1 },
@@ -230,9 +230,7 @@ describe("LessonRenderer (viewer)", () => {
     );
 
     expect(screen.getByText("Lesson 2 of 3")).toBeInTheDocument();
-    expect(
-      screen.getByRole("progressbar", { name: "Lesson 2 of 3" }),
-    ).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("omits the lesson position when the lesson isn't in the droplet's list", () => {
