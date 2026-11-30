@@ -15,3 +15,18 @@ Nits:
 - frontend/testing/lib/tailwind-scale.test.ts:116-124 · These `cn()` cases fit in the existing frontend/testing/lib/utils.test.ts as one `it.each` table, rather than in a new file.
 
 Builder answer: finding 1 fixed (ratchet now asserts equality, baseline 1275 is the current count). Nits: added the duration/max-w `cn()` test; the coloured-shadow change (`dark:shadow-blue-500/10`) is for the PR text; the other nits are left as is.
+
+## Review 2
+
+verdict: ship
+
+Blocking: none
+
+Nits:
+
+- docs/reviews/ODY-539a.md:1 · This review log is part of the diff, so it would be committed with the PR. CLAUDE.md says to keep plan docs untracked, and the ticket doesn't ask for this file. Drop it from the commit unless the team wants review logs in the repo.
+- frontend/tailwind.config.ts:86-94 · Every shadow is now `var(--shadow-*)`, so `dark:shadow-blue-500/10` in components/ui/blocknote/blocks/notebook-code-block.tsx:223 no longer does anything. The fix belongs in 539b.
+- frontend/lib/utils.ts:42-54 · `CUSTOM_FONT_SIZES` is still a second copy of the `fontSize` keys, held in sync by a test. Accepted as left for now.
+- frontend/testing/lib/tailwind-scale.test.ts:182-213 · The radius, shadow and grey-alias tests still only re-read config constants. Accepted as left for now.
+
+Round 1 blocking finding 1 is fixed. The guard now asserts `expect(count).toBe(HEX_BASELINE)`.
