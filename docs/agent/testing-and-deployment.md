@@ -29,9 +29,9 @@ A Jest `globalSetup` (`backend/tests/global-setup.js`) compiles the TypeScript a
 - `backend/tests/helpers/slack.js` counts Slack sends by spying on `fetch`; `fixtures.js` has minimal valid payloads.
 - DB-level duplicate tests (raw driver errors) use `expectUniqueViolation` from `backend/tests/helpers/unique.js` (`.rejects.toThrow()` can miss raw driver errors). Import it, don't copy it.
 - `test.failing` marks known issues; when one is fixed Jest reports it as failing, and it gets flipped to `it`.
-- Tooling: regenerate the lockfile fresh (it can't be upgraded in place from v4). The 5.56.0 pins are intentional. Bump `ckeditor5` only together with `@_sh/strapi-plugin-ckeditor`. `backend/.prettierrc.json` is required.
+- Tooling: update the lockfile in place with npm 11; never delete it. Bump `ckeditor5` only together with `@_sh/strapi-plugin-ckeditor`. `backend/.prettierrc.json` is required.
 
-A run must leave `git status` clean. Needs Node 22.19 or later. CI runs these as the `backend` entry of the matrix in `.github/workflows/test.yml`, on Node 24.22.3 (the ECS image version). CI and the backend images use npm 11 (bundled with 24.22.3), so a local npm 11 `npm install` writes a correct `backend/package-lock.json`; the old `npx npm@10.7.0` workaround is retired.
+A run must leave `git status` clean. Needs Node 22.19 or later. CI runs these as the `backend` entry of the matrix in `.github/workflows/test.yml`, on Node 24.22.3 (the ECS image version). Backend installs need npm 11 (bundled with Node 24.22.3, as in CI and the images); npm 10 fails `npm ci` on this lockfile.
 
 ### Test Directory Structure
 

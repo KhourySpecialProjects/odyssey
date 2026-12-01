@@ -47,8 +47,8 @@ command -v jq && jq --version
 command -v claude && claude --version
 ```
 
-Minimum versions expected: Node 22.19+, npm 10+ (npm 11 for backend lockfile changes), Docker 24+. If Node is older,
-record MANUAL: "upgrade Node to 20+".
+Minimum versions expected: Node 22.19+, npm 10+ (backend installs need npm 11; use Node 24.22.3), Docker 24+. If Node is older,
+record MANUAL: "upgrade Node to 22.19+ (24.22.3 for backend work)".
 
 ### 2. Install dependencies
 
@@ -200,7 +200,7 @@ happened:
 ```
 Odyssey Onboarding
 ══════════════════
-✓ Tooling — node 24.22.3, npm 10.2.4, docker 24.0.7, jq 1.7, claude 1.x
+✓ Tooling — node 24.22.3, npm 11.19.1, docker 24.0.7, jq 1.7, claude 1.x
 ⤳ Dependencies — node_modules already present (skipped)
 ✓ frontend/.env.local — created from template (18 values need filling)
 ✓ Docker — 3 containers running (postgres, strapi, …)
