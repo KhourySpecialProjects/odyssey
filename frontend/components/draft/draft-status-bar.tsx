@@ -1,8 +1,19 @@
 "use client";
 
-import { IconMessage, IconStack2 } from "@tabler/icons-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  IconAlertCircle,
+  IconCheck,
+  IconLoader2,
+  IconMessage,
+  IconStack2,
+} from "@tabler/icons-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { useSaveState } from "@/components/draft/save-state-context";
+import { isFrozenFor } from "@/lib/review-roles";
+import { SAVE_COPY, formatSavedAt } from "@/lib/save-state";
 import { useSharedSentFeedback } from "@/components/draft/review/review-comments-context";
 import {
   CHANGES_AUTHOR_HINT,
@@ -88,12 +99,83 @@ export function DraftBanner({ droplet }: Pick<BarProps, "droplet">) {
   return null;
 }
 
+/** The save state beside the pill, with a hidden live region for failures. */
+function SaveStateIndicator() {
+  const save = useSaveState();
+  const spanRef = useRef<HTMLSpanElement>(null);
+  const prev = useRef("idle");
+  const kind = save?.summary.kind ?? "idle";
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = kind;
+    if (kind === "error" && was !== "error") {
+      setMessage(SAVE_COPY.announceError);
+    } else if (was === "error" && kind !== "error") {
+      setMessage(SAVE_COPY.announceSaved);
+    }
+  }, [kind]);
+  if (!save) return null;
+  const { summary, canRetry, retry } = save;
+  return (
+    <>
+      <span
+        ref={spanRef}
+        tabIndex={-1}
+        className="text-ui text-muted inline-flex items-center gap-1.5"
+      >
+        {summary.kind === "saving" && (
+          <IconLoader2
+            aria-hidden="true"
+            className="size-3.5 animate-spin motion-reduce:animate-none"
+          />
+        )}
+        {(summary.kind === "idle" || summary.kind === "saved") && (
+          <IconCheck aria-hidden="true" className="size-3.5" />
+        )}
+        {summary.kind === "error" && (
+          <IconAlertCircle
+            aria-hidden="true"
+            className="text-danger size-3.5"
+          />
+        )}
+        {summary.kind === "idle" && SAVE_COPY.idle}
+        {summary.kind === "saving" && SAVE_COPY.saving}
+        {summary.kind === "saved" &&
+          `${SAVE_COPY.saved} ${formatSavedAt(summary.at)}`}
+        {summary.kind === "error" && SAVE_COPY.error}
+      </span>
+      {summary.kind === "error" && canRetry && (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto px-1"
+          onClick={() => {
+            retry();
+            spanRef.current?.focus();
+          }}
+        >
+          {SAVE_COPY.retry}
+        </Button>
+      )}
+      <span role="status" className="sr-only">
+        {message}
+      </span>
+    </>
+  );
+}
+
 /** Top of the main column: status pill and the one banner (ODY-535). */
-export function DraftStatusBar({ droplet }: BarProps) {
+export function DraftStatusBar({ droplet, user, isAuthor }: BarProps) {
+  const frozen =
+    droplet.status !== "published" &&
+    isFrozenFor(user.roles, droplet.inReview, isAuthor);
   return (
     <div className="px-10 pt-4 md:px-40 group-data-[review-panel=open]:md:px-12">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <DraftStatusPill droplet={droplet} />
+        {!frozen && <SaveStateIndicator />}
       </div>
       <div className="mt-3 empty:hidden">
         <DraftBanner droplet={droplet} />

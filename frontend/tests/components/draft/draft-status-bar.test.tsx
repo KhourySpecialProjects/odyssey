@@ -1,4 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import {
+  SaveStateProvider,
+  useSaveTracker,
+} from "@/components/draft/save-state-context";
+import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { DraftStatusBar } from "@/components/draft/draft-status-bar";
 import {
   CHANGES_AUTHOR_HINT,
@@ -82,5 +87,65 @@ describe("DraftStatusBar", () => {
     feedback = sent;
     renderBar({ inReview: true });
     expect(screen.queryByText(/Changes requested by/)).toBeNull();
+  });
+});
+
+describe("save state", () => {
+  let tracker: ReturnType<typeof useSaveTracker>;
+  function Driver() {
+    tracker = useSaveTracker();
+    return null;
+  }
+  const renderSaving = (droplet: object = {}, isAuthor = true) =>
+    render(
+      <SaveStateProvider>
+        <Driver />
+        <DraftStatusBar
+          droplet={{ status: "draft", inReview: false, ...droplet } as any}
+          user={{ roles: [AuthorizedUserRoleTitle.ContentCreator] } as any}
+          isAuthor={isAuthor}
+        />
+      </SaveStateProvider>,
+    );
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 0, 1, 16, 42));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it("walks idle, saving, saved without announcing", async () => {
+    renderSaving();
+    expect(screen.getByText("All changes saved")).toBeInTheDocument();
+    act(() => tracker.change("k"));
+    expect(screen.getByText("Saving…")).toBeInTheDocument();
+    await act(() => tracker.run("k", async () => "saved"));
+    expect(screen.getByText("Saved 4:42 PM")).toBeInTheDocument();
+    expect(screen.getByRole("status", { hidden: true })).toBeEmptyDOMElement();
+  });
+
+  it("shows Retry on failure, moves focus on click and announces both ways", async () => {
+    renderSaving();
+    const retry = jest.fn();
+    act(() => {
+      tracker.change("k");
+      tracker.setRetry("k", retry);
+    });
+    await act(() => tracker.run("k", async () => "failed"));
+    const live = screen.getByText("Couldn't save your changes.");
+    expect(live).toHaveAttribute("role", "status");
+    expect(screen.getByText("Couldn't save")).toBeInTheDocument();
+    act(() => screen.getByRole("button", { name: "Retry" }).click());
+    expect(retry).toHaveBeenCalled();
+    expect(screen.getByText("Couldn't save")).toHaveFocus();
+    await act(() => tracker.run("k", async () => "saved"));
+    expect(live).toHaveTextContent("Your changes are saved.");
+  });
+
+  it("shows no save state to a frozen author", () => {
+    renderSaving({ inReview: true });
+    expect(screen.queryByText("All changes saved")).toBeNull();
+    expect(screen.getByText("In review")).toBeInTheDocument();
   });
 });
