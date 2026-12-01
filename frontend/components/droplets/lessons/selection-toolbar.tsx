@@ -61,9 +61,23 @@ export function SelectionToolbar({
     if (next) setPlacement(next);
   }, [anchor]);
 
+  // Where focus was when the toolbar opened, for Esc to return to
+  const returnTo = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    returnTo.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+  }, []);
+
   useDismiss(ref, onClose);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      // Focus would be lost as the toolbar unmounts; the selection stays
+      const target = returnTo.current;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+      return;
+    }
     const last = buttonCount - 1;
     let next: number;
     switch (e.key) {
