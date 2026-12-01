@@ -13,6 +13,7 @@ describe("Badge", () => {
     ["published", "bg-success-soft", "border-success-border", "text-success"],
     ["overdue", "bg-danger-soft", "border-danger-border", "text-danger"],
     ["neutral", "bg-subtle", "border", "text-muted"],
+    ["live", "bg-transparent", "border-dashed", "text-info"],
   ] as const)("status tone %s uses its tokens", (tone, bg, border, text) => {
     render(
       <Badge variant="status" tone={tone}>

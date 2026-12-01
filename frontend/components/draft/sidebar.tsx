@@ -648,11 +648,6 @@ export function Sidebar({
               <p className="mt-6 px-4 pb-3 text-2xl leading-7 font-extrabold">
                 {droplet.name}
               </p>
-              {isDraft && droplet.inReview && (
-                <p className="-mt-3 px-4 pb-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-                  In review
-                </p>
-              )}
 
               <Link
                 id="tour-overview"

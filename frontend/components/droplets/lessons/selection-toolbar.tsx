@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { HighlightColor } from "@/types";
 import { IconTrash, IconNotebook } from "@tabler/icons-react";
 import { Sparkles } from "lucide-react";
-import { HIGHLIGHT_COLORS } from "@/lib/highlight-colors";
+import { HIGHLIGHT_COLORS, displayColor } from "@/lib/highlight-colors";
 import { placePopover, useDismiss, type PopoverAnchor } from "@/lib/selection";
 
 interface SelectionToolbarProps {
@@ -61,9 +61,23 @@ export function SelectionToolbar({
     if (next) setPlacement(next);
   }, [anchor]);
 
+  // Where focus was when the toolbar opened, for Esc to return to
+  const returnTo = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    returnTo.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+  }, []);
+
   useDismiss(ref, onClose);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      // Focus would be lost as the toolbar unmounts; the selection stays
+      const target = returnTo.current;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+      return;
+    }
     const last = buttonCount - 1;
     let next: number;
     switch (e.key) {
@@ -133,7 +147,7 @@ export function SelectionToolbar({
                   ? "ring-2 ring-[#2D7597] ring-offset-1"
                   : ""
               }`}
-              style={{ backgroundColor: color }}
+              style={{ backgroundColor: displayColor(color) }}
             />
           ))}
           <div className="mx-0.5 h-4 w-px bg-slate-200" />

@@ -12,6 +12,8 @@ import {
 import { cn } from "@/lib/utils";
 import { Sidebar } from "./sidebar";
 import { DraftTour, TOUR_KEY } from "./draft-tour";
+import { DraftStatusBar } from "./draft-status-bar";
+import { SaveStateProvider } from "./save-state-context";
 import { Droplet, User } from "@/types";
 import { isReviewerFor } from "@/lib/review-roles";
 import {
@@ -219,38 +221,45 @@ export function DraftLayoutShell({
       >
         <ThreadRefresh dropletId={droplet.id}>
           <ReviewFocusProvider active={reviewing && panelMode === "open"}>
-            <div className="flex min-h-screen flex-col md:border-2 md:border-dashed md:border-slate-200 xl:flex-row md:dark:border-slate-700">
-              <DraftTour run={tourRun} setRun={setTourRun} />
-              <Sidebar
-                droplet={droplet}
-                user={user}
-                isAuthor={isAuthor}
-                availableDroplets={availableDroplets}
-                expanded={expanded}
-                setExpanded={setExpanded}
-                onRestartTour={restartTour}
-                hideReviewActions={reviewing}
-                lessonDots={dots}
-              />
-              <ReviewFrame
-                expanded={expanded}
-                reviewing={reviewing}
-                panelMode={panelMode}
-                mainRef={mainRef}
-                onOpen={openPanel}
-                onCollapse={() => setPanelMode("rail")}
-                transcript={
-                  <ReviewTranscript
+            <SaveStateProvider>
+              <div className="flex min-h-screen flex-col md:border-2 md:border-dashed md:border-slate-200 xl:flex-row md:dark:border-slate-700">
+                <DraftTour run={tourRun} setRun={setTourRun} />
+                <Sidebar
+                  droplet={droplet}
+                  user={user}
+                  isAuthor={isAuthor}
+                  availableDroplets={availableDroplets}
+                  expanded={expanded}
+                  setExpanded={setExpanded}
+                  onRestartTour={restartTour}
+                  hideReviewActions={reviewing}
+                  lessonDots={dots}
+                />
+                <ReviewFrame
+                  expanded={expanded}
+                  reviewing={reviewing}
+                  panelMode={panelMode}
+                  mainRef={mainRef}
+                  onOpen={openPanel}
+                  onCollapse={() => setPanelMode("rail")}
+                  transcript={
+                    <ReviewTranscript
+                      droplet={droplet}
+                      panel={reviewPanel}
+                      meta={reviewMeta}
+                      onScoresChange={setLiveScores}
+                    />
+                  }
+                >
+                  <DraftStatusBar
                     droplet={droplet}
-                    panel={reviewPanel}
-                    meta={reviewMeta}
-                    onScoresChange={setLiveScores}
+                    user={user}
+                    isAuthor={isAuthor}
                   />
-                }
-              >
-                {children}
-              </ReviewFrame>
-            </div>
+                  {children}
+                </ReviewFrame>
+              </div>
+            </SaveStateProvider>
           </ReviewFocusProvider>
         </ThreadRefresh>
       </SentFeedbackProvider>

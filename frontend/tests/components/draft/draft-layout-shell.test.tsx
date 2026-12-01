@@ -57,6 +57,7 @@ jest.mock("@/components/draft/review/review-comments-context", () => ({
   ),
   ThreadRefresh: ({ children }: { children: React.ReactNode }) => children,
   useSharedReviewComments: () => ({ comments: [{ id: 1 }, { id: 2 }] }),
+  useSharedSentFeedback: () => null,
 }));
 const unmounted = jest.fn();
 jest.mock("@/components/draft/review/review-transcript", () => {
