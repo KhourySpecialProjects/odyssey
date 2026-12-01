@@ -103,15 +103,17 @@ export function DraftBanner({ droplet }: Pick<BarProps, "droplet">) {
 function SaveStateIndicator() {
   const save = useSaveState();
   const spanRef = useRef<HTMLSpanElement>(null);
-  const prev = useRef("idle");
   const kind = save?.summary.kind ?? "idle";
   const [message, setMessage] = useState("");
+  const errorSeen = useRef(false);
   useEffect(() => {
-    const was = prev.current;
-    prev.current = kind;
-    if (kind === "error" && was !== "error") {
+    if (kind === "error") {
+      errorSeen.current = true;
       setMessage(SAVE_COPY.announceError);
-    } else if (was === "error" && kind !== "error") {
+    } else if (kind === "saving") {
+      setMessage("");
+    } else if (errorSeen.current) {
+      errorSeen.current = false;
       setMessage(SAVE_COPY.announceSaved);
     }
   }, [kind]);

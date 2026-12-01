@@ -4,6 +4,7 @@ import {
   settleDropletUpdates,
   useDropletUpdate,
 } from "@/components/draft/metadata/hooks/useDropletUpdate";
+import { REVIEW_FROZEN_ERROR } from "@/lib/review-roles";
 import { updateDroplet } from "@/lib/requests/droplet";
 import {
   SaveStateProvider,
@@ -169,7 +170,9 @@ describe("useDropletUpdate", () => {
     });
 
     it("drops a save refused for review", async () => {
-      (updateDroplet as jest.Mock).mockResolvedValue({ error: "in_review" });
+      (updateDroplet as jest.Mock).mockResolvedValue({
+        error: REVIEW_FROZEN_ERROR,
+      });
       const { result } = setup();
       await type(result, { description: "x" });
       expect(result.current.save?.summary.kind).toBe("idle");

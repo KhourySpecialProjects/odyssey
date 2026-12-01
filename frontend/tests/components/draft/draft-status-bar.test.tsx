@@ -143,6 +143,17 @@ describe("save state", () => {
     expect(live).toHaveTextContent("Your changes are saved.");
   });
 
+  it("announces recovery only once a save succeeds, not when one starts", async () => {
+    renderSaving();
+    act(() => tracker.change("k"));
+    await act(() => tracker.run("k", async () => "failed"));
+    act(() => tracker.change("k"));
+    const live = screen.getByRole("status", { hidden: true });
+    expect(live).toBeEmptyDOMElement();
+    await act(() => tracker.run("k", async () => "saved"));
+    expect(live).toHaveTextContent("Your changes are saved.");
+  });
+
   it("shows no save state to a frozen author", () => {
     renderSaving({ inReview: true });
     expect(screen.queryByText("All changes saved")).toBeNull();

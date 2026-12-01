@@ -77,6 +77,7 @@ export function saveReducer(state: SaveState, action: SaveAction): SaveState {
         return { ...state, sources: without(sources, action.key) };
       }
       return {
+        ...state,
         savedAt: action.at,
         sources:
           source.status === "pending" ? sources : without(sources, action.key),
