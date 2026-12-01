@@ -36,6 +36,8 @@ interface DropletTileProps {
   isCreator?: boolean;
   creatorArchive?: boolean;
   showCreatedDate?: boolean;
+  /** Overrides the main link target (not compact or profile). */
+  href?: string;
 }
 
 export function DropletTile({
@@ -51,6 +53,7 @@ export function DropletTile({
   isCreator,
   creatorArchive,
   showCreatedDate = false,
+  href,
 }: DropletTileProps) {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [isTextClamped, setIsTextClamped] = useState(false);
@@ -218,7 +221,10 @@ export function DropletTile({
 
   return (
     <Link
-      href={(droplet.status == "draft" ? `/draft` : "") + `/d/${droplet.slug}`}
+      href={
+        href ??
+        (droplet.status == "draft" ? `/draft` : "") + `/d/${droplet.slug}`
+      }
     >
       <li className="h-full overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] p-2 transition-colors hover:border-slate-300 dark:border-slate-500 dark:bg-slate-800">
         <div className="flex h-full flex-col justify-between gap-3 p-4">

@@ -25,7 +25,9 @@ test.describe("Content Creator Navigation Tests", () => {
 
   test("can access droplet creation page", async ({ page }) => {
     await page.goto(`${BASE_URL}/new/droplet`);
-    await expect(page.locator("h1")).toContainText("Create a Droplet");
+    await expect(
+      page.getByRole("dialog", { name: "New droplet" }),
+    ).toBeVisible();
   });
 
   test("can access playlist creation page", async ({ page }) => {

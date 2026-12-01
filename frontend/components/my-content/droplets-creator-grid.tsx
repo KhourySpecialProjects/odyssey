@@ -13,6 +13,7 @@ import {
   dropletMatchesFilters,
   DropletFilterParams,
 } from "@/components/my-content/apply-sort-filter";
+import { dropletDraftHrefs } from "@/components/my-content/creator-links";
 import {
   CREATOR_DEFAULT_SORT,
   TAB_ALLOWED_PARAMS,
@@ -46,6 +47,8 @@ export function DropletsCreatorGrid({ droplets }: DropletsCreatorGridProps) {
       .filter((d) => matchesSearch(d, q))
       .filter((d) => dropletMatchesFilters(d, filterParams));
   }, [droplets, sortKey, q, searchParams]);
+
+  const hrefs = useMemo(() => dropletDraftHrefs(droplets), [droplets]);
 
   const clearFilters = () => {
     const params = new URLSearchParams(searchParams);
@@ -101,6 +104,7 @@ export function DropletsCreatorGrid({ droplets }: DropletsCreatorGridProps) {
           isCreator={true}
           creatorArchive={true}
           showCreatedDate={true}
+          href={hrefs.get(droplet.id)}
         />
       ))}
     </ul>

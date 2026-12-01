@@ -28,12 +28,11 @@ const HOOK_CLASSES = new Set([
   "quiz-rich-text-input",
   "inline-content",
 ]);
-// Strings that look like utilities but are not classes: CSS names and ids, plus the runtime-built `bg-[${...}]` in notes-summary.
+// Strings that look like utilities but are not classes: CSS names and ids.
 const NOT_CLASSES = new Set([
   "text-input",
   "my-new-url-slug",
   "col-resize",
-  "bg-[",
   "font-family:",
   "border-radius:",
   "border-radius",
@@ -51,7 +50,7 @@ const CLASS_LIKE = new RegExp(
   `^(?:[\\w-]+:|\\[[^\\]]+\\]:)*!?-?(?:${UTILITY_PREFIX})-[\\w/.\\[\\]#%(),&>*@=$'{}:-]+$`,
 );
 // Arbitrary hex colours in class strings, e.g. bg-[#667085]. Lower to the new count as pages move to tokens.
-const HEX_BASELINE = 1250;
+const HEX_BASELINE = 1230;
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
