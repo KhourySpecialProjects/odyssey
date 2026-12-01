@@ -271,12 +271,12 @@ describe("NoteBlock", () => {
       expect(mockProps.onDelete).toHaveBeenCalledWith(mockNote.id);
     });
 
-    it("delete button has correct styling", () => {
+    it("delete is a real, labelled button", () => {
       render(<NoteBlock {...mockProps} />);
 
-      const deleteButton = screen.getByTestId("deleteNote");
-      expect(deleteButton).toHaveClass("bg-red-700");
-      expect(deleteButton).toHaveAttribute("role", "button");
+      expect(
+        screen.getByRole("button", { name: "Delete note" }),
+      ).toBeInTheDocument();
     });
   });
 
