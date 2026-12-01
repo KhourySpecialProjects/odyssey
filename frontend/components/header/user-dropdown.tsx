@@ -1,9 +1,17 @@
 "use client";
 import { getInitials, condenseRoleTitles } from "@/lib/utils";
-import { AuthorizedUser, User } from "@/types";
-import { ChevronDownIcon, LogOutIcon, User2Icon, Settings } from "lucide-react";
+import { AuthorizedUser, NavItem, User } from "@/types";
+import {
+  ChevronDownIcon,
+  Keyboard,
+  LogOutIcon,
+  Settings,
+  User2Icon,
+  Users,
+} from "lucide-react";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
+import type { Ref } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import {
   DropdownMenu,
@@ -14,18 +22,33 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 
+/** The signed-in user's profile page, from their email's local part. */
+export const profileHref = (user: User) =>
+  `/prof/${user.email?.replace("@northeastern.edu", "") || ""}`;
+
 export function UserDropdown({
   user,
   authorizedUser,
+  accountNav = [],
+  onOpenShortcuts,
+  triggerRef,
 }: {
   user: User;
   authorizedUser: AuthorizedUser | null;
+  /** Links that live here instead of the top bar (Admin, Request creator access) */
+  accountNav?: NavItem[];
+  onOpenShortcuts?: () => void;
+  triggerRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <div className="light:text-slate-600 group flex w-full shrink cursor-pointer items-center justify-between gap-1 rounded-lg p-1.5 px-1 text-sm antialiased transition-colors duration-100 select-none hover:bg-slate-100 dark:hover:bg-white/5">
-          <div className="inline-flex flex-row items-center justify-between">
+        <button
+          ref={triggerRef}
+          type="button"
+          className="group text-fg hover:bg-subtle flex shrink items-center gap-1 rounded-lg p-1.5 px-1 text-sm antialiased transition-colors duration-100 select-none"
+        >
+          <span className="inline-flex flex-row items-center">
             <Avatar variant="round" size="xs">
               <AvatarImage
                 src={authorizedUser?.profilePhoto || user?.image || undefined}
@@ -41,9 +64,13 @@ export function UserDropdown({
             <span className="ms-2 hidden font-medium sm:block">
               Hi, <b>{authorizedUser?.firstName ?? user.name ?? user.email}</b>!
             </span>
-          </div>
-          <ChevronDownIcon className="trigger-icon h-5 w-5 text-slate-400" />
-        </div>
+          </span>
+          <span className="sr-only">Account menu</span>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="trigger-icon text-subtle h-5 w-5"
+          />
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="mb-3 min-w-[220px]">
         <DropdownMenuLabel className="font-normal">
@@ -64,11 +91,15 @@ export function UserDropdown({
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild data-testid="profile-link">
-          <Link
-            href={`/prof/${user.email?.replace("@northeastern.edu", "") || ""}`}
-          >
+          <Link href={profileHref(user)}>
             <User2Icon className="mr-2 h-4 w-4" />
             <span>Profile</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/settings/friends">
+            <Users className="mr-2 h-4 w-4" />
+            <span>Friends</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild data-testid="settings-link">
@@ -77,9 +108,20 @@ export function UserDropdown({
             <span>Settings</span>
           </Link>
         </DropdownMenuItem>
+        {onOpenShortcuts && (
+          <DropdownMenuItem onSelect={onOpenShortcuts}>
+            <Keyboard className="mr-2 h-4 w-4" />
+            <span>Keyboard shortcuts</span>
+          </DropdownMenuItem>
+        )}
+        {accountNav.length > 0 && <DropdownMenuSeparator />}
+        {accountNav.map((item) => (
+          <DropdownMenuItem key={item.href} asChild>
+            <Link href={item.href}>{item.label}</Link>
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          role="menuitem"
           onSelect={(e) => {
             e.preventDefault();
             signOut({

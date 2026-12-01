@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useReviewFocus } from "@/components/draft/review/review-focus-context";
+import { flashMarks, scrollToCenter } from "@/lib/show-marks";
 
 const FLASH_MS = 600;
 const GIVE_UP_MS = 2000;
@@ -11,21 +12,12 @@ const POLL_MS = 50;
 const VIEW =
   '.ProseMirror, [data-testid="classic-review-view"], [data-testid^="overview-review-"]';
 
-const reducedMotion = () =>
-  !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
 const markSpans = (markId: string) =>
   Array.from(
     document.querySelectorAll<HTMLElement>(
       `[data-anchor-id="${CSS.escape(markId)}"]:not(.anchor-badge)`,
     ),
   );
-
-const scrollTo = (el: Element) =>
-  el.scrollIntoView({
-    block: "center",
-    behavior: reducedMotion() ? "auto" : "smooth",
-  });
 
 /**
  * Answers the panel's Show in lesson on the page that owns the target
@@ -55,10 +47,6 @@ export function useShowInLesson({
   latest.current = { onComment, isOutdated };
   const switched = useRef(0);
   const selected = useRef(0);
-  const flash = useRef<{
-    timer?: ReturnType<typeof setTimeout>;
-    spans: HTMLElement[];
-  }>({ spans: [] });
 
   useEffect(() => {
     if (!focused || focused.done || focused.target.lessonId !== lessonId) {
@@ -74,7 +62,7 @@ export function useShowInLesson({
       if (ready && mode === "comment" && selected.current !== nonce) {
         selected.current = nonce;
         const [first] = markSpans(target.markId);
-        if (first) scrollTo(first);
+        if (first) scrollToCenter(first);
       }
       return;
     }
@@ -91,7 +79,7 @@ export function useShowInLesson({
       const section = document.querySelector(
         `[data-review-section="${CSS.escape(target.field)}"]`,
       );
-      if (section) scrollTo(section);
+      if (section) scrollToCenter(section);
       report?.(nonce, section ? "shown" : "missing");
       return;
     }
@@ -105,21 +93,8 @@ export function useShowInLesson({
       }
       const spans = markSpans(target.markId);
       if (spans.length > 0) {
-        scrollTo(spans[0]);
-        if (!reducedMotion()) {
-          // A repeat restarts the flash: clear the old one, reflow, add again
-          const f = flash.current;
-          clearTimeout(f.timer);
-          f.spans.forEach((s) => s.classList.remove("review-mark--flash"));
-          void spans[0].offsetWidth;
-          spans.forEach((s) => s.classList.add("review-mark--flash"));
-          f.spans = spans;
-          f.timer = setTimeout(
-            () =>
-              spans.forEach((s) => s.classList.remove("review-mark--flash")),
-            FLASH_MS,
-          );
-        }
+        scrollToCenter(spans[0]);
+        flashMarks(spans, "review-mark--flash", FLASH_MS);
         report?.(nonce, "shown");
         return true;
       }
@@ -137,7 +112,6 @@ export function useShowInLesson({
       : setInterval(() => {
           if (attempt()) clearInterval(poll);
         }, POLL_MS);
-    // Reporting reruns this effect, so the flash timer lives in a ref
     return () => clearInterval(poll);
   }, [focused, enabled, ready, mode, lessonId, report]);
 }

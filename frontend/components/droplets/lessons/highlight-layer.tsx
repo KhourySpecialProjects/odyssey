@@ -31,6 +31,7 @@ import {
   setRegionReader,
   trimmed,
 } from "@/lib/highlight-regions";
+import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { SelectionToolbar } from "./selection-toolbar";
 import {
   anchorIn,
@@ -211,8 +212,12 @@ export function HighlightLayer({
   children,
 }: HighlightLayerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [selectedColor, setSelectedColor] = useState<HighlightColor>("#fff300");
+  const selectedColor = useHighlightModeStore((s) => s.color);
+  const setSelectedColor = useHighlightModeStore((s) => s.setColor);
   const [toolbar, setToolbar] = useState<ToolbarState | null>(null);
+  useEffect(() => {
+    void useHighlightModeStore.persist.rehydrate();
+  }, []);
   const highlightsRef = useRef(highlights);
   useEffect(() => {
     highlightsRef.current = highlights;
