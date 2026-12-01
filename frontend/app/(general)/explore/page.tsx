@@ -185,6 +185,7 @@ export default async function ExplorePage({
           <ExploreToolbar
             facets={onDroplets ? facets : []}
             sortOptions={onDroplets ? sorting : playlistSorting}
+            resultCount={droplets.length}
           />
         </div>
 

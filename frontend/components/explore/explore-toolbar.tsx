@@ -5,6 +5,7 @@ import { Search } from "@/components/explore/search";
 import { Sort } from "@/components/explore/sort";
 import { FacetFilter } from "@/components/explore/facet-filter";
 import { FilterChips } from "@/components/explore/filter-chips";
+import { FilterSheet } from "@/components/explore/filter-sheet";
 import { useExploreFilters } from "@/hooks/use-explore-filters";
 import { toChips, type Facet, type FilterChip } from "@/lib/explore-filters";
 import { defaultSort, type SortFilterItem } from "@/lib/globals";
@@ -17,12 +18,22 @@ import { defaultSort, type SortFilterItem } from "@/lib/globals";
 export function ExploreToolbar({
   facets,
   sortOptions,
+  resultCount,
 }: {
   facets: Facet[];
   sortOptions: SortFilterItem[];
+  /** Droplets matching the chosen filters, for the phone sheet's Show button. */
+  resultCount?: number;
 }) {
-  const { selected, searchQuery, pending, setFacet, setSearchQuery, clearAll } =
-    useExploreFilters();
+  const {
+    selected,
+    searchQuery,
+    hasActive,
+    pending,
+    setFacet,
+    setSearchQuery,
+    clearAll,
+  } = useExploreFilters();
 
   const chips: FilterChip[] = [
     ...toChips(facets, selected),
@@ -53,14 +64,27 @@ export function ExploreToolbar({
               Updating
             </span>
           )}
-          {facets.map((facet) => (
-            <FacetFilter
-              key={facet.name}
-              facet={facet}
-              selected={selected[facet.name] ?? []}
-              onChange={(values) => setFacet(facet.name, values)}
+          {/* Below sm the facets live in the Filters sheet (ODY-1008) */}
+          <div className="hidden flex-row flex-wrap items-center justify-end gap-2 sm:contents">
+            {facets.map((facet) => (
+              <FacetFilter
+                key={facet.name}
+                facet={facet}
+                selected={selected[facet.name] ?? []}
+                onChange={(values) => setFacet(facet.name, values)}
+              />
+            ))}
+          </div>
+          {facets.length > 0 && (
+            <FilterSheet
+              facets={facets}
+              selected={selected}
+              onChange={setFacet}
+              onClearAll={clearAll}
+              hasActive={hasActive}
+              resultCount={resultCount}
             />
-          ))}
+          )}
           <Sort options={sortOptions} defaultValue={defaultSort} />
         </div>
       </div>
