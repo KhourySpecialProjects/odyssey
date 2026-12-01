@@ -28,12 +28,11 @@ const HOOK_CLASSES = new Set([
   "quiz-rich-text-input",
   "inline-content",
 ]);
-// Strings that look like utilities but are not classes: CSS names and ids, plus the runtime-built `bg-[${...}]` in notes-summary.
+// Strings that look like utilities but are not classes: CSS names and ids.
 const NOT_CLASSES = new Set([
   "text-input",
   "my-new-url-slug",
   "col-resize",
-  "bg-[",
   "font-family:",
   "border-radius:",
   "border-radius",
