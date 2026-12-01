@@ -27,7 +27,10 @@ jest.mock("react-markdown", () => ({
 jest.mock("@/hooks/use-media-query", () => ({
   useMediaQuery: jest.fn(() => true),
 }));
-jest.mock("@/lib/requests/notes", () => ({ createNote: jest.fn() }));
+const mockCreate = jest.fn();
+jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
+  useLessonNotes: () => ({ create: mockCreate }),
+}));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
 }));
@@ -94,19 +97,14 @@ const withChatId = (res: Response, id: string) =>
 const panel = (l: Lesson = lesson) => (
   <>
     <button id="ask-mentor-button">Ask Mentor</button>
-    <MentorPanel dropletId={3} lesson={l} userId={7} onNoteSaved={jest.fn()} />
+    <MentorPanel dropletId={3} lesson={l} />
   </>
 );
 const renderPanel = () =>
   render(
     <>
       <button id="ask-mentor-button">Ask Mentor</button>
-      <MentorPanel
-        dropletId={3}
-        lesson={lesson}
-        userId={7}
-        onNoteSaved={jest.fn()}
-      />
+      <MentorPanel dropletId={3} lesson={lesson} />
     </>,
   );
 const open = () =>

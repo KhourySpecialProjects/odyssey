@@ -2,18 +2,11 @@
 
 import { Enrollment, Lesson, Note } from "@/types";
 import { useState, useCallback, useEffect, useRef } from "react";
-import {
-  deleteNote,
-  getNotesByAuthorizedUserAndLesson,
-} from "@/lib/requests/notes";
 import { NoteBlock } from "./note-block";
-import { createNote } from "@/lib/requests/notes";
 import { updateNotePosition } from "@/lib/requests/notes";
+import { useLessonNotes } from "./lesson-notes";
 import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
-
-/** How long a deleted note can be brought back before the delete is final */
-export const UNDO_WINDOW_MS = 10_000;
 
 function DeletedNoteRow({ onUndo }: { onUndo: () => void }) {
   return (
@@ -30,15 +23,20 @@ function DeletedNoteRow({ onUndo }: { onUndo: () => void }) {
 export function NotesBar({
   userId,
   lesson,
-  enrollmentId,
-  initNotes,
 }: {
   userId: number;
   lesson: Lesson;
-  enrollmentId: string | undefined;
-  initNotes: Note[];
 }) {
-  const [notes, setNotes] = useState(initNotes);
+  const {
+    notes,
+    setNotes,
+    refresh: fetchNotes,
+    create,
+    pendingIds,
+    remove,
+    undo,
+    announcement,
+  } = useLessonNotes();
   const [draggedNote, setDraggedNote] = useState<Note | null>(null);
   const [dragOffset, setDragOffset] = useState(0);
   const [pageHeight, setPageHeight] = useState(0);
@@ -47,16 +45,8 @@ export function NotesBar({
   const [popoverY, setPopoverY] = useState<number | null>(null);
   const [popoverX, setPopoverX] = useState<number | null>(null);
 
-  // Deleted notes wait here for UNDO_WINDOW_MS; the request is only sent when it ends
-  const [pendingIds, setPendingIds] = useState<number[]>([]);
-  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
-  const [announcement, setAnnouncement] = useState("");
   const [restoredId, setRestoredId] = useState<number | null>(null);
   const notesRef = useRef<HTMLDivElement>(null);
-
-  if (!enrollmentId) {
-    enrollmentId = "";
-  }
 
   useEffect(() => {
     const updateHeight = () => {
@@ -72,16 +62,6 @@ export function NotesBar({
       window.removeEventListener("resize", updateHeight);
     };
   }, [draggedNote]);
-
-  // Notes start from initNotes (fetched by the lesson page) and are only
-  // refetched after this bar's own mutations
-  const fetchNotes = useCallback(async () => {
-    const fetchedNotes = await getNotesByAuthorizedUserAndLesson(
-      userId,
-      lesson.slug,
-    );
-    setNotes(fetchedNotes);
-  }, [userId, lesson.slug]);
 
   const handleDragMove = useCallback(
     (e: MouseEvent) => {
@@ -149,10 +129,6 @@ export function NotesBar({
     }
   }, [draggedNote, handleDragMove, handleDragEnd]);
 
-  useEffect(() => {
-    setNotes(initNotes);
-  }, [initNotes]);
-
   const createNoteAtY = async (posY: number) => {
     setNoteDisabled(true);
     const newNote: Note = {
@@ -164,57 +140,14 @@ export function NotesBar({
     };
     setNotes((prev) => [...prev, newNote]);
 
-    const result = await createNote(
-      lesson,
-      { id: enrollmentId },
-      posY + 50,
-      userId,
-    );
-
-    if (result.success) {
-      await fetchNotes();
-    } else {
-      console.error("Failed to create note:", result.error);
-      setNotes((prev) => prev.filter((n) => n.id !== 0));
-    }
+    const id = await create({ positionY: posY + 50 });
+    if (id === null) setNotes((prev) => prev.filter((n) => n.id !== 0));
 
     setNoteDisabled(false);
   };
 
-  const finishDelete = useCallback(
-    async (id: number) => {
-      timers.current.delete(id);
-      try {
-        const result = await deleteNote(id, userId);
-        if (result.ok) {
-          setNotes((current) => current.filter((note) => note.id !== id));
-          setPendingIds((ids) => ids.filter((x) => x !== id));
-          return;
-        }
-      } catch (error) {
-        console.error("Failed to delete note:", error);
-      }
-      // The delete failed: the note is back, as the server still has it
-      setPendingIds((ids) => ids.filter((x) => x !== id));
-      setNotes(await getNotesByAuthorizedUserAndLesson(userId, lesson.slug));
-    },
-    [userId, lesson.slug],
-  );
-
-  const handleDeleteNote = (id: number) => {
-    setPendingIds((ids) => [...ids, id]);
-    setAnnouncement("Note deleted");
-    timers.current.set(
-      id,
-      setTimeout(() => finishDelete(id), UNDO_WINDOW_MS),
-    );
-  };
-
   const handleUndo = (id: number) => {
-    clearTimeout(timers.current.get(id));
-    timers.current.delete(id);
-    setPendingIds((ids) => ids.filter((x) => x !== id));
-    setAnnouncement("Note restored");
+    undo(id);
     setRestoredId(id);
   };
 
@@ -226,22 +159,6 @@ export function NotesBar({
       ?.focus();
     setRestoredId(null);
   }, [restoredId]);
-
-  // Leaving the lesson (or closing the tab) makes pending deletes final
-  useEffect(() => {
-    const pending = timers.current;
-    const flush = () => {
-      for (const [id, timer] of pending) {
-        clearTimeout(timer);
-        finishDelete(id);
-      }
-    };
-    window.addEventListener("pagehide", flush);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
-  }, [finishDelete]);
 
   return (
     <div className="">
@@ -338,7 +255,7 @@ export function NotesBar({
                   note={note}
                   authorizedUserId={userId}
                   onUpdate={fetchNotes}
-                  onDelete={handleDeleteNote}
+                  onDelete={remove}
                   onFocus={setFocused}
                 />
               )}

@@ -11,7 +11,7 @@ import {
   Note,
   Highlight,
 } from "@/types";
-import { getNotesByAuthorizedUserAndLesson } from "@/lib/requests/notes";
+import { LessonNotesProvider } from "./note-taking/lesson-notes";
 import { cn } from "@/lib/utils";
 import { IconPlus, IconX } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
@@ -80,7 +80,7 @@ interface DropletLessonWrapperProps {
   userId: number;
   /** The page's verdict: Mentor is on for this droplet and this user */
   mentor: boolean;
-  /** Fetched by the lesson page; refetched here only after a note is created */
+  /** Fetched by the lesson page; the notes provider refetches after changes */
   initialNotes: Note[];
   initialHighlights: Highlight[];
 }
@@ -101,7 +101,6 @@ export function DropletLessonWrapper({
   // Includes lessons whose save is still in flight, so the next lesson isn't
   // shown as locked (and its quiz gate skipped) while "Next" saves.
   const viewedLessonIds = useViewedLessonIds(enrollmentId, completedLessonIds);
-  const [notes, setNotes] = useState<Note[]>(initialNotes);
   const panel = useOwnedPanel(lesson.id);
   const mentorKept = useOwnedMentorKept(lesson.id);
   const setPanel = useLessonPanelStore((s) => s.setPanel);
@@ -146,14 +145,6 @@ export function DropletLessonWrapper({
     return () => clearTimeout(timer);
   }, [closing]);
   const panelState = expanded ? "open" : closing ? "closing" : "closed";
-
-  const fetchNotes = useCallback(async () => {
-    const fetchedNotes = await getNotesByAuthorizedUserAndLesson(
-      userId,
-      lesson.slug,
-    );
-    setNotes(fetchedNotes);
-  }, [userId, lesson.slug]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -236,7 +227,12 @@ export function DropletLessonWrapper({
   }, [available]);
 
   return (
-    <>
+    <LessonNotesProvider
+      userId={userId}
+      lesson={lesson}
+      enrollmentId={enrollmentId}
+      initialNotes={initialNotes}
+    >
       <div className="lesson-wrapper relative z-30 h-full w-full overflow-x-hidden">
         <div
           className={cn(
@@ -254,7 +250,6 @@ export function DropletLessonWrapper({
             author={author}
             authUser={authUser}
             initialHighlights={initialHighlights}
-            onUpdate={fetchNotes}
             expanded={expanded}
             setExpanded={setExpanded}
           />
@@ -270,8 +265,6 @@ export function DropletLessonWrapper({
             dropletId={droplet.id}
             lesson={lesson}
             enrollmentId={enrollmentId}
-            userId={userId}
-            onNoteSaved={fetchNotes}
           />
         )}
         {enrollmentId && (
@@ -303,19 +296,12 @@ export function DropletLessonWrapper({
                 </Button>
               </div>
               <div>
-                {notesBarOpened && (
-                  <NotesBar
-                    userId={userId}
-                    lesson={lesson}
-                    enrollmentId={enrollmentId}
-                    initNotes={notes}
-                  />
-                )}
+                {notesBarOpened && <NotesBar userId={userId} lesson={lesson} />}
               </div>
             </div>
           </>
         )}
       </div>
-    </>
+    </LessonNotesProvider>
   );
 }

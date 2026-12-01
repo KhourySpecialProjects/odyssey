@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import posthog from "posthog-js";
 import { MentorPanel } from "@/components/droplets/lessons/mentor/mentor-panel";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
-import { createNote } from "@/lib/requests/notes";
 import { saveMentorFeedback } from "@/lib/requests/mentor-feedback";
 import { showCitation } from "@/lib/mentor/locate";
 import {
@@ -32,7 +31,10 @@ jest.mock("@/lib/requests/mentor-chats", () => ({
   getMentorChat: jest.fn(),
   deleteMentorChat: jest.fn(),
 }));
-jest.mock("@/lib/requests/notes", () => ({ createNote: jest.fn() }));
+const mockCreate = jest.fn();
+jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
+  useLessonNotes: () => ({ create: mockCreate }),
+}));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
 }));
@@ -47,7 +49,6 @@ jest.mock("@/lib/mentor/locate", () => ({
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 const lesson = { id: 9, name: "Joins" } as Lesson;
-const onNoteSaved = jest.fn();
 const fetchMock = jest.fn();
 const KEY = "mentor-notice-v3";
 
@@ -55,13 +56,7 @@ const renderPanel = (enrollmentId = "5") =>
   render(
     <>
       <button id="ask-mentor-button">Ask Mentor</button>
-      <MentorPanel
-        dropletId={3}
-        lesson={lesson}
-        enrollmentId={enrollmentId}
-        userId={7}
-        onNoteSaved={onNoteSaved}
-      />
+      <MentorPanel dropletId={3} lesson={lesson} enrollmentId={enrollmentId} />
     </>,
   );
 const open = () => {
@@ -190,8 +185,8 @@ describe("MentorPanel", () => {
     expect(composer()).toBeDisabled();
   });
 
-  it("saves the answer as an HTML note, then refreshes notes", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+  it("saves the answer as an HTML note through the notes provider", async () => {
+    mockCreate.mockResolvedValue(42);
     answer([
       mentorText("A join <b>x</b>."),
       mentorDone({ citations: [mentorCitation()] }),
@@ -207,15 +202,12 @@ describe("MentorPanel", () => {
       await screen.findByRole("button", { name: /save to notes/i }),
     );
 
-    await waitFor(() => expect(onNoteSaved).toHaveBeenCalled());
-    expect(createNote).toHaveBeenCalledWith(
-      lesson,
-      { id: "5" },
-      120,
-      7,
-      undefined,
-      "<p><strong>What?</strong></p><p>A join &lt;b&gt;x&lt;/b&gt;.</p>",
-    );
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockCreate).toHaveBeenCalledWith({
+      positionY: 120,
+      content:
+        "<p><strong>What?</strong></p><p>A join &lt;b&gt;x&lt;/b&gt;.</p>",
+    });
     expect(toast.success).toHaveBeenCalledWith(
       "Saved to your notes",
       expect.objectContaining({
@@ -226,7 +218,7 @@ describe("MentorPanel", () => {
 
   it("offers no View notes action on a phone, where the toast is behind the modal", async () => {
     jest.mocked(useMediaQuery).mockReturnValue(false);
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -243,7 +235,7 @@ describe("MentorPanel", () => {
   });
 
   it("toasts when the note can't be saved", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: false });
+    mockCreate.mockResolvedValue(null);
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -254,11 +246,11 @@ describe("MentorPanel", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Couldn't save to your notes"),
     );
-    expect(onNoteSaved).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("the View notes action swaps to Notes and keeps the conversation", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -547,12 +539,7 @@ describe("MentorPanel", () => {
       explain("LEFT JOIN");
       render(
         <StrictMode>
-          <MentorPanel
-            dropletId={3}
-            lesson={lesson}
-            userId={7}
-            onNoteSaved={onNoteSaved}
-          />
+          <MentorPanel dropletId={3} lesson={lesson} />
         </StrictMode>,
       );
 
@@ -605,7 +592,7 @@ describe("MentorPanel", () => {
 
 describe("MentorPanel analytics and privacy (ODY-890)", () => {
   it("sends only ids and enums to PostHog, never question, answer or lesson text", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
     jest.mocked(showCitation).mockResolvedValue(true);
     answer([
       mentorText("SENTINEL-A-91bc [p1]"),
@@ -622,7 +609,7 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /save to notes/i }),
     );
-    await waitFor(() => expect(onNoteSaved).toHaveBeenCalled());
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     await userEvent.click(screen.getByRole("button", { name: "Good answer" }));
     await waitFor(() =>
       expect(posthog.capture).toHaveBeenCalledWith(

@@ -236,8 +236,10 @@ export async function createNote(
       return { success: false, error: "Failed to add new note" };
     }
 
+    // Strapi keeps the v4 shape here, so the new id is at data.id
+    const created = await readJsonOrNull(response);
     revalidateTag(CACHE_TAGS.notes(authorizedUserId));
-    return { success: true };
+    return { success: true, id: created?.data?.id as number | undefined };
   } catch (error) {
     console.error("Error adding note:", error);
     return { success: false, error: "Failed to process request" };

@@ -462,7 +462,7 @@ describe("Notes Tests", () => {
 
       expect(revalidateTag).toHaveBeenCalledWith("notes-4");
 
-      expect(result).toEqual({ success: true });
+      expect(result).toEqual({ success: true, id: 1 });
     });
 
     it("sends an empty content when none is passed", async () => {
@@ -586,7 +586,7 @@ describe("Notes Tests", () => {
         }),
       );
 
-      expect(result).toEqual({ success: true });
+      expect(result).toEqual({ success: true, id: 1 });
     });
 
     it("should handle API errors when creating a note", async () => {

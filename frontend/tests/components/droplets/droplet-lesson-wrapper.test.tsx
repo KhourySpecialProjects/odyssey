@@ -17,48 +17,78 @@ jest.mock("@/lib/requests/notes", () => ({
   getNotesByAuthorizedUserAndLesson: jest.fn(),
 }));
 
-jest.mock("@/components/droplets/lessons/lesson-renderer", () => ({
-  LessonRenderer: ({
-    expanded,
-    setExpanded,
-    initialHighlights,
-    onUpdate,
-    completedLessonIds,
-  }: {
-    expanded: boolean;
-    setExpanded: (expanded: boolean) => void;
-    initialHighlights: Highlight[];
-    onUpdate: () => void;
-    completedLessonIds: number[];
-  }) => (
-    <div>
-      <span data-testid="renderer-completed">
-        {completedLessonIds.join(",")}
-      </span>
-      <button onClick={() => setExpanded(!expanded)}>Toggle notes</button>
-      <button onClick={onUpdate}>Note from highlight</button>
-      <ul data-testid="highlights">
-        {initialHighlights.map((h) => (
-          <li key={h.id}>{h.text}</li>
-        ))}
-      </ul>
-    </div>
-  ),
-}));
+jest.mock("@/components/droplets/lessons/lesson-renderer", () => {
+  const {
+    useLessonNotes: useNotes,
+  } = require("@/components/droplets/lessons/note-taking/lesson-notes");
+  // The isolated-registry test renders a second copy of the provider's module
+  const useLessonNotes = () => {
+    try {
+      return useNotes();
+    } catch {
+      return { refresh: () => {}, notes: [] };
+    }
+  };
+  return {
+    LessonRenderer: ({
+      expanded,
+      setExpanded,
+      initialHighlights,
+      completedLessonIds,
+    }: {
+      expanded: boolean;
+      setExpanded: (expanded: boolean) => void;
+      initialHighlights: Highlight[];
+      completedLessonIds: number[];
+    }) => {
+      const { refresh } = useLessonNotes();
+      return (
+        <div>
+          <span data-testid="renderer-completed">
+            {completedLessonIds.join(",")}
+          </span>
+          <button onClick={() => setExpanded(!expanded)}>Toggle notes</button>
+          <button onClick={refresh}>Note from highlight</button>
+          <ul data-testid="highlights">
+            {initialHighlights.map((h) => (
+              <li key={h.id}>{h.text}</li>
+            ))}
+          </ul>
+        </div>
+      );
+    },
+  };
+});
 
 jest.mock("@/components/droplets/lessons/mentor/mentor-panel", () => ({
   MentorPanel: () => <div data-testid="mentor-panel" />,
 }));
 
-jest.mock("@/components/droplets/lessons/note-taking/notes-bar", () => ({
-  NotesBar: ({ initNotes }: { initNotes: Note[] }) => (
-    <ul data-testid="notes-bar">
-      {initNotes.map((n) => (
-        <li key={n.id}>{n.content}</li>
-      ))}
-    </ul>
-  ),
-}));
+jest.mock("@/components/droplets/lessons/note-taking/notes-bar", () => {
+  const {
+    useLessonNotes: useNotes,
+  } = require("@/components/droplets/lessons/note-taking/lesson-notes");
+  // The isolated-registry test renders a second copy of the provider's module
+  const useLessonNotes = () => {
+    try {
+      return useNotes();
+    } catch {
+      return { refresh: () => {}, notes: [] };
+    }
+  };
+  return {
+    NotesBar: () => {
+      const { notes } = useLessonNotes();
+      return (
+        <ul data-testid="notes-bar">
+          {notes.map((n) => (
+            <li key={n.id}>{n.content}</li>
+          ))}
+        </ul>
+      );
+    },
+  };
+});
 
 jest.mock("@/components/droplets/footer", () => ({
   __esModule: true,
