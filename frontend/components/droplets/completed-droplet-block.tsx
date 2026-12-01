@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { DropletBadge } from "@/components/badges/droplet-badge";
 import { useRecommendationPicks } from "@/components/recommendations/recommendation-picks";
 import { RULE_ICONS } from "@/components/recommendations/recommendation-tile";
 import { StartDropletButton } from "@/components/recommendations/start-droplet-button";
@@ -13,6 +14,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { EarnedBadge } from "@/lib/badges/earned";
 import { updateEnrollmentFirstTime } from "@/lib/requests/enrollment";
 import { createFriendAnnouncement } from "@/lib/requests/feed";
 import { uppercaseFirstChar } from "@/lib/utils";
@@ -29,10 +31,13 @@ export function CompletedDropletBlock({
   droplet,
   enrollment,
   authUser,
+  badge,
 }: {
   droplet: Droplet;
   enrollment: Enrollment;
   authUser: AuthorizedUser;
+  /** The droplet's badge, when the student earned one (ODY-990). */
+  badge?: EarnedBadge | null;
 }) {
   const [open, setOpen] = useState(enrollment.isFirstTime);
   // The Recap page's picks; none outside its provider, so the dialog looks as before
@@ -64,6 +69,14 @@ export function CompletedDropletBlock({
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-[512px] gap-4 rounded-xl border-[#e2e8f0] bg-white p-8 sm:rounded-xl dark:border-slate-500 dark:bg-zinc-950">
         <div className="flex flex-col items-center gap-1.5 text-center">
+          {badge && (
+            <DropletBadge
+              title={badge.title}
+              emblemSvg={badge.emblemSvg}
+              size="sm"
+              className="mb-2"
+            />
+          )}
           <DialogTitle className="text-2xl font-bold text-[#0f172a] dark:text-white">
             You did it!
           </DialogTitle>
