@@ -216,6 +216,36 @@ describe("CompletedDropletBlock", () => {
     });
   });
 
+  it("shows the small badge when the student earned one (ODY-990)", () => {
+    render(
+      <CompletedDropletBlock
+        droplet={mockDroplet as any}
+        enrollment={mockEnrollment as any}
+        authUser={mockAuthUser as any}
+        badge={{ title: "Intro to SQL", emblemSvg: "<svg/>" }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("img", { name: "Intro to SQL badge" }),
+    ).toHaveAttribute("data-size", "sm");
+  });
+
+  it("shows no badge when the droplet has none", () => {
+    render(
+      <CompletedDropletBlock
+        droplet={mockDroplet as any}
+        enrollment={mockEnrollment as any}
+        authUser={mockAuthUser as any}
+        badge={null}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("img", { name: /badge$/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("without picks shows no Up next or More for you", () => {
     render(
       <CompletedDropletBlock
