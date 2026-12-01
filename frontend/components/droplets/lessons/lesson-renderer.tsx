@@ -36,7 +36,7 @@ import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { OpenEndedQuizBlock } from "./open-ended-quiz";
 import { toast } from "sonner";
 import { Highlight, HighlightColor } from "@/types";
-import { useLessonNotes } from "./note-taking/lesson-notes";
+import { useLessonNoteActions } from "./note-taking/lesson-notes";
 import {
   createHighlight,
   deleteHighlight,
@@ -118,7 +118,7 @@ export function LessonRenderer({
   // create/delete (the wrapper is keyed by lesson, so this resets per lesson).
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
   const panel = useOwnedPanel(lesson.id);
-  const { create: createLessonNote } = useLessonNotes();
+  const { create: createLessonNote } = useLessonNoteActions();
   const mentorAvailable = useLessonPanelStore((s) => s.mentorAvailable);
   const explain = useLessonPanelStore((s) => s.explain);
   // A new highlight is shown under a temporary (negative) id until it's saved

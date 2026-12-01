@@ -33,7 +33,7 @@ jest.mock("@/lib/requests/mentor-chats", () => ({
 }));
 const mockCreate = jest.fn();
 jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
-  useLessonNotes: () => ({ create: mockCreate }),
+  useLessonNoteActions: () => ({ create: mockCreate }),
 }));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),

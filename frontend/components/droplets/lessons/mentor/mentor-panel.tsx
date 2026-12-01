@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useMentorChat } from "@/hooks/use-mentor-chat";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useLessonNotes } from "../note-taking/lesson-notes";
+import { useLessonNoteActions } from "../note-taking/lesson-notes";
 import { answerNoteHtml, displayAnswer } from "@/lib/mentor/answer-text";
 import { trackMentor } from "@/lib/mentor/analytics";
 import { noteYFor, showCitation } from "@/lib/mentor/locate";
@@ -46,7 +46,7 @@ export function MentorPanel({
   const explainSelection = useLessonPanelStore((s) => s.explainSelection);
   const clearExplain = useLessonPanelStore((s) => s.clearExplain);
   const openedByExplain = useLessonPanelStore((s) => s.openedByExplain);
-  const { create } = useLessonNotes();
+  const { create } = useLessonNoteActions();
   const wide = useMediaQuery("(min-width: 640px)");
   const chat = useMentorChat({ dropletId, lessonId: lesson.id });
   const { loadChat, clear, openChatId, messages } = chat;

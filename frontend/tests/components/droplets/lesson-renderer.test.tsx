@@ -28,7 +28,7 @@ jest.mock("@/lib/requests/highlights", () => ({
 
 const mockCreate = jest.fn();
 jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
-  useLessonNotes: () => ({ create: mockCreate }),
+  useLessonNoteActions: () => ({ create: mockCreate }),
 }));
 
 jest.mock("@/lib/requests/enrollment", () => ({

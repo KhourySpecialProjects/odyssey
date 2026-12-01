@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 import {
   LessonNotesProvider,
   useLessonNotes,
+  useLessonNoteActions,
   UNDO_WINDOW_MS,
 } from "@/components/droplets/lessons/note-taking/lesson-notes";
 import {
@@ -10,13 +11,26 @@ import {
   deleteNote,
   getNotesByAuthorizedUserAndLesson,
 } from "@/lib/requests/notes";
-import { Lesson, Note } from "@/types";
+import { Highlight, Lesson, Note } from "@/types";
 
 jest.mock("@/lib/requests/notes");
 
 const lesson = { id: 1, slug: "test-lesson" } as Lesson;
 const note = (id: number) => ({ id, content: `n${id}`, positionY: id }) as Note;
 const initial = [note(1), note(2)];
+
+const renders = { actions: 0, state: 0 };
+let actionsApi: ReturnType<typeof useLessonNoteActions>;
+function ActionsOnly() {
+  actionsApi = useLessonNoteActions();
+  renders.actions++;
+  return null;
+}
+function StateReader() {
+  useLessonNotes();
+  renders.state++;
+  return null;
+}
 
 let created: number | null | undefined;
 function Consumer() {
@@ -54,6 +68,8 @@ const renderProvider = () =>
       initialNotes={initial}
     >
       <Consumer />
+      <ActionsOnly />
+      <StateReader />
     </LessonNotesProvider>,
   );
 const click = (name: string) =>
@@ -68,6 +84,7 @@ describe("LessonNotesProvider", () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     created = undefined;
+    renders.actions = renders.state = 0;
     jest.mocked(deleteNote).mockResolvedValue({ ok: true } as never);
     jest.mocked(getNotesByAuthorizedUserAndLesson).mockResolvedValue(initial);
   });
@@ -140,20 +157,63 @@ describe("LessonNotesProvider", () => {
     expect(deleteNote).not.toHaveBeenCalled();
   });
 
-  it("flushes pending deletes on unmount and on pagehide", () => {
-    const first = renderProvider();
+  it("flushes pending deletes once across pagehide and unmount", () => {
+    const view = renderProvider();
     click("remove");
     act(() => {
       window.dispatchEvent(new Event("pagehide"));
     });
+    view.unmount();
     expect(deleteNote).toHaveBeenCalledTimes(1);
-
-    first.unmount();
-    jest.clearAllMocks();
-    const second = renderProvider();
-    click("remove");
-    second.unmount();
     expect(deleteNote).toHaveBeenCalledWith(1, 7);
+  });
+
+  it("flushes a pending delete on unmount alone", () => {
+    renderProvider().unmount();
+    expect(deleteNote).not.toHaveBeenCalled();
+    const view = renderProvider();
+    click("remove");
+    view.unmount();
+    expect(deleteNote).toHaveBeenCalledWith(1, 7);
+  });
+
+  it("undoing one of two pending deletes sends only the other", async () => {
+    renderProvider();
+    act(() => {
+      actionsApi.remove(1);
+      actionsApi.remove(2);
+      actionsApi.undo(1);
+    });
+    await advance(UNDO_WINDOW_MS);
+    expect(deleteNote).toHaveBeenCalledTimes(1);
+    expect(deleteNote).toHaveBeenCalledWith(2, 7);
+  });
+
+  it("create forwards the highlight to createNote", async () => {
+    jest.mocked(createNote).mockResolvedValue({ success: true, id: 3 });
+    const highlight = { id: 4, text: "hi" } as Highlight;
+    renderProvider();
+    await act(async () => {
+      await actionsApi.create({ positionY: 5, highlight });
+    });
+    expect(createNote).toHaveBeenCalledWith(
+      lesson,
+      { id: "5" },
+      5,
+      7,
+      highlight,
+      undefined,
+    );
+  });
+
+  it("keeps actions-only consumers out of state re-renders", async () => {
+    renderProvider();
+    const base = { ...renders };
+    act(() => actionsApi.setNotes([note(1)]));
+    click("remove");
+    click("undo");
+    expect(renders.actions).toBe(base.actions);
+    expect(renders.state).toBeGreaterThan(base.state);
   });
 
   it.each([

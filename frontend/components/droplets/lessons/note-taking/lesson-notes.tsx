@@ -28,29 +28,44 @@ interface CreateNoteInput {
   positionY: number;
 }
 
-interface LessonNotesValue {
-  notes: Note[];
+interface LessonNoteActions {
   /** For optimistic edits (drag, placeholder); `refresh` restores the server's list */
   setNotes: Dispatch<SetStateAction<Note[]>>;
   refresh: () => Promise<void>;
   /** Creates a note and refreshes the list; the new id, or null on failure */
   create: (input: CreateNoteInput) => Promise<number | null>;
-  /** Ids waiting out the undo window */
-  pendingIds: number[];
   remove: (id: number) => void;
   undo: (id: number) => void;
-  announcement: string;
-  focusNoteId: number | null;
   focusNote: (id: number) => void;
   clearFocus: () => void;
 }
 
-const LessonNotesContext = createContext<LessonNotesValue | null>(null);
+interface LessonNotesState {
+  notes: Note[];
+  /** Ids waiting out the undo window */
+  pendingIds: number[];
+  announcement: string;
+  focusNoteId: number | null;
+}
+
+// Two contexts so actions-only readers (lesson, Mentor) skip state re-renders
+const ActionsContext = createContext<LessonNoteActions | null>(null);
+const StateContext = createContext<LessonNotesState | null>(null);
+
+/** Stable actions only; never re-renders on note changes */
+export function useLessonNoteActions() {
+  const value = useContext(ActionsContext);
+  if (!value)
+    throw new Error("useLessonNoteActions needs a LessonNotesProvider");
+  return value;
+}
 
 export function useLessonNotes() {
-  const value = useContext(LessonNotesContext);
-  if (!value) throw new Error("useLessonNotes needs a LessonNotesProvider");
-  return value;
+  const actions = useContext(ActionsContext);
+  const state = useContext(StateContext);
+  if (!actions || !state)
+    throw new Error("useLessonNotes needs a LessonNotesProvider");
+  return { ...state, ...actions };
 }
 
 export function LessonNotesProvider({
@@ -158,37 +173,18 @@ export function LessonNotesProvider({
   const focusNote = useCallback((id: number) => setFocusNoteId(id), []);
   const clearFocus = useCallback(() => setFocusNoteId(null), []);
 
-  const value = useMemo(
-    () => ({
-      notes,
-      setNotes,
-      refresh,
-      create,
-      pendingIds,
-      remove,
-      undo,
-      announcement,
-      focusNoteId,
-      focusNote,
-      clearFocus,
-    }),
-    [
-      notes,
-      refresh,
-      create,
-      pendingIds,
-      remove,
-      undo,
-      announcement,
-      focusNoteId,
-      focusNote,
-      clearFocus,
-    ],
+  const actions = useMemo(
+    () => ({ setNotes, refresh, create, remove, undo, focusNote, clearFocus }),
+    [refresh, create, remove, undo, focusNote, clearFocus],
+  );
+  const state = useMemo(
+    () => ({ notes, pendingIds, announcement, focusNoteId }),
+    [notes, pendingIds, announcement, focusNoteId],
   );
 
   return (
-    <LessonNotesContext.Provider value={value}>
-      {children}
-    </LessonNotesContext.Provider>
+    <ActionsContext.Provider value={actions}>
+      <StateContext.Provider value={state}>{children}</StateContext.Provider>
+    </ActionsContext.Provider>
   );
 }

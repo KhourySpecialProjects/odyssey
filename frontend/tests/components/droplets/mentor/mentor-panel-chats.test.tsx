@@ -29,7 +29,7 @@ jest.mock("@/hooks/use-media-query", () => ({
 }));
 const mockCreate = jest.fn();
 jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
-  useLessonNotes: () => ({ create: mockCreate }),
+  useLessonNoteActions: () => ({ create: mockCreate }),
 }));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
