@@ -11,6 +11,7 @@ const statusTones = {
   published: "border-success-border bg-success-soft text-success",
   overdue: "border-danger-border bg-danger-soft text-danger",
   neutral: "bg-subtle text-muted",
+  live: "border-dashed border-info-border bg-transparent text-info",
 } as const;
 
 const focusDots = {

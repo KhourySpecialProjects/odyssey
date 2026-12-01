@@ -14,6 +14,11 @@ import {
 import { getNotesByAuthorizedUserAndLesson } from "@/lib/requests/notes";
 import { cn } from "@/lib/utils";
 import { IconPlus, IconX } from "@tabler/icons-react";
+import { Button } from "@/components/ui/button";
+import {
+  notesPanelStartsOpen,
+  writeNotesPanelChoice,
+} from "@/lib/notes-panel-preference";
 import { Loader2 } from "lucide-react";
 import DropletFooter from "../footer";
 import { useViewedLessonIds } from "@/stores/viewed-lessons-store";
@@ -101,8 +106,12 @@ export function DropletLessonWrapper({
   const mentorKept = useOwnedMentorKept(lesson.id);
   const setPanel = useLessonPanelStore((s) => s.setPanel);
   const expanded = panel === "notes";
+  // Every open or close here is the learner's choice, so it is remembered
   const setExpanded = useCallback(
-    (open: boolean) => setPanel(open ? "notes" : null),
+    (open: boolean) => {
+      writeNotesPanelChoice(open ? "open" : "closed");
+      setPanel(open ? "notes" : null);
+    },
     [setPanel],
   );
   // NotesBar isn't mounted until the panel is first opened, then stays mounted
@@ -111,6 +120,32 @@ export function DropletLessonWrapper({
   if (expanded && !notesBarOpened) {
     setNotesBarOpened(true);
   }
+
+  // The panel stays mounted (so NotesBar keeps its state), so closing it needs
+  // its own phase: "closing" plays the slide-out, then it goes "closed".
+  const [closing, setClosing] = useState(false);
+  const wasExpanded = useRef(false);
+  useEffect(() => {
+    if (expanded) {
+      setClosing(false);
+    } else if (wasExpanded.current) {
+      const reduced = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      setClosing(!reduced);
+    }
+    wasExpanded.current = expanded;
+  }, [expanded]);
+  // animationend is the normal exit; the timer covers it never firing
+  useEffect(() => {
+    if (!closing) return;
+    const timer = setTimeout(
+      () => setClosing(false),
+      LESSON_PANEL.closeFallbackMs,
+    );
+    return () => clearTimeout(timer);
+  }, [closing]);
+  const panelState = expanded ? "open" : closing ? "closing" : "closed";
 
   const fetchNotes = useCallback(async () => {
     const fetchedNotes = await getNotesByAuthorizedUserAndLesson(
@@ -143,6 +178,17 @@ export function DropletLessonWrapper({
     const { claim, reset } = useLessonPanelStore.getState();
     claim(lesson.id);
     return reset;
+  }, [lesson.id]);
+
+  // Closed by default when the lesson has no notes; the learner's saved choice wins.
+  // Skipped when something else (a Mentor chat link) already opened a panel.
+  const initialNoteCount = initialNotes.length;
+  useEffect(() => {
+    if (useLessonPanelStore.getState().panel !== null) return;
+    if (notesPanelStartsOpen(initialNoteCount))
+      useLessonPanelStore.getState().setPanel("notes");
+    // Only on entering a lesson, not whenever the note count changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id]);
 
   const { gate } = lessonGate({
@@ -231,18 +277,30 @@ export function DropletLessonWrapper({
         {enrollmentId && (
           <>
             <div
+              data-testid="notes-panel"
+              data-state={panelState}
+              onAnimationEnd={(e) => {
+                if (e.target === e.currentTarget && panelState === "closing")
+                  setClosing(false);
+              }}
               className={cn(
-                "fixed top-[107px] right-0 border border-slate-200 bg-[#FCFCFD] dark:border-slate-500 dark:bg-slate-900",
+                "bg-surface fixed top-[107px] right-0 border",
                 LESSON_PANEL.width,
                 "sliding-notes-bar z-40 overflow-y-auto",
                 "h-[calc(100vh-107px)]",
-                expanded ? "visible" : "invisible",
+                panelState === "closed" ? "invisible" : "visible",
+                panelState === "closing" && "pointer-events-none",
               )}
             >
-              <div className="flex items-center justify-end border-b border-slate-200 p-4 dark:border-slate-500">
-                <button onClick={() => setExpanded(false)}>
+              <div className="flex items-center justify-end border-b p-4">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Close notes"
+                  onClick={() => setExpanded(false)}
+                >
                   <IconX className="h-5 w-5" />
-                </button>
+                </Button>
               </div>
               <div>
                 {notesBarOpened && (

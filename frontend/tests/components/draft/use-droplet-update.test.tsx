@@ -4,7 +4,12 @@ import {
   settleDropletUpdates,
   useDropletUpdate,
 } from "@/components/draft/metadata/hooks/useDropletUpdate";
+import { REVIEW_FROZEN_ERROR } from "@/lib/review-roles";
 import { updateDroplet } from "@/lib/requests/droplet";
+import {
+  SaveStateProvider,
+  useSaveState,
+} from "@/components/draft/save-state-context";
 
 jest.mock("next/navigation", () => ({
   useRouter: jest.fn(),
@@ -126,6 +131,51 @@ describe("useDropletUpdate", () => {
     it("resolves at once with nothing to save", async () => {
       await expect(settleDropletUpdates()).resolves.toBeUndefined();
       expect(updateDroplet).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("save state (ODY-535)", () => {
+    const setup = () =>
+      renderHook(() => ({ hook: useDropletUpdate(1), save: useSaveState() }), {
+        wrapper: SaveStateProvider,
+      });
+    const type = async (
+      result: ReturnType<typeof setup>["result"],
+      data: object,
+    ) => {
+      await act(async () => {
+        result.current.hook.handleChange(data);
+        await new Promise((r) => setTimeout(r, 1100));
+      });
+    };
+
+    it("marks a failed update as an error and retries the last data", async () => {
+      (updateDroplet as jest.Mock).mockResolvedValue({ error: "boom" });
+      const { result } = setup();
+      await type(result, { description: "first" });
+      expect(result.current.save?.summary.kind).toBe("error");
+      expect(result.current.save?.canRetry).toBe(true);
+
+      (updateDroplet as jest.Mock).mockResolvedValue({
+        error: null,
+        data: { attributes: { slug: "s" } },
+      });
+      await act(async () => result.current.save?.retry());
+      await waitFor(() =>
+        expect(result.current.save?.summary.kind).toBe("saved"),
+      );
+      expect(updateDroplet).toHaveBeenLastCalledWith(1, {
+        description: "first",
+      });
+    });
+
+    it("drops a save refused for review", async () => {
+      (updateDroplet as jest.Mock).mockResolvedValue({
+        error: REVIEW_FROZEN_ERROR,
+      });
+      const { result } = setup();
+      await type(result, { description: "x" });
+      expect(result.current.save?.summary.kind).toBe("idle");
     });
   });
 });

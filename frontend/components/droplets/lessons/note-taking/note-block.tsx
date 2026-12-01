@@ -2,6 +2,7 @@ import { Note } from "@/types";
 import { useState, useCallback } from "react";
 import { updateNoteContent } from "@/lib/requests/notes";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -276,9 +277,12 @@ export function NoteBlock({
             )}
           </button>
 
-          <div
-            role="button"
-            className="trash-icon ml-2 cursor-pointer rounded bg-red-700 p-1 text-white transition-colors hover:bg-red-800"
+          <Button
+            type="button"
+            variant="danger-ghost"
+            size="icon-sm"
+            className="trash-icon ml-2"
+            aria-label="Delete note"
             onClick={(e) => {
               e.stopPropagation();
               onDelete(note.id);
@@ -286,7 +290,7 @@ export function NoteBlock({
             data-testid="deleteNote"
           >
             <IconTrash className="h-4 w-4" />
-          </div>
+          </Button>
         </div>
 
         {expanded && (
