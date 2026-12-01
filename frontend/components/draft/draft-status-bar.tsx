@@ -105,18 +105,30 @@ function SaveStateIndicator() {
   const spanRef = useRef<HTMLSpanElement>(null);
   const kind = save?.summary.kind ?? "idle";
   const [message, setMessage] = useState("");
+  const at = save?.summary.kind === "saved" ? save.summary.at : null;
   const errorSeen = useRef(false);
+  // savedAt when the error began, and the latest savedAt seen outside an error.
+  const errorBase = useRef<number | null>(null);
+  const lastAt = useRef<number | null>(null);
   useEffect(() => {
     if (kind === "error") {
+      if (!errorSeen.current) errorBase.current = lastAt.current;
       errorSeen.current = true;
       setMessage(SAVE_COPY.announceError);
-    } else if (kind === "saving") {
-      setMessage("");
-    } else if (errorSeen.current) {
-      errorSeen.current = false;
-      setMessage(SAVE_COPY.announceSaved);
+      return;
     }
-  }, [kind]);
+    if (kind === "saving") {
+      setMessage("");
+      return;
+    }
+    if (errorSeen.current) {
+      errorSeen.current = false;
+      // Only a newer save is a recovery; a clear is not.
+      const recovered = at !== null && at > (errorBase.current ?? -Infinity);
+      setMessage(recovered ? SAVE_COPY.announceSaved : "");
+    }
+    lastAt.current = at ?? lastAt.current;
+  }, [kind, at]);
   if (!save) return null;
   const { summary, canRetry, retry } = save;
   return (

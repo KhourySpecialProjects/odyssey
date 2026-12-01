@@ -154,6 +154,42 @@ describe("save state", () => {
     expect(live).toHaveTextContent("Your changes are saved.");
   });
 
+  it.each([
+    ["a failed first run", false],
+    ["a failed run after an earlier success", true],
+  ])(
+    "does not announce recovery when a clear follows %s",
+    async (_n, earlier) => {
+      renderSaving();
+      const live = screen.getByRole("status", { hidden: true });
+      if (earlier) {
+        act(() => tracker.change("k"));
+        await act(() => tracker.run("k", async () => "saved"));
+        act(() => jest.advanceTimersByTime(60_000));
+      }
+      act(() => tracker.change("k"));
+      await act(() => tracker.run("k", async () => "failed"));
+      expect(live).toHaveTextContent("Couldn't save your changes.");
+      act(() => tracker.clear("k"));
+      expect(screen.queryByText("Couldn't save")).toBeNull();
+      expect(live).toBeEmptyDOMElement();
+    },
+  );
+
+  it("announces recovery when a newer save follows an earlier success", async () => {
+    renderSaving();
+    act(() => tracker.change("k"));
+    await act(() => tracker.run("k", async () => "saved"));
+    act(() => jest.advanceTimersByTime(60_000));
+    act(() => tracker.change("k"));
+    await act(() => tracker.run("k", async () => "failed"));
+    act(() => jest.advanceTimersByTime(60_000));
+    await act(() => tracker.run("k", async () => "saved"));
+    expect(screen.getByRole("status", { hidden: true })).toHaveTextContent(
+      "Your changes are saved.",
+    );
+  });
+
   it("shows no save state to a frozen author", () => {
     renderSaving({ inReview: true });
     expect(screen.queryByText("All changes saved")).toBeNull();
