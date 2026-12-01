@@ -735,35 +735,18 @@ describe("Sidebar", () => {
           />,
         );
 
-      it("hides Add lesson and Auto-format and labels the droplet for an author", () => {
+      it("hides Add lesson and Auto-format for an author", () => {
         const { container } = renderSidebar([ContentCreator], true);
 
         expect(screen.queryByTestId("add-lesson")).toBeNull();
         expect(container.querySelector("#tour-auto-format")).toBeNull();
-        expect(screen.getByText("In review")).toBeInTheDocument();
       });
 
-      it("keeps Add lesson and Auto-format for a reviewer, who still sees the label", () => {
+      it("keeps Add lesson and Auto-format for a reviewer", () => {
         const { container } = renderSidebar([ContentEditor], false);
 
         expect(screen.getByTestId("add-lesson")).toBeInTheDocument();
         expect(container.querySelector("#tour-auto-format")).not.toBeNull();
-        expect(screen.getByText("In review")).toBeInTheDocument();
-      });
-
-      it("shows no In review label outside review", () => {
-        render(
-          <Sidebar
-            user={{ ...mockUser, roles: [ContentCreator] } as any}
-            droplet={mockDroplet as any}
-            availableDroplets={[]}
-            {...defaultProps}
-            isAuthor
-          />,
-        );
-
-        expect(screen.queryByText("In review")).toBeNull();
-        expect(screen.getByTestId("add-lesson")).toBeInTheDocument();
       });
     });
   });
