@@ -11,6 +11,7 @@ import { HighlightLayer } from "@/components/droplets/lessons/highlight-layer";
 import hljs from "highlight.js/lib/core";
 import katex from "katex";
 import { Highlight } from "@/types";
+import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 
 // The renderer lazy-loads ./highlighter, which configures the real
 // highlight.js/lib/core (shared with this file) and fetches grammars on demand.
@@ -119,6 +120,9 @@ describe("GenericBlockRenderer", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    useHighlightModeStore.setState({ color: "#fff300", on: false });
     window.getSelection()?.removeAllRanges();
 
     // JSDOM has no layout, so give selections a place on the page
@@ -889,6 +893,25 @@ describe("GenericBlockRenderer", () => {
         },
       ]);
       expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    });
+
+    it("preselects the last picked colour next time", async () => {
+      const first = render(
+        <GenericBlockRenderer {...defaultProps} block={sqlBlock} />,
+      );
+      selectText(first.container, "SQL");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Highlight Green" }),
+      );
+      first.unmount();
+
+      const second = render(
+        <GenericBlockRenderer {...defaultProps} block={sqlBlock} />,
+      );
+      selectText(second.container, "SQL");
+      expect(
+        await screen.findByRole("button", { name: "Highlight Green" }),
+      ).toHaveAttribute("aria-pressed", "true");
     });
 
     it("works from the keyboard: Tab reaches the toolbar, arrows move, Enter applies", async () => {
