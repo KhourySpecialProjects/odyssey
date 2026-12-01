@@ -116,7 +116,7 @@ describe("deepDeleteDroplet", () => {
 
     expect(result).toEqual({ ok: true, error: null, data: { id: 123 } });
     expect(sent()).toMatchObject({
-      url: expect.stringMatching(/\/api\/droplets\/123\/deep-delete$/),
+      url: expect.stringMatching(/\/api\/droplets\/doc123\/deep-delete$/),
       method: "POST",
       body: { refuseInReview: false, refusePublished: false },
     });

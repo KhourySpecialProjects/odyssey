@@ -303,7 +303,7 @@ async function deleteDropletRecord(
 ) {
   try {
     const response = await fetch(
-      `${STRAPI_API_URL}/api/droplets/${id}/deep-delete`,
+      `${STRAPI_API_URL}/api/droplets/${await resolveDocumentId("droplets", id)}/deep-delete`,
       {
         method: "POST",
         cache: "no-store",
@@ -341,6 +341,10 @@ async function deleteDropletRecord(
     revalidateTag(CACHE_TAGS.allUserDashboards);
     return { ok: true, error: null, data: body?.data ?? null };
   } catch (err) {
+    // The droplet is already gone.
+    if (err instanceof StrapiEntryNotFoundError) {
+      return { ok: false, error: "Failed to delete droplet.", data: null };
+    }
     console.error(err);
     return { error: "Database Error: Failed to Delete Droplet." };
   }

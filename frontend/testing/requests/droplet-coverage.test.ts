@@ -256,7 +256,7 @@ describe("droplet-coverage — deepDeleteDroplet", () => {
     const result = await deepDeleteDroplet(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toMatch(
-      /\/api\/droplets\/1\/deep-delete$/,
+      /\/api\/droplets\/doc1\/deep-delete$/,
     );
     expect(result).toEqual({ ok: true, error: null, data: { id: 1 } });
     expect(revalidateTag).toHaveBeenCalledWith("droplets");
@@ -269,6 +269,20 @@ describe("droplet-coverage — deepDeleteDroplet", () => {
     expect(result).toEqual({
       error: "Database Error: Failed to Delete Droplet.",
     });
+  });
+
+  it("returns the failure shape, without calling the backend, when the droplet is already gone", async () => {
+    jest
+      .mocked(resolveDocumentId)
+      .mockRejectedValueOnce(new StrapiEntryNotFoundError("gone"));
+
+    const result = await deepDeleteDroplet(1);
+    expect(result).toEqual({
+      ok: false,
+      error: "Failed to delete droplet.",
+      data: null,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -1271,7 +1285,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
       );
       // One backend call removes the draft and the lessons copied into it.
       const [deleteCall] = deepDeleteCalls();
-      expect(deleteCall[0]).toMatch(/\/api\/droplets\/70\/deep-delete$/);
+      expect(deleteCall[0]).toMatch(/\/api\/droplets\/doc70\/deep-delete$/);
       expect(JSON.parse(deleteCall[1]?.body as string)).toEqual({
         refuseInReview: false,
         refusePublished: false,
