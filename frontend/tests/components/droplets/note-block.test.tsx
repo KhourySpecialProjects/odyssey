@@ -271,12 +271,12 @@ describe("NoteBlock", () => {
       expect(mockProps.onDelete).toHaveBeenCalledWith(mockNote.id);
     });
 
-    it("delete button has correct styling", () => {
+    it("delete is a real, labelled button", () => {
       render(<NoteBlock {...mockProps} />);
 
-      const deleteButton = screen.getByTestId("deleteNote");
-      expect(deleteButton).toHaveClass("bg-red-700");
-      expect(deleteButton).toHaveAttribute("role", "button");
+      expect(
+        screen.getByRole("button", { name: "Delete note" }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -308,7 +308,7 @@ describe("NoteBlock", () => {
       render(<NoteBlock {...mockProps} />);
 
       const badge = screen.getByText("Highlighted text");
-      expect(badge).toHaveClass("bg-[#fff300]");
+      expect(badge).toHaveClass("bg-[#fef08a]");
     });
 
     it("applies correct background color for pink highlight", () => {
@@ -383,7 +383,7 @@ describe("NoteBlock", () => {
       render(<NoteBlock {...mockProps} note={unknownColorNote} />);
 
       const badge = screen.getByText("Highlighted text");
-      expect(badge).toHaveClass("bg-[#fff300]");
+      expect(badge).toHaveClass("bg-[#fef08a]");
     });
 
     it("handles clicking on highlight badge", async () => {
@@ -839,7 +839,7 @@ describe("NoteBlock", () => {
 
       const badge = screen.getByTitle("Highlighted text");
       // Slate-700 bg would hide the chip's slate-700 text
-      expect(badge).toHaveClass("dark:bg-[#fff300]");
+      expect(badge).toHaveClass("dark:bg-[#fef08a]");
       expect(badge).not.toHaveClass("dark:bg-slate-700");
     });
   });

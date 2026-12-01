@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 node:20.14.0-alpine
+FROM --platform=linux/amd64 node:24.22.3-alpine
 # Installing libvips-dev for sharp Compatibility
 RUN apk update && apk add --no-cache build-base gcc autoconf automake zlib-dev libpng-dev nasm bash vips-dev git jq
 

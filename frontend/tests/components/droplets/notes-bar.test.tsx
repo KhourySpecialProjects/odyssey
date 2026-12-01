@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   getNotesByAuthorizedUserAndLesson,
@@ -291,51 +297,106 @@ describe("NotesBar", () => {
   });
 
   describe("Note Deletion", () => {
-    it("deletes note successfully", async () => {
+    const deleteFirst = () =>
+      fireEvent.click(screen.getAllByTestId("deleteNote")[0]);
+    const advance = async (ms: number) => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    };
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it("swaps the note for a focused Note deleted row without deleting yet", async () => {
       render(<NotesBar {...defaultProps} />);
 
-      const deleteButtons = screen.getAllByTestId("deleteNote");
-      await userEvent.click(deleteButtons[0]);
+      deleteFirst();
 
-      await waitFor(() => {
-        expect(deleteNote).toHaveBeenCalledWith(1, 1);
-      });
+      const undo = screen.getByRole("button", { name: "Undo" });
+      expect(screen.getByText("Note deleted ·")).toBeInTheDocument();
+      expect(undo).toHaveFocus();
+      expect(screen.getAllByTestId("deleteNote")).toHaveLength(1);
+      await advance(9_999);
+      expect(deleteNote).not.toHaveBeenCalled();
     });
 
-    it("optimistically removes note from UI", async () => {
+    it("announces the delete and the undo in an aria-live region", () => {
       const { container } = render(<NotesBar {...defaultProps} />);
+      const live = container.querySelector("[aria-live='polite']")!;
+
+      deleteFirst();
+      expect(live).toHaveTextContent("Note deleted");
+
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(live).toHaveTextContent("Note restored");
     });
 
-    it("restores notes on failed deletion", async () => {
+    it("Undo restores the note, moves focus into it and never sends the delete", async () => {
+      render(<NotesBar {...defaultProps} />);
+      deleteFirst();
+
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+      expect(screen.getAllByTestId("deleteNote")).toHaveLength(2);
+      expect(
+        screen.getAllByTestId("deleteNote")[0].closest("[data-note-id]"),
+      ).toContainElement(document.activeElement as HTMLElement);
+      await advance(20_000);
+      expect(deleteNote).not.toHaveBeenCalled();
+    });
+
+    it("sends the delete once after 10 seconds and removes the row", async () => {
+      render(<NotesBar {...defaultProps} />);
+      deleteFirst();
+
+      await advance(10_000);
+
+      expect(deleteNote).toHaveBeenCalledTimes(1);
+      expect(deleteNote).toHaveBeenCalledWith(1, 1);
+      expect(
+        screen.queryByRole("button", { name: "Undo" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("deleteNote")).toHaveLength(1);
+    });
+
+    it("finishes a pending delete when the lesson is left", () => {
+      const { unmount } = render(<NotesBar {...defaultProps} />);
+      deleteFirst();
+
+      unmount();
+
+      expect(deleteNote).toHaveBeenCalledWith(1, 1);
+    });
+
+    it("brings the note back from the server when the delete fails", async () => {
       (deleteNote as jest.Mock).mockResolvedValue({ ok: false });
-
       render(<NotesBar {...defaultProps} />);
+      deleteFirst();
 
-      const deleteButtons = screen.getAllByTestId("deleteNote");
-      await userEvent.click(deleteButtons[0]);
+      await advance(10_000);
 
-      await waitFor(() => {
-        expect(getNotesByAuthorizedUserAndLesson).toHaveBeenCalled();
-      });
+      expect(getNotesByAuthorizedUserAndLesson).toHaveBeenCalled();
+      expect(
+        screen.queryByRole("button", { name: "Undo" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("deleteNote")).toHaveLength(2);
     });
 
-    it("handles deletion error with catch block", async () => {
-      const consoleSpy = jest.spyOn(console, "error").mockImplementation();
+    it("logs and restores when the delete request throws", async () => {
+      const spy = jest.spyOn(console, "error").mockImplementation();
       (deleteNote as jest.Mock).mockRejectedValue(new Error("Delete failed"));
-
       render(<NotesBar {...defaultProps} />);
+      deleteFirst();
 
-      const deleteButtons = screen.getAllByTestId("deleteNote");
-      await userEvent.click(deleteButtons[0]);
+      await advance(10_000);
 
-      await waitFor(() => {
-        expect(consoleSpy).toHaveBeenCalledWith(
-          "Failed to delete note:",
-          expect.any(Error),
-        );
-      });
-
-      consoleSpy.mockRestore();
+      expect(spy).toHaveBeenCalledWith(
+        "Failed to delete note:",
+        expect.any(Error),
+      );
+      expect(getNotesByAuthorizedUserAndLesson).toHaveBeenCalled();
+      spy.mockRestore();
     });
   });
 
