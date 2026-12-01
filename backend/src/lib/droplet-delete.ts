@@ -4,6 +4,7 @@ import {
   DRAFT_GONE_MESSAGE,
   PublishEditError,
   lockDroplet,
+  lockLessons,
   type DraftRef,
 } from './publish-edit';
 
@@ -30,9 +31,7 @@ export async function deepDeleteDroplet(
     const droplet = (await strapi.documents(DROPLET_UID).findFirst({
       filters: { id: found.id },
       fields: ['status', 'inReview'],
-      populate: {
-        lessons: { fields: ['id'], populate: { droplets: { fields: ['id'] } } },
-      },
+      populate: { lessons: { fields: ['id'] } },
     } as any)) as Record<string, any> | null;
     if (!droplet) throw new PublishEditError(404, DRAFT_GONE_MESSAGE);
 
@@ -46,7 +45,18 @@ export async function deepDeleteDroplet(
       );
     }
 
-    const lessons = (droplet.lessons ?? []) as Record<string, any>[];
+    const lessonIds = ((droplet.lessons ?? []) as Record<string, any>[]).map(
+      (l) => Number(l.id),
+    );
+    await lockLessons(lessonIds);
+    // Re-read after the lock: a link added before it was taken is visible now.
+    const lessons = lessonIds.length
+      ? ((await strapi.documents(LESSON_UID).findMany({
+          filters: { id: { $in: lessonIds } },
+          fields: ['id', 'documentId'],
+          populate: { droplets: { fields: ['id'] } },
+        } as any)) as Record<string, any>[])
+      : [];
     let lessonsDeleted = 0;
     for (const lesson of lessons) {
       const sharedElsewhere = (lesson.droplets ?? []).some(

@@ -90,6 +90,32 @@ export async function lockDroplet(id: number): Promise<void> {
     .execute();
 }
 
+/**
+ * Locks lesson rows until the transaction ends (no-op on SQLite). Ids are
+ * locked in ascending order so two deleters can't deadlock.
+ *
+ * Why this closes the delete/connect race on Postgres: the droplet-lesson
+ * join table has a foreign key on its lesson column to the lessons table
+ * (@strapi/database dist/metadata/relations.js, createJoinTable, the
+ * `foreignKeys` entry with `referencedTable: targetMeta.tableName`, ~lines
+ * 398-421, ON DELETE CASCADE; verified on 5.56.0). Inserting a link row takes
+ * FOR KEY SHARE on the referenced lessons row, which conflicts with FOR
+ * UPDATE, so a concurrent connect waits until this transaction commits and
+ * then fails cleanly if the lesson is gone.
+ */
+export async function lockLessons(ids: number[]): Promise<void> {
+  assertInTransaction('lockLessons');
+  if (ids.length === 0) return;
+  const sorted = [...ids].sort((a, b) => a - b);
+  await strapi.db
+    .queryBuilder(LESSON_UID)
+    .select(['id'])
+    .where({ id: { $in: sorted } })
+    .orderBy({ id: 'asc' })
+    .forUpdate()
+    .execute();
+}
+
 /** Adds the lesson name to an error without changing its class, so a ValidationError stays one. */
 function annotate(err: unknown, lessonName: string): unknown {
   if (err instanceof Error)

@@ -101,6 +101,58 @@ describe('POST /droplets/:id/deep-delete', () => {
     expect(kept.lessons.map((l) => l.id)).toEqual([lessons[0].id]);
   });
 
+  describe('lesson locking', () => {
+    let publishEditLib;
+    beforeAll(() => {
+      publishEditLib = require('../../dist/src/lib/publish-edit');
+    });
+
+    it('keeps a lesson connected to another droplet after the first read but before the shared check', async () => {
+      const { droplet, lessons } = await setup({ status: 'draft' });
+      const other = await strapi.documents(DROPLET_UID).create({ data: dropletData() });
+      const realLock = publishEditLib.lockLessons;
+      const spy = jest
+        .spyOn(publishEditLib, 'lockLessons')
+        .mockImplementation(async (ids) => {
+          // A concurrent writer links lesson 0 to another droplet in this window.
+          await strapi.documents(DROPLET_UID).update({
+            documentId: other.documentId,
+            data: { lessons: { connect: [lessons[0].documentId] } },
+          });
+          return realLock(ids);
+        });
+      let res;
+      try {
+        res = await deepDelete(droplet.id, BOTH);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({ dropletId: droplet.id, lessonsDeleted: 1 });
+      expect(await count(LESSON_UID, [lessons[0]])).toBe(1);
+      expect(await count(LESSON_UID, [lessons[1]])).toBe(0);
+      const kept = await strapi.documents(DROPLET_UID).findFirst({
+        filters: { id: other.id },
+        populate: { lessons: { fields: ['id'] } },
+      });
+      expect(kept.lessons.map((l) => l.id)).toEqual([lessons[0].id]);
+    });
+
+    it('locks the lesson ids in ascending order', async () => {
+      const { droplet, lessons } = await setup({ status: 'draft' });
+      const spy = jest.spyOn(publishEditLib, 'lockLessons');
+      try {
+        expect((await deepDelete(droplet.id, BOTH)).status).toBe(200);
+        expect(spy).toHaveBeenCalledTimes(1);
+        const ids = spy.mock.calls[0][0];
+        expect([...ids].sort((a, b) => a - b)).toEqual(ids);
+        expect(ids).toEqual(expect.arrayContaining(lessons.map((l) => l.id)));
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   it.each([
     ['the droplet delete', DROPLET_UID],
     ['a lesson delete', LESSON_UID],
