@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Sidebar } from "./sidebar";
 import { DraftTour, TOUR_KEY } from "./draft-tour";
+import { DraftStatusBar } from "./draft-status-bar";
 import { Droplet, User } from "@/types";
 import { isReviewerFor } from "@/lib/review-roles";
 import {
@@ -248,6 +249,11 @@ export function DraftLayoutShell({
                   />
                 }
               >
+                <DraftStatusBar
+                  droplet={droplet}
+                  user={user}
+                  isAuthor={isAuthor}
+                />
                 {children}
               </ReviewFrame>
             </div>
