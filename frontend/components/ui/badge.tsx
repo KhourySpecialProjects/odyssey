@@ -1,35 +1,98 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
+import type { FocusArea } from "@/types";
 
+const base = "inline-flex h-6 items-center whitespace-nowrap border";
+
+const statusTones = {
+  review: "border-info-border bg-info-soft text-info",
+  changes: "border-warning-border bg-warning-soft text-warning",
+  published: "border-success-border bg-success-soft text-success",
+  overdue: "border-danger-border bg-danger-soft text-danger",
+  neutral: "bg-subtle text-muted",
+} as const;
+
+const focusDots = {
+  personal: "bg-fa-personal",
+  professional: "bg-fa-professional",
+  technical: "bg-fa-technical",
+} as const;
+
+/** @deprecated use the status, focus or tag variants */
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2",
+  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs transition-colors",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-white hover:bg-primary/80",
-        // `--secondary` is white in dark mode, which would put white text on
-        // white; dark mode uses a slate chip like the app's other dark badges.
-        secondary:
-          "border-transparent bg-secondary text-white hover:bg-secondary/80 dark:bg-slate-700 dark:hover:bg-slate-700/80",
-        destructive:
-          "border-transparent bg-destructive text-white hover:bg-destructive/80",
-        outline: "text-foreground",
+        default: "border-transparent bg-accent text-on-accent",
+        secondary: "border-transparent bg-subtle text-fg",
+        destructive: "border-transparent bg-danger-fill text-white",
+        outline: "border text-fg",
       },
     },
-    defaultVariants: {
-      variant: "default",
-    },
+    defaultVariants: { variant: "default" },
   },
 );
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
+export type BadgeProps = React.HTMLAttributes<HTMLSpanElement> &
+  (
+    | {
+        variant: "status";
+        tone: keyof typeof statusTones;
+      }
+    | { variant: "focus"; area: FocusArea }
+    | { variant: "tag" }
+    // @deprecated, restyled with tokens
+    | { variant?: "default" | "secondary" | "outline" | "destructive" }
+  );
 
-function Badge({ className, variant, ...props }: BadgeProps) {
+function Badge(props: BadgeProps) {
+  if (props.variant === "status") {
+    const { variant: _v, tone, className, ...rest } = props;
+    return (
+      <span
+        className={cn(
+          base,
+          "rounded-full px-2 text-xs",
+          statusTones[tone],
+          className,
+        )}
+        {...rest}
+      />
+    );
+  }
+  if (props.variant === "focus") {
+    const { variant: _v, area, className, children, ...rest } = props;
+    return (
+      <span
+        className={cn(
+          base,
+          "text-muted gap-2 border-transparent text-xs font-medium",
+          className,
+        )}
+        {...rest}
+      >
+        <span
+          aria-hidden="true"
+          className={cn("size-2 shrink-0 rounded-full", focusDots[area])}
+        />
+        {children}
+      </span>
+    );
+  }
+  if (props.variant === "tag") {
+    const { variant: _v, className, ...rest } = props;
+    return (
+      <span
+        className={cn(base, "text-muted rounded-md px-2 text-xs", className)}
+        {...rest}
+      />
+    );
+  }
+  const { variant, className, ...rest } = props;
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <span className={cn(badgeVariants({ variant }), className)} {...rest} />
   );
 }
 

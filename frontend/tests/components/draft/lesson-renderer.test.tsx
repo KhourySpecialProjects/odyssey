@@ -741,7 +741,7 @@ describe("LessonRenderer", () => {
       // Dialog renders in a portal outside container, query from document
       const popup = document.querySelector(".fixed.inset-0");
       expect(popup).toHaveClass("z-50");
-      expect(popup).toHaveClass("bg-black/80");
+      expect(popup).toHaveClass("bg-overlay");
     });
 
     it("applies dark mode classes to popup", () => {
