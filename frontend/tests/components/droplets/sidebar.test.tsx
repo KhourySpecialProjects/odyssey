@@ -392,7 +392,7 @@ describe("Sidebar", () => {
   });
 
   describe("Progress Calculation", () => {
-    it("shows 0% when no lessons completed", () => {
+    it("shows 0 of 3 lessons when no lessons completed", () => {
       render(
         <Sidebar
           user={mockUser}
@@ -404,7 +404,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("0% complete")).toBeInTheDocument();
+      expect(screen.getByText("0 of 3 lessons")).toBeInTheDocument();
     });
 
     it("calculates progress correctly with some lessons completed", () => {
@@ -419,7 +419,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("33% complete")).toBeInTheDocument();
+      expect(screen.getByText("1 of 3 lessons")).toBeInTheDocument();
     });
 
     it("counts lessons marked viewed in this session before the save lands", () => {
@@ -441,7 +441,7 @@ describe("Sidebar", () => {
       // "Next" on lesson 2 marks it viewed while its save is still running
       act(() => useViewedLessonsStore.getState().markViewed("42", 2));
 
-      expect(screen.getByText("67% complete")).toBeInTheDocument();
+      expect(screen.getByText("2 of 3 lessons")).toBeInTheDocument();
       expect(lesson3Link()).not.toHaveClass("pointer-events-none");
       useViewedLessonsStore.setState({ pendingViewed: {} });
     });
@@ -460,7 +460,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("33% complete")).toBeInTheDocument();
+      expect(screen.getByText("1 of 3 lessons")).toBeInTheDocument();
     });
 
     it("shows 100% when all lessons completed", () => {
@@ -475,7 +475,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("100% complete")).toBeInTheDocument();
+      expect(screen.getByText("3 of 3 lessons")).toBeInTheDocument();
     });
 
     it("handles completion with extra IDs not in droplet", () => {
@@ -490,7 +490,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("67% complete")).toBeInTheDocument();
+      expect(screen.getByText("2 of 3 lessons")).toBeInTheDocument();
     });
 
     it("handles droplet with no lessons", () => {
@@ -509,7 +509,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText(/complete/)).toBeInTheDocument();
+      expect(screen.getByText(/of \d+ lessons/)).toBeInTheDocument();
     });
   });
 
@@ -968,7 +968,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("0% complete")).toBeInTheDocument();
+      expect(screen.getByText("0 of 3 lessons")).toBeInTheDocument();
     });
 
     it("handles very long droplet name", () => {
