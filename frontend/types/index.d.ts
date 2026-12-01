@@ -152,10 +152,15 @@ export type NavItem = {
   label: string;
   isHidden?: boolean;
   icon?: React.ReactNode;
+  /** Path prefix that marks the link current, when it differs from href's path */
+  activePrefix?: string;
 };
 
 export type GeneralConfig = {
+  /** The top bar's links */
   mainNav: NavItem[];
+  /** Links that live in the account menu instead of the bar */
+  accountNav: NavItem[];
 };
 
 export type Block =

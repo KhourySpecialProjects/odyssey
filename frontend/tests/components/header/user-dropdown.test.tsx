@@ -1,17 +1,22 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { UserDropdown } from "@/components/header/user-dropdown";
 import { TimeZone } from "@/types";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
-import { signOut } from "next-auth/react";
 
 jest.mock("next-auth/react", () => ({
   signOut: jest.fn(),
 }));
 
 jest.mock("next/link", () => {
-  return ({ children, href }: { children: React.ReactNode; href: string }) => {
-    return <a href={href}>{children}</a>;
-  };
+  const { forwardRef } = jest.requireActual("react");
+  // Passes Radix's asChild props (role="menuitem", handlers) through
+  return forwardRef(
+    (
+      props: React.AnchorHTMLAttributes<HTMLAnchorElement>,
+      ref: React.Ref<HTMLAnchorElement>,
+    ) => <a ref={ref} {...props} />,
+  );
 });
 
 describe("UserDropdown", () => {
@@ -88,14 +93,68 @@ describe("UserDropdown", () => {
       expect(chevron).toBeInTheDocument();
     });
 
-    it("applies correct styling to trigger", () => {
-      const { container } = render(
+    it("opens from the keyboard, because the trigger is a real button (ODY-1001)", async () => {
+      const user = userEvent.setup();
+      render(
         <UserDropdown user={mockUser} authorizedUser={mockAuthorizedUser} />,
       );
 
-      const trigger = container.querySelector(".group");
-      expect(trigger).toHaveClass("cursor-pointer");
-      expect(trigger).toHaveClass("rounded-lg");
+      screen.getByRole("button", { name: /account menu/i }).focus();
+      await user.keyboard("{Enter}");
+
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+    });
+  });
+
+  describe("Menu items (ODY-1001)", () => {
+    const openMenu = async (props = {}) => {
+      const user = userEvent.setup();
+      render(
+        <UserDropdown
+          user={mockUser}
+          authorizedUser={mockAuthorizedUser}
+          {...props}
+        />,
+      );
+      screen.getByRole("button", { name: /account menu/i }).focus();
+      await user.keyboard("{Enter}");
+      return user;
+    };
+
+    it("links Profile, Friends and Settings", async () => {
+      await openMenu();
+
+      expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveAttribute(
+        "href",
+        "/prof/test",
+      );
+      expect(screen.getByRole("menuitem", { name: "Friends" })).toHaveAttribute(
+        "href",
+        "/settings/friends",
+      );
+      expect(
+        screen.getByRole("menuitem", { name: "Settings" }),
+      ).toHaveAttribute("href", "/settings");
+    });
+
+    it("opens the keyboard shortcuts", async () => {
+      const onOpenShortcuts = jest.fn();
+      const user = await openMenu({ onOpenShortcuts });
+
+      await user.click(
+        screen.getByRole("menuitem", { name: "Keyboard shortcuts" }),
+      );
+
+      expect(onOpenShortcuts).toHaveBeenCalledTimes(1);
+    });
+
+    it("lists the links that left the top bar", async () => {
+      await openMenu({ accountNav: [{ href: "/admin", label: "Admin" }] });
+
+      expect(screen.getByRole("menuitem", { name: "Admin" })).toHaveAttribute(
+        "href",
+        "/admin",
+      );
     });
   });
 
@@ -342,8 +401,7 @@ describe("UserDropdown", () => {
       );
 
       const trigger = container.querySelector(".group");
-      expect(trigger).toHaveClass("hover:bg-slate-100");
-      expect(trigger).toHaveClass("dark:hover:bg-white/5");
+      expect(trigger).toHaveClass("hover:bg-subtle");
     });
 
     it("applies transition classes", () => {

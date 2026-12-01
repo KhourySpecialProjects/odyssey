@@ -487,6 +487,7 @@ export const MODULE_PATHS: Record<string, string> = {
   posthog: "@/lib/requests/posthog",
   recommendations: "@/lib/requests/recommendations",
   reviews: "@/lib/requests/reviews",
+  "review-queue": "@/lib/requests/review-queue",
   reminders: "@/lib/requests/reminders",
   streaks: "@/lib/requests/streaks",
   tag: "@/lib/requests/tag",
@@ -1024,6 +1025,9 @@ export const CAPTURED: Record<string, Call<never>[]> = {
   "droplet-authors": defineModule<
     typeof import("@/lib/requests/droplet-authors")
   >([call("getAuthorNames", (m) => m.getAuthorNames([1, 2]))]),
+  "review-queue": defineModule<typeof import("@/lib/requests/review-queue")>([
+    call("getReviewQueueCount", (m) => m.getReviewQueueCount()),
+  ]),
   tag: defineModule<typeof import("@/lib/requests/tag")>([
     call("getTags", (m) => m.getTags()),
     call("getTagBySlug", (m) => m.getTagBySlug(SLUG)),
