@@ -3,6 +3,7 @@ import {
   enrollmentNeedsCompletionBackfill,
   enrollmentProgressPercent,
   hasDroplet,
+  isEnrollmentComplete,
   needsCompletionBackfill,
 } from "@/lib/enrollment-completion";
 
@@ -58,6 +59,21 @@ describe("enrollmentNeedsCompletionBackfill", () => {
         droplet: { lessons: [] },
       }),
     ).toBe(false);
+  });
+});
+
+describe("isEnrollmentComplete (ODY-990)", () => {
+  const lessons = [{ id: 1 }, { id: 2 }];
+
+  it.each([
+    ["marked complete", true, [{ id: 1 }], true],
+    ["every lesson viewed, not yet recorded", false, lessons, true],
+    ["lessons left", false, [{ id: 1 }], false],
+    ["nothing viewed", null, [], false],
+  ])("%s -> %s", (_label, isComplete, viewedLessons, expected) => {
+    expect(
+      isEnrollmentComplete({ isComplete, viewedLessons, droplet: { lessons } }),
+    ).toBe(expected);
   });
 });
 
