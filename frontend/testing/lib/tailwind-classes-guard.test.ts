@@ -28,12 +28,11 @@ const HOOK_CLASSES = new Set([
   "quiz-rich-text-input",
   "inline-content",
 ]);
-// Strings that look like utilities but are not classes: CSS names and ids, plus the runtime-built `bg-[${...}]` in notes-summary.
+// Strings that look like utilities but are not classes: CSS names and ids.
 const NOT_CLASSES = new Set([
   "text-input",
   "my-new-url-slug",
   "col-resize",
-  "bg-[",
   "font-family:",
   "border-radius:",
   "border-radius",
@@ -43,7 +42,7 @@ const NOT_CLASSES = new Set([
   "self-paced",
 ]);
 // Arbitrary rounded/shadow values. Page tickets lower this as they move to the scale.
-const ROUNDED_SHADOW_BASELINE = 192;
+const ROUNDED_SHADOW_BASELINE = 186;
 // Tokens that look like a utility class: a Tailwind utility prefix, then a value (after any variants).
 const UTILITY_PREFIX =
   "accent|align|animate|auto-cols|auto-rows|end|float|indent|inline|me|ms|pe|ps|skew|start|table|underline-offset|will-change|aspect|backdrop|basis|bg|blur|border|bottom|break|brightness|caret|col|columns|content|cursor|decoration|delay|divide|drop-shadow|duration|ease|fill|flex|font|from|gap|grid|grow|h|inset|items|justify|leading|left|line-clamp|list|m[trblxy]?|max-[hw]|min-[hw]|object|opacity|order|origin|outline|overflow|p[trblxy]?|place|pointer-events|right|ring|rotate|rounded|row|scale|scroll|select|self|shadow|shrink|size|snap|space|stroke|text|to|top|tracking|transition|translate|via|w|whitespace|z";
@@ -51,7 +50,7 @@ const CLASS_LIKE = new RegExp(
   `^(?:[\\w-]+:|\\[[^\\]]+\\]:)*!?-?(?:${UTILITY_PREFIX})-[\\w/.\\[\\]#%(),&>*@=$'{}:-]+$`,
 );
 // Arbitrary hex colours in class strings, e.g. bg-[#667085]. Lower to the new count as pages move to tokens.
-const HEX_BASELINE = 1238;
+const HEX_BASELINE = 1220;
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
