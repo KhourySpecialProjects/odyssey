@@ -25,6 +25,9 @@ describe("VoyageCard", () => {
     },
   ])("$name", ({ href, expected }) => {
     render(<VoyageCard voyage={voyage} href={href} />);
-    expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", expected);
+    expect(screen.getByRole("link", { name: /Trip/ })).toHaveAttribute(
+      "href",
+      expected,
+    );
   });
 });

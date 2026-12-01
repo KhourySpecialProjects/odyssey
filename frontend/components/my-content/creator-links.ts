@@ -6,6 +6,7 @@ export function dropletDraftHrefs(droplets: Droplet[]): Map<number, string> {
   for (const d of droplets) {
     if (d.status === "published" || d.originalDropletId == null) continue;
     const current = latestCopy.get(d.originalDropletId);
+    // Strapi timestamps are uniform ISO-8601, so string comparison orders them.
     if (!current || (d.updatedAt ?? "") > (current.updatedAt ?? "")) {
       latestCopy.set(d.originalDropletId, d);
     }

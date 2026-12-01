@@ -81,6 +81,15 @@ describe("DropletTile", () => {
     });
   });
 
+  it("ignores the href override in compact mode", () => {
+    const { container } = render(
+      <DropletTile droplet={mockDroplet} compact href="/draft/d/copy" />,
+    );
+    expect(
+      container.querySelector('a[href="/d/test-droplet"]'),
+    ).toBeInTheDocument();
+  });
+
   describe("Compact Mode", () => {
     it("renders in compact mode", () => {
       render(<DropletTile droplet={mockDroplet} compact={true} />);
