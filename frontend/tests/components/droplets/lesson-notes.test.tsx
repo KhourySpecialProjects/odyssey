@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import {
   LessonNotesProvider,
@@ -179,4 +180,36 @@ describe("LessonNotesProvider", () => {
       spy.mockRestore();
     },
   );
+
+  it("keeps a pending delete while the panel unmounts and mounts again", async () => {
+    function Toggle() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOpen(!open)}>toggle</button>
+          {open && <Consumer />}
+        </>
+      );
+    }
+    render(
+      <LessonNotesProvider
+        userId={7}
+        lesson={lesson}
+        enrollmentId="5"
+        initialNotes={initial}
+      >
+        <Toggle />
+      </LessonNotesProvider>,
+    );
+    click("remove");
+    click("toggle");
+    expect(screen.queryByText(/n1/)).not.toBeInTheDocument();
+    await advance(UNDO_WINDOW_MS - 1);
+    expect(deleteNote).not.toHaveBeenCalled();
+
+    click("toggle");
+    expect(screen.getByText("n1 (pending)")).toBeInTheDocument();
+    await advance(1);
+    expect(deleteNote).toHaveBeenCalledTimes(1);
+  });
 });

@@ -91,7 +91,10 @@ export function LessonNotesProvider({
         console.error("Failed to create note:", result.error);
         return null;
       }
-      await refresh();
+      // The note is saved: a failed refresh must not read as a failed create
+      await refresh().catch((error) =>
+        console.error("Failed to refresh notes:", error),
+      );
       return result.id ?? null;
     },
     [lesson, enrollmentId, userId, refresh],
@@ -112,9 +115,9 @@ export function LessonNotesProvider({
       }
       // The delete failed: the note is back, as the server still has it
       setPendingIds((ids) => ids.filter((x) => x !== id));
-      setNotes(await getNotesByAuthorizedUserAndLesson(userId, lesson.slug));
+      await refresh();
     },
-    [userId, lesson.slug],
+    [userId, refresh],
   );
 
   const remove = useCallback(
