@@ -51,7 +51,7 @@ const CLASS_LIKE = new RegExp(
   `^(?:[\\w-]+:|\\[[^\\]]+\\]:)*!?-?(?:${UTILITY_PREFIX})-[\\w/.\\[\\]#%(),&>*@=$'{}:-]+$`,
 );
 // Arbitrary hex colours in class strings, e.g. bg-[#667085]. Lower to the new count as pages move to tokens.
-const HEX_BASELINE = 1271;
+const HEX_BASELINE = 1261;
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
