@@ -37,3 +37,21 @@ Nits:
 - frontend/components/draft/lesson/lesson-renderer.tsx:599 · I accept the won't-fix on the Classic `lastSavedBlocksRef` flash. It only happens when the `lesson` prop changes, and it ends at "Saved".
 - frontend/testing/lib/save-state.test.ts:913 · The test is named "failure then change gives pending, then success settles", but it only asserts `pending`. Either add a `done(…, "saved")` step or shorten the name.
 - frontend/components/draft/metadata/hooks/useDropletUpdate.tsx:586 · Each Overview editor registers its retry on mount and never removes it on unmount. That's harmless today, because Retry only calls retries for sources in `error`. It is a different choice from the plan, though, which only said the renderer should keep its retries on unmount.
+
+## Review final-fix
+
+verdict: ship
+
+Blocking: none
+
+Nits:
+
+- frontend/components/draft/draft-status-bar.tsx:229 · Blocking 1 from the last round is fixed. `errorBase` stores the last `savedAt` from before the error. A clear that lands on `idle`, or on `saved` with the old `at`, resets `errorSeen` and leaves the live region empty without announcing. The three new tests in draft-status-bar.test.tsx:1083-1117 cover a clear after a first failure, a clear after an earlier success, and a real recovery.
+- frontend/components/draft/draft-status-bar.tsx:229 / frontend/lib/save-state.ts:858 · One narrow gap is left, because `savedAt` is shared by all sources. If another source (for example the title) saves while the lesson source is in `error`, `savedAt` moves forward but the summary stays `error`. A takeover clear of the lesson keys after that lands on `saved` with a newer `at`, so "Your changes are saved." is still announced for the dropped lesson changes. It needs a second source to save during the error, so it isn't blocking. Tracking the error per source, or checking that the cleared keys weren't the ones in error, would close it.
+- frontend/testing/lib/save-state.test.ts:966 · The test is still named "failure then change gives pending, then success settles", but it only asserts `pending`. This round 2 nit is still open.
+- frontend/lib/save-state.ts:847 · A `failed` result for a source that is `pending` again still blinks "Couldn't save" until the debounce sends the newer edit. It meets the AC, as I noted before.
+- frontend/components/draft/lesson/lesson-renderer.tsx:586 · I still accept the won't-fix on the Classic `lastSavedBlocksRef` flash after a takeover refresh.
+- frontend/tests/components/draft/lesson-renderer-save-state.test.tsx:180 · I still accept the won't-fix on not covering a tab that goes from editable to read-only.
+- frontend/components/draft/metadata/hooks/useDropletUpdate.tsx:73 · I still accept that the retry isn't removed on unmount.
+
+Acceptance criteria: all met. The live region now announces "Your changes are saved." only after a newer save, apart from the multi-source edge case in the nits. The clear-from-error case now has Jest coverage.
