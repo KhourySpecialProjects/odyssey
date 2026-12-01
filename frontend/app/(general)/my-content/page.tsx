@@ -55,11 +55,13 @@ export default async function CreateRoute() {
             Create a new Droplet, Playlist, or Voyage draft
           </p>
         </div>
-        <CreateActions
-          showPlaylists={showPlaylists}
-          showVoyages={isAdminOrFaculty}
-          canCreateDroplets={canCreateDroplets}
-        />
+        <Suspense fallback={null}>
+          <CreateActions
+            showPlaylists={showPlaylists}
+            showVoyages={isAdminOrFaculty}
+            canCreateDroplets={canCreateDroplets}
+          />
+        </Suspense>
       </div>
 
       <Suspense fallback={null}>
