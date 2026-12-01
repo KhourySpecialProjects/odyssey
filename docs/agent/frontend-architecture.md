@@ -47,6 +47,13 @@ components/
 
 The `ui/` directory contains design system primitives. Many are Radix UI-based with Tailwind styling. New UI components go here; feature-specific components go in their domain directory.
 
+### Top bar (ODY-1001)
+
+- `components/header/`: `HeaderWrapper` (server) reads the user, streak and, for reviewers only, `getReviewQueueCount()` (`lib/requests/review-queue.ts`, server-only, `CACHE_TAGS.droplets`), then renders the client `Header`.
+- The links come from `config/general.ts`: `mainNav` (Home → `/activity`, Explore, Groups, plus Create/Review for staff) and `accountNav` (Admin, Request creator access), which sits in the account menu. `NavItem.activePrefix` marks a link current beyond its href (Groups on `/g/...`); the current link gets `aria-current="page"`.
+- Below `lg` the links move into the slide-out `Sheet` with Profile, Friends and Keyboard shortcuts. `HeaderSearch` opens on ⌘K/Ctrl+K or `/` (not while typing), searches `/explore?q=`, and on Explore focuses the page's own `input[type="search"]` instead.
+- On lesson pages (`isLessonPath`) below `md`, `useHideOnScroll` slides the bar away on scroll down; `motion-reduce:transition-none` makes it instant. The feed measures the bar with `.sticky.top-0.z-50`, so keep those classes.
+
 ## Key Libraries and Their Roles
 
 **UI Layer:**
