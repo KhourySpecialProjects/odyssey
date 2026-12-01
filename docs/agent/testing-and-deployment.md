@@ -20,7 +20,7 @@ npm --prefix backend test                              # All backend tests (jest
 npm --prefix backend test -- tests/lifecycles/droplet  # One file
 ```
 
-A Jest `globalSetup` (`backend/tests/global-setup.js`) compiles the TypeScript app into `dist/` once per run. Then each test file boots a real Strapi v5 instance on a throwaway SQLite database (`backend/.tmp/test-*.db`, removed in teardown), using `better-sqlite3`. Needs no Postgres, S3 or `.env`. `better-sqlite3` is pinned to 12.9.0 because the backend Docker images are Node 20 and newer versions drop Node 20 (bump with ODY-604).
+A Jest `globalSetup` (`backend/tests/global-setup.js`) compiles the TypeScript app into `dist/` once per run. Then each test file boots a real Strapi v5 instance on a throwaway SQLite database (`backend/.tmp/test-*.db`, removed in teardown), using `better-sqlite3`. Needs no Postgres, S3 or `.env`. `better-sqlite3` is pinned to 12.9.0 until Dependabot #1373 (13.x) lands; 12.9.0 supports Node 20-25.
 
 - `backend/tests/helpers/strapi.js` sets the test env in code (dummy secrets, `DATABASE_CLIENT=sqlite`, `SLACK_WEBHOOK_URL`), runs `compileStrapi` + `createStrapi().load()`, mounts the server and tears it down.
 - `backend/config/env/test/plugins.ts` turns the documentation plugin off (so the boot doesn't rewrite tracked docs JSON) and uses the local upload provider.
@@ -29,9 +29,9 @@ A Jest `globalSetup` (`backend/tests/global-setup.js`) compiles the TypeScript a
 - `backend/tests/helpers/slack.js` counts Slack sends by spying on `fetch`; `fixtures.js` has minimal valid payloads.
 - DB-level duplicate tests (raw driver errors) use `expectUniqueViolation` from `backend/tests/helpers/unique.js` (`.rejects.toThrow()` can miss raw driver errors). Import it, don't copy it.
 - `test.failing` marks known issues; when one is fixed Jest reports it as failing, and it gets flipped to `it`.
-- Tooling: regenerate the lockfile fresh (it can't be upgraded in place from v4). The 5.56.0 pins are intentional. Bump `ckeditor5` only together with `@_sh/strapi-plugin-ckeditor`. `backend/.prettierrc.json` is required.
+- Tooling: update the lockfile in place with npm 11; never delete it. Bump `ckeditor5` only together with `@_sh/strapi-plugin-ckeditor`. `backend/.prettierrc.json` is required.
 
-A run must leave `git status` clean. Needs Node 20 or later. CI runs these as the `backend` entry of the matrix in `.github/workflows/test.yml`, on Node 20.14.0 (the ECS image version).
+A run must leave `git status` clean. Needs Node 22.19 or later. CI runs these as the `backend` entry of the matrix in `.github/workflows/test.yml`, on Node 24.22.3 (the ECS image version). Backend installs need npm 11 (bundled with Node 24.22.3, as in CI and the images); npm 10 fails `npm ci` on this lockfile.
 
 ### Test Directory Structure
 
