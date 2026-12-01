@@ -10,6 +10,15 @@ const focusAreas = findFilterOptions("focusArea");
 const types = findFilterOptions("type");
 const difficulties = findFilterOptions("difficulty");
 
+export const NewDropletSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Give the droplet a name of at least 2 characters.")
+    .max(100, "Keep the name under 100 characters."),
+  type: z.enum(types, { error: "Choose a type." }),
+});
+
 export const DropletSchema = z.object({
   name: z.string().min(2).max(100),
   slug: z.string(),

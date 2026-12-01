@@ -730,8 +730,8 @@ describe("Droplet API Functions", () => {
 
       const dropletData = {
         name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
+        focusArea: "technical",
+        type: "knowledge",
         tagIds: [1, 2],
         learningObjectives: ["Objective 1", "Objective 2"],
       };
@@ -753,8 +753,8 @@ describe("Droplet API Functions", () => {
             data: {
               name: "Test Droplet",
               slug: "pending~slug",
-              focusArea: "Test Area",
-              type: "test",
+              focusArea: "technical",
+              type: "knowledge",
               tags: {
                 connect: ["doc1", "doc2"],
               },
@@ -808,8 +808,8 @@ describe("Droplet API Functions", () => {
 
       const dropletData = {
         name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
+        focusArea: "technical",
+        type: "knowledge",
         tagIds: [1, 2],
         learningObjectives: ["Objective 1"],
       };
@@ -829,8 +829,8 @@ describe("Droplet API Functions", () => {
 
       const dropletData = {
         name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
+        focusArea: "technical",
+        type: "knowledge",
         tagIds: [1, 2],
         learningObjectives: ["Objective 1"],
       };
@@ -850,8 +850,8 @@ describe("Droplet API Functions", () => {
 
       const dropletData = {
         name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
+        focusArea: "technical",
+        type: "knowledge",
         tagIds: [1, 2],
         learningObjectives: ["Objective 1"],
       };
