@@ -247,13 +247,12 @@
   }
 }
 
-/* The panel stays mounted, so the animation follows its data-state, not mount.
-   Open and close share duration and easing; close is the same slide reversed. */
+/* Radix Presence keeps the panel mounted until the close animation ends. */
 .sliding-notes-bar[data-state="open"] {
   animation: slideInFromRight 300ms ease-out;
 }
 
-.sliding-notes-bar[data-state="closing"] {
+.sliding-notes-bar[data-state="closed"] {
   animation: slideOutToRight 300ms ease-out;
 }
 
