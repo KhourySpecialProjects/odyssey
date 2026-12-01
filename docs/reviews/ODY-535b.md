@@ -22,3 +22,18 @@ Builder's answers:
 
 - Fixed: `REVIEW_FROZEN_ERROR` import in the hook test; `saved` branch spreads `state`.
 - won't fix: the other nits. The takeover clear is covered by the existing `cancelSavesRef` wiring and ODY-811's tests, and the Classic `lastSavedBlocksRef` flash ends at "Saved" with unchanged content.
+
+## Review 2
+
+verdict: ship
+
+Blocking: none
+
+Nits:
+
+- frontend/components/draft/draft-status-bar.tsx:170-180 · Round 1 blocking item 1 is fixed. The `errorSeen` ref means "Your changes are saved." is only announced on a move from `error` to `saved` or `idle`. Clearing the message on `saving` also fixes the round 1 nit about a second failure going unannounced. The new test covers the gap the old test missed.
+- frontend/tests/components/draft/lesson-renderer-save-state.test.tsx · I accept the won't-fix on the takeover test, but the stated reason is wrong. ODY-811's tests were written before `tracker.clear(bodyKey, nameKey)` was added to `cancelSavesRef`, so they can't cover it. I'm not blocking because Task 7's verify list doesn't ask for this case. One test (a failed save, then a takeover refresh, then `idle`) would still be the cheapest way to cover AC 7's "clears that lesson's save state".
+- frontend/tests/components/draft/lesson-renderer-save-state.test.tsx:1221 · I accept the won't-fix on the read-only test. The renderer effect depends on `isReadOnly`, so losing the lock removes the retries. The test still starts read-only, though, so it never covers a tab going from editable to read-only.
+- frontend/components/draft/lesson/lesson-renderer.tsx:599 · I accept the won't-fix on the Classic `lastSavedBlocksRef` flash. It only happens when the `lesson` prop changes, and it ends at "Saved".
+- frontend/testing/lib/save-state.test.ts:913 · The test is named "failure then change gives pending, then success settles", but it only asserts `pending`. Either add a `done(…, "saved")` step or shorten the name.
+- frontend/components/draft/metadata/hooks/useDropletUpdate.tsx:586 · Each Overview editor registers its retry on mount and never removes it on unmount. That's harmless today, because Retry only calls retries for sources in `error`. It is a different choice from the plan, though, which only said the renderer should keep its retries on unmount.
