@@ -1,5 +1,5 @@
 import { Note } from "@/types";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { updateNoteContent } from "@/lib/requests/notes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,10 +39,33 @@ export function NoteBlock({
   const [expanded, setExpanded] = useState(true);
   const [, setNoteMessage] = useState("Save");
 
+  // The last content sent to the server, and the latest text, for the unmount save
+  const savedContent = useRef(note.content);
+  const latestContent = useRef(content);
+  const refresh = useRef(onUpdate);
+  useEffect(() => {
+    latestContent.current = content;
+    refresh.current = onUpdate;
+  });
+
+  // Closing the panel unmounts the note before blur can save an edit
+  useEffect(
+    () => () => {
+      if (latestContent.current === savedContent.current) return;
+      updateNoteContent(note.id, latestContent.current, authorizedUserId).then(
+        (result) => result.success && refresh.current(),
+      );
+    },
+    [note.id, authorizedUserId],
+  );
+
   const handleBlur = useCallback(async () => {
     setNoteMessage("Saving");
+    const previous = savedContent.current;
+    savedContent.current = content;
     const result = await updateNoteContent(note.id, content, authorizedUserId);
     if (!result.success) {
+      savedContent.current = previous;
       console.error("Failed to update note content");
     } else {
       setNoteMessage("Saved");

@@ -185,6 +185,26 @@ describe("MentorPanel", () => {
     expect(composer()).toBeDisabled();
   });
 
+  it.each([
+    ["a wide screen", true, "150px"],
+    ["a phone", false, ""],
+  ])("lifts the sheet over the site footer on %s", (_name, wide, bottom) => {
+    jest.mocked(useMediaQuery).mockReturnValue(wide);
+    Object.defineProperty(window, "innerHeight", {
+      value: 800,
+      configurable: true,
+    });
+    const footer = document.createElement("footer");
+    footer.id = "site-footer";
+    footer.getBoundingClientRect = () => ({ top: 650 }) as DOMRect;
+    document.body.append(footer);
+    renderPanel();
+    act(open);
+
+    expect(screen.getByRole("dialog").style.bottom).toBe(bottom);
+    footer.remove();
+  });
+
   it("saves the answer as an HTML note through the notes provider", async () => {
     mockCreate.mockResolvedValue(42);
     answer([
