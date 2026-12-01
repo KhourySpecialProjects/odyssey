@@ -15,11 +15,17 @@ const SELECT_KEYS = new Set([
   "End",
 ]);
 
+/** Wait after release so a double- or triple-click fires once, with the last selection */
+export const MULTI_CLICK_DELAY_MS = 300;
+
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(target.tagName));
+
 /**
- * Calls `onEnd` once when the reader stops selecting inside `container`:
- * mouse or pen on release, keyboard on Shift release. Ctrl/Cmd+A, touch and
- * selections reaching outside the container are ignored. `pointerDown` is
- * true while a mouse or pen button is held after pressing inside.
+ * Calls `onEnd` once when the reader stops selecting inside `container`
+ * (primary mouse or pen button released, or Shift released after Shift+arrow).
+ * The container must be mounted when the hook runs; `pointerDown` is true mid-press.
  */
 export function useSelectionEnd(
   container: RefObject<HTMLElement | null>,
@@ -37,7 +43,7 @@ export function useSelectionEnd(
     if (!enabled || !root) return;
     let pressed = false;
     let extending = false;
-    let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const finish = (altKey: boolean) => {
       const selection = readSelection(root);
@@ -47,7 +53,8 @@ export function useSelectionEnd(
       }
     };
     const handlePointerDown = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || e.button !== 0) return;
+      clearTimeout(timer);
       pressed = true;
       setPointerDown(true);
     };
@@ -56,16 +63,17 @@ export function useSelectionEnd(
       pressed = false;
       setPointerDown(false);
       if (e.type === "pointercancel") return;
-      // Wait a frame so double- and triple-click selections are complete
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => finish(e.altKey));
+      const altKey = e.altKey;
+      timer = setTimeout(() => finish(altKey), MULTI_CLICK_DELAY_MS);
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.shiftKey && SELECT_KEYS.has(e.key)) extending = true;
+      if (e.shiftKey && SELECT_KEYS.has(e.key) && !isEditable(e.target))
+        extending = true;
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.key !== "Shift" || !extending) return;
       extending = false;
+      if (isEditable(e.target)) return;
       finish(e.altKey);
     };
 
@@ -75,7 +83,7 @@ export function useSelectionEnd(
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("keyup", handleKeyUp);
     return () => {
-      cancelAnimationFrame(frame);
+      clearTimeout(timer);
       setPointerDown(false);
       root.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("pointerup", handlePointerUp);

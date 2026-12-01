@@ -17,4 +17,8 @@ export {
 } from "./place";
 export { useSelectionChange, SELECTION_DELAY_MS } from "./use-selection-change";
 export { useDismiss } from "./use-dismiss";
-export { useSelectionEnd, type SelectionEnd } from "./use-selection-end";
+export {
+  useSelectionEnd,
+  MULTI_CLICK_DELAY_MS,
+  type SelectionEnd,
+} from "./use-selection-end";

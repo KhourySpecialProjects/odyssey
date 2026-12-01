@@ -5,6 +5,7 @@ import {
   placeAt,
   placePopover,
   readSelection,
+  MULTI_CLICK_DELAY_MS,
   SELECTION_DELAY_MS,
   useDismiss,
   useSelectionChange,
@@ -192,6 +193,7 @@ describe("useSelectionChange", () => {
 });
 
 describe("useSelectionEnd", () => {
+  const originalPointerEvent = window.PointerEvent;
   beforeAll(() => {
     // jsdom has no PointerEvent, so pointerType would be dropped
     window.PointerEvent = class extends MouseEvent {
@@ -201,6 +203,9 @@ describe("useSelectionEnd", () => {
         this.pointerType = init.pointerType ?? "";
       }
     } as never;
+  });
+  afterAll(() => {
+    window.PointerEvent = originalPointerEvent;
   });
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -218,7 +223,8 @@ describe("useSelectionEnd", () => {
     });
     return { box, text, outside, onEnd, ...hook };
   }
-  const frame = () => act(() => void jest.advanceTimersByTime(20));
+  const frame = (ms = MULTI_CLICK_DELAY_MS) =>
+    act(() => void jest.advanceTimersByTime(ms));
   const press = (box: Element, init: PointerEventInit = {}) =>
     fireEvent.pointerDown(box, { pointerType: "mouse", ...init });
   const release = (init: PointerEventInit = {}) =>
@@ -244,14 +250,47 @@ describe("useSelectionEnd", () => {
     });
   });
 
-  it("reads the selection a frame after release (double-click)", () => {
+  it("fires once for a triple-click, with the last selection", () => {
     const { box, text, onEnd } = setup();
-    press(box);
-    release();
-    select(text, 4, text, 7);
+    for (const to of [3, 7, 13]) {
+      press(box);
+      select(text, 0, text, to);
+      release();
+      frame(MULTI_CLICK_DELAY_MS - 1);
+    }
+    expect(onEnd).not.toHaveBeenCalled();
+    frame(1);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onEnd.mock.calls[0][0].text).toBe("one two three");
+  });
+
+  it("fires for a pen", () => {
+    const { box, text, onEnd } = setup();
+    press(box, { pointerType: "pen" });
+    select(text, 0, text, 3);
+    release({ pointerType: "pen" });
     frame();
     expect(onEnd).toHaveBeenCalledTimes(1);
-    expect(onEnd.mock.calls[0][0].text).toBe("two");
+  });
+
+  it("ignores a non-primary button", () => {
+    const { box, text, onEnd, result } = setup();
+    select(text, 0, text, 3);
+    press(box, { button: 2 });
+    expect(result.current.pointerDown).toBe(false);
+    release({ button: 2 });
+    frame();
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("clears pointerDown on pointercancel without firing", () => {
+    const { box, text, onEnd, result } = setup();
+    press(box);
+    select(text, 0, text, 3);
+    fireEvent.pointerCancel(document, { pointerType: "mouse" });
+    expect(result.current.pointerDown).toBe(false);
+    frame();
+    expect(onEnd).not.toHaveBeenCalled();
   });
 
   it("reports the Alt key from the release", () => {
@@ -325,6 +364,15 @@ describe("useSelectionEnd", () => {
     fireEvent.keyDown(document, { key: "a", metaKey: true });
     fireEvent.keyUp(document, { key: "Meta" });
     frame();
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("ignores Shift+arrow inside a textarea", () => {
+    const { text, onEnd } = setup();
+    select(text, 0, text, 3);
+    const area = document.body.appendChild(document.createElement("textarea"));
+    fireEvent.keyDown(area, { key: "ArrowRight", shiftKey: true });
+    fireEvent.keyUp(area, { key: "Shift" });
     expect(onEnd).not.toHaveBeenCalled();
   });
 
