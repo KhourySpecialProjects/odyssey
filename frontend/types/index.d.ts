@@ -154,13 +154,13 @@ export type NavItem = {
   icon?: React.ReactNode;
   /** Path prefix that marks the link current, when it differs from href's path */
   activePrefix?: string;
+  /** Pages under this section, in the top bar's dropdown */
+  menu?: NavItem[];
 };
 
 export type GeneralConfig = {
   /** The top bar's links */
   mainNav: NavItem[];
-  /** Links that live in the account menu instead of the bar */
-  accountNav: NavItem[];
 };
 
 export type Block =

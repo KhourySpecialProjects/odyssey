@@ -3,7 +3,6 @@
 import { Search as SearchIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandGroup,
@@ -45,7 +44,6 @@ function focusPageSearch(): boolean {
 export function HeaderSearch({ links }: { links: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [modKey, setModKey] = useState("⌘");
   const router = useRouter();
   const pathname = usePathname();
   const onExplore = pathname.startsWith("/explore");
@@ -54,10 +52,6 @@ export function HeaderSearch({ links }: { links: NavItem[] }) {
     if (onExplore && focusPageSearch()) return;
     setOpen(true);
   }, [onExplore]);
-
-  useEffect(() => {
-    if (!/Mac|iPhone|iPad/.test(navigator.platform)) setModKey("Ctrl ");
-  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -91,21 +85,22 @@ export function HeaderSearch({ links }: { links: NavItem[] }) {
   return (
     <>
       {!onExplore && (
-        <Button
-          variant="outline"
-          size="sm"
-          before={<SearchIcon aria-hidden />}
+        // Figma "Search field": 240 × 36 with a "/" hint; an icon below lg
+        <button
+          type="button"
           onClick={() => setOpen(true)}
           aria-keyshortcuts="Meta+K Control+K /"
+          className="bg-surface text-ui text-subtle hover:border-strong focus-visible:outline-focus duration-fast flex h-9 shrink-0 items-center gap-2 rounded-lg border px-2.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 lg:w-60 lg:pr-2 lg:pl-3"
         >
-          <span className="max-lg:sr-only">Search</span>
+          <SearchIcon aria-hidden className="text-muted h-4 w-4 shrink-0" />
+          <span className="flex-1 text-left max-lg:sr-only">Search</span>
           <kbd
             aria-hidden="true"
-            className="border-strong bg-subtle text-meta text-muted ml-1 hidden rounded-md border px-1.5 font-sans lg:inline"
+            className="border-strong bg-canvas text-label text-muted hidden rounded-md border px-1.5 font-sans font-medium lg:inline"
           >
-            {modKey}K
+            /
           </kbd>
-        </Button>
+        </button>
       )}
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="overflow-hidden p-0">

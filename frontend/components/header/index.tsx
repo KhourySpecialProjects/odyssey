@@ -38,7 +38,7 @@ const menuRowCls =
 function HomeLogo({ onClick }: { onClick?: () => void }) {
   return (
     <Link href="/" onClick={onClick} className="block w-32 shrink-0 sm:w-auto">
-      <Logo width={165} height={45} />
+      <Logo width={137} height={43} />
       <span className="sr-only">
         Odyssey, a Khoury College Learning Platform
       </span>
@@ -47,9 +47,10 @@ function HomeLogo({ onClick }: { onClick?: () => void }) {
 }
 
 /**
- * The one top bar (ODY-1001): Home, Explore and Groups for everyone, plus
- * Create and Review (with the queue count) for staff. Below lg the links move
- * into a slide-out menu; on phones it slides away while a lesson scrolls down.
+ * The one top bar (ODY-1001, Figma "Top bar"): Home, Explore, Groups and
+ * Create, plus Review (with the queue count) and Admin for staff. Below lg the
+ * links move into a slide-out menu; on phones it slides away while a lesson
+ * scrolls down.
  */
 export function Header({
   user,
@@ -75,7 +76,7 @@ export function Header({
   const scrolledAway = useHideOnScroll(isLessonPath(pathname));
   const hidden = scrolledAway && !menuOpen && !focusWithin;
 
-  const { mainNav, accountNav } = getGeneralConfig(user);
+  const { mainNav } = getGeneralConfig(user);
   const counts = { "/review": reviewCount };
   const closeMenu = () => setMenuOpen(false);
 
@@ -97,12 +98,13 @@ export function Header({
       onFocus={() => setFocusWithin(true)}
       onBlur={onBlur}
       className={cn(
-        "bg-surface sticky top-0 z-50 border-b",
+        "bg-canvas sticky top-0 z-50 border-b",
         "duration-base transition-transform ease-out motion-reduce:transition-none",
         hidden && "max-md:-translate-y-full",
       )}
     >
-      <div className="flex items-center gap-3 px-4 py-3 lg:gap-8 lg:px-6">
+      {/* Figma: 64px tall, on the 1200px content column */}
+      <div className="max-w-container mx-auto box-content flex h-16 items-center gap-3 px-4 lg:px-6">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
             <Button
@@ -152,17 +154,6 @@ export function Header({
                     Friends
                   </Link>
                 </li>
-                {accountNav.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={closeMenu}
-                      className={cn(menuRowCls, "pl-10")}
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
                 <li>
                   <button
                     type="button"
@@ -213,7 +204,7 @@ export function Header({
 
         <HomeLogo />
 
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label="Main" className="hidden self-stretch lg:ml-7 lg:flex">
           <NavLinks items={mainNav} counts={counts} />
         </nav>
 
@@ -226,7 +217,6 @@ export function Header({
               <UserDropdown
                 user={user}
                 authorizedUser={authorizedUser}
-                accountNav={accountNav}
                 triggerRef={accountButtonRef}
                 onOpenShortcuts={() => openShortcuts(accountButtonRef.current)}
               />
