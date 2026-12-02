@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import posthog from "posthog-js";
-import { MentorPanel } from "@/components/droplets/lessons/mentor/mentor-panel";
+import { MentorHarness } from "./mentor-harness";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import { saveMentorFeedback } from "@/lib/requests/mentor-feedback";
 import { showCitation } from "@/lib/mentor/locate";
@@ -34,6 +34,7 @@ jest.mock("@/lib/requests/mentor-chats", () => ({
 const mockCreate = jest.fn();
 jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
   useLessonNoteActions: () => ({ create: mockCreate }),
+  useLessonNotes: () => ({ notes: [], pendingIds: [] }),
 }));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
@@ -56,7 +57,7 @@ const renderPanel = (enrollmentId = "5") =>
   render(
     <>
       <button id="ask-mentor-button">Ask Mentor</button>
-      <MentorPanel dropletId={3} lesson={lesson} enrollmentId={enrollmentId} />
+      <MentorHarness lesson={lesson} enrollmentId={enrollmentId} />
     </>,
   );
 const open = () => {
@@ -293,7 +294,7 @@ describe("MentorPanel", () => {
     expect(await screen.findByText("What?")).toBeInTheDocument();
   });
 
-  it("a swap to Notes doesn't pull focus to Ask Mentor, and reopening clears the announcement", async () => {
+  it("a tab switch never moves focus, and returning to Mentor clears the announcement", async () => {
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -308,7 +309,8 @@ describe("MentorPanel", () => {
     expect(screen.getByText("Ask Mentor")).not.toHaveFocus();
 
     act(() => useLessonPanelStore.getState().setPanel("mentor"));
-    await waitFor(() => expect(composer()).toHaveFocus());
+    await screen.findByRole("textbox", { name: /ask about/i });
+    expect(composer()).not.toHaveFocus();
     expect(document.querySelector("[aria-live=polite]")).toHaveTextContent(
       /^$/,
     );
@@ -323,8 +325,9 @@ describe("MentorPanel", () => {
     await userEvent.type(composer(), "Hi{Enter}");
     await screen.findByRole("alert");
 
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    // Closed without ending the conversation, then reopened by Ask Mentor
+    act(() => useLessonPanelStore.getState().setPanel(null));
+    act(() => useLessonPanelStore.getState().openMentor());
 
     await waitFor(() =>
       expect(
@@ -559,7 +562,7 @@ describe("MentorPanel", () => {
       explain("LEFT JOIN");
       render(
         <StrictMode>
-          <MentorPanel dropletId={3} lesson={lesson} />
+          <MentorHarness lesson={lesson} />
         </StrictMode>,
       );
 
@@ -709,7 +712,7 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     await waitFor(() => expect(opened()).toBe(2));
   });
 
-  it("keeps a rating and its tick when the sheet closes and reopens", async () => {
+  it("keeps a rating and its tick when you switch to Notes and back", async () => {
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -719,7 +722,9 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     await userEvent.click(await screen.findByLabelText(/Share this question/));
     await waitFor(() => expect(saveMentorFeedback).toHaveBeenCalledTimes(2));
     act(() => useLessonPanelStore.getState().setPanel("notes"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Good answer" })).toBeNull(),
+    );
     jest.mocked(saveMentorFeedback).mockClear();
     jest.mocked(posthog.capture).mockClear();
     act(() => useLessonPanelStore.getState().setPanel("mentor"));
@@ -735,7 +740,7 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     );
   });
 
-  describe("a save that is pending when the sheet closes and reopens", () => {
+  describe("a save that is pending when you switch to Notes and back", () => {
     type Saved = Awaited<ReturnType<typeof saveMentorFeedback>>;
     const rateThenReopen = async () => {
       let finish!: (v: Saved) => void;
@@ -749,7 +754,11 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
         await screen.findByRole("button", { name: "Good answer" }),
       );
       act(() => useLessonPanelStore.getState().setPanel("notes"));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("button", { name: "Good answer" }),
+        ).toBeNull(),
+      );
       act(() => useLessonPanelStore.getState().setPanel("mentor"));
       return {
         finish,

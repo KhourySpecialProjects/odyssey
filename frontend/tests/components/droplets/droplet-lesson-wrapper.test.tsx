@@ -446,6 +446,40 @@ describe("DropletLessonWrapper", () => {
       expect(screen.queryByTestId("mentor-panel")).toBeNull();
     });
 
+    describe("tabs", () => {
+      const droplet = { id: 1, lessons: [{ id: 1, orderIndex: 1 }] } as Droplet;
+      const tabs = () => screen.queryAllByRole("tab").map((t) => t.textContent);
+
+      it.each([
+        ["enrolled with Mentor on", "5", true, ["Notes (1)", "Mentor"]],
+        ["enrolled, Mentor off", "5", false, []],
+        ["not enrolled, Mentor on", undefined, true, []],
+      ])("%s shows tabs %j", (_n, enrollmentId, mentor, expected) => {
+        render(
+          <DropletLessonWrapper
+            {...props}
+            droplet={droplet}
+            enrollmentId={enrollmentId}
+            mentor={mentor}
+          />,
+        );
+        act(() => useLessonPanelStore.getState().setPanel("notes"));
+
+        expect(tabs()).toEqual(expected);
+      });
+
+      it("opens the Mentor tab for a ?mentorChat link", () => {
+        window.history.replaceState(null, "", "/d/x/y?mentorChat=chatAAAA1111");
+        render(<DropletLessonWrapper {...props} droplet={droplet} mentor />);
+
+        expect(useLessonPanelStore.getState().panel).toBe("mentor");
+        expect(
+          screen.getByRole("tab", { name: "Mentor", selected: true }),
+        ).toBeInTheDocument();
+        window.history.replaceState(null, "", "/");
+      });
+    });
+
     describe("Ask Mentor availability", () => {
       const lessons = [
         { id: 1, orderIndex: 1 },

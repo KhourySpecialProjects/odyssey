@@ -2,6 +2,7 @@
 
 import { LessonRenderer } from "./lesson-renderer";
 import { LessonSidePanel } from "./side-panel/lesson-side-panel";
+import { MentorSlotProvider } from "./side-panel/mentor-slot";
 import { useCallback, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -15,7 +16,6 @@ import {
 import { LessonNotesProvider } from "./note-taking/lesson-notes";
 import { NewNoteButton } from "./note-taking/new-note-button";
 import { cn } from "@/lib/utils";
-import { IconNotebook } from "@tabler/icons-react";
 import {
   notesPanelStartsOpen,
   writeNotesPanelChoice,
@@ -92,6 +92,7 @@ export function DropletLessonWrapper({
   const mentorKept = useOwnedMentorKept(lesson.id);
   const openedQuietly = useLessonPanelStore((s) => s.openedQuietly);
   const setPanel = useLessonPanelStore((s) => s.setPanel);
+  const closeMentor = useLessonPanelStore((s) => s.closeMentor);
   const expanded = panel === "notes";
   // Every open or close here is the learner's choice, so it is remembered
   const setExpanded = useCallback(
@@ -115,7 +116,7 @@ export function DropletLessonWrapper({
     if (useLessonPanelStore.getState().panel !== null) return;
     // A phone's panel is a full-screen modal: never open it unasked
     const wide = window.matchMedia?.("(min-width: 640px)").matches;
-    if (wide && notesPanelStartsOpen(initialNoteCount))
+    if (wide && enrollmentId && notesPanelStartsOpen(initialNoteCount))
       useLessonPanelStore.getState().openQuietly("notes");
     // Only on entering a lesson, not whenever the note count changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,6 +131,12 @@ export function DropletLessonWrapper({
     roles: user?.roles,
   });
   const available = mentor && gate === "open";
+  // Closing Mentor ends its conversation; closing Notes is remembered
+  const closePanel = useCallback(
+    (tab: "notes" | "mentor") =>
+      tab === "mentor" ? closeMentor() : setExpanded(false),
+    [closeMentor, setExpanded],
+  );
   const wasAvailable = useRef(false);
   // Passive effect with no run-once guard: the previous lesson's reset()
   // runs first and would otherwise wipe this lesson's availability.
@@ -198,29 +205,29 @@ export function DropletLessonWrapper({
             completedLessonIds={viewedLessonIds}
           />
         </div>
-        {mentorKept && (
-          <MentorPanel
-            dropletId={droplet.id}
-            lesson={lesson}
-            enrollmentId={enrollmentId}
-          />
-        )}
-        {enrollmentId && (
-          <LessonSidePanel
-            open={expanded}
-            onOpenChange={setExpanded}
-            icon={<IconNotebook className="text-fg h-4 w-4" aria-hidden />}
-            title="Notes"
-            subtitle={`Reading: ${lesson.name}`}
-            closeLabel="Close notes"
-            quiet={openedQuietly}
-            focusSelector="[data-new-note-button]"
-            toolbar={<NewNoteButton />}
-            returnFocusId="notes-panel-button"
-          >
-            <NotesBar userId={userId} />
-          </LessonSidePanel>
-        )}
+        <MentorSlotProvider>
+          {mentorKept && (
+            <MentorPanel
+              dropletId={droplet.id}
+              lesson={lesson}
+              enrollmentId={enrollmentId}
+            />
+          )}
+          {(enrollmentId || available) && (
+            <LessonSidePanel
+              panel={panel}
+              onPanelChange={setPanel}
+              onClose={closePanel}
+              hasNotes={!!enrollmentId}
+              hasMentor={available}
+              subtitle={`Reading: ${lesson.name}`}
+              quiet={openedQuietly}
+              toolbar={<NewNoteButton />}
+            >
+              <NotesBar userId={userId} />
+            </LessonSidePanel>
+          )}
+        </MentorSlotProvider>
       </div>
     </LessonNotesProvider>
   );

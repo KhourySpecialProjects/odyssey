@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useMentorChat } from "@/hooks/use-mentor-chat";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -22,7 +23,8 @@ import {
 } from "@/lib/requests/mentor-chats";
 
 import type { ChatListState } from "./mentor-chat-list";
-import { MentorSheet } from "./mentor-sheet";
+import { useMentorSlot } from "../side-panel/mentor-slot";
+import { MentorView } from "./mentor-view";
 import { acceptNotice, noticeAccepted } from "./mentor-notice";
 import { createRatingStore, type MentorFeedback } from "./mentor-rating";
 
@@ -30,7 +32,7 @@ import { createRatingStore, type MentorFeedback } from "./mentor-rating";
 const CHAT_TITLE_MAX = 80;
 const lessonRoot = () => document.querySelector(".lesson-wrapper");
 
-/** Holds the conversation while kept; unmounting it aborts any request. */
+/** Holds the conversation while kept and shows it in the Mentor tab's slot; unmounting aborts any request. */
 export function MentorPanel({
   dropletId,
   lesson,
@@ -42,10 +44,10 @@ export function MentorPanel({
 }) {
   const open = useOwnedPanel(lesson.id) === "mentor";
   const setPanel = useLessonPanelStore((s) => s.setPanel);
-  const closeMentor = useLessonPanelStore((s) => s.closeMentor);
   const explainSelection = useLessonPanelStore((s) => s.explainSelection);
   const clearExplain = useLessonPanelStore((s) => s.clearExplain);
   const openedByExplain = useLessonPanelStore((s) => s.openedByExplain);
+  const { element: slot } = useMentorSlot();
   const { create } = useLessonNoteActions();
   const wide = useMediaQuery("(min-width: 640px)");
   const chat = useMentorChat({ dropletId, lessonId: lesson.id });
@@ -61,7 +63,7 @@ export function MentorPanel({
   });
   const defaulted = useRef(false);
 
-  // A reopened sheet shouldn't replay the last announcement
+  // A reopened tab shouldn't replay the last announcement
   useEffect(() => {
     if (!open) return;
     setAnnouncement((a) => ({ n: a.n + 1, text: "" }));
@@ -334,9 +336,9 @@ export function MentorPanel({
     [dropletId, lesson.id, wide, ratings],
   );
 
-  return (
-    <MentorSheet
-      open={open}
+  if (!slot) return null;
+  return createPortal(
+    <MentorView
       modal={!wide}
       lessonId={lesson.id}
       lessonName={lesson.name}
@@ -348,7 +350,6 @@ export function MentorPanel({
       announcement={announcement}
       draft={draft}
       setDraft={setDraft}
-      onClose={closeMentor}
       onAccept={() => {
         acceptNotice();
         setAccepted(true);
@@ -367,6 +368,7 @@ export function MentorPanel({
       onOpenChat={openChat}
       onDeleteChat={removeChat}
       onRetryChats={() => showList("list")}
-    />
+    />,
+    slot,
   );
 }
