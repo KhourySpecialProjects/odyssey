@@ -18,13 +18,15 @@ function Shell({
   hasMentor: boolean;
 }) {
   const panel = useOwnedPanel(lesson.id);
-  const controls = usePanelControls();
+  const { onClose, onClosed, onPanelChange } = usePanelControls();
   // Reads the slot so the harness re-renders with the real wrapper's provider
   useMentorSlot();
   return (
     <LessonSidePanel
       panel={panel}
-      {...controls}
+      onClose={onClose}
+      onClosed={onClosed}
+      onPanelChange={onPanelChange}
       hasNotes={hasNotes}
       hasMentor={hasMentor}
       subtitle={`Reading: ${lesson.name}`}

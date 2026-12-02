@@ -94,6 +94,9 @@ export function LessonSidePanel(p: Props) {
   // A lesson button that switches the open tab counts as an open: focus moves in
   const switchFocus = useLessonPanelStore((s) => s.switchFocus);
   const seen = useRef({ switchFocus, open, tab });
+  const stopWatching = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWatching.current?.(), []);
+  // No deps on purpose: it compares each render with the previous one
   useEffect(() => {
     const prev = seen.current;
     seen.current = { switchFocus, open, tab };
@@ -118,7 +121,12 @@ export function LessonSidePanel(p: Props) {
       if (document.activeElement === closeButton.current) found.focus();
     });
     watch.observe(root, { childList: true, subtree: true });
-    setTimeout(() => watch.disconnect(), 3000);
+    const timer = setTimeout(() => watch.disconnect(), 3000);
+    stopWatching.current?.();
+    stopWatching.current = () => {
+      watch.disconnect();
+      clearTimeout(timer);
+    };
   });
 
   useEffect(() => {

@@ -28,8 +28,10 @@ type MentorSlot = {
 
 const SlotContext = createContext<MentorSlot | null>(null);
 
-// The view is portalled, so React events from it bubble to the slot's ancestors and the shell's twice.
-/** Holds the Mentor tab's slot element; its state is local so the lesson never re-renders. */
+/**
+ * Holds the Mentor tab's slot element; its state is local so the lesson never re-renders.
+ * The view is portalled, so its React events reach shared ancestors twice.
+ */
 export function MentorSlotProvider({ children }: { children: ReactNode }) {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const bridge = useRef<MentorFocusBridge>({

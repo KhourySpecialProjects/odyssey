@@ -19,8 +19,12 @@ type LessonPanelState = {
   openedByExplain: boolean;
   /** The panel was restored on entering the lesson, so focus stays where it is */
   openedQuietly: boolean;
-  /** Bumped when a lesson button switches an open panel's tab; the shell then moves focus in. */
+  /** Bumped when a lesson button switches an open panel's tab (every non-null setPanel and openMentor); the shell then moves focus in. */
   switchFocus: number;
+  /** Mentor was closed and is sliding out; the shell ends the conversation when done. */
+  mentorClosing: boolean;
+  /** Closes the panel now and ends the conversation once it has slid out. */
+  requestCloseMentor: () => void;
   setPanel: (panel: LessonPanel) => void;
   /** The panel's own tab list: switches the tab and never moves focus. */
   selectTab: (tab: Exclude<LessonPanel, null>) => void;
@@ -42,6 +46,7 @@ const INITIAL = {
   explainSelection: null as string | null,
   openedByExplain: false,
   openedQuietly: false,
+  mentorClosing: false,
 };
 // switchFocus is left out of INITIAL so reset() never looks like a button press
 
@@ -56,11 +61,16 @@ export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
       openedQuietly: false,
       explainSelection: panel === "mentor" ? s.explainSelection : null,
       switchFocus: panel === null ? s.switchFocus : s.switchFocus + 1,
+      // Opening Notes mid slide-out ends the closed conversation; reopening Mentor keeps it
+      mentorKept: s.mentorClosing && panel !== "mentor" ? false : s.mentorKept,
+      mentorClosing: false,
     })),
   selectTab: (tab) =>
     set((s) => ({
       panel: tab,
-      mentorKept: tab === "mentor" ? true : s.mentorKept,
+      mentorKept:
+        tab === "mentor" ? true : s.mentorClosing ? false : s.mentorKept,
+      mentorClosing: false,
       openedByExplain: false,
       openedQuietly: false,
       explainSelection: tab === "mentor" ? s.explainSelection : null,
@@ -73,7 +83,14 @@ export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
       mentorKept: true,
       openedByExplain: false,
       openedQuietly: false,
+      mentorClosing: false,
       switchFocus: s.switchFocus + 1,
+    })),
+  requestCloseMentor: () =>
+    set((s) => ({
+      panel: s.panel === "mentor" ? null : s.panel,
+      mentorClosing: true,
+      explainSelection: null,
     })),
   explain: (explainSelection) =>
     set({
@@ -88,6 +105,7 @@ export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
     set((s) => ({
       panel: s.panel === "mentor" ? null : s.panel,
       mentorKept: false,
+      mentorClosing: false,
       explainSelection: null,
       openedByExplain: false,
     })),

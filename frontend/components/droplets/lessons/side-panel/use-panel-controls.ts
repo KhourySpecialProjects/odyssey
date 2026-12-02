@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { writeNotesPanelChoice } from "@/lib/notes-panel-preference";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 
@@ -8,9 +8,7 @@ type Tab = "notes" | "mentor";
 export function usePanelControls() {
   const setPanel = useLessonPanelStore((s) => s.setPanel);
   const selectTab = useLessonPanelStore((s) => s.selectTab);
-  const closeMentor = useLessonPanelStore((s) => s.closeMentor);
-  // Mentor's close is deferred: its view stays mounted until the panel has slid out
-  const mentorClosing = useRef(false);
+  const requestCloseMentor = useLessonPanelStore((s) => s.requestCloseMentor);
 
   // Every open or close here is the learner's choice, so it is remembered
   const setExpanded = useCallback(
@@ -23,18 +21,17 @@ export function usePanelControls() {
   // Closing Mentor ends its conversation (once closed); closing Notes is remembered
   const onClose = useCallback(
     (tab: Tab) => {
-      mentorClosing.current = tab === "mentor";
-      if (tab === "mentor") setPanel(null);
+      if (tab === "mentor") requestCloseMentor();
       else setExpanded(false);
     },
-    [setPanel, setExpanded],
+    [requestCloseMentor, setExpanded],
   );
   // Called when the shell has finished closing
   const onClosed = useCallback(() => {
-    if (!mentorClosing.current) return;
-    mentorClosing.current = false;
-    closeMentor();
-  }, [closeMentor]);
+    // Mentor's view stays mounted until here, so it never slides out empty
+    const { mentorClosing, closeMentor } = useLessonPanelStore.getState();
+    if (mentorClosing) closeMentor();
+  }, []);
 
   return { setExpanded, onClose, onClosed, onPanelChange: selectTab };
 }

@@ -8,7 +8,7 @@ export function AskMentorButton() {
   const available = useLessonPanelStore((s) => s.mentorAvailable);
   const open = useLessonPanelStore((s) => s.panel === "mentor");
   const openMentor = useLessonPanelStore((s) => s.openMentor);
-  const closeMentor = useLessonPanelStore((s) => s.closeMentor);
+  const closeMentor = useLessonPanelStore((s) => s.requestCloseMentor);
 
   if (!available) return null;
 

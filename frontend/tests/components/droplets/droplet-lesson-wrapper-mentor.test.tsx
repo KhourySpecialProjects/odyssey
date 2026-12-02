@@ -131,49 +131,63 @@ describe("DropletLessonWrapper with the real Mentor panel", () => {
     expect(await composer()).toHaveValue("");
   });
 
-  it("keeps the Mentor view mounted while the panel slides out, then ends the conversation", async () => {
-    renderLesson();
-    // Make the closed state animate, as the real slide-out does
-    const real = window.getComputedStyle;
-    const spy = jest
-      .spyOn(window, "getComputedStyle")
-      .mockImplementation((el, pseudo) => {
-        const style = real(el, pseudo);
-        const live = Object.create(style, {
-          animationName: {
-            get: () =>
-              (el as HTMLElement).dataset?.state === "closed"
-                ? "slide-out"
-                : "none",
-          },
+  it.each([
+    [
+      "the panel's Close Mentor button",
+      () => screen.getByRole("button", { name: "Close Mentor" }),
+    ],
+    [
+      "the Ask Mentor button",
+      () => screen.getByRole("button", { name: /Ask Mentor/ }),
+    ],
+  ])(
+    "keeps the Mentor view mounted while the panel slides out, then ends the conversation (%s)",
+    async (_n, closer) => {
+      renderLesson();
+      // Make the closed state animate, as the real slide-out does
+      const real = window.getComputedStyle;
+      const spy = jest
+        .spyOn(window, "getComputedStyle")
+        .mockImplementation((el, pseudo) => {
+          const style = real(el, pseudo);
+          const live = Object.create(style, {
+            animationName: {
+              get: () =>
+                (el as HTMLElement).dataset?.state === "closed"
+                  ? "slide-out"
+                  : "none",
+            },
+          });
+          return live as CSSStyleDeclaration;
         });
-        return live as CSSStyleDeclaration;
-      });
-    await userEvent.click(screen.getByRole("button", { name: /Ask Mentor/ }));
-    await composer();
-    try {
-      await userEvent.click(
-        screen.getByRole("button", { name: "Close Mentor" }),
-      );
+      await userEvent.click(screen.getByRole("button", { name: /Ask Mentor/ }));
+      await composer();
+      try {
+        await userEvent.click(closer());
 
-      const panel = screen.getByTestId("notes-panel");
-      expect(panel).toHaveAttribute("data-state", "closed");
-      expect(screen.getByRole("textbox", { name: /ask about/i })).toBeVisible();
-      expect(store().mentorKept).toBe(true);
+        const panel = screen.getByTestId("notes-panel");
+        expect(panel).toHaveAttribute("data-state", "closed");
+        expect(
+          screen.getByRole("textbox", { name: /ask about/i }),
+        ).toBeVisible();
+        expect(store().mentorKept).toBe(true);
 
-      act(() => {
-        panel.dispatchEvent(
-          Object.assign(new Event("animationend", { bubbles: true }), {
-            animationName: "slide-out",
-          }),
-        );
-      });
-      await waitFor(() => expect(store().mentorKept).toBe(false));
-      expect(screen.queryByRole("textbox", { name: /ask about/i })).toBeNull();
-    } finally {
-      spy.mockRestore();
-    }
-  });
+        act(() => {
+          panel.dispatchEvent(
+            Object.assign(new Event("animationend", { bubbles: true }), {
+              animationName: "slide-out",
+            }),
+          );
+        });
+        await waitFor(() => expect(store().mentorKept).toBe(false));
+        expect(
+          screen.queryByRole("textbox", { name: /ask about/i }),
+        ).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
 
   it("pressing Ask Mentor while Notes is open switches tabs and moves focus in", async () => {
     renderLesson();
