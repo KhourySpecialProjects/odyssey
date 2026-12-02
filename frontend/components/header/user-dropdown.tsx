@@ -1,6 +1,6 @@
 "use client";
 import { getInitials, condenseRoleTitles } from "@/lib/utils";
-import { AuthorizedUser, NavItem, User } from "@/types";
+import { AuthorizedUser, User } from "@/types";
 import {
   ChevronDownIcon,
   Keyboard,
@@ -29,14 +29,11 @@ export const profileHref = (user: User) =>
 export function UserDropdown({
   user,
   authorizedUser,
-  accountNav = [],
   onOpenShortcuts,
   triggerRef,
 }: {
   user: User;
   authorizedUser: AuthorizedUser | null;
-  /** Links that live here instead of the top bar (Admin, Request creator access) */
-  accountNav?: NavItem[];
   onOpenShortcuts?: () => void;
   triggerRef?: Ref<HTMLButtonElement>;
 }) {
@@ -46,29 +43,25 @@ export function UserDropdown({
         <button
           ref={triggerRef}
           type="button"
-          className="group text-fg hover:bg-subtle flex shrink items-center gap-1 rounded-lg p-1.5 px-1 text-sm antialiased transition-colors duration-100 select-none"
+          className="group hover:bg-subtle focus-visible:outline-focus duration-fast flex shrink-0 items-center gap-1 rounded-lg p-1 transition-colors select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <span className="inline-flex flex-row items-center">
-            <Avatar variant="round" size="xs">
-              <AvatarImage
-                src={authorizedUser?.profilePhoto || user?.image || undefined}
-              />
-              <AvatarFallback>
-                {user.name ? (
-                  getInitials(user.name)
-                ) : (
-                  <User2Icon className="h-4 w-4" />
-                )}
-              </AvatarFallback>
-            </Avatar>
-            <span className="ms-2 hidden font-medium sm:block">
-              Hi, <b>{authorizedUser?.firstName ?? user.name ?? user.email}</b>!
-            </span>
-          </span>
+          {/* Figma "Avatar": a 32px brand-tinted initials circle */}
+          <Avatar variant="round" className="h-8 w-8">
+            <AvatarImage
+              src={authorizedUser?.profilePhoto || user?.image || undefined}
+            />
+            <AvatarFallback className="bg-avatar-brand-bg text-avatar-brand-fg text-label dark:bg-avatar-brand-bg dark:text-avatar-brand-fg font-semibold">
+              {user.name ? (
+                getInitials(user.name).slice(0, 2)
+              ) : (
+                <User2Icon className="h-4 w-4" />
+              )}
+            </AvatarFallback>
+          </Avatar>
           <span className="sr-only">Account menu</span>
           <ChevronDownIcon
             aria-hidden="true"
-            className="trigger-icon text-subtle h-5 w-5"
+            className="trigger-icon text-muted h-3.5 w-3.5"
           />
         </button>
       </DropdownMenuTrigger>
@@ -114,12 +107,6 @@ export function UserDropdown({
             <span>Keyboard shortcuts</span>
           </DropdownMenuItem>
         )}
-        {accountNav.length > 0 && <DropdownMenuSeparator />}
-        {accountNav.map((item) => (
-          <DropdownMenuItem key={item.href} asChild>
-            <Link href={item.href}>{item.label}</Link>
-          </DropdownMenuItem>
-        ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={(e) => {

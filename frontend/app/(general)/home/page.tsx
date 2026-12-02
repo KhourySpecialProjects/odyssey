@@ -24,11 +24,11 @@ export const metadata: Metadata = {
 };
 
 const LEGACY_TAB_REDIRECTS: Record<string, string> = {
-  droplets: "/activity/droplets",
-  playlists: "/activity/playlists",
-  voyages: "/activity/voyages",
-  archived: "/activity/archived",
-  favorited: "/activity/favorited",
+  droplets: "/home/droplets",
+  playlists: "/home/playlists",
+  voyages: "/home/voyages",
+  archived: "/home/archived",
+  favorited: "/home/favorited",
 };
 
 type Props = {

@@ -4,35 +4,56 @@ import type { User } from "@/types";
 
 const user = (...roles: Role[]) =>
   ({ email: "s@northeastern.edu", roles }) as unknown as User;
-const labels = (items: { label: string }[]) => items.map((i) => i.label);
-const BASE = ["Home", "Explore", "Groups"];
+const labels = (items: { label: string }[] = []) => items.map((i) => i.label);
+const BASE = ["Home", "Explore", "Groups", "Create"];
+const navFor = (...roles: Role[]) => getGeneralConfig(user(...roles)).mainNav;
+const createFor = (...roles: Role[]) =>
+  navFor(...roles).find((item) => item.label === "Create")!;
 
-describe("getGeneralConfig (ODY-1001)", () => {
+describe("getGeneralConfig (ODY-1001, Figma Top bar)", () => {
   it.each([
-    ["a student", [Role.User], BASE, ["Request creator access"]],
-    ["faculty", [Role.Faculty], [...BASE, "Create"], []],
-    ["a content creator", [Role.ContentCreator], [...BASE, "Create"], []],
-    ["a content editor", [Role.ContentEditor], [...BASE, "Review"], []],
-    ["an admin", [Role.SysAdmin], [...BASE, "Create", "Review"], ["Admin"]],
-  ])(
-    "%s gets the bar %j and the account links %j",
-    (_who, roles, bar, account) => {
-      const config = getGeneralConfig(user(...roles));
-      expect(labels(config.mainNav)).toEqual(bar);
-      expect(labels(config.accountNav)).toEqual(account);
-    },
-  );
+    ["a student", [Role.User], BASE],
+    ["faculty", [Role.Faculty], BASE],
+    ["a content editor", [Role.ContentEditor], [...BASE, "Review"]],
+    ["an admin", [Role.SysAdmin], [...BASE, "Review", "Admin"]],
+  ])("%s gets %j", (_who, roles, bar) => {
+    expect(labels(navFor(...roles))).toEqual(bar);
+  });
 
-  it("links Home to the signed-in landing and keeps Groups current on group pages", () => {
-    const [home, , groups] = getGeneralConfig(user(Role.User)).mainNav;
-    expect(home.href).toBe("/activity");
+  it("sends people who can't create yet to the creator-access request", () => {
+    expect(createFor(Role.User)).toEqual({
+      href: "/creation-request",
+      label: "Create",
+    });
+  });
+
+  it.each([
+    [
+      "a content creator",
+      [Role.ContentCreator],
+      ["My content", "New droplet", "New playlist"],
+    ],
+    [
+      "faculty",
+      [Role.Faculty],
+      ["My content", "New droplet", "New playlist", "New voyage"],
+    ],
+  ])("gives %s Create's menu %j", (_who, roles, menu) => {
+    expect(labels(createFor(...roles).menu)).toEqual(menu);
+  });
+
+  it("gives Home, Explore and Groups their pages, and keeps Groups current on group pages", () => {
+    const [home, explore, groups] = navFor(Role.User);
+    expect(home.href).toBe("/home");
+    expect(labels(home.menu)).toContain("My droplets");
+    expect(explore.menu?.[0].href).toBe("/explore?contentType=droplets");
     expect(groups.activePrefix).toBe("/g/");
+    expect(labels(groups.menu)).toContain("Groups I administer");
   });
 
   it("shows only Explore when signed out", () => {
     expect(getGeneralConfig(undefined)).toEqual({
       mainNav: [{ href: "/explore", label: "Explore" }],
-      accountNav: [],
     });
   });
 });

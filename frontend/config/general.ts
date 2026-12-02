@@ -16,38 +16,79 @@ export const canCreate = (user: User) =>
 export const canReview = (user: User) =>
   isContentEditor(user.roles) || isAuthorizedUserAdmin(user.roles);
 
-/** One top bar for everyone; staff also get Create and Review (ODY-1001). */
-export const getMainNav = (user: User): NavItem[] => [
-  // Signed-in Home is /activity (middleware.ts sends "/" there)
-  { href: "/activity", label: "Home" },
-  { href: "/explore", label: "Explore" },
-  { href: "/g/dashboard?tab=member", label: "Groups", activePrefix: "/g/" },
-  { href: "/my-content", label: "Create", isHidden: !canCreate(user) },
-  { href: "/review", label: "Review", isHidden: !canReview(user) },
+// Each section's dropdown (Figma "Top bar"): pages the app already has.
+const homeMenu: NavItem[] = [
+  { href: "/home", label: "My feed" },
+  { href: "/home/droplets", label: "My droplets" },
+  { href: "/home/playlists", label: "My playlists" },
+  { href: "/home/voyages", label: "My voyages" },
+  { href: "/home/favorited", label: "Favorited" },
+  { href: "/home/mentor-chats", label: "Mentor chats" },
+  { href: "/home/archived", label: "Archived" },
 ];
 
-/** Links that left the bar for the account menu. */
-export const getAccountNav = (user: User): NavItem[] => [
+const exploreMenu: NavItem[] = [
+  { href: "/explore?contentType=droplets", label: "Droplets" },
+  { href: "/explore?contentType=playlists", label: "Playlists" },
+  { href: "/explore?contentType=voyages", label: "Voyages" },
+];
+
+const groupsMenu: NavItem[] = [
+  { href: "/g/dashboard?tab=member", label: "My groups" },
+  { href: "/g/dashboard?tab=creator", label: "Groups I created" },
+  { href: "/g/dashboard?tab=admin", label: "Groups I administer" },
+  { href: "/g/dashboard?tab=favorites", label: "Favorites" },
+  { href: "/g/dashboard?tab=archived", label: "Archived" },
+];
+
+const createMenu = (user: User): NavItem[] => [
+  { href: "/my-content", label: "My content" },
+  { href: "/new/droplet", label: "New droplet" },
+  { href: "/new/playlist", label: "New playlist" },
+  {
+    href: "/new/voyage",
+    label: "New voyage",
+    isHidden: !(
+      isAuthorizedUserFaculty(user.roles) || isAuthorizedUserAdmin(user.roles)
+    ),
+  },
+];
+
+/**
+ * One top bar for everyone (ODY-1001, Figma "Top bar"): Home, Explore,
+ * Groups and Create, plus Review for editors and Admin for system admins.
+ * Create takes people who can't create yet to the creator-access request.
+ */
+export const getMainNav = (user: User): NavItem[] => [
+  // Signed-in Home is /home (middleware.ts sends "/" there)
+  { href: "/home", label: "Home", menu: homeMenu },
+  { href: "/explore", label: "Explore", menu: exploreMenu },
+  {
+    href: "/g/dashboard?tab=member",
+    label: "Groups",
+    activePrefix: "/g/",
+    menu: groupsMenu,
+  },
+  canCreate(user)
+    ? {
+        href: "/my-content",
+        label: "Create",
+        activePrefix: "/new/",
+        menu: visible(createMenu(user)),
+      }
+    : { href: "/creation-request", label: "Create" },
+  { href: "/review", label: "Review", isHidden: !canReview(user) },
   {
     href: "/admin",
     label: "Admin",
     isHidden: !isAuthorizedUserAdmin(user.roles),
   },
-  {
-    href: "/creation-request",
-    label: "Request creator access",
-    isHidden: !(
-      user?.roles?.some((role) => role === "User") &&
-      !user?.roles?.some((role) =>
-        ["Content Creator", "Faculty", "System Admin"].includes(role),
-      )
-    ),
-  },
 ];
 
-const visible = (items: NavItem[]) => items.filter((item) => !item.isHidden);
+function visible(items: NavItem[]) {
+  return items.filter((item) => !item.isHidden);
+}
 
 export const getGeneralConfig = (user?: User): GeneralConfig => ({
   mainNav: user ? visible(getMainNav(user)) : originalNav,
-  accountNav: user ? visible(getAccountNav(user)) : [],
 });

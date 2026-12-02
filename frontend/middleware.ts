@@ -8,7 +8,7 @@ import { safeCallbackPath } from "@/lib/auth/callback-url";
  * reading the session themselves.
  */
 const SIGNED_IN_REDIRECTS = new Map<string, string>([
-  ["/", "/activity"],
+  ["/", "/home"],
   ["/auth/login", "/explore"],
   ["/request-access", "/explore"],
 ]);
@@ -60,8 +60,8 @@ export const config = {
     "/admin",
     "/admin/:path*",
     "/d/:path*",
-    "/activity",
-    "/activity/:path*",
+    "/home",
+    "/home/:path*",
     // Group pages need a session; matching them sends signed-out visitors
     // to sign-in with a callbackUrl instead of rendering a blank page.
     "/g/:path*",

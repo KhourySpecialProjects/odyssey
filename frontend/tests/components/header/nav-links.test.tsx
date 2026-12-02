@@ -16,7 +16,7 @@ jest.mock("next/link", () => {
   return Link;
 });
 
-const home = { href: "/activity", label: "Home" };
+const home = { href: "/home", label: "Home" };
 const groups = {
   href: "/g/dashboard?tab=member",
   label: "Groups",
@@ -27,14 +27,14 @@ const items = [home, groups, review];
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(usePathname).mockReturnValue("/activity");
+  jest.mocked(usePathname).mockReturnValue("/home");
 });
 
 describe("isNavItemActive", () => {
   it.each([
-    ["/activity", home, true],
-    ["/activity/droplets", home, true],
-    ["/activityx", home, false],
+    ["/home", home, true],
+    ["/home/droplets", home, true],
+    ["/homex", home, false],
     ["/g/dashboard", groups, true],
     ["/g/intro-to-sql", groups, true],
     ["/explore", groups, false],

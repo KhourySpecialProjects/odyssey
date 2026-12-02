@@ -26,7 +26,7 @@ const signedIn = (...roles: Role[]) =>
 
 const renderHeader = (
   user: User | undefined,
-  { pathname = "/activity", reviewCount = null as number | null } = {},
+  { pathname = "/home", reviewCount = null as number | null } = {},
 ) => {
   jest.mocked(usePathname).mockReturnValue(pathname);
   return render(
@@ -65,13 +65,17 @@ describe("Header (ODY-1001)", () => {
       .getAllByRole("link")
       .map((link) => link.firstChild?.textContent);
 
-  it("gives a student Home, Explore and Groups", () => {
+  it("gives a student Home, Explore, Groups and Create (Figma Top bar)", () => {
     renderHeader(signedIn(Role.User));
 
-    expect(barLinks()).toEqual(["Home", "Explore", "Groups"]);
+    expect(barLinks()).toEqual(["Home", "Explore", "Groups", "Create"]);
+    expect(bar().getByRole("link", { name: "Create" })).toHaveAttribute(
+      "href",
+      "/creation-request",
+    );
   });
 
-  it("adds Create and Review, with the queue count, for staff", () => {
+  it("adds Review, with the queue count, and Admin for an admin", () => {
     renderHeader(signedIn(Role.SysAdmin), { reviewCount: 4 });
 
     expect(barLinks()).toEqual([
@@ -80,10 +84,33 @@ describe("Header (ODY-1001)", () => {
       "Groups",
       "Create",
       "Review",
+      "Admin",
     ]);
     expect(
       bar().getByRole("link", { name: "Review 4 waiting" }),
     ).toHaveAttribute("href", "/review");
+  });
+
+  it("underlines the current section", () => {
+    renderHeader(signedIn(Role.User), { pathname: "/g/cs3200" });
+
+    const groups = bar().getByRole("link", { name: "Groups" });
+    expect(groups).toHaveAttribute("aria-current", "page");
+    expect(groups.closest("li")).toHaveClass("border-accent");
+    expect(bar().getByRole("link", { name: "Home" }).closest("li")).toHaveClass(
+      "border-transparent",
+    );
+  });
+
+  it("opens a section's pages from its arrow", async () => {
+    const user = userEvent.setup();
+    renderHeader(signedIn(Role.User));
+
+    await user.click(bar().getByRole("button", { name: "More in Home" }));
+
+    expect(
+      screen.getByRole("menuitem", { name: "My droplets" }),
+    ).toHaveAttribute("href", "/home/droplets");
   });
 
   it("puts Profile, Friends and Keyboard shortcuts in the phone menu", async () => {
