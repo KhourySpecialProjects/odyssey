@@ -48,8 +48,8 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-jest.mock("@/components/droplets/lessons/highlight-dropdown", () => ({
-  HighlightDropdown: () => null,
+jest.mock("@/components/droplets/lessons/lesson-side-tools", () => ({
+  LessonSideTools: () => null,
 }));
 jest.mock("@/components/droplets/lessons/highlight-hint-banner", () => ({
   HighlightHintBanner: () => null,

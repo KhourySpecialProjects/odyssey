@@ -20,7 +20,6 @@ import type { Streak } from "@/lib/streaks";
 import { cn } from "@/lib/utils";
 import { AuthorizedUser, User } from "@/types";
 import { DarkMode } from "../explore/dark-mode";
-import { AskMentorButton } from "./ask-mentor-button";
 import { HeaderSearch } from "./header-search";
 import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
 import { LoginButton } from "./login-button";
@@ -210,7 +209,6 @@ export function Header({
 
         <div className="ml-auto flex items-center gap-2">
           <HeaderSearch links={mainNav} />
-          <AskMentorButton />
           {user ? (
             <>
               {streak && <StreakPill streak={streak} />}

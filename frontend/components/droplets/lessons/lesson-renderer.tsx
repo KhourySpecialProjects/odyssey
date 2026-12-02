@@ -47,7 +47,7 @@ import { GenericBlock } from "@/components/draft/lesson/blocks/generic";
 import posthog from "posthog-js";
 import "katex/dist/katex.min.css";
 import { CodeBlockViewer } from "@/components/draft/lesson/code-block-viewer";
-import { HighlightDropdown } from "./highlight-dropdown";
+import { LessonSideTools } from "./lesson-side-tools";
 import { lessonGate } from "@/lib/lesson-gate";
 import {
   useLessonPanelStore,
@@ -92,7 +92,8 @@ interface LessonRendererProps {
   authUser?: AuthorizedUser;
   /** The user's highlights on this lesson, fetched by the lesson page */
   initialHighlights: Highlight[];
-  expanded: boolean;
+  /** Kept for callers; the side tools read the open tab from the panel store. */
+  expanded?: boolean;
   setExpanded: (expanded: boolean) => void;
 }
 
@@ -110,7 +111,6 @@ export function LessonRenderer({
   author = false,
   authUser,
   initialHighlights,
-  expanded,
   setExpanded,
 }: LessonRendererProps) {
   // Move all hooks before any early returns.
@@ -465,14 +465,13 @@ export function LessonRenderer({
 
   return (
     <div ref={lessonContentRef} className="w-full pt-6 pb-8">
-      {(enrollmentId || author) && (
-        <HighlightDropdown
-          setExpanded={setExpanded}
-          expanded={expanded}
-          isActive={true}
-          panel={panel}
-        />
-      )}
+      <LessonSideTools
+        panel={panel}
+        setExpanded={setExpanded}
+        mentorAvailable={mentorAvailable}
+        hasNotes={!!enrollmentId}
+        canHighlight={!!(enrollmentId || author)}
+      />
       {lessonPosition && (
         <p className="text-muted mb-3 text-sm font-medium">
           {lessonPosition.label}

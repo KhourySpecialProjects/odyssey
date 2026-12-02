@@ -1,5 +1,8 @@
 // Full literal strings, and in lib/ because Tailwind only scans its content
 // globs (not stores/). Both panels are 380px.
+/** The panel's id, so the column's buttons can name it in aria-controls. */
+export const LESSON_PANEL_ID = "lesson-side-panel";
+
 export const LESSON_PANEL = {
   width: "w-[380px] min-w-[380px]",
   // Full screen below sm; from sm up, between the header and the footer (bottom is set by useFooterClearance)
