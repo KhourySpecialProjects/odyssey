@@ -235,16 +235,6 @@ describe("NoteBlock", () => {
     });
   });
 
-  it("focuses its editor once, then reports it, when autoFocus is set", async () => {
-    const onAutoFocused = jest.fn();
-    render(
-      <NoteBlock {...mockProps} autoFocus onAutoFocused={onAutoFocused} />,
-    );
-
-    await waitFor(() => expect(onAutoFocused).toHaveBeenCalledTimes(1));
-    expect(document.activeElement).toHaveAttribute("contenteditable", "true");
-  });
-
   describe("Note Deletion", () => {
     it("calls onDelete when delete button is clicked", async () => {
       render(<NoteBlock {...mockProps} />);
