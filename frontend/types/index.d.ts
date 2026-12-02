@@ -309,6 +309,8 @@ export type Droplet = {
   isArchived?: boolean;
   inReview?: boolean;
   reviewRound?: number | null;
+  submittedAt?: string | null;
+  submittedBy?: Pick<AuthorizedUser, "id" | "firstName" | "lastName"> | null;
   funFact?: string;
   averageRating?: number;
   usersFavorited?: AuthorizedUser[];
@@ -615,6 +617,18 @@ export type ReviewCriterionSnapshot = Pick<
   ReviewCriterion,
   "id" | "name" | "lessonDescription" | "overallDescription" | "order"
 >;
+
+export type ReviewLessonChange = {
+  id: number;
+  title: string;
+  change: "added" | "changed" | "unchanged";
+};
+
+export type ReviewChanges = {
+  liveCopy: boolean;
+  lessons: ReviewLessonChange[];
+  removed: { id: number; title: string }[];
+};
 
 export type Review = {
   id: number;

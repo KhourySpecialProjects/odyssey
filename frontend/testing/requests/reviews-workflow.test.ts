@@ -75,7 +75,7 @@ const submitCase: Case = {
   action: "submit-review",
   invoke: () => submitForReview(3),
   caller: author,
-  body: {},
+  body: { submitterId: AUTHOR_ID },
   okBody: { data: { changed: true, round: 2 } },
   okData: { changed: true, round: 2 },
   tags: [CACHE_TAGS.droplets, CACHE_TAGS.allUserContent, CACHE_TAGS.review(3)],
