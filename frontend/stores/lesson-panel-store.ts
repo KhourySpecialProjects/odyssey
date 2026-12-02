@@ -17,7 +17,10 @@ type LessonPanelState = {
    * focus in the lesson, so the selection and its toolbar stay.
    */
   openedByExplain: boolean;
+  /** The panel was restored on entering the lesson, so focus stays where it is */
+  openedQuietly: boolean;
   setPanel: (panel: LessonPanel) => void;
+  openQuietly: (panel: LessonPanel) => void;
   claim: (lessonId: number) => void;
   openMentor: () => void;
   explain: (selection: string) => void;
@@ -34,6 +37,7 @@ const INITIAL = {
   mentorAvailable: false,
   explainSelection: null as string | null,
   openedByExplain: false,
+  openedQuietly: false,
 };
 
 export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
@@ -43,17 +47,25 @@ export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
     set((s) => ({
       panel,
       openedByExplain: false,
+      openedQuietly: false,
       explainSelection: panel === "mentor" ? s.explainSelection : null,
     })),
+  openQuietly: (panel) => set({ panel, openedQuietly: true }),
   claim: (ownerLessonId) => set({ ownerLessonId }),
   openMentor: () =>
-    set({ panel: "mentor", mentorKept: true, openedByExplain: false }),
+    set({
+      panel: "mentor",
+      mentorKept: true,
+      openedByExplain: false,
+      openedQuietly: false,
+    }),
   explain: (explainSelection) =>
     set({
       panel: "mentor",
       mentorKept: true,
       explainSelection,
       openedByExplain: true,
+      openedQuietly: false,
     }),
   clearExplain: () => set({ explainSelection: null }),
   closeMentor: () =>

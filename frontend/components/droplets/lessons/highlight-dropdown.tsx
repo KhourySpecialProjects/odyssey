@@ -9,6 +9,7 @@ import {
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { LESSON_PANEL } from "@/lib/lesson-panel";
+import { cn } from "@/lib/utils";
 import type { LessonPanel } from "@/stores/lesson-panel-store";
 
 interface HighlightDropdownProps {
@@ -42,7 +43,10 @@ export function HighlightDropdown({
 
   return createPortal(
     <div
-      className={`fixed flex ${panelOpen ? `xs:top-44 top-36 ${LESSON_PANEL.toggleRight} flex-col md:top-36` : "top-36 right-5 flex-col"} z-50 gap-2`}
+      className={cn(
+        "fixed top-36 right-5 z-50 flex flex-col gap-2",
+        panelOpen && `xs:top-44 md:top-36 ${LESSON_PANEL.toggleRight}`,
+      )}
     >
       {/* Help */}
       <div className={`${btnClass} z-50`}>
@@ -69,6 +73,7 @@ export function HighlightDropdown({
       {/* Notes bar toggle */}
       <button
         type="button"
+        id="notes-panel-button"
         title={label}
         aria-label={label}
         className={`${btnClass} z-50`}

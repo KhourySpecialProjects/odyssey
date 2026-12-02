@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useMentorChat } from "@/hooks/use-mentor-chat";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { createNote } from "@/lib/requests/notes";
+import { useLessonNoteActions } from "../note-taking/lesson-notes";
 import { answerNoteHtml, displayAnswer } from "@/lib/mentor/answer-text";
 import { trackMentor } from "@/lib/mentor/analytics";
 import { noteYFor, showCitation } from "@/lib/mentor/locate";
@@ -35,14 +35,10 @@ export function MentorPanel({
   dropletId,
   lesson,
   enrollmentId,
-  userId,
-  onNoteSaved,
 }: {
   dropletId: number;
   lesson: Lesson;
   enrollmentId?: string;
-  userId: number;
-  onNoteSaved: () => Promise<void> | void;
 }) {
   const open = useOwnedPanel(lesson.id) === "mentor";
   const setPanel = useLessonPanelStore((s) => s.setPanel);
@@ -50,6 +46,7 @@ export function MentorPanel({
   const explainSelection = useLessonPanelStore((s) => s.explainSelection);
   const clearExplain = useLessonPanelStore((s) => s.clearExplain);
   const openedByExplain = useLessonPanelStore((s) => s.openedByExplain);
+  const { create } = useLessonNoteActions();
   const wide = useMediaQuery("(min-width: 640px)");
   const chat = useMentorChat({ dropletId, lessonId: lesson.id });
   const { loadChat, clear, openChatId, messages } = chat;
@@ -288,24 +285,20 @@ export function MentorPanel({
       const question = chat.messages.find((m) => m.id === message.askId);
       const root = lessonRoot();
       try {
-        const result = await createNote(
-          lesson,
-          { id: String(enrollmentId) },
+        const id = await create({
           // Citations from another lesson don't point into this one
-          root &&
+          positionY:
+            root &&
             (message.lessonId === undefined || message.lessonId === lesson.id)
-            ? noteYFor(root, message.citations)
-            : 0,
-          userId,
-          undefined,
-          answerNoteHtml(question?.text ?? "", message.text),
-        );
-        if (!result.success) throw new Error("not saved");
+              ? noteYFor(root, message.citations)
+              : 0,
+          content: answerNoteHtml(question?.text ?? "", message.text),
+        });
+        if (id === null) throw new Error("not saved");
         trackMentor("mentor_saved_to_notes", {
           droplet_id: dropletId,
           lesson_id: lesson.id,
         });
-        await onNoteSaved();
         // The toast sits outside the phone's modal sheet, where it can't be reached
         toast.success(
           "Saved to your notes",
@@ -324,16 +317,7 @@ export function MentorPanel({
         return false;
       }
     },
-    [
-      chat.messages,
-      enrollmentId,
-      lesson,
-      userId,
-      onNoteSaved,
-      setPanel,
-      wide,
-      dropletId,
-    ],
+    [chat.messages, lesson, create, setPanel, wide, dropletId],
   );
   // Ratings live here so they survive the sheet closing
   const [ratings] = useState(createRatingStore);

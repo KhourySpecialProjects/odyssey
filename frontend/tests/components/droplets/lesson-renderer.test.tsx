@@ -14,7 +14,6 @@ import {
   getHighlightsByAuthorizedUserAndLesson,
   updateHighlight,
 } from "@/lib/requests/highlights";
-import { createNote } from "@/lib/requests/notes";
 import { blockNoteIdToNumber } from "@/lib/blocknote/convert-blocks";
 import { getEnrollByID } from "@/lib/requests/enrollment";
 import { toast } from "sonner";
@@ -27,8 +26,9 @@ jest.mock("@/lib/requests/highlights", () => ({
   getHighlightsByAuthorizedUserAndLesson: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/notes", () => ({
-  createNote: jest.fn(),
+const mockCreate = jest.fn();
+jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
+  useLessonNoteActions: () => ({ create: mockCreate }),
 }));
 
 jest.mock("@/lib/requests/enrollment", () => ({
@@ -180,7 +180,6 @@ describe("LessonRenderer (viewer)", () => {
     completedLessonIds: [],
     authUser: { id: 1 } as AuthorizedUser,
     initialHighlights: [serverHighlight],
-    onUpdate: jest.fn(),
     expanded: false,
     setExpanded: jest.fn(),
   };
@@ -208,7 +207,7 @@ describe("LessonRenderer (viewer)", () => {
     jest
       .mocked(deleteHighlight)
       .mockResolvedValue({ ok: true, error: null, data: { id: 7 } });
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
   });
 
   afterEach(() => {
@@ -548,15 +547,12 @@ describe("LessonRenderer (viewer)", () => {
       await screen.findByRole("toolbar");
       fireEvent.click(button("Add note"));
 
-      await waitFor(() => expect(props.onUpdate).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
       expect(props.setExpanded).toHaveBeenCalledWith(true);
-      expect(createNote).toHaveBeenCalledWith(
-        lesson,
-        { id: "5" },
-        140,
-        1,
-        expect.objectContaining({ id: 8, text: "SQL" }),
-      );
+      expect(mockCreate).toHaveBeenCalledWith({
+        positionY: 140,
+        highlight: expect.objectContaining({ id: 8, text: "SQL" }),
+      });
       expect(getEnrollByID).not.toHaveBeenCalled();
       expect(toast.success).toHaveBeenCalledWith("Note created");
       expect(toast.success).not.toHaveBeenCalledWith("Highlight saved");
@@ -578,7 +574,7 @@ describe("LessonRenderer (viewer)", () => {
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith("Failed to save highlight"),
       );
-      expect(createNote).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
     });
 
     it("links a note to an existing highlight without saving another", async () => {
@@ -587,10 +583,8 @@ describe("LessonRenderer (viewer)", () => {
       fireEvent.click(pieces(container, 7)[2]);
       fireEvent.click(button("Add note"));
 
-      await waitFor(() => expect(createNote).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(createNote).mock.calls[0][4]).toMatchObject({
-        id: 7,
-      });
+      await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+      expect(mockCreate.mock.calls[0][0].highlight).toMatchObject({ id: 7 });
       expect(createHighlight).not.toHaveBeenCalled();
     });
   });

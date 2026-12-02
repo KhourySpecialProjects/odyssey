@@ -36,7 +36,7 @@ import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { OpenEndedQuizBlock } from "./open-ended-quiz";
 import { toast } from "sonner";
 import { Highlight, HighlightColor } from "@/types";
-import { createNote } from "@/lib/requests/notes";
+import { useLessonNoteActions } from "./note-taking/lesson-notes";
 import {
   createHighlight,
   deleteHighlight,
@@ -92,7 +92,6 @@ interface LessonRendererProps {
   authUser?: AuthorizedUser;
   /** The user's highlights on this lesson, fetched by the lesson page */
   initialHighlights: Highlight[];
-  onUpdate: () => void;
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
 }
@@ -111,7 +110,6 @@ export function LessonRenderer({
   author = false,
   authUser,
   initialHighlights,
-  onUpdate,
   expanded,
   setExpanded,
 }: LessonRendererProps) {
@@ -120,6 +118,7 @@ export function LessonRenderer({
   // create/delete (the wrapper is keyed by lesson, so this resets per lesson).
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
   const panel = useOwnedPanel(lesson.id);
+  const { create: createLessonNote } = useLessonNoteActions();
   const mentorAvailable = useLessonPanelStore((s) => s.mentorAvailable);
   const explain = useLessonPanelStore((s) => s.explain);
   // A new highlight is shown under a temporary (negative) id until it's saved
@@ -426,14 +425,8 @@ export function LessonRenderer({
   const handleCreateNote = async (notePos: number, highlight: Highlight) => {
     setExpanded(true);
     if (authUser && enrollmentId) {
-      const result = await createNote(
-        lesson,
-        { id: enrollmentId },
-        notePos,
-        authUser.id,
-        highlight,
-      );
-      if (result.success) {
+      const id = await createLessonNote({ positionY: notePos, highlight });
+      if (id !== null) {
         setHighlights((prev) =>
           prev.map((h) => (h.id === highlight.id ? { ...h, note: {} } : h)),
         );
@@ -442,8 +435,6 @@ export function LessonRenderer({
         toast.error("Failed to create note");
       }
     }
-
-    onUpdate();
   };
 
   // Who made the droplet, under the lesson title (ODY-863)

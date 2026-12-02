@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, List, Plus, Send, Sparkles, Square, X } from "lucide-react";
 import { LESSON_PANEL } from "@/lib/lesson-panel";
+import { useFooterClearance } from "@/hooks/use-footer-clearance";
 import { MENTOR_MESSAGE_MAX } from "@/lib/validations/mentor";
 import type { ChatMsg } from "@/hooks/use-mentor-chat";
 import type { MentorMsg } from "@/lib/mentor/chat-types";
@@ -66,7 +67,14 @@ export function MentorSheet(p: SheetProps) {
   const composer = useRef<HTMLTextAreaElement>(null);
   const gotIt = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement | null>(null);
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
+  const setContent = useCallback((el: HTMLDivElement | null) => {
+    content.current = el;
+    setContentEl(el);
+  }, []);
+  // Wide screens only: the sheet stops at the site footer
+  useFooterClearance(contentEl, !p.modal);
   const closeButton = useRef<HTMLButtonElement>(null);
   // Only a student close (Esc, X) returns focus to Ask Mentor, not a swap to Notes
   const studentClosed = useRef(false);
@@ -135,7 +143,7 @@ export function MentorSheet(p: SheetProps) {
     >
       <Dialog.Portal container={p.modal ? undefined : wrapper}>
         <Dialog.Content
-          ref={content}
+          ref={setContent}
           className={`${LESSON_PANEL.sheet} ph-no-capture flex flex-col border-l border-slate-200 bg-white shadow-[-8px_0_16px_-8px_rgba(16,24,40,0.12)] dark:border-slate-500 dark:bg-slate-900`}
           onOpenAutoFocus={(e) => {
             e.preventDefault();

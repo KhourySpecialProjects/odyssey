@@ -41,7 +41,7 @@ describe("HighlightDropdown", () => {
         <HighlightDropdown {...mockProps} expanded={true} />,
       );
 
-      const portal = baseElement.querySelector(".right-\\[360px\\]");
+      const portal = baseElement.querySelector(".sm\\:right-\\[392px\\]");
       expect(portal).toBeInTheDocument();
     });
 
@@ -51,9 +51,18 @@ describe("HighlightDropdown", () => {
       );
 
       expect(
-        baseElement.querySelector(".right-\\[360px\\]"),
+        baseElement.querySelector(".sm\\:right-\\[392px\\]"),
       ).toBeInTheDocument();
       expect(screen.getByTitle("View Notes Bar")).toBeInTheDocument();
+    });
+
+    it("gives the Notes toggle the id the panel returns focus to", () => {
+      render(<HighlightDropdown {...mockProps} />);
+
+      expect(screen.getByTitle("View Notes Bar")).toHaveAttribute(
+        "id",
+        "notes-panel-button",
+      );
     });
 
     it("renders the toggle as a labelled button", () => {
