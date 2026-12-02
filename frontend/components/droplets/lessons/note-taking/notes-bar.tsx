@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconNotebook } from "@tabler/icons-react";
 import { Note } from "@/types";
-import { NoteBlock } from "./note-block";
+import { NoteCard } from "./note-card";
 import { NewNoteButton } from "./new-note-button";
 import { useLessonNotes } from "./lesson-notes";
 import { orderNotes } from "@/lib/note-order";
@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 function DeletedNoteRow({ onUndo }: { onUndo: () => void }) {
   return (
-    <div className="bg-subtle text-fg flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+    <div className="bg-surface text-fg flex w-full items-center gap-2 rounded-lg border p-3 text-sm">
       <span>Note deleted ·</span>
       <Button variant="link" size="sm" autoFocus onClick={onUndo}>
         Undo
@@ -48,10 +48,13 @@ export function NotesBar({ userId }: { userId: number }) {
     pendingIds,
     remove,
     undo,
-    refresh,
     announcement,
     focusNoteId,
     clearFocus,
+    editingId,
+    setEditingId,
+    setNoteContent,
+    announce,
   } = useLessonNotes();
   const [restoredId, setRestoredId] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -83,26 +86,31 @@ export function NotesBar({ userId }: { userId: number }) {
     setRestoredId(null);
   }, [restoredId]);
 
-  // Bring a new note into view; its editor takes focus itself (NoteBlock autoFocus)
+  // Bring the note asked for into view
   useEffect(() => {
     if (focusNoteId === null) return;
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-note-id="${focusNoteId}"]`)
-      ?.scrollIntoView?.({ block: "nearest" });
-  }, [focusNoteId, notes]);
+    const item = listRef.current?.querySelector<HTMLElement>(
+      `[data-note-id="${focusNoteId}"]`,
+    );
+    if (!item) return;
+    item.scrollIntoView?.({ block: "nearest" });
+    clearFocus();
+  }, [focusNoteId, notes, clearFocus]);
 
   const renderNote = (note: Note) => (
     <li key={note.id} data-note-id={note.id}>
       {pendingIds.includes(note.id) ? (
         <DeletedNoteRow onUndo={() => handleUndo(note.id)} />
       ) : (
-        <NoteBlock
+        <NoteCard
           note={note}
           authorizedUserId={userId}
-          onUpdate={refresh}
+          editing={editingId === note.id}
+          onEdit={() => setEditingId(note.id)}
+          onStopEditing={() => setEditingId(null)}
           onDelete={remove}
-          autoFocus={note.id === focusNoteId}
-          onAutoFocused={clearFocus}
+          onSaved={setNoteContent}
+          onSaveFailed={() => announce("Couldn't save note")}
         />
       )}
     </li>

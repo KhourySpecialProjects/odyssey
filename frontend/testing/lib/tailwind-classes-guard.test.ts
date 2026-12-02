@@ -17,10 +17,7 @@ const V4_SYNTAX = /(?<![\w-])[\w-]+-\(--[\w-]+\)/;
 const HOOK_CLASSES = new Set([
   "group",
   "peer",
-  "note-block",
   "ph-no-capture",
-  "trash-icon",
-  "chevron-toggle",
   "trigger-icon",
   "lesson-wrapper",
   "quiz-rich-text-input",

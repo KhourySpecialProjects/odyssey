@@ -26,25 +26,11 @@ import { DropletStatus, DropletType, FocusArea, Lesson, Tag } from "@/types";
 jest.mock("@/lib/requests/notes");
 jest.mock("@/lib/requests/enrollment");
 
-const mockFocus = jest.fn();
-
-// Mock TipTap editor
-jest.mock("@tiptap/react", () => ({
-  useEditor: jest.fn(() => ({
-    getHTML: jest.fn(() => "<p>Test content</p>"),
-    isActive: jest.fn(() => false),
-    chain: jest.fn(() => ({
-      focus: jest.fn(() => ({
-        toggleBold: jest.fn(() => ({ run: jest.fn() })),
-        toggleItalic: jest.fn(() => ({ run: jest.fn() })),
-        toggleUnderline: jest.fn(() => ({ run: jest.fn() })),
-        toggleStrike: jest.fn(() => ({ run: jest.fn() })),
-      })),
-    })),
-    commands: { setContent: jest.fn(), focus: mockFocus },
-  })),
-  EditorContent: ({ editor }: any) => <div data-testid="editor">Editor</div>,
-}));
+// The real editor needs Tiptap and layout
+jest.mock("next/dynamic", () => () => {
+  const Lazy = () => <div data-testid="note-editor" />;
+  return Lazy;
+});
 
 jest.mock("next-themes", () => ({
   useTheme: jest.fn(() => ({ theme: "light" })),
@@ -227,7 +213,25 @@ describe("NotesBar", () => {
         undefined,
         undefined,
       );
-      await waitFor(() => expect(mockFocus).toHaveBeenCalledWith("end"));
+      await waitFor(() =>
+        expect(
+          document.querySelector(
+            '[data-note-id="9"] [data-testid="note-editor"]',
+          ),
+        ).toBeInTheDocument(),
+      );
+    });
+
+    it("keeps one note in edit mode at a time", () => {
+      renderBar();
+      const edit = screen.getAllByRole("button", { name: "Edit" });
+
+      fireEvent.click(edit[0]);
+      expect(screen.getAllByTestId("note-editor")).toHaveLength(1);
+      fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+
+      expect(screen.getAllByTestId("note-editor")).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
     });
 
     it("has no create popover or drag handle", () => {
@@ -294,7 +298,7 @@ describe("NotesBar", () => {
   describe("Note Fetching", () => {
     it("renders initNotes without fetching on mount", () => {
       const { container } = renderBar();
-      expect(container.querySelectorAll(".note-block").length).toBe(2);
+      expect(container.querySelectorAll("[data-note-id]").length).toBe(2);
       expect(getNotesByAuthorizedUserAndLesson).not.toHaveBeenCalled();
     });
   });

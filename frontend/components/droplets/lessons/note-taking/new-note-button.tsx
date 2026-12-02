@@ -12,7 +12,7 @@ export function NewNoteButton({
 }: {
   variant?: "outline" | "brand";
 }) {
-  const { create, focusNote } = useLessonNoteActions();
+  const { create, focusNote, setEditingId } = useLessonNoteActions();
   const [busy, setBusy] = useState(false);
 
   const add = async () => {
@@ -20,7 +20,10 @@ export function NewNoteButton({
     try {
       const id = await create({ positionY: 0 });
       if (id === null) toast.error("Failed to create note");
-      else focusNote(id);
+      else {
+        setEditingId(id);
+        focusNote(id);
+      }
     } finally {
       setBusy(false);
     }

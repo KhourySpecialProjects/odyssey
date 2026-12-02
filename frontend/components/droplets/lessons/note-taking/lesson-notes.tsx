@@ -49,6 +49,11 @@ interface LessonNoteActions {
   focusNote: (id: number) => void;
   clearFocus: () => void;
   setPlacement: (placement: NotePlacement | null) => void;
+  /** The one note being edited, or null */
+  setEditingId: (id: number | null) => void;
+  /** Puts saved text into the list without a refetch */
+  setNoteContent: (id: number, content: string) => void;
+  announce: (message: string) => void;
 }
 
 interface LessonNotesState {
@@ -59,6 +64,7 @@ interface LessonNotesState {
   focusNoteId: number | null;
   /** Null until the lesson has been read */
   placement: NotePlacement | null;
+  editingId: number | null;
 }
 
 // Two contexts so actions-only readers (lesson, Mentor) skip state re-renders
@@ -101,6 +107,7 @@ export function LessonNotesProvider({
   const [announcement, setAnnouncement] = useState("");
   const [focusNoteId, setFocusNoteId] = useState<number | null>(null);
   const [placement, setPlacement] = useState<NotePlacement | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     setNotes(await getNotesByAuthorizedUserAndLesson(userId, lesson.slug));
@@ -151,6 +158,7 @@ export function LessonNotesProvider({
 
   const remove = useCallback(
     (id: number) => {
+      setEditingId((current) => (current === id ? null : current));
       setPendingIds((ids) => [...ids, id]);
       setAnnouncement("Note deleted");
       timers.current.set(
@@ -184,6 +192,18 @@ export function LessonNotesProvider({
     };
   }, [finishDelete]);
 
+  const setNoteContent = useCallback(
+    (id: number, content: string) =>
+      setNotes((current) =>
+        current.map((note) => (note.id === id ? { ...note, content } : note)),
+      ),
+    [],
+  );
+  const announce = useCallback(
+    (message: string) => setAnnouncement(message),
+    [],
+  );
+
   const focusNote = useCallback((id: number) => setFocusNoteId(id), []);
   const clearFocus = useCallback(() => setFocusNoteId(null), []);
 
@@ -197,12 +217,31 @@ export function LessonNotesProvider({
       focusNote,
       clearFocus,
       setPlacement,
+      setEditingId,
+      setNoteContent,
+      announce,
     }),
-    [refresh, create, remove, undo, focusNote, clearFocus],
+    [
+      refresh,
+      create,
+      remove,
+      undo,
+      focusNote,
+      clearFocus,
+      setNoteContent,
+      announce,
+    ],
   );
   const state = useMemo(
-    () => ({ notes, pendingIds, announcement, focusNoteId, placement }),
-    [notes, pendingIds, announcement, focusNoteId, placement],
+    () => ({
+      notes,
+      pendingIds,
+      announcement,
+      focusNoteId,
+      placement,
+      editingId,
+    }),
+    [notes, pendingIds, announcement, focusNoteId, placement, editingId],
   );
 
   return (
