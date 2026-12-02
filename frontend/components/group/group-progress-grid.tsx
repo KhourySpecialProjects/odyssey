@@ -4,9 +4,17 @@ import { Droplet, Voyage, VoyageNode } from "@/types";
 import { Playlist } from "@/types";
 import { AuthorizedUser } from "@/types";
 import React, { useMemo, useState } from "react";
-import { FileSpreadsheet, MoveLeft, MoveRight } from "lucide-react";
+import { ArrowDownWideNarrow, FileSpreadsheet } from "lucide-react";
 import { Button } from "../ui/button";
 import { toast } from "sonner";
+import {
+  averageProgress,
+  progressBuckets,
+  sortMembers,
+  type ProgressBuckets,
+  type ProgressSort,
+} from "@/lib/group-progress";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -36,10 +44,138 @@ interface GroupProgressGridProps {
   voyageStatuses?: Record<string, { completionPercentage: number }>;
 }
 
+/** One progress column: a droplet, or a voyage's playlist node. */
+type ProgressColumn = {
+  id: number;
+  label: string;
+  percent: (member: AuthorizedUser) => number;
+};
+
+const barColor = (pct: number) =>
+  pct >= 100 ? "bg-success" : pct > 33 ? "bg-warning" : "bg-danger";
+
+/** The group's member × item progress as one stacked bar (ODY-1002). */
+function ProgressSummary({ buckets }: { buckets: ProgressBuckets }) {
+  const total = buckets.done + buckets.inProgress + buckets.notStarted;
+  const segments = [
+    { label: "done", count: buckets.done, cls: "bg-success" },
+    { label: "in progress", count: buckets.inProgress, cls: "bg-warning" },
+    { label: "not started", count: buckets.notStarted, cls: "bg-muted" },
+  ];
+  const summary = segments.map((s) => `${s.count} ${s.label}`).join(", ");
+  return (
+    <div className="space-y-2">
+      <div
+        role="img"
+        aria-label={`Group progress: ${summary}`}
+        className="bg-muted flex h-3 w-full overflow-hidden rounded-full"
+      >
+        {total > 0 &&
+          segments.map(
+            (s) =>
+              s.count > 0 && (
+                <div
+                  key={s.label}
+                  className={cn("h-full", s.cls)}
+                  style={{ width: `${(s.count / total) * 100}%` }}
+                />
+              ),
+          )}
+      </div>
+      <ul aria-hidden="true" className="text-meta text-muted flex gap-4">
+        {segments.map((s) => (
+          <li key={s.label} className="flex items-center gap-1.5">
+            <span className={cn("h-2 w-2 rounded-full", s.cls)} />
+            {s.count} {s.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Members × items. Grows with the window and scrolls inside itself, so the
+ * header row and the member column stay in view; 40px rows.
+ */
+function ProgressTable({
+  columns,
+  members,
+  memberLabel,
+}: {
+  columns: ProgressColumn[];
+  members: AuthorizedUser[];
+  memberLabel: (member: AuthorizedUser) => string;
+}) {
+  return (
+    <div className="max-h-[70vh] overflow-auto rounded-lg border">
+      <table className="w-full border-separate border-spacing-0">
+        <thead>
+          <tr>
+            <th className="bg-subtle text-meta text-muted sticky top-0 left-0 z-20 h-10 min-w-48 border-b px-4 text-left font-medium">
+              Member
+            </th>
+            {columns.map((column) => (
+              <th
+                key={column.id}
+                className="bg-subtle text-meta text-muted sticky top-0 z-10 h-10 min-w-36 border-b px-4 text-left font-medium"
+              >
+                <span className="line-clamp-1" title={column.label}>
+                  {column.label}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((member) => (
+            <tr key={member.id} className="group">
+              <th
+                scope="row"
+                title={member.email}
+                className="bg-surface text-ui text-fg sticky left-0 z-10 h-10 border-b px-4 text-left font-medium group-last:border-b-0"
+              >
+                <span className="line-clamp-1">{memberLabel(member)}</span>
+              </th>
+              {columns.map((column) => {
+                const pct = column.percent(member);
+                return (
+                  <td
+                    key={column.id}
+                    className="bg-surface h-10 border-b px-4 group-last:border-b-0"
+                  >
+                    <div className="flex items-center gap-2">
+                      <div className="bg-muted h-1.5 w-16 overflow-hidden rounded-full">
+                        <div
+                          className={cn("h-full rounded-full", barColor(pct))}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span
+                        className={cn(
+                          "text-meta tabular-nums",
+                          pct >= 100
+                            ? "text-success font-medium"
+                            : "text-muted",
+                        )}
+                      >
+                        {Math.round(pct)}%
+                      </span>
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function GroupProgressGrid({ group, statuses }: GroupProgressGridProps) {
   const [selectedValue, setSelectedValue] = useState<string>("all");
-  const [currentPage, setCurrentPage] = useState(0);
-  const itemsPerPage = 4;
+  const [sort, setSort] = useState<ProgressSort>("name");
 
   const sortedMembers = useMemo(() => {
     if (!group.members) return [];
@@ -100,11 +236,6 @@ export function GroupProgressGrid({ group, statuses }: GroupProgressGridProps) {
   };
 
   const displayedDroplets = getDisplayedDroplets();
-  const totalDropletPages = Math.ceil(displayedDroplets.length / itemsPerPage);
-  const paginatedDroplets = displayedDroplets.slice(
-    currentPage * itemsPerPage,
-    (currentPage + 1) * itemsPerPage,
-  );
 
   // Voyage view
   const voyagePlaylistNodes = useMemo(() => {
@@ -116,25 +247,11 @@ export function GroupProgressGrid({ group, statuses }: GroupProgressGridProps) {
       .sort((a: VoyageNode, b: VoyageNode) => a.orderIndex - b.orderIndex);
   }, [selectedVoyage]);
 
-  const totalVoyagePages = Math.ceil(voyagePlaylistNodes.length / itemsPerPage);
-  const paginatedNodes = voyagePlaylistNodes.slice(
-    currentPage * itemsPerPage,
-    (currentPage + 1) * itemsPerPage,
-  );
-
-  const totalPages = isShowingVoyage ? totalVoyagePages : totalDropletPages;
-
   const getCompletionStatus = (memberId: number, dropletId: number) => {
     const key = `${memberId}-${dropletId}`;
     const status = statuses[key];
     if (!status) return 0;
     return Math.floor(status.completionPercentage * 100) / 100 || 0;
-  };
-
-  const getProgressColor = (pct: number) => {
-    if (pct >= 100) return "bg-emerald-500";
-    if (pct > 33) return "bg-amber-400";
-    return "bg-red-400";
   };
 
   const getMemberLabel = (member: AuthorizedUser) =>
@@ -316,226 +433,90 @@ export function GroupProgressGrid({ group, statuses }: GroupProgressGridProps) {
     setSelectedValue(defaultValue);
   }
 
+  const columns: ProgressColumn[] = isShowingVoyage
+    ? voyagePlaylistNodes.map((node: VoyageNode) => ({
+        id: node.id,
+        label: node.playlist?.name || node.label,
+        percent: (member) => getPlaylistCompletion(member.id, node),
+      }))
+    : displayedDroplets.map((droplet) => ({
+        id: droplet.id,
+        label: droplet.name,
+        percent: (member) => getCompletionStatus(member.id, droplet.id),
+      }));
+  const percentsOf = (member: AuthorizedUser) =>
+    columns.map((column) => column.percent(member));
+  const viewMembers = sortMembers(group.members ?? [], sort, (member) =>
+    averageProgress(percentsOf(member)),
+  );
+  const buckets = progressBuckets(viewMembers.flatMap(percentsOf));
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Controls */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Select
-            value={selectedValue}
-            onValueChange={(value) => {
-              setSelectedValue(value);
-              setCurrentPage(0);
-            }}
-          >
-            <SelectTrigger className="w-[260px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {hasDroplets && (
-                <SelectGroup>
-                  <SelectLabel>Droplets</SelectLabel>
-                  <SelectItem value="all">Droplets — All</SelectItem>
-                  {group.playlists?.map((option) => (
-                    <SelectItem key={option.name} value={option.name}>
-                      Droplets — {option.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              )}
-              {hasVoyages && (
-                <SelectGroup>
-                  <SelectLabel>Voyages</SelectLabel>
-                  {group.voyages!.map((voyage) => (
-                    <SelectItem key={voyage.id} value={`voyage-${voyage.id}`}>
-                      Voyage — {voyage.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              )}
-            </SelectContent>
-          </Select>
-          <Button variant="outline" size="sm" onClick={exportGridToExcel}>
-            <FileSpreadsheet className="mr-2 h-4 w-4" />
-            Export
-          </Button>
-        </div>
-        {totalPages > 1 && (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage((p) => p - 1)}
-              disabled={currentPage === 0}
-            >
-              <MoveLeft className="h-4 w-4" />
-            </Button>
-            <span className="text-sm text-[#667085] dark:text-slate-400">
-              {currentPage + 1} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage((p) => p + 1)}
-              disabled={currentPage >= totalPages - 1}
-            >
-              <MoveRight className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Select value={selectedValue} onValueChange={setSelectedValue}>
+          <SelectTrigger className="w-[260px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {hasDroplets && (
+              <SelectGroup>
+                <SelectLabel>Droplets</SelectLabel>
+                <SelectItem value="all">Droplets — All</SelectItem>
+                {group.playlists?.map((option) => (
+                  <SelectItem key={option.name} value={option.name}>
+                    Droplets — {option.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+            {hasVoyages && (
+              <SelectGroup>
+                <SelectLabel>Voyages</SelectLabel>
+                {group.voyages!.map((voyage) => (
+                  <SelectItem key={voyage.id} value={`voyage-${voyage.id}`}>
+                    Voyage — {voyage.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+          </SelectContent>
+        </Select>
+        <Button
+          variant="outline"
+          size="sm"
+          before={<ArrowDownWideNarrow aria-hidden />}
+          aria-pressed={sort === "behind"}
+          onClick={() => setSort(sort === "behind" ? "name" : "behind")}
+        >
+          Behind first
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          before={<FileSpreadsheet aria-hidden />}
+          onClick={exportGridToExcel}
+        >
+          Export
+        </Button>
       </div>
 
-      {/* Droplet Progress Table */}
-      {!isShowingVoyage && displayedDroplets.length > 0 && (
-        <div className="rounded-lg border border-[#D0D5DD] dark:border-slate-700">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-[#D0D5DD] bg-[#fcfcfd] dark:border-slate-700 dark:bg-slate-800">
-                <th className="min-w-[200px] px-4 py-3 text-left text-sm font-medium text-[#667085] dark:text-slate-400">
-                  Member
-                </th>
-                {paginatedDroplets.map((droplet) => (
-                  <th
-                    key={droplet.id}
-                    className="px-4 py-3 text-left text-sm font-medium text-[#667085] dark:text-slate-400"
-                  >
-                    <span className="line-clamp-2" title={droplet.name}>
-                      {droplet.name}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="bg-white dark:bg-slate-900">
-              {sortedMembers.map((member, idx) => (
-                <tr
-                  key={member.id}
-                  className={
-                    idx < sortedMembers.length - 1
-                      ? "border-b border-[#D0D5DD] dark:border-slate-700"
-                      : ""
-                  }
-                >
-                  <td className="px-4 py-3">
-                    <div className="text-sm font-medium text-slate-900 dark:text-slate-200">
-                      {getMemberLabel(member)}
-                    </div>
-                    <div className="text-xs text-[#667085] dark:text-slate-400">
-                      {member.email}
-                    </div>
-                  </td>
-                  {paginatedDroplets.map((droplet) => {
-                    const pct = getCompletionStatus(member.id, droplet.id);
-                    return (
-                      <td key={droplet.id} className="px-4 py-3">
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs">
-                            <span
-                              className={
-                                pct >= 100
-                                  ? "font-medium text-emerald-600 dark:text-emerald-400"
-                                  : "text-[#667085] dark:text-slate-400"
-                              }
-                            >
-                              {Math.round(pct)}%
-                            </span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                            <div
-                              className={`h-full rounded-full transition-all ${getProgressColor(pct)}`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Voyage Progress Table */}
-      {isShowingVoyage && paginatedNodes.length > 0 && (
-        <div className="rounded-lg border border-[#D0D5DD] dark:border-slate-700">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-[#D0D5DD] bg-[#fcfcfd] dark:border-slate-700 dark:bg-slate-800">
-                <th className="min-w-[200px] px-4 py-3 text-left text-sm font-medium text-[#667085] dark:text-slate-400">
-                  Member
-                </th>
-                {paginatedNodes.map((node: VoyageNode) => (
-                  <th
-                    key={node.id}
-                    className="px-4 py-3 text-left text-sm font-medium text-[#667085] dark:text-slate-400"
-                  >
-                    <span
-                      className="line-clamp-2"
-                      title={node.playlist?.name || node.label}
-                    >
-                      {node.playlist?.name || node.label}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="bg-white dark:bg-slate-900">
-              {sortedMembers.map((member, idx) => (
-                <tr
-                  key={member.id}
-                  className={
-                    idx < sortedMembers.length - 1
-                      ? "border-b border-[#D0D5DD] dark:border-slate-700"
-                      : ""
-                  }
-                >
-                  <td className="px-4 py-3">
-                    <div className="text-sm font-medium text-slate-900 dark:text-slate-200">
-                      {getMemberLabel(member)}
-                    </div>
-                    <div className="text-xs text-[#667085] dark:text-slate-400">
-                      {member.email}
-                    </div>
-                  </td>
-                  {paginatedNodes.map((node: VoyageNode) => {
-                    const pct = getPlaylistCompletion(member.id, node);
-                    return (
-                      <td key={node.id} className="px-4 py-3">
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs">
-                            <span
-                              className={
-                                pct >= 100
-                                  ? "font-medium text-emerald-600 dark:text-emerald-400"
-                                  : "text-[#667085] dark:text-slate-400"
-                              }
-                            >
-                              {pct}%
-                            </span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                            <div
-                              className={`h-full rounded-full transition-all ${getProgressColor(pct)}`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {columns.length > 0 && (
+        <>
+          <ProgressSummary buckets={buckets} />
+          <ProgressTable
+            columns={columns}
+            members={viewMembers}
+            memberLabel={getMemberLabel}
+          />
+        </>
       )}
 
       {/* Empty state */}
       {!isShowingVoyage && displayedDroplets.length === 0 && !hasVoyages && (
-        <div className="rounded-xl border border-[#D0D5DD] py-16 text-center dark:border-slate-600">
-          <p className="text-sm text-[#475569] dark:text-slate-400">
+        <div className="rounded-xl border py-16 text-center">
+          <p className="text-ui text-muted">
             No droplets have been added to this group yet.
           </p>
         </div>

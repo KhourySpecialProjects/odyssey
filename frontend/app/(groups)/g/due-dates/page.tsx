@@ -1,13 +1,36 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCachedUser } from "@/lib/requests/cached";
 import { notFound, redirect } from "next/navigation";
-import { getGroupBySlugV2 } from "@/lib/requests/groups";
+import { getGroupBySlugV2, getGroupDueDate } from "@/lib/requests/groups";
+import { dueDateKey } from "@/lib/group-due-dates";
 import { isAuthorizedUserAdmin } from "@/lib/utils";
 import { GroupDueDateDashboard } from "@/components/group/due-date-dashboard";
+import type { Group } from "@/types";
 
 type Props = {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 };
+
+/**
+ * Each item's saved due date, read once here instead of once per row in the
+ * browser (ODY-1002). Every member's row for an item holds the same date.
+ */
+async function readDueDates(
+  group: Group,
+): Promise<Record<string, string | null>> {
+  const items = [
+    ...(group.droplets ?? []).map((item) => ["droplet", item] as const),
+    ...(group.playlists ?? []).map((item) => ["playlist", item] as const),
+  ];
+  const entries = await Promise.all(
+    items.map(async ([kind, item]) => {
+      const row = await getGroupDueDate(item, group);
+      const date = row && "dueDate" in row && row.dueDate;
+      return [dueDateKey(kind, item.id), date ? String(date) : null] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
 
 export default async function GroupDueDatesPage({ searchParams }: Props) {
   const user = await getCurrentUser();
@@ -43,7 +66,10 @@ export default async function GroupDueDatesPage({ searchParams }: Props) {
         </p>
       </div>
       {group && (
-        <GroupDueDateDashboard existingGroup={group} searchParams={p} />
+        <GroupDueDateDashboard
+          existingGroup={group}
+          initialDueDates={await readDueDates(group)}
+        />
       )}
     </div>
   );
