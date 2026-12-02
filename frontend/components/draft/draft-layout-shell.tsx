@@ -26,6 +26,7 @@ import { ReviewPanelDock } from "./review/review-panel-dock";
 import { ReviewTranscript } from "./review/review-transcript";
 import { ReviewBar } from "./review/review-bar";
 import { ReviewProgressProvider } from "./review/review-progress-context";
+import { ReviewChangesProvider } from "./review/review-changes-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
@@ -137,7 +138,9 @@ function ReviewProgressWrap({
   "children"
 >) {
   return enabled ? (
-    <ReviewProgressProvider {...rest}>{children}</ReviewProgressProvider>
+    <ReviewProgressProvider {...rest}>
+      <ReviewChangesProvider>{children}</ReviewChangesProvider>
+    </ReviewProgressProvider>
   ) : (
     <>{children}</>
   );
@@ -256,30 +259,30 @@ export function DraftLayoutShell({
                   hideReviewActions={reviewing}
                   lessonDots={dots}
                 />
-                <ReviewFrame
-                  expanded={expanded}
-                  reviewing={reviewing}
-                  panelMode={panelMode}
-                  mainRef={mainRef}
-                  onOpen={openPanel}
-                  onCollapse={() => setPanelMode("rail")}
-                  transcript={
-                    <ReviewTranscript
-                      droplet={droplet}
-                      user={user}
-                      isAuthor={isAuthor}
-                      panel={reviewPanel}
-                      meta={reviewMeta}
-                      onScoresChange={setLiveScores}
-                    />
-                  }
+                <ReviewProgressWrap
+                  enabled={reviewing}
+                  dropletId={droplet.id}
+                  round={droplet.reviewRound ?? 0}
+                  reviewerId={user.id ?? 0}
+                  lessons={droplet.lessons ?? []}
                 >
-                  <ReviewProgressWrap
-                    enabled={reviewing}
-                    dropletId={droplet.id}
-                    round={droplet.reviewRound ?? 0}
-                    reviewerId={user.id ?? 0}
-                    lessons={droplet.lessons ?? []}
+                  <ReviewFrame
+                    expanded={expanded}
+                    reviewing={reviewing}
+                    panelMode={panelMode}
+                    mainRef={mainRef}
+                    onOpen={openPanel}
+                    onCollapse={() => setPanelMode("rail")}
+                    transcript={
+                      <ReviewTranscript
+                        droplet={droplet}
+                        user={user}
+                        isAuthor={isAuthor}
+                        panel={reviewPanel}
+                        meta={reviewMeta}
+                        onScoresChange={setLiveScores}
+                      />
+                    }
                   >
                     <DraftStatusBar
                       droplet={droplet}
@@ -292,10 +295,12 @@ export function DraftLayoutShell({
                       <ReviewBar
                         droplet={droplet as Droplet}
                         reviewId={reviewPanel?.review?.id}
+                        user={user}
+                        isAuthor={isAuthor}
                       />
                     )}
-                  </ReviewProgressWrap>
-                </ReviewFrame>
+                  </ReviewFrame>
+                </ReviewProgressWrap>
               </div>
             </SaveStateProvider>
           </ReviewFocusProvider>

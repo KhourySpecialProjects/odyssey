@@ -1,7 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
+import {
+  ReviewChangesProvider,
+  useShareReviewChanges,
+} from "@/components/draft/review/review-changes-context";
 import { ReviewBar } from "@/components/draft/review/review-bar";
 import { ReviewProgressProvider } from "@/components/draft/review/review-progress-context";
-import type { Droplet } from "@/types";
+import type { Droplet, ReviewChanges } from "@/types";
 
 jest.mock("next/navigation", () => ({
   useParams: () => ({ lessonSlug: "one" }),
@@ -10,31 +16,14 @@ jest.mock("next/navigation", () => ({
 jest.mock("@/components/draft/draft-status-bar", () => ({
   DraftStatusPill: () => <span>In review</span>,
 }));
-jest.mock("@/components/draft/metadata/content-action-button", () => ({
-  ContentActionButton: ({
-    actionType,
-    buttonText,
-    variant,
-    initialNote,
-  }: {
-    actionType: string;
-    buttonText: string;
-    variant: string;
-    initialNote?: string;
-  }) => (
-    <button
-      data-action={actionType}
-      data-variant={variant}
-      data-note={initialNote ?? ""}
-    >
-      {buttonText}
-    </button>
-  ),
-}));
+jest.mock("@/lib/requests/reviews");
+jest.mock("sonner");
 
 const droplet = {
   id: 3,
   name: "Intro",
+  inReview: true,
+  originalDropletId: 2,
   submittedAt: "2026-09-28T09:00:00-04:00",
   submittedBy: { id: 1, firstName: "Ada", lastName: "Lovelace" },
 } as unknown as Droplet;
@@ -52,18 +41,38 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
+const reviewer = { roles: [Role.ContentEditor] };
+const changes: ReviewChanges = {
+  liveCopy: true,
+  lessons: [{ id: 1, title: "Edited lesson", change: "changed" }],
+  removed: [],
+};
+function Share() {
+  useShareReviewChanges(changes);
+  return null;
+}
+const bar = (isAuthor = false) => (
+  <ReviewProgressProvider
+    dropletId={3}
+    round={1}
+    reviewerId={9}
+    lessons={lessons}
+  >
+    <ReviewChangesProvider>
+      <Share />
+      <ReviewBar
+        droplet={droplet}
+        reviewId={70}
+        user={reviewer}
+        isAuthor={isAuthor}
+      />
+    </ReviewChangesProvider>
+  </ReviewProgressProvider>
+);
+
 describe("ReviewBar", () => {
-  it("shows the status, who submitted, progress and the two actions", () => {
-    render(
-      <ReviewProgressProvider
-        dropletId={3}
-        round={1}
-        reviewerId={9}
-        lessons={lessons}
-      >
-        <ReviewBar droplet={droplet} reviewId={70} />
-      </ReviewProgressProvider>,
-    );
+  it("shows the status, who submitted, progress and the two decisions", () => {
+    render(bar());
 
     expect(screen.getByText("In review")).toBeInTheDocument();
     expect(
@@ -72,13 +81,32 @@ describe("ReviewBar", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Viewed 1 of 3 lessons")).toBeInTheDocument();
-    const request = screen.getByRole("button", { name: "Request changes" });
-    expect(request).toHaveAttribute("data-action", "sendFeedback");
-    expect(request).toHaveAttribute("data-variant", "outline");
-    expect(request).toHaveAttribute("data-note", "My note");
-    const approve = screen.getByRole("button", { name: "Approve & publish" });
-    expect(approve).toHaveAttribute("data-action", "publishWithReview");
-    expect(approve).toHaveAttribute("data-variant", "brand");
+    expect(
+      screen.getByRole("button", { name: "Request changes" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Approve & publish" }),
+    ).toBeInTheDocument();
+  });
+
+  it("warns in the Approve dialog when lessons weren't viewed, and lists the changes", async () => {
+    const user = userEvent.setup({
+      advanceTimers: jest.advanceTimersByTime,
+      pointerEventsCheck: 0,
+    });
+    render(bar());
+    await user.click(screen.getByRole("button", { name: "Approve & publish" }));
+
+    const dialog = within(screen.getByRole("alertdialog"));
+    expect(dialog.getByText("You've viewed 1 of 3 lessons.")).toBeVisible();
+    expect(dialog.getByText("Edited lesson")).toBeVisible();
+  });
+
+  it("shows no decisions to a co-author", () => {
+    render(bar(true));
+    expect(
+      screen.queryByRole("button", { name: "Approve & publish" }),
+    ).toBeNull();
   });
 
   it("counts nothing outside a provider and omits the line with no stamps", () => {
@@ -86,6 +114,8 @@ describe("ReviewBar", () => {
       <ReviewBar
         droplet={{ id: 3, name: "Intro" } as Droplet}
         reviewId={null}
+        user={reviewer}
+        isAuthor={false}
       />,
     );
 

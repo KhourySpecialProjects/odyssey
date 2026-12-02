@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { uppercaseFirstChar } from "@/lib/utils";
 import { REVIEW_COPY } from "@/lib/review-progress";
 import { ReviewLessonList } from "./review-lesson-list";
+import { useShareReviewChanges } from "./review-changes-context";
 import { OVERVIEW_TEXT_FIELDS, overviewFieldHtml } from "@/lib/review-overview";
 import {
   FrozenOverview,
@@ -81,6 +82,7 @@ export function OverviewReview({
   children,
 }: OverviewReviewProps) {
   const router = useRouter();
+  useShareReviewChanges(changes);
   const [mode, setMode] = useState<ReviewMode>("comment");
   const stopEditing = () => {
     // Send the editors' last change now, and once every save has finished,

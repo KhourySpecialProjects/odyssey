@@ -2,22 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { IconEye } from "@tabler/icons-react";
-import type { Droplet } from "@/types";
+import type { Droplet, User } from "@/types";
 import { DraftStatusPill } from "@/components/draft/draft-status-bar";
-import { ContentActionButton } from "@/components/draft/metadata/content-action-button";
 import { useSummaryNote } from "@/hooks/use-summary-note";
-import { REVIEW_COPY, submittedLine, viewedLabel } from "@/lib/review-progress";
+import { submittedLine, viewedLabel } from "@/lib/review-progress";
+import { ReviewDecision } from "./review-decision";
+import { useReviewChanges } from "./review-changes-context";
 import { useReviewProgress } from "./review-progress-context";
 
-/** The bar pinned to the bottom of the main column while reviewing (ODY-1004). ODY-1012 replaces its two buttons. */
+/** The bar pinned to the bottom of the main column while reviewing (ODY-1004). Its two buttons are ReviewDecision (ODY-1012). */
 export function ReviewBar({
   droplet,
   reviewId,
+  user,
+  isAuthor,
 }: {
   droplet: Droplet;
   reviewId?: number | null;
+  user: Pick<User, "roles">;
+  isAuthor: boolean;
 }) {
   const progress = useReviewProgress();
+  const changes = useReviewChanges();
   const { note } = useSummaryNote(reviewId);
   // Built after mount so the server and the browser agree on "now"
   const [line, setLine] = useState<string | null>(null);
@@ -35,19 +41,18 @@ export function ReviewBar({
         <IconEye className="size-4" aria-hidden />
         {viewedLabel(progress?.viewedCount ?? 0, progress?.total ?? 0)}
       </p>
-      <div className="ml-auto flex items-center gap-2">
-        <ContentActionButton
+      <div className="ml-auto">
+        <ReviewDecision
           droplet={droplet}
-          actionType="sendFeedback"
-          buttonText={REVIEW_COPY.requestChanges}
-          variant="outline"
+          user={user}
+          isAuthor={isAuthor}
           initialNote={reviewId ? note : undefined}
-        />
-        <ContentActionButton
-          droplet={droplet}
-          actionType="publishWithReview"
-          buttonText={REVIEW_COPY.approve}
-          variant="brand"
+          changes={changes}
+          viewed={
+            progress
+              ? { viewed: progress.viewedCount, total: progress.total }
+              : undefined
+          }
         />
       </div>
     </div>

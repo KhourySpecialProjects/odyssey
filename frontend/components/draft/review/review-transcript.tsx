@@ -11,6 +11,8 @@ import {
   startErrorMessage,
 } from "@/lib/review-panel/ai-messages";
 import { ReviewDecision } from "./review-decision";
+import { useReviewChanges } from "./review-changes-context";
+import { useReviewProgress } from "./review-progress-context";
 import { useDismissedFindings } from "@/hooks/use-dismissed-findings";
 import { useReviewScores } from "@/hooks/use-review-scores";
 import { useSummaryNote } from "@/hooks/use-summary-note";
@@ -153,6 +155,8 @@ export function ReviewTranscript({
     disabledReason ??
     "Approve & publish makes the droplet live. Request changes returns it to the authors with your comments and confirmed scores.";
   const helpId = useId();
+  const changes = useReviewChanges();
+  const progress = useReviewProgress();
 
   const footer = (
     <footer className="shrink-0 border-t border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
@@ -166,6 +170,12 @@ export function ReviewTranscript({
         disabledReason={disabledReason}
         disabledReasonId={helpId}
         initialNote={note}
+        changes={changes}
+        viewed={
+          progress
+            ? { viewed: progress.viewedCount, total: progress.total }
+            : undefined
+        }
       />
       <ScanLink slug={droplet.slug} className="mt-2" />
     </footer>
