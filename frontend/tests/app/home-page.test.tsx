@@ -1,5 +1,5 @@
 import { ReactElement } from "react";
-import FeedPage from "@/app/(general)/activity/page";
+import FeedPage from "@/app/(general)/home/page";
 import { RecentMentorChats } from "@/components/feed/recent-mentor-chats";
 import { FeedCenterContent } from "@/components/feed/feed-center-content";
 import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";

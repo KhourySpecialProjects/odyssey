@@ -26,7 +26,7 @@ const signedIn = (...roles: Role[]) =>
 
 const renderHeader = (
   user: User | undefined,
-  { pathname = "/activity", reviewCount = null as number | null } = {},
+  { pathname = "/home", reviewCount = null as number | null } = {},
 ) => {
   jest.mocked(usePathname).mockReturnValue(pathname);
   return render(
@@ -110,7 +110,7 @@ describe("Header (ODY-1001)", () => {
 
     expect(
       screen.getByRole("menuitem", { name: "My droplets" }),
-    ).toHaveAttribute("href", "/activity/droplets");
+    ).toHaveAttribute("href", "/home/droplets");
   });
 
   it("puts Profile, Friends and Keyboard shortcuts in the phone menu", async () => {

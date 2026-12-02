@@ -18,13 +18,13 @@ export const canReview = (user: User) =>
 
 // Each section's dropdown (Figma "Top bar"): pages the app already has.
 const homeMenu: NavItem[] = [
-  { href: "/activity", label: "My feed" },
-  { href: "/activity/droplets", label: "My droplets" },
-  { href: "/activity/playlists", label: "My playlists" },
-  { href: "/activity/voyages", label: "My voyages" },
-  { href: "/activity/favorited", label: "Favorited" },
-  { href: "/activity/mentor-chats", label: "Mentor chats" },
-  { href: "/activity/archived", label: "Archived" },
+  { href: "/home", label: "My feed" },
+  { href: "/home/droplets", label: "My droplets" },
+  { href: "/home/playlists", label: "My playlists" },
+  { href: "/home/voyages", label: "My voyages" },
+  { href: "/home/favorited", label: "Favorited" },
+  { href: "/home/mentor-chats", label: "Mentor chats" },
+  { href: "/home/archived", label: "Archived" },
 ];
 
 const exploreMenu: NavItem[] = [
@@ -60,8 +60,8 @@ const createMenu = (user: User): NavItem[] => [
  * Create takes people who can't create yet to the creator-access request.
  */
 export const getMainNav = (user: User): NavItem[] => [
-  // Signed-in Home is /activity (middleware.ts sends "/" there)
-  { href: "/activity", label: "Home", menu: homeMenu },
+  // Signed-in Home is /home (middleware.ts sends "/" there)
+  { href: "/home", label: "Home", menu: homeMenu },
   { href: "/explore", label: "Explore", menu: exploreMenu },
   {
     href: "/g/dashboard?tab=member",

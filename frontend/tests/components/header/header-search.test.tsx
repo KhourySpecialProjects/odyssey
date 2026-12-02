@@ -10,11 +10,11 @@ jest.mock("next/navigation", () => ({
 
 const push = jest.fn();
 const links = [
-  { href: "/activity", label: "Home" },
+  { href: "/home", label: "Home" },
   { href: "/review", label: "Review" },
 ];
 
-const renderSearch = (pathname = "/activity") => {
+const renderSearch = (pathname = "/home") => {
   jest.mocked(usePathname).mockReturnValue(pathname);
   return render(
     <>

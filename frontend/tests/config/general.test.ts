@@ -44,7 +44,7 @@ describe("getGeneralConfig (ODY-1001, Figma Top bar)", () => {
 
   it("gives Home, Explore and Groups their pages, and keeps Groups current on group pages", () => {
     const [home, explore, groups] = navFor(Role.User);
-    expect(home.href).toBe("/activity");
+    expect(home.href).toBe("/home");
     expect(labels(home.menu)).toContain("My droplets");
     expect(explore.menu?.[0].href).toBe("/explore?contentType=droplets");
     expect(groups.activePrefix).toBe("/g/");
