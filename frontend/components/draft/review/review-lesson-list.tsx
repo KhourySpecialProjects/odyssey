@@ -28,7 +28,7 @@ export function ReviewLessonList({
     <section className="mx-40 mb-8 group-data-[review-panel=open]:mx-12">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-h3">{REVIEW_COPY.lessonsHeading}</h2>
+          <h2 className="text-section font-semibold">{REVIEW_COPY.lessonsHeading}</h2>
           <p className="text-ui text-muted mt-1">{REVIEW_COPY.lessonsHelper}</p>
         </div>
         {start && (
