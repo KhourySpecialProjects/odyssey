@@ -14,7 +14,10 @@ import { LESSON_PANEL } from "@/lib/lesson-panel";
 import { useFooterClearance } from "@/hooks/use-footer-clearance";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Tabs } from "@/components/ui/tabs";
-import type { LessonPanel } from "@/stores/lesson-panel-store";
+import {
+  useLessonPanelStore,
+  type LessonPanel,
+} from "@/stores/lesson-panel-store";
 import { useLessonNotes } from "../note-taking/lesson-notes";
 import { useMentorSlot } from "./mentor-slot";
 
@@ -26,6 +29,8 @@ type Props = {
   onPanelChange: (tab: Tab) => void;
   /** Called when the student closes the panel (Esc, Close) from this tab */
   onClose: (tab: Tab) => void;
+  /** Called once the panel has finished closing, after its slide-out */
+  onClosed?: () => void;
   hasNotes: boolean;
   hasMentor: boolean;
   subtitle: string;
@@ -86,6 +91,36 @@ export function LessonSidePanel(p: Props) {
   if (p.panel) last.current = p.panel;
   const tab = last.current;
 
+  // A lesson button that switches the open tab counts as an open: focus moves in
+  const switchFocus = useLessonPanelStore((s) => s.switchFocus);
+  const seen = useRef({ switchFocus, open, tab });
+  useEffect(() => {
+    const prev = seen.current;
+    seen.current = { switchFocus, open, tab };
+    if (switchFocus === prev.switchFocus || !open || !prev.open) return;
+    if (tab === prev.tab) return;
+    if (tab === "mentor") {
+      if (bridge.current.focusView) bridge.current.focusView();
+      else bridge.current.pending = true;
+      return;
+    }
+    const root = content.current;
+    const find = () => root?.querySelector<HTMLElement>(NOTES_FOCUS);
+    const target = find();
+    if (target) return target.focus();
+    // The notes chunk may still be loading: Close now, "New note" once it appears
+    closeButton.current?.focus();
+    if (!root) return;
+    const watch = new MutationObserver(() => {
+      const found = find();
+      if (!found) return;
+      watch.disconnect();
+      if (document.activeElement === closeButton.current) found.focus();
+    });
+    watch.observe(root, { childList: true, subtree: true });
+    setTimeout(() => watch.disconnect(), 3000);
+  });
+
   useEffect(() => {
     const b = bridge.current;
     b.focusClose = () => closeButton.current?.focus();
@@ -141,11 +176,13 @@ export function LessonSidePanel(p: Props) {
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             bridge.current.pending = false;
+            p.onClosed?.();
             if (!studentClosed.current) return;
             studentClosed.current = false;
             document.getElementById(TAB[tab].returnFocusId)?.focus();
           }}
-          // Mentor's portalled view is in the panel's DOM but not its React tree
+          // Safety net: React already routes taps in the portalled Mentor view
+          // through this Dialog, so they count as inside; this keeps it so.
           onInteractOutside={(e) => {
             if (wide || content.current?.contains(e.target as Node))
               e.preventDefault();

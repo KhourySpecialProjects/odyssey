@@ -3,7 +3,8 @@
 import { LessonRenderer } from "./lesson-renderer";
 import { LessonSidePanel } from "./side-panel/lesson-side-panel";
 import { MentorSlotProvider } from "./side-panel/mentor-slot";
-import { useCallback, useEffect, useRef } from "react";
+import { usePanelControls } from "./side-panel/use-panel-controls";
+import { useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import {
   Droplet,
@@ -16,10 +17,7 @@ import {
 import { LessonNotesProvider } from "./note-taking/lesson-notes";
 import { NewNoteButton } from "./note-taking/new-note-button";
 import { cn } from "@/lib/utils";
-import {
-  notesPanelStartsOpen,
-  writeNotesPanelChoice,
-} from "@/lib/notes-panel-preference";
+import { notesPanelStartsOpen } from "@/lib/notes-panel-preference";
 import { Loader2 } from "lucide-react";
 import DropletFooter from "../footer";
 import { useViewedLessonIds } from "@/stores/viewed-lessons-store";
@@ -50,7 +48,7 @@ const NotesBar = dynamic(
   },
 );
 
-// The sheet pulls in Radix Dialog and Markdown, so it loads when first opened
+// Mentor's panel pulls in Markdown and the chat client, so it loads when first opened
 const MentorPanel = dynamic(
   () => import("./mentor/mentor-panel").then((mod) => mod.MentorPanel),
   { ssr: false },
@@ -91,17 +89,8 @@ export function DropletLessonWrapper({
   const panel = useOwnedPanel(lesson.id);
   const mentorKept = useOwnedMentorKept(lesson.id);
   const openedQuietly = useLessonPanelStore((s) => s.openedQuietly);
-  const setPanel = useLessonPanelStore((s) => s.setPanel);
-  const closeMentor = useLessonPanelStore((s) => s.closeMentor);
+  const { setExpanded, onClose, onClosed, onPanelChange } = usePanelControls();
   const expanded = panel === "notes";
-  // Every open or close here is the learner's choice, so it is remembered
-  const setExpanded = useCallback(
-    (open: boolean) => {
-      writeNotesPanelChoice(open ? "open" : "closed");
-      setPanel(open ? "notes" : null);
-    },
-    [setPanel],
-  );
   // Claim the store for this lesson; leaving or changing lesson clears it
   useEffect(() => {
     const { claim, reset } = useLessonPanelStore.getState();
@@ -131,12 +120,6 @@ export function DropletLessonWrapper({
     roles: user?.roles,
   });
   const available = mentor && gate === "open";
-  // Closing Mentor ends its conversation; closing Notes is remembered
-  const closePanel = useCallback(
-    (tab: "notes" | "mentor") =>
-      tab === "mentor" ? closeMentor() : setExpanded(false),
-    [closeMentor, setExpanded],
-  );
   const wasAvailable = useRef(false);
   // Passive effect with no run-once guard: the previous lesson's reset()
   // runs first and would otherwise wipe this lesson's availability.
@@ -216,8 +199,9 @@ export function DropletLessonWrapper({
           {(enrollmentId || available) && (
             <LessonSidePanel
               panel={panel}
-              onPanelChange={setPanel}
-              onClose={closePanel}
+              onPanelChange={onPanelChange}
+              onClose={onClose}
+              onClosed={onClosed}
               hasNotes={!!enrollmentId}
               hasMentor={available}
               subtitle={`Reading: ${lesson.name}`}

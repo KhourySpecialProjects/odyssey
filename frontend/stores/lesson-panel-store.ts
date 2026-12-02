@@ -13,13 +13,17 @@ type LessonPanelState = {
   /** Lesson text Explain sent, waiting for the Mentor panel to ask it (ODY-889) */
   explainSelection: string | null;
   /**
-   * Mentor was last opened by Explain. On a wide screen the sheet then leaves
+   * Mentor was last opened by Explain. On a wide screen the panel then leaves
    * focus in the lesson, so the selection and its toolbar stay.
    */
   openedByExplain: boolean;
   /** The panel was restored on entering the lesson, so focus stays where it is */
   openedQuietly: boolean;
+  /** Bumped when a lesson button switches an open panel's tab; the shell then moves focus in. */
+  switchFocus: number;
   setPanel: (panel: LessonPanel) => void;
+  /** The panel's own tab list: switches the tab and never moves focus. */
+  selectTab: (tab: Exclude<LessonPanel, null>) => void;
   openQuietly: (panel: LessonPanel) => void;
   claim: (lessonId: number) => void;
   openMentor: () => void;
@@ -39,9 +43,11 @@ const INITIAL = {
   openedByExplain: false,
   openedQuietly: false,
 };
+// switchFocus is left out of INITIAL so reset() never looks like a button press
 
 export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
   ...INITIAL,
+  switchFocus: 0,
   // Leaving Mentor drops an Explain still waiting for it
   setPanel: (panel) =>
     set((s) => ({
@@ -49,16 +55,26 @@ export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
       openedByExplain: false,
       openedQuietly: false,
       explainSelection: panel === "mentor" ? s.explainSelection : null,
+      switchFocus: panel === null ? s.switchFocus : s.switchFocus + 1,
+    })),
+  selectTab: (tab) =>
+    set((s) => ({
+      panel: tab,
+      mentorKept: tab === "mentor" ? true : s.mentorKept,
+      openedByExplain: false,
+      openedQuietly: false,
+      explainSelection: tab === "mentor" ? s.explainSelection : null,
     })),
   openQuietly: (panel) => set({ panel, openedQuietly: true }),
   claim: (ownerLessonId) => set({ ownerLessonId }),
   openMentor: () =>
-    set({
+    set((s) => ({
       panel: "mentor",
       mentorKept: true,
       openedByExplain: false,
       openedQuietly: false,
-    }),
+      switchFocus: s.switchFocus + 1,
+    })),
   explain: (explainSelection) =>
     set({
       panel: "mentor",
