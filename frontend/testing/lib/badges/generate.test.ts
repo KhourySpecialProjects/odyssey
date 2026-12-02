@@ -239,6 +239,24 @@ describe("generateEmblemOptions", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it("caps each call's timeout at the time left before the deadline", async () => {
+    const timeout = jest.spyOn(AbortSignal, "timeout");
+    const { client } = fakeClient([
+      () => reply({ svg: svg(0) }),
+      () => reply({ svg: svg(1) }),
+      () => reply({ svg: svg(2) }),
+    ]);
+    await generateEmblemOptions(
+      droplet,
+      { deadline: 5_000 },
+      { client, now: () => 0 },
+    );
+    const ms = timeout.mock.calls.map(([n]) => n);
+    expect(ms).toHaveLength(4);
+    expect(Math.max(...ms)).toBe(5_000);
+    timeout.mockRestore();
+  });
+
   it("redraws after an AbortError", async () => {
     const abort = () => {
       throw Object.assign(new Error("aborted"), { name: "AbortError" });

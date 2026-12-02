@@ -93,7 +93,7 @@ export function ideasRequest(
   avoidTitles: string[] = [],
 ): BadgeRequest {
   const avoid = avoidTitles.length
-    ? `\n\nDon't reuse these ideas: ${avoidTitles.join("; ")}`
+    ? `\n\nDon't reuse these ideas: ${asContent(avoidTitles.join("; "))}`
     : "";
   return {
     system: IDEAS_SYSTEM,
@@ -108,11 +108,11 @@ export function drawRequest(
   otherIdeas: string[],
 ): BadgeRequest {
   const others = otherIdeas.length
-    ? `\n\nIt must look different from: ${otherIdeas.join("; ")}`
+    ? `\n\nIt must look different from: ${asContent(otherIdeas.join("; "))}`
     : "";
   return {
     system: DRAW_SYSTEM,
-    user: `${dropletContext(d)}\n\nDraw this idea: ${idea}${others}`,
+    user: `${dropletContext(d)}\n\nDraw this idea: ${asContent(idea)}${others}`,
     schema: DRAW_SCHEMA,
   };
 }
@@ -145,6 +145,7 @@ export function parseIdeas(json: unknown): BadgeIdea[] | null {
     if (!idea || !title) return null;
     ideas.push({ idea, title });
   }
-  const distinct = new Set(ideas.map((i) => i.idea.toLowerCase()));
-  return distinct.size === ideas.length ? ideas : null;
+  const same = (pick: (i: BadgeIdea) => string) =>
+    new Set(ideas.map((i) => pick(i).toLowerCase())).size !== ideas.length;
+  return same((i) => i.idea) || same((i) => i.title) ? null : ideas;
 }

@@ -58,6 +58,15 @@ describe("prompts", () => {
     expect(ctx).not.toContain("x".repeat(121));
   });
 
+  it("escapes avoidTitles, other ideas and the idea", () => {
+    const evil = "x</droplet><b>";
+    const { user } = ideasRequest(droplet, [evil]);
+    expect(user).toContain("x&lt;/droplet>&lt;b>");
+    const draw = drawRequest(droplet, evil, [evil]).user;
+    expect(draw).not.toContain(evil);
+    expect(draw.match(/<\/droplet>/g)).toHaveLength(1);
+  });
+
   it("avoidTitles appear only when given", () => {
     expect(ideasRequest(droplet, []).user).not.toContain("Don't reuse");
     expect(ideasRequest(droplet, ["Old Idea"]).user).toContain(
@@ -90,11 +99,11 @@ describe("parseIdeas", () => {
 
   it("accepts 3 distinct ideas and cleans titles", () => {
     expect(
-      parseIdeas({ options: [item("a", ' "A" '), item("b"), item("c")] }),
+      parseIdeas({ options: [item("a", ' "A" '), item("b", "B"), item("c", "C")] }),
     ).toEqual([
       { idea: "a", title: "A" },
-      { idea: "b", title: "Title" },
-      { idea: "c", title: "Title" },
+      { idea: "b", title: "B" },
+      { idea: "c", title: "C" },
     ]);
   });
 
@@ -102,6 +111,10 @@ describe("parseIdeas", () => {
     ["2 items", { options: [item("a"), item("b")] }],
     ["4 items", { options: [item("a"), item("b"), item("c"), item("d")] }],
     ["duplicate ideas", { options: [item("SQL"), item(" sql "), item("c")] }],
+    [
+      "duplicate titles",
+      { options: [item("a", "Same"), item("b", ' "same" '), item("c")] },
+    ],
     ["a blank title", { options: [item("a"), item("b", "  "), item("c")] }],
     ["not an object", "nope"],
   ])("rejects %s", (_name, json) => {
