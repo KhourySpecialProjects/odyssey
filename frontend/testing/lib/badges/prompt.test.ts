@@ -99,7 +99,9 @@ describe("parseIdeas", () => {
 
   it("accepts 3 distinct ideas and cleans titles", () => {
     expect(
-      parseIdeas({ options: [item("a", ' "A" '), item("b", "B"), item("c", "C")] }),
+      parseIdeas({
+        options: [item("a", ' "A" '), item("b", "B"), item("c", "C")],
+      }),
     ).toEqual([
       { idea: "a", title: "A" },
       { idea: "b", title: "B" },
