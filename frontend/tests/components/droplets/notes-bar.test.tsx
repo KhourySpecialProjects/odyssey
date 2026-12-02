@@ -28,7 +28,11 @@ jest.mock("@/lib/requests/enrollment");
 
 // The real editor needs Tiptap and layout
 jest.mock("next/dynamic", () => () => {
-  const Lazy = () => <div data-testid="note-editor" />;
+  const Lazy = ({ onChange }: { onChange: (html: string) => void }) => (
+    <button data-testid="note-editor" onClick={() => onChange("<p>typed</p>")}>
+      type
+    </button>
+  );
   return Lazy;
 });
 
@@ -232,6 +236,22 @@ describe("NotesBar", () => {
 
       expect(screen.getAllByTestId("note-editor")).toHaveLength(1);
       expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
+    });
+
+    it("announces a failed save in the live region", async () => {
+      jest.spyOn(console, "error").mockImplementation();
+      (updateNoteContent as jest.Mock).mockResolvedValue({ success: false });
+      const { container } = renderBar();
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+      fireEvent.click(screen.getByTestId("note-editor"));
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+      await waitFor(() =>
+        expect(
+          container.querySelector("[aria-live='polite']"),
+        ).toHaveTextContent("Couldn't save note"),
+      );
     });
 
     it("has no create popover or drag handle", () => {

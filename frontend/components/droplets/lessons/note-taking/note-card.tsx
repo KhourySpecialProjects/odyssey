@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import DOMPurify from "isomorphic-dompurify";
 import { IconTrash } from "@tabler/icons-react";
@@ -67,6 +67,14 @@ export function NoteCard({
   // Shows what was typed while its save is still on the way
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? note.content;
+  // Any way of leaving edit mode (Done, Esc, another note's Edit) sends the edit now
+  useEffect(() => {
+    if (!editing) flush();
+  }, [editing, flush]);
+  useEffect(() => {
+    if (!editing && state === "saved") setDraft(null);
+  }, [editing, state]);
+
   const quote = note.highlight?.text;
   const color = note.highlight ? displayColor(note.highlight.color) : undefined;
   const isEmpty = !stripHtmlTags(text).trim();

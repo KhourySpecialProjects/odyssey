@@ -199,8 +199,12 @@ export function LessonNotesProvider({
       ),
     [],
   );
+  // A trailing space makes a repeated message a change, so it is announced again
   const announce = useCallback(
-    (message: string) => setAnnouncement(message),
+    (message: string) =>
+      setAnnouncement((current) =>
+        current === message ? `${message}\u00a0` : message,
+      ),
     [],
   );
 
