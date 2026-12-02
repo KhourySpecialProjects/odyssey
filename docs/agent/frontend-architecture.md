@@ -50,7 +50,8 @@ The `ui/` directory contains design system primitives. Many are Radix UI-based w
 ### Top bar (ODY-1001)
 
 - `components/header/`: `HeaderWrapper` (server) reads the user, streak and, for reviewers only, `getReviewQueueCount()` (`lib/requests/review-queue.ts`, server-only, `CACHE_TAGS.droplets`), then renders the client `Header`.
-- The links come from `config/general.ts`: `mainNav` (Home → `/activity`, Explore, Groups, plus Create/Review for staff) and `accountNav` (Admin, Request creator access), which sits in the account menu. `NavItem.activePrefix` marks a link current beyond its href (Groups on `/g/...`); the current link gets `aria-current="page"`.
+- It follows the Figma "Top bar" (Odyssey UI Redesign file): a 64px bar on the 1200px column, nav items with a 2px teal underline when current, a 240px search field with a `/` hint, and a 32px initials avatar.
+- The links come from `config/general.ts` `mainNav`: Home → `/activity`, Explore, Groups and Create for everyone (Create → `/creation-request` for people who can't create yet), Review for editors, Admin for system admins. `NavItem.menu` lists a section's existing pages, opened from the arrow beside its link (`SectionMenu` in `nav-links.tsx`); the label itself stays a link. `NavItem.activePrefix` marks a link current beyond its href (Groups on `/g/...`); the current link gets `aria-current="page"`.
 - Below `lg` the links move into the slide-out `Sheet` with Profile, Friends and Keyboard shortcuts. `HeaderSearch` opens on ⌘K/Ctrl+K or `/` (not while typing), searches `/explore?q=`, and on Explore focuses the page's own `input[type="search"]` instead.
 - On lesson pages (`isLessonPath`) below `md`, `useHideOnScroll` slides the bar away on scroll down; `motion-reduce:transition-none` makes it instant. The feed measures the bar with `.sticky.top-0.z-50`, so keep those classes.
 
