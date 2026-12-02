@@ -64,6 +64,8 @@ const RULE_2 = new RegExp(
 const ALREADY_DOCUMENT_ID = [
   /^\$\{await resolveDocumentId\(/,
   /^\$\{[\w.?]*(?:documentId|DocumentId|DocId|docId)\}/,
+  // Custom route (ODY-1004): GET /droplets/:id/review-changes takes a numeric id
+  /^\$\{\w+\}\/review-changes`/,
 ];
 
 const RULE_2_DIRS = [
