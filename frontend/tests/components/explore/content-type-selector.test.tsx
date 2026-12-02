@@ -1,54 +1,53 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { ContentTypeSelector } from "@/components/explore/content-type-selector";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
 
+let mockSearchParams = new URLSearchParams();
 jest.mock("next/navigation", () => ({
-  useRouter: jest.fn(),
-  useSearchParams: jest.fn(),
-  usePathname: jest.fn(),
+  usePathname: () => "/explore",
+  useSearchParams: () => mockSearchParams,
 }));
 
+const renderTabs = (query = "") => {
+  mockSearchParams = new URLSearchParams(query);
+  render(<ContentTypeSelector droplets={1} playlists={2} voyages={3} />);
+};
+
 describe("ContentTypeSelector", () => {
-  const mockRouter = { push: jest.fn() };
-  const mockSearchParams = new URLSearchParams();
-
-  beforeEach(() => {
-    (useRouter as jest.Mock).mockReturnValue(mockRouter);
-    (useSearchParams as jest.Mock).mockReturnValue(mockSearchParams);
-    (usePathname as jest.Mock).mockReturnValue("/explore");
+  it("lists the three tabs with their counts", () => {
+    renderTabs();
+    expect(screen.getByRole("link", { name: "Droplets 1" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Playlists 2" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Voyages 3" })).toBeVisible();
   });
 
-  it("renders both content type buttons", () => {
-    render(<ContentTypeSelector droplets={0} playlists={0} />);
-    expect(screen.getByText("Droplets (0)")).toBeInTheDocument();
-    expect(screen.getByText("Playlists (0)")).toBeInTheDocument();
-  });
-
-  it("updates URL when clicking content type", () => {
-    render(<ContentTypeSelector droplets={0} playlists={0} />);
-    fireEvent.click(screen.getByText("Playlists (0)"));
-    expect(mockRouter.push).toHaveBeenCalledWith(
-      "/explore?contentType=playlists",
-    );
-  });
-
-  it("starts the other tab at page 1 (ODY-865)", () => {
-    (useSearchParams as jest.Mock).mockReturnValue(
-      new URLSearchParams("q=py&page=3"),
-    );
-    render(<ContentTypeSelector droplets={0} playlists={0} />);
-    fireEvent.click(screen.getByText("Playlists (0)"));
-    expect(mockRouter.push).toHaveBeenCalledWith(
+  it.each([
+    [
+      "page 1 and keeps the search",
+      "q=py&page=3",
       "/explore?q=py&contentType=playlists",
+    ],
+    [
+      "the facets and sort, which the other tab doesn't have",
+      "focusArea=technical&tags=a&sort=rating:desc",
+      "/explore?contentType=playlists",
+    ],
+  ])("starts the other tab with %s", (_label, query, href) => {
+    renderTabs(query);
+    expect(screen.getByRole("link", { name: "Playlists 2" })).toHaveAttribute(
+      "href",
+      href,
     );
   });
 
-  it("highlights Droplets when the URL has an unknown content type", () => {
-    (useSearchParams as jest.Mock).mockReturnValue(
-      new URLSearchParams("contentType=bogus"),
+  it.each([
+    ["playlists", "Playlists 2"],
+    ["bogus", "Droplets 1"],
+    [null, "Droplets 1"],
+  ])("marks the tab for contentType=%s as current", (value, name) => {
+    renderTabs(value ? `contentType=${value}` : "");
+    expect(screen.getByRole("link", { name })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
-    render(<ContentTypeSelector droplets={1} playlists={2} />);
-    expect(screen.getByText("Droplets (1)")).toHaveClass("bg-[#287697]");
-    expect(screen.getByText("Playlists (2)")).not.toHaveClass("bg-[#287697]");
   });
 });
