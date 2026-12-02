@@ -57,7 +57,7 @@ type OverviewReviewProps = Omit<
 > & {
   dropletId: number;
   slug: string;
-  lessons: Pick<Lesson, "id" | "name" | "slug">[];
+  lessons: Pick<Lesson, "id" | "name" | "slug" | "orderIndex">[];
   /** What a live-copy edit changed; null for a new droplet */
   changes: ReviewChanges | null;
   /** The Overview's editors, for Edit mode */

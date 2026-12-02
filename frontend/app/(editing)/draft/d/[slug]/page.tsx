@@ -328,12 +328,10 @@ export default async function Droplet({ params }: Props) {
     droplet.inReview &&
     isReviewerFor(user.roles, true, isAuthor)
   ) {
-    const authors = await getAuthorNames(
-      droplet.authorized_users?.map((u) => u.id) ?? [],
-    );
-    const changes = droplet.originalDropletId
-      ? await getReviewChanges(droplet.id)
-      : null;
+    const [authors, changes] = await Promise.all([
+      getAuthorNames(droplet.authorized_users?.map((u) => u.id) ?? []),
+      droplet.originalDropletId ? getReviewChanges(droplet.id) : null,
+    ]);
     return (
       <OverviewReview
         droplet={droplet}

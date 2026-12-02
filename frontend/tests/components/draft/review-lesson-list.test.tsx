@@ -7,9 +7,9 @@ import type { ReviewChanges } from "@/types";
 jest.mock("next/navigation", () => ({ useParams: () => ({}) }));
 
 const lessons = [
-  { id: 1, name: "One", slug: "one" },
-  { id: 2, name: "Two", slug: "two" },
-  { id: 3, name: "Three", slug: "three" },
+  { id: 1, name: "One", slug: "one", orderIndex: 0 },
+  { id: 2, name: "Two", slug: "two", orderIndex: 1 },
+  { id: 3, name: "Three", slug: "three", orderIndex: 2 },
 ];
 const changes: ReviewChanges = {
   liveCopy: true,
@@ -60,6 +60,20 @@ describe("ReviewLessonList", () => {
     ]);
     expect(rows()[0]).toHaveTextContent("One");
     expect(screen.getAllByText(REVIEW_COPY.notViewed)).toHaveLength(3);
+  });
+
+  it("orders rows and the start link by orderIndex, not relation order", () => {
+    show({ lessons: [lessons[2], lessons[0], lessons[1]] });
+
+    expect(rows().map((r) => r.textContent)).toEqual([
+      expect.stringContaining("One"),
+      expect.stringContaining("Two"),
+      expect.stringContaining("Three"),
+    ]);
+    expect(screen.getByRole("link", { name: "Start reading" })).toHaveAttribute(
+      "href",
+      "/draft/d/intro/one?view=read",
+    );
   });
 
   it("marks viewed lessons and starts at the first unviewed one", () => {

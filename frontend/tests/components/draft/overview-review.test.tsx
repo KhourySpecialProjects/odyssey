@@ -79,7 +79,9 @@ const droplet = {
   datasets: [],
 } as never;
 
-const LESSONS = [{ id: 5, name: "For loops", slug: "for-loops" }];
+const LESSONS = [
+  { id: 5, name: "For loops", slug: "for-loops", orderIndex: 0 },
+];
 
 const quote = (
   id: number,

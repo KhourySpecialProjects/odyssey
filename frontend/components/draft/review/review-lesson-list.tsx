@@ -11,14 +11,15 @@ import { useReviewProgress } from "./review-progress-context";
 /** The numbered lessons a reviewer works through, each opening in Read mode (ODY-1004). */
 export function ReviewLessonList({
   slug,
-  lessons,
+  lessons: unsorted,
   changes,
 }: {
   slug: string;
-  lessons: Pick<Lesson, "id" | "name" | "slug">[];
+  lessons: Pick<Lesson, "id" | "name" | "slug" | "orderIndex">[];
   changes: ReviewChanges | null;
 }) {
   const viewed = useReviewProgress()?.viewed;
+  const lessons = [...unsorted].sort((a, b) => a.orderIndex - b.orderIndex);
   const href = (lessonSlug: string) =>
     `/draft/d/${slug}/${lessonSlug}?${REVIEW_VIEW_PARAM}=read`;
   const start = lessons.find((l) => !viewed?.has(l.id)) ?? lessons[0];
