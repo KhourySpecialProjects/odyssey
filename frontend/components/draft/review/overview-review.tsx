@@ -2,7 +2,17 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { ReviewAnchor, ReviewComment } from "@/types";
+import Link from "next/link";
+import type {
+  Lesson,
+  ReviewAnchor,
+  ReviewChanges,
+  ReviewComment,
+} from "@/types";
+import { Badge } from "@/components/ui/badge";
+import { uppercaseFirstChar } from "@/lib/utils";
+import { REVIEW_COPY } from "@/lib/review-progress";
+import { ReviewLessonList } from "./review-lesson-list";
 import { OVERVIEW_TEXT_FIELDS, overviewFieldHtml } from "@/lib/review-overview";
 import {
   FrozenOverview,
@@ -46,6 +56,10 @@ type OverviewReviewProps = Omit<
   "renderField"
 > & {
   dropletId: number;
+  slug: string;
+  lessons: Pick<Lesson, "id" | "name" | "slug">[];
+  /** What a live-copy edit changed; null for a new droplet */
+  changes: ReviewChanges | null;
   /** The Overview's editors, for Edit mode */
   children: ReactNode;
 };
@@ -61,6 +75,9 @@ export function OverviewReview({
   droplet,
   authors,
   dropletId,
+  slug,
+  lessons,
+  changes,
   children,
 }: OverviewReviewProps) {
   const router = useRouter();
@@ -264,6 +281,33 @@ export function OverviewReview({
             onStopEditing={stopEditing}
           />
         </div>
+        {mode !== "edit" && (
+          <>
+            <div className="mx-40 mb-6 group-data-[review-panel=open]:mx-12">
+              <nav aria-label="Breadcrumb" className="text-ui text-muted">
+                <Link href="/review" className="hover:underline">
+                  {REVIEW_COPY.breadcrumb}
+                </Link>
+                <span aria-hidden> › </span>
+                <span aria-current="page" className="text-fg">
+                  {droplet.name}
+                </span>
+              </nav>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Badge variant="focus" area={droplet.focusArea}>
+                  {uppercaseFirstChar(droplet.focusArea)}
+                </Badge>
+                <span className="text-ui text-muted">
+                  {[droplet.type, droplet.difficulty]
+                    .filter(Boolean)
+                    .map((v) => uppercaseFirstChar(String(v)))
+                    .join(" · ")}
+                </span>
+              </div>
+            </div>
+            <ReviewLessonList slug={slug} lessons={lessons} changes={changes} />
+          </>
+        )}
         {mode === "edit" ? (
           children
         ) : mode === "read" ? (

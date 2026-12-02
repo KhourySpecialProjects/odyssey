@@ -79,6 +79,8 @@ const droplet = {
   datasets: [],
 } as never;
 
+const LESSONS = [{ id: 5, name: "For loops", slug: "for-loops" }];
+
 const quote = (
   id: number,
   field: "name" | "description" | "overview" | "objective",
@@ -119,7 +121,14 @@ const review = {
 
 async function mount() {
   render(
-    <OverviewReview droplet={droplet} authors={[]} dropletId={3}>
+    <OverviewReview
+      droplet={droplet}
+      authors={[]}
+      dropletId={3}
+      slug="loops"
+      lessons={LESSONS}
+      changes={null}
+    >
       <div data-testid="overview-editors">Editors</div>
     </OverviewReview>,
   );
@@ -181,7 +190,14 @@ describe("finding marks (ODY-849)", () => {
     render(
       <ReviewFocusProvider active>
         <Seed />
-        <OverviewReview droplet={droplet} authors={[]} dropletId={3}>
+        <OverviewReview
+          droplet={droplet}
+          authors={[]}
+          dropletId={3}
+          slug="loops"
+          lessons={LESSONS}
+          changes={null}
+        >
           <div />
         </OverviewReview>
       </ReviewFocusProvider>,
@@ -248,7 +264,14 @@ describe("Show in lesson (ODY-849)", () => {
     render(
       <ReviewFocusProvider active>
         <Ask kind={kind} field={field} />
-        <OverviewReview droplet={droplet} authors={[]} dropletId={3}>
+        <OverviewReview
+          droplet={droplet}
+          authors={[]}
+          dropletId={3}
+          slug="loops"
+          lessons={LESSONS}
+          changes={null}
+        >
           <div />
         </OverviewReview>
       </ReviewFocusProvider>,
@@ -298,6 +321,30 @@ describe("Show in lesson (ODY-849)", () => {
 });
 
 describe("OverviewReview", () => {
+  it("shows the breadcrumb, meta line and lesson list outside Edit mode", async () => {
+    await mount();
+
+    expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute(
+      "href",
+      "/review",
+    );
+    expect(
+      screen.getByText("Loops", { selector: "[aria-current]" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Knowledge · Beginner")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Lessons to review" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Read" }));
+    expect(
+      screen.getByRole("heading", { name: "Lessons to review" }),
+    ).toBeInTheDocument();
+    act(() => screen.getByRole("button", { name: "Edit" }).click());
+    expect(
+      screen.queryByRole("heading", { name: "Lessons to review" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("opens in Comment mode and counts only the Overview's comments", async () => {
     await mount();
 
@@ -389,7 +436,14 @@ describe("OverviewReview", () => {
   it("reloads the shared feedback on Read and the reviewer's own on Comment (ODY-881)", async () => {
     render(
       <SentFeedbackProvider dropletId={3} enabled isAuthor={false}>
-        <OverviewReview droplet={droplet} authors={[]} dropletId={3}>
+        <OverviewReview
+          droplet={droplet}
+          authors={[]}
+          dropletId={3}
+          slug="loops"
+          lessons={LESSONS}
+          changes={null}
+        >
           <div />
         </OverviewReview>
       </SentFeedbackProvider>,
