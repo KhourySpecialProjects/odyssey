@@ -245,6 +245,8 @@ export function DraftLayoutShell({
                   transcript={
                     <ReviewTranscript
                       droplet={droplet}
+                      user={user}
+                      isAuthor={isAuthor}
                       panel={reviewPanel}
                       meta={reviewMeta}
                       onScoresChange={setLiveScores}

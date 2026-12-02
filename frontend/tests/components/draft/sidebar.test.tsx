@@ -503,9 +503,6 @@ describe("Sidebar", () => {
 
     const publish = ["publish", "Publish"];
     const publishChanges = ["publishDraft", "Publish changes"];
-    const publishWithReview = ["publishWithReview", "Publish"];
-    const publishChangesWithReview = ["publishWithReview", "Publish changes"];
-    const sendFeedback = ["sendFeedback", "Send feedback"];
     const submitForReview = ["requestReview", "Submit for review"];
     const withdraw = ["withdrawReview", "Withdraw from review"];
 
@@ -516,19 +513,9 @@ describe("Sidebar", () => {
       // Someone else's draft out of review, such as one its creator withdrew,
       // isn't the Admin's to publish (ODY-860)
       [SysAdmin, "new draft", false, []],
-      [
-        SysAdmin,
-        "new draft in review",
-        false,
-        [publishWithReview, sendFeedback],
-      ],
+      [SysAdmin, "new draft in review", false, []],
       [SysAdmin, "edit draft", false, []],
-      [
-        SysAdmin,
-        "edit draft in review",
-        false,
-        [publishChangesWithReview, sendFeedback],
-      ],
+      [SysAdmin, "edit draft in review", false, []],
       [SysAdmin, "new draft", true, [publish]],
       [SysAdmin, "edit draft", true, [publishChanges]],
       // Faculty never act on someone else's droplet (ODY-798, 2026-10-26).
@@ -543,19 +530,9 @@ describe("Sidebar", () => {
       [Faculty, "edit draft in review", true, [withdraw]],
       // Content Editors act only on a droplet that is in review
       [ContentEditor, "new draft", false, []],
-      [
-        ContentEditor,
-        "new draft in review",
-        false,
-        [publishWithReview, sendFeedback],
-      ],
+      [ContentEditor, "new draft in review", false, []],
       [ContentEditor, "edit draft", false, []],
-      [
-        ContentEditor,
-        "edit draft in review",
-        false,
-        [publishChangesWithReview, sendFeedback],
-      ],
+      [ContentEditor, "edit draft in review", false, []],
       [ContentEditor, "new draft in review", true, [withdraw]],
       [ContentCreator, "new draft", true, [submitForReview]],
       [ContentCreator, "new draft in review", true, [withdraw]],
@@ -625,14 +602,14 @@ describe("Sidebar", () => {
       },
     );
 
-    it("a non-author Content Editor sees Publish and Send feedback, not Withdraw or Request changes", () => {
+    it("a non-author Content Editor gets no sidebar buttons: ReviewDecision lives in the transcript", () => {
       expect(
         renderActions(
           [ContentEditor],
           draftStates["new draft in review"],
           false,
         ),
-      ).toEqual([publishWithReview, sendFeedback]);
+      ).toEqual([]);
     });
 
     it.each<

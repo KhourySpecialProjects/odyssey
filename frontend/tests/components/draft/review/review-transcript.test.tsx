@@ -1,3 +1,4 @@
+import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -42,6 +43,11 @@ const droplet = {
     { id: 12, name: "Loops", slug: "loops", orderIndex: 1 },
   ],
 } as never;
+
+const who = {
+  user: { roles: [Role.ContentEditor] },
+  isAuthor: false,
+};
 
 const criteria = [{ id: 2, name: "Tone", order: 0, active: true }];
 
@@ -88,7 +94,7 @@ beforeEach(() => {
   } as never);
 });
 
-const publish = () => screen.getByRole("button", { name: "Publish droplet" });
+const publish = () => screen.getByRole("button", { name: "Approve & publish" });
 
 describe("footer", () => {
   it.each([
@@ -96,10 +102,10 @@ describe("footer", () => {
     ["on the scan page", "/draft/d/intro/scan", panel(), "page"],
     ["without scores", "/draft/d/intro", null, null],
   ])(
-    "puts the scan link under Send feedback and Publish: %s",
+    "puts the scan link under Request changes and Approve & publish: %s",
     (_n, path, data, current) => {
       pathname = path;
-      render(<ReviewTranscript droplet={droplet} panel={data} />);
+      render(<ReviewTranscript {...who} droplet={droplet} panel={data} />);
 
       const link = screen.getByRole("link", { name: "Pre-publish checks" });
       expect(link).toHaveAttribute("href", "/draft/d/intro/scan");
@@ -108,7 +114,7 @@ describe("footer", () => {
         el.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING;
       expect(after(publish())).toBeTruthy();
       expect(
-        after(screen.getByRole("button", { name: "Send feedback" })),
+        after(screen.getByRole("button", { name: "Request changes" })),
       ).toBeTruthy();
       expect(link.closest("footer")).not.toBeNull();
     },
@@ -117,57 +123,59 @@ describe("footer", () => {
   it("disables Publish until every Overall score has a value", async () => {
     const { rerender } = render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([score(null, { value: null })])}
       />,
     );
 
-    expect(publish()).toHaveAttribute("aria-disabled", "true");
+    expect(publish()).toBeDisabled();
     const help = screen.getByText(/Confirm the Overall Score to publish/);
     expect(help).toHaveClass("sr-only");
     expect(publish()).toHaveAccessibleDescription(help.textContent ?? "");
 
     rerender(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([score(null, { value: 2 })])}
       />,
     );
-    expect(publish()).not.toHaveAttribute("aria-disabled");
+    expect(publish()).toBeEnabled();
     await userEvent.click(publish());
     expect(
-      screen.getByPlaceholderText("Enter droplet name"),
-    ).toBeInTheDocument();
+      screen.getByRole("alertdialog", { name: "Approve and publish?" }),
+    ).toBeVisible();
   });
 
   it("still renders the footer when the scores did not load", async () => {
-    render(<ReviewTranscript droplet={droplet} panel={null} />);
+    render(<ReviewTranscript {...who} droplet={droplet} panel={null} />);
 
-    expect(publish()).toHaveAttribute("aria-disabled", "true");
+    expect(publish()).toBeDisabled();
     expect(
       screen.getByText("Couldn't load scores. Reload to try again."),
     ).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Send feedback" }),
+      screen.getByRole("button", { name: "Request changes" }),
     );
     expect(
-      screen.getByRole("heading", { name: "Send feedback" }),
+      screen.getByRole("heading", { name: "Request changes" }),
     ).toBeVisible();
   });
 });
 
 describe("summary note", () => {
-  it("is labelled optional and has a placeholder", () => {
-    render(<ReviewTranscript droplet={droplet} panel={panel()} />);
+  it("is labelled and has a placeholder", () => {
+    render(<ReviewTranscript {...who} droplet={droplet} panel={panel()} />);
 
-    expect(screen.getByLabelText("Summary note (optional)")).toHaveAttribute(
+    expect(screen.getByLabelText("Summary note")).toHaveAttribute(
       "placeholder",
       "Anything the creator should know about the droplet as a whole",
     );
   });
 
-  it("is saved in localStorage and pre-fills Send feedback", async () => {
-    render(<ReviewTranscript droplet={droplet} panel={panel()} />);
+  it("is saved in localStorage and pre-fills Request changes", async () => {
+    render(<ReviewTranscript {...who} droplet={droplet} panel={panel()} />);
 
     await userEvent.type(
       screen.getByLabelText(/summary note/i),
@@ -178,9 +186,9 @@ describe("summary note", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Send feedback" }),
+      screen.getByRole("button", { name: "Request changes" }),
     );
-    expect(screen.getByLabelText(/add a summary for them/i)).toHaveValue(
+    expect(screen.getByLabelText("Comment for the authors")).toHaveValue(
       "Needs a clearer intro",
     );
     expect(sendFeedback).not.toHaveBeenCalled();
@@ -188,7 +196,7 @@ describe("summary note", () => {
 
   it("restores a saved note", () => {
     localStorage.setItem("review-note:70", "Saved");
-    render(<ReviewTranscript droplet={droplet} panel={panel()} />);
+    render(<ReviewTranscript {...who} droplet={droplet} panel={panel()} />);
 
     expect(screen.getByLabelText(/summary note/i)).toHaveValue("Saved");
   });
@@ -203,6 +211,7 @@ describe("wiring", () => {
     } as never);
     render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([score(11, { aiValue: 2 })])}
       />,
@@ -233,6 +242,7 @@ describe("wiring", () => {
         <ReviewFocusProvider active>
           <Focus />
           <ReviewTranscript
+            {...who}
             droplet={droplet}
             panel={panel([
               score(null, { aiFindings: [{ ...finding, lessonId }] }),
@@ -268,6 +278,7 @@ describe("wiring", () => {
   it("drops a dismissed finding from the issue count", async () => {
     render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([score(12, { aiFindings: [finding] })])}
       />,
@@ -306,6 +317,7 @@ describe("open detail for the lesson's finding marks", () => {
     <ReviewFocusProvider active={active}>
       <Probe />
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([
           score(12, {
@@ -326,6 +338,7 @@ describe("open detail for the lesson's finding marks", () => {
       <ReviewFocusProvider active>
         <Probe />
         <ReviewTranscript
+          {...who}
           droplet={droplet}
           panel={panel(
             [11, 12].map((id, i) =>
@@ -399,6 +412,7 @@ describe("open detail for the lesson's finding marks", () => {
       <ReviewFocusProvider active>
         <Probe />
         <ReviewTranscript
+          {...who}
           droplet={droplet}
           panel={panel([
             score(12, {
@@ -447,7 +461,7 @@ describe("per-criterion state and the shell link", () => {
     }) as never;
 
   it("does not carry the Change control between criteria", async () => {
-    render(<ReviewTranscript droplet={droplet} panel={two()} />);
+    render(<ReviewTranscript {...who} droplet={droplet} panel={two()} />);
     const card = openCard("Variables");
 
     await userEvent.click(within(card).getByRole("button", { name: /^Tone/ }));
@@ -468,6 +482,7 @@ describe("per-criterion state and the shell link", () => {
     const onScoresChange = jest.fn();
     const { unmount } = render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([score(11)])}
         onScoresChange={onScoresChange}
@@ -492,11 +507,12 @@ describe("confirm and undo end to end", () => {
     } as never);
     render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([score(null, { value: null, aiValue: 2 })])}
       />,
     );
-    expect(publish()).toHaveAttribute("aria-disabled", "true");
+    expect(publish()).toBeDisabled();
     const overall = screen.getByRole("region", { name: "Overall Score" });
 
     await userEvent.click(
@@ -505,7 +521,7 @@ describe("confirm and undo end to end", () => {
 
     expect(acceptAiScores).toHaveBeenCalledWith(70, null);
     await within(overall).findByText("Scores confirmed");
-    expect(publish()).not.toHaveAttribute("aria-disabled");
+    expect(publish()).toBeEnabled();
   });
 
   it("Undo calls unconfirmScores and the card goes back to To confirm", async () => {
@@ -516,6 +532,7 @@ describe("confirm and undo end to end", () => {
     } as never);
     render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={panel([score(11, { value: 2, aiValue: 2 })])}
       />,
@@ -545,7 +562,9 @@ describe("Score with AI in the panel", () => {
       error: null,
       data: { runId: 9 },
     } as never);
-    render(<ReviewTranscript droplet={droplet} panel={withRun(null)} />);
+    render(
+      <ReviewTranscript {...who} droplet={droplet} panel={withRun(null)} />,
+    );
 
     await userEvent.click(scoreButton());
 
@@ -568,7 +587,9 @@ describe("Score with AI in the panel", () => {
       jest
         .mocked(startAiScoring)
         .mockResolvedValue({ ok: false, error, data: null, message } as never);
-      render(<ReviewTranscript droplet={droplet} panel={withRun(null)} />);
+      render(
+        <ReviewTranscript {...who} droplet={droplet} panel={withRun(null)} />,
+      );
 
       await userEvent.click(scoreButton());
 
@@ -579,7 +600,9 @@ describe("Score with AI in the panel", () => {
 
   it("toasts a fixed message when the start throws", async () => {
     jest.mocked(startAiScoring).mockRejectedValue(new Error("offline"));
-    render(<ReviewTranscript droplet={droplet} panel={withRun(null)} />);
+    render(
+      <ReviewTranscript {...who} droplet={droplet} panel={withRun(null)} />,
+    );
 
     await userEvent.click(scoreButton());
 
@@ -593,7 +616,9 @@ describe("Score with AI in the panel", () => {
     jest
       .mocked(startAiScoring)
       .mockReturnValue(new Promise((r) => (finish = r)) as never);
-    render(<ReviewTranscript droplet={droplet} panel={withRun(null)} />);
+    render(
+      <ReviewTranscript {...who} droplet={droplet} panel={withRun(null)} />,
+    );
 
     await userEvent.click(scoreButton());
     const button = screen.getByRole("button", { name: "Starting…" });
@@ -608,6 +633,7 @@ describe("Score with AI in the panel", () => {
   it("is disabled while a run is running", async () => {
     render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={withRun({ id: 4, runState: "running", progress: null })}
       />,
@@ -627,6 +653,7 @@ describe("Score with AI in the panel", () => {
     } as never);
     render(
       <ReviewTranscript
+        {...who}
         droplet={droplet}
         panel={withRun({ id: 4, runState: "done" })}
       />,
@@ -657,6 +684,7 @@ describe("Add as comment", () => {
       <ReviewFocusProvider active>
         <Focus />
         <ReviewTranscript
+          {...who}
           droplet={droplet}
           panel={panel([score(12, { aiFindings: [{ ...finding, lessonId }] })])}
         />

@@ -6,12 +6,7 @@ import { useRouter } from "next/navigation";
 import { Droplet } from "@/types";
 import { createPortal } from "react-dom";
 import { ContentActionButton } from "@/components/draft/metadata/content-action-button";
-import {
-  submitForReview,
-  withdrawFromReview,
-  sendFeedback,
-  publishWithReview,
-} from "@/lib/requests/reviews";
+import { submitForReview, withdrawFromReview } from "@/lib/requests/reviews";
 
 // Mock dependencies
 jest.mock("@/lib/requests/droplet");
@@ -31,8 +26,6 @@ const mockPublishDraftToOriginal =
   publishDraftToOriginal as jest.MockedFunction<typeof publishDraftToOriginal>;
 const mockSubmitForReview = jest.mocked(submitForReview);
 const mockWithdrawFromReview = jest.mocked(withdrawFromReview);
-const mockSendFeedback = jest.mocked(sendFeedback);
-const mockPublishWithReview = jest.mocked(publishWithReview);
 const mockToast = {
   success: jest.fn(),
   error: jest.fn(),
@@ -476,294 +469,6 @@ describe("ContentActionButton", () => {
     });
   });
 
-  describe("Send Feedback Action", () => {
-    const inReview: Droplet = { ...mockDroplet, inReview: true };
-    const renderIt = () =>
-      render(
-        <ContentActionButton
-          droplet={inReview}
-          actionType="sendFeedback"
-          buttonText="Send feedback"
-        />,
-      );
-
-    it("renders an outlined button and opens a modal with an empty textarea", () => {
-      renderIt();
-
-      const button = screen.getByRole("button", { name: "Send feedback" });
-      expect(button).toHaveClass(
-        "border-[#D0D5DD]",
-        "bg-white",
-        "text-[#344054]",
-      );
-      expect(button).not.toHaveClass("bg-red-400");
-      fireEvent.click(button);
-
-      expect(
-        screen.getByRole("heading", { name: "Send feedback" }),
-      ).toBeInTheDocument();
-      const textarea = screen.getByRole("textbox");
-      expect(textarea).toHaveValue("");
-      expect(textarea).toHaveAttribute("maxlength", "5000");
-      expect(screen.getByRole("button", { name: /confirm/i })).toBeDisabled();
-    });
-
-    it("names the summary note by its visible label", () => {
-      renderIt();
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      expect(screen.getByLabelText(/add a summary for them/i)).toBe(
-        screen.getByRole("textbox"),
-      );
-    });
-
-    it("sends the typed note, toasts and goes to /review", async () => {
-      const user = userEvent.setup();
-      mockSendFeedback.mockResolvedValue({
-        ok: true,
-        error: null,
-        data: { reviewId: 4 },
-      });
-      renderIt();
-
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      await user.type(screen.getByRole("textbox"), "Fix the quiz");
-      fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
-
-      await waitFor(() => {
-        expect(mockSendFeedback).toHaveBeenCalledWith(
-          inReview.id,
-          "Fix the quiz",
-        );
-        expect(mockToast.success).toHaveBeenCalledWith("Feedback sent");
-        expect(mockPush).toHaveBeenCalledWith("/review");
-      });
-      expect(mockUpdateDroplet).not.toHaveBeenCalled();
-    });
-
-    it("keeps Confirm disabled for a blank note and enables it once typed", async () => {
-      const user = userEvent.setup();
-      renderIt();
-
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      await user.type(screen.getByRole("textbox"), "   ");
-      expect(screen.getByRole("button", { name: /confirm/i })).toBeDisabled();
-
-      await user.type(screen.getByRole("textbox"), "Fix it");
-      expect(screen.getByRole("button", { name: /confirm/i })).toBeEnabled();
-    });
-
-    it("keeps the typed note when canceling and reopening", async () => {
-      const user = userEvent.setup();
-      renderIt();
-
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      await user.type(screen.getByRole("textbox"), "Draft note");
-      fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-
-      expect(screen.getByRole("textbox")).toHaveValue("Draft note");
-    });
-
-    it("shows Strapi's message for a conflict and does not navigate", async () => {
-      mockSendFeedback.mockResolvedValue({
-        ok: false,
-        error: "conflict",
-        data: null,
-        message: "This review has already been sent.",
-      });
-      renderIt();
-
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      fireEvent.change(screen.getByRole("textbox"), {
-        target: { value: "Note" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
-
-      await waitFor(() => {
-        expect(mockToast.error).toHaveBeenCalledWith(
-          "This review has already been sent.",
-        );
-      });
-      expect(mockPush).not.toHaveBeenCalled();
-    });
-
-    // ODY-860: the creator withdrew while this page was open
-    it("refreshes the page when the draft has left review", async () => {
-      mockSendFeedback.mockResolvedValue({
-        ok: false,
-        error: "conflict",
-        data: null,
-        message: "This droplet is not in review.",
-      });
-      renderIt();
-
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      fireEvent.change(screen.getByRole("textbox"), {
-        target: { value: "Note" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
-
-      await waitFor(() => {
-        expect(mockToast.error).toHaveBeenCalledWith(
-          "This droplet is not in review.",
-        );
-      });
-      expect(mockRefresh).toHaveBeenCalledTimes(1);
-      expect(mockPush).not.toHaveBeenCalled();
-    });
-
-    it("shows the generic error for a failed send", async () => {
-      mockSendFeedback.mockResolvedValue({
-        ok: false,
-        error: "failed",
-        data: null,
-      });
-      renderIt();
-
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      fireEvent.change(screen.getByRole("textbox"), {
-        target: { value: "Note" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
-
-      await waitFor(() => {
-        expect(mockToast.error).toHaveBeenCalledWith("Error sending feedback");
-      });
-    });
-  });
-
-  describe("Publish With Review Action", () => {
-    const inReview: Droplet = { ...mockDroplet, inReview: true };
-    const renderIt = () =>
-      render(
-        <ContentActionButton
-          droplet={inReview}
-          actionType="publishWithReview"
-          buttonText="Publish"
-        />,
-      );
-    const confirm = () => {
-      fireEvent.click(screen.getByRole("button", { name: /^publish$/i }));
-      fireEvent.change(screen.getByPlaceholderText("Enter droplet name"), {
-        target: { value: inReview.name },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
-    };
-
-    it("needs the exact droplet name: Confirm stays disabled and submit does nothing", () => {
-      renderIt();
-      fireEvent.click(screen.getByRole("button", { name: /^publish$/i }));
-      const confirmButton = screen.getByRole("button", { name: /confirm/i });
-      const input = screen.getByPlaceholderText("Enter droplet name");
-
-      expect(confirmButton).toBeDisabled();
-      fireEvent.change(input, { target: { value: "test droplet" } });
-      expect(confirmButton).toBeDisabled();
-      fireEvent.submit(input.closest("form")!);
-      expect(mockPublishWithReview).not.toHaveBeenCalled();
-
-      fireEvent.change(input, { target: { value: inReview.name } });
-      expect(confirmButton).toBeEnabled();
-    });
-
-    it("renders the primary button", () => {
-      renderIt();
-
-      expect(screen.getByRole("button", { name: /^publish$/i })).toHaveClass(
-        "bg-[#2D7597]",
-      );
-    });
-
-    it("calls publishWithReview and opens the live droplet by slug", async () => {
-      mockPublishWithReview.mockResolvedValue({
-        ok: true,
-        error: null,
-        data: { slug: "live-slug", reviewId: 3, dropletId: 99 },
-      });
-      renderIt();
-      confirm();
-
-      await waitFor(() => {
-        expect(mockPublishWithReview).toHaveBeenCalledWith(inReview.id);
-        expect(mockPush).toHaveBeenCalledWith("/d/live-slug");
-        expect(mockToast.success).toHaveBeenCalledTimes(1);
-      });
-      expect(mockUpdateDroplet).not.toHaveBeenCalled();
-      expect(mockPublishDraftToOriginal).not.toHaveBeenCalled();
-    });
-
-    it("goes to /my-content when there is no slug", async () => {
-      mockPublishWithReview.mockResolvedValue({
-        ok: true,
-        error: null,
-        data: { slug: null, reviewId: 3, dropletId: 99 },
-      });
-      renderIt();
-      confirm();
-
-      await waitFor(() => {
-        expect(mockPush).toHaveBeenCalledWith("/my-content");
-      });
-    });
-
-    it("shows the Overall-score conflict message and stays put", async () => {
-      mockPublishWithReview.mockResolvedValue({
-        ok: false,
-        error: "conflict",
-        data: null,
-        message:
-          "Confirm an Overall score for every criterion (missing: Tone).",
-      });
-      renderIt();
-      confirm();
-
-      await waitFor(() => {
-        expect(mockToast.error).toHaveBeenCalledWith(
-          "Confirm an Overall score for every criterion (missing: Tone).",
-        );
-      });
-      expect(mockPush).not.toHaveBeenCalled();
-    });
-
-    // ODY-860: the creator withdrew while this page was open, so the
-    // page refreshes and its review actions go away
-    it("refreshes the page when the draft has left review", async () => {
-      mockPublishWithReview.mockResolvedValue({
-        ok: false,
-        error: "conflict",
-        data: null,
-        message: "This droplet is not in review.",
-      });
-      renderIt();
-      confirm();
-
-      await waitFor(() => {
-        expect(mockToast.error).toHaveBeenCalledWith(
-          "This droplet is not in review.",
-        );
-      });
-      expect(mockRefresh).toHaveBeenCalledTimes(1);
-      expect(mockPush).not.toHaveBeenCalled();
-    });
-
-    it("shows the could-not-be-confirmed text for an unconfirmed result", async () => {
-      mockPublishWithReview.mockResolvedValue({
-        ok: false,
-        error: "unconfirmed",
-        data: null,
-        message: null,
-      });
-      renderIt();
-      confirm();
-
-      await waitFor(() => {
-        expect(mockToast.error).toHaveBeenCalledWith(
-          expect.stringMatching(/could not be confirmed/i),
-        );
-      });
-    });
-  });
-
   describe("Publish Draft Action", () => {
     it("publishes the edit draft over its original and opens the live droplet", async () => {
       mockPublishDraftToOriginal.mockResolvedValue({
@@ -1035,18 +740,6 @@ describe("ContentActionButton", () => {
       );
 
       button = screen.getByRole("button", { name: /request review/i });
-      expect(button).toHaveClass("w-full");
-      expect(button).toHaveClass("rounded-lg");
-
-      rerender(
-        <ContentActionButton
-          droplet={mockDroplet}
-          actionType="sendFeedback"
-          buttonText="Send feedback"
-        />,
-      );
-
-      button = screen.getByRole("button", { name: /send feedback/i });
       expect(button).toHaveClass("w-full");
       expect(button).toHaveClass("rounded-lg");
     });
@@ -1350,14 +1043,14 @@ describe("ContentActionButton", () => {
     });
   });
 
-  describe("disabledReason and initialNote", () => {
+  describe("disabledReason", () => {
     const inReview: Droplet = { ...mockDroplet, inReview: true };
 
     it("blocks the click, is aria-disabled and links its helper text", () => {
       render(
         <ContentActionButton
           droplet={inReview}
-          actionType="publishWithReview"
+          actionType="publish"
           buttonText="Publish droplet"
           disabledReason="Confirm the Overall Score to publish."
         />,
@@ -1375,7 +1068,7 @@ describe("ContentActionButton", () => {
       render(
         <ContentActionButton
           droplet={inReview}
-          actionType="publishWithReview"
+          actionType="publish"
           buttonText="Publish droplet"
         />,
       );
@@ -1383,34 +1076,6 @@ describe("ContentActionButton", () => {
       expect(
         screen.getByRole("button", { name: "Publish droplet" }),
       ).not.toHaveAttribute("aria-disabled");
-    });
-
-    it("pre-fills the Send feedback note, and the reviewer's edit wins", () => {
-      const { rerender } = render(
-        <ContentActionButton
-          droplet={inReview}
-          actionType="sendFeedback"
-          buttonText="Send feedback"
-          initialNote="Draft summary"
-        />,
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      expect(screen.getByRole("textbox")).toHaveValue("Draft summary");
-
-      fireEvent.change(screen.getByRole("textbox"), {
-        target: { value: "Edited here" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
-      rerender(
-        <ContentActionButton
-          droplet={inReview}
-          actionType="sendFeedback"
-          buttonText="Send feedback"
-          initialNote="Newer summary"
-        />,
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      expect(screen.getByRole("textbox")).toHaveValue("Edited here");
     });
   });
 });

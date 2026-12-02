@@ -446,12 +446,6 @@ export function Sidebar({
         : { actionType: "publish", buttonText: publishLabel },
     );
   }
-  if (canReview && !hideReviewActions) {
-    actionButtons.push(
-      { actionType: "publishWithReview", buttonText: publishLabel },
-      { actionType: "sendFeedback", buttonText: "Send feedback" },
-    );
-  }
   if (canWithdrawReview) {
     actionButtons.push({
       actionType: "withdrawReview",
