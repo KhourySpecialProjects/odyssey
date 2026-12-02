@@ -1,22 +1,35 @@
+"use client";
+
 import { Voyage } from "@/types";
-import { EmptyState } from "@/components/ui/empty-state";
 import { IconMap } from "@tabler/icons-react";
 import { VoyageCard } from "@/components/voyages/voyage-card";
+import { NoResults } from "@/components/explore/no-results";
+import { useSearch } from "@/contexts/SearchContext";
+import { useSortKey } from "@/hooks/use-sort-key";
+import { playlistSorting } from "@/lib/globals";
 
 interface VoyagesGridProps {
   voyages: Voyage[];
 }
 
+/** Voyages use the same toolbar as the other tabs: search by name, A-Z or Z-A. */
 export function VoyagesGrid({ voyages }: VoyagesGridProps) {
-  if (!voyages || voyages.length === 0) {
+  const { searchQuery } = useSearch();
+  const sortKey = useSortKey("name:asc", playlistSorting);
+  const shown = (voyages ?? [])
+    .filter((voyage) =>
+      voyage.name.toLowerCase().includes(searchQuery.trim().toLowerCase()),
+    )
+    .sort((a, b) =>
+      sortKey === "name:desc"
+        ? b.name.localeCompare(a.name)
+        : a.name.localeCompare(b.name),
+    );
+
+  if (shown.length === 0) {
     return (
-      <EmptyState
-        icon={
-          <IconMap
-            className="h-7 w-7 text-[#475569] dark:text-slate-400"
-            stroke={1.5}
-          />
-        }
+      <NoResults
+        icon={<IconMap className="text-muted h-7 w-7" stroke={1.5} />}
         title="No voyages available"
         message="There are no published voyages available at this time."
       />
@@ -25,7 +38,7 @@ export function VoyagesGrid({ voyages }: VoyagesGridProps) {
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-      {voyages.map((voyage) => (
+      {shown.map((voyage) => (
         <VoyageCard key={voyage.id} voyage={voyage} />
       ))}
     </div>

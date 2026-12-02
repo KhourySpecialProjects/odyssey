@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Keyboard, Menu, User2Icon, Users } from "lucide-react";
+import { useRef, useState, type FocusEvent } from "react";
 
+import { NAV_ITEMS as ADMIN_NAV_ITEMS } from "@/components/admin/admin-nav";
+import { StreakPill } from "@/components/streaks/streak-pill";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -11,147 +15,233 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { getGeneralConfig } from "@/config/general";
-import { Menu } from "lucide-react";
-import { LoginButton } from "./login-button";
-import { NavLinks } from "./nav-links";
-import { UserDropdown } from "./user-dropdown";
-import { AskMentorButton } from "./ask-mentor-button";
-import { StreakPill } from "@/components/streaks/streak-pill";
+import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
 import type { Streak } from "@/lib/streaks";
+import { cn } from "@/lib/utils";
 import { AuthorizedUser, User } from "@/types";
 import { DarkMode } from "../explore/dark-mode";
+import { AskMentorButton } from "./ask-mentor-button";
+import { HeaderSearch } from "./header-search";
+import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
+import { LoginButton } from "./login-button";
 import { Logo } from "./logo";
-import { NAV_ITEMS as ADMIN_NAV_ITEMS } from "@/components/admin/admin-nav";
-import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { NavLinks } from "./nav-links";
+import { profileHref, UserDropdown } from "./user-dropdown";
 
+/** A lesson reader page, /d/<droplet>/<lesson> (not the droplet's recap). */
+export const isLessonPath = (pathname: string) =>
+  /^\/d\/[^/]+\/[^/]+\/?$/.test(pathname) && !/\/recap\/?$/.test(pathname);
+
+const menuRowCls =
+  "text-body text-fg hover:bg-subtle flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-colors duration-fast";
+
+function HomeLogo({ onClick }: { onClick?: () => void }) {
+  return (
+    <Link href="/" onClick={onClick} className="block w-32 shrink-0 sm:w-auto">
+      <Logo width={165} height={45} />
+      <span className="sr-only">
+        Odyssey, a Khoury College Learning Platform
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * The one top bar (ODY-1001): Home, Explore and Groups for everyone, plus
+ * Create and Review (with the queue count) for staff. Below lg the links move
+ * into a slide-out menu; on phones it slides away while a lesson scrolls down.
+ */
 export function Header({
   user,
   authorizedUser,
   streak = null,
+  reviewCount = null,
 }: {
   user: User | undefined;
   authorizedUser: AuthorizedUser | null;
   /** The signed-in learner's streak; null hides the pill */
   streak?: Streak | null;
+  /** Droplets waiting for review, for staff who review; null hides it */
+  reviewCount?: number | null;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const shortcutsReturnRef = useRef<HTMLElement | null>(null);
   const pathname = usePathname();
   const isAdminRoute = pathname.startsWith("/admin");
+  const scrolledAway = useHideOnScroll(isLessonPath(pathname));
+  const hidden = scrolledAway && !menuOpen && !focusWithin;
 
-  const generalConfig = getGeneralConfig(user);
-  const getNavLinks = () => {
-    return generalConfig.mainNav;
+  const { mainNav, accountNav } = getGeneralConfig(user);
+  const counts = { "/review": reviewCount };
+  const closeMenu = () => setMenuOpen(false);
+
+  const openShortcuts = (from: HTMLElement | null) => {
+    shortcutsReturnRef.current = from;
+    setMenuOpen(false);
+    setShortcutsOpen(true);
   };
 
-  const handleCloseSheet = () => {
-    setIsOpen(false);
+  const onBlur = (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setFocusWithin(false);
+    }
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white dark:border-slate-500 dark:bg-slate-900">
-      <div className="flex h-full items-center justify-between px-4 py-3">
-        <div className="flex w-full flex-row justify-between xl:grid xl:grid-cols-[1fr_auto_1fr]">
-          <div className="flex flex-row gap-4 xl:w-56 xl:shrink-0 xl:justify-center">
-            <Sheet open={isOpen} onOpenChange={setIsOpen}>
-              <SheetTrigger asChild role="banner">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0 xl:hidden"
-                >
-                  <Menu className="h-5 w-5" />
-                  <span className="sr-only">Toggle navigation menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent
-                side="left"
-                className="flex flex-col overflow-y-auto"
-              >
-                <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-                <nav className="grid gap-4">
-                  <Link href="/">
-                    <Logo width={165} height={45} />
-                    <span className="sr-only">
-                      Odyssey, a Khoury College Learning Platform
-                    </span>
+    <header
+      data-hidden={hidden || undefined}
+      onFocus={() => setFocusWithin(true)}
+      onBlur={onBlur}
+      className={cn(
+        "bg-surface sticky top-0 z-50 border-b",
+        "duration-base transition-transform ease-out motion-reduce:transition-none",
+        hidden && "max-md:-translate-y-full",
+      )}
+    >
+      <div className="flex items-center gap-3 px-4 py-3 lg:gap-8 lg:px-6">
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger asChild>
+            <Button
+              ref={menuButtonRef}
+              variant="ghost"
+              size="icon"
+              className="shrink-0 lg:hidden"
+              aria-label="Open menu"
+            >
+              <Menu aria-hidden className="h-5 w-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            side="left"
+            className="flex flex-col gap-4 overflow-y-auto"
+          >
+            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <HomeLogo onClick={closeMenu} />
+            <nav aria-label="Main">
+              <NavLinks
+                items={mainNav}
+                variant="menu"
+                counts={counts}
+                onLinkClick={closeMenu}
+              />
+            </nav>
+
+            {user && (
+              <ul className="flex flex-col gap-1 border-t pt-4">
+                <li>
+                  <Link
+                    href={profileHref(user)}
+                    onClick={closeMenu}
+                    className={menuRowCls}
+                  >
+                    <User2Icon aria-hidden className="h-4 w-4" />
+                    Profile
                   </Link>
-                  <NavLinks
-                    items={getNavLinks()}
-                    className="flex-col space-y-2 text-2xl"
-                    onLinkClick={handleCloseSheet}
-                  />
-
-                  {isAdminRoute && (
-                    <>
-                      <div className="h-px bg-slate-200 dark:bg-slate-700" />
-                      <ul className="flex flex-col space-y-1 text-lg">
-                        {ADMIN_NAV_ITEMS.map((item) => {
-                          const isActive =
-                            pathname === item.href ||
-                            (item.href !== "/admin" &&
-                              pathname.startsWith(item.href));
-                          return (
-                            <li key={item.href}>
-                              <Link
-                                href={item.href}
-                                onClick={handleCloseSheet}
-                                className={cn(
-                                  "block rounded px-3 py-1.5",
-                                  isActive
-                                    ? "bg-sky-700 font-bold text-white"
-                                    : "text-slate-900 hover:bg-slate-100 dark:text-white dark:hover:bg-slate-700",
-                                )}
-                              >
-                                {item.label}
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </>
-                  )}
-                </nav>
-                <div className="mt-auto pt-4 sm:hidden">
-                  <DarkMode />
-                </div>
-              </SheetContent>
-            </Sheet>
-            <Link href="/" className="hidden w-max sm:block">
-              <Logo width={165} height={45} />
-              <span className="sr-only">
-                Odyssey, a Khoury College Learning Platform
-              </span>
-            </Link>
-          </div>
-
-          <Link href="/" className="w-max sm:hidden">
-            <Logo width={165} height={45} />
-            <span className="sr-only">
-              Odyssey, a Khoury College Learning Platform
-            </span>
-          </Link>
-
-          <nav className="hidden flex-row items-center xl:flex">
-            <NavLinks
-              items={getNavLinks()}
-              className="flex-row space-y-0 space-x-8"
-            />
-          </nav>
-
-          <div className="flex items-center gap-4 md:ml-auto md:gap-2 xl:gap-2 xl:pr-6">
-            <AskMentorButton />
-            {user ? (
-              <div className="flex items-center justify-center gap-2">
-                {streak && <StreakPill streak={streak} />}
-                <UserDropdown user={user} authorizedUser={authorizedUser} />
-              </div>
-            ) : (
-              <LoginButton />
+                </li>
+                <li>
+                  <Link
+                    href="/settings/friends"
+                    onClick={closeMenu}
+                    className={menuRowCls}
+                  >
+                    <Users aria-hidden className="h-4 w-4" />
+                    Friends
+                  </Link>
+                </li>
+                {accountNav.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={closeMenu}
+                      className={cn(menuRowCls, "pl-10")}
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => openShortcuts(menuButtonRef.current)}
+                    className={menuRowCls}
+                  >
+                    <Keyboard aria-hidden className="h-4 w-4" />
+                    Keyboard shortcuts
+                  </button>
+                </li>
+              </ul>
             )}
-          </div>
+
+            {isAdminRoute && (
+              <nav aria-label="Admin" className="border-t pt-4">
+                <ul className="flex flex-col gap-1">
+                  {ADMIN_NAV_ITEMS.map((item) => {
+                    const active =
+                      pathname === item.href ||
+                      (item.href !== "/admin" &&
+                        pathname.startsWith(item.href));
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          onClick={closeMenu}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            menuRowCls,
+                            active &&
+                              "bg-accent-soft text-accent-text font-semibold",
+                          )}
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+            )}
+
+            <div className="mt-auto pt-4 sm:hidden">
+              <DarkMode />
+            </div>
+          </SheetContent>
+        </Sheet>
+
+        <HomeLogo />
+
+        <nav aria-label="Main" className="hidden lg:block">
+          <NavLinks items={mainNav} counts={counts} />
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <HeaderSearch links={mainNav} />
+          <AskMentorButton />
+          {user ? (
+            <>
+              {streak && <StreakPill streak={streak} />}
+              <UserDropdown
+                user={user}
+                authorizedUser={authorizedUser}
+                accountNav={accountNav}
+                triggerRef={accountButtonRef}
+                onOpenShortcuts={() => openShortcuts(accountButtonRef.current)}
+              />
+            </>
+          ) : (
+            <LoginButton />
+          )}
         </div>
       </div>
+
+      <KeyboardShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        returnFocusRef={shortcutsReturnRef}
+      />
     </header>
   );
 }
