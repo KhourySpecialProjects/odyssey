@@ -202,6 +202,17 @@ describe("NoteCard", () => {
       if (_ !== "pagehide") expect(p.onStopEditing).toHaveBeenCalled();
     });
 
+    it("saves at once when another note's Edit takes the editor away", async () => {
+      const p = props();
+      const view = render(<NoteCard {...p} editing />);
+      type("<p>new</p>");
+
+      view.rerender(<NoteCard {...p} editing={false} />);
+
+      expect(updateNoteContent).toHaveBeenCalledWith(4, "<p>new</p>", 1);
+      await act(async () => {});
+    });
+
     it("saves an unsaved edit when the panel closes under it", async () => {
       const view = render(<NoteCard {...props()} editing />);
       type("<p>new</p>");
