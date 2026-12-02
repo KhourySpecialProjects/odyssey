@@ -21,7 +21,6 @@ const props = {
   authorizedUserId: 1,
   onUpdate: jest.fn(),
   onDelete: jest.fn(),
-  onFocus: jest.fn(),
 };
 const type = (html: string) =>
   act(() => onUpdate({ editor: { getHTML: () => html } }));

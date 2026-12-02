@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   render,
   screen,
@@ -15,7 +16,10 @@ import {
 } from "@/lib/requests/notes";
 import { getEnrollByID } from "@/lib/requests/enrollment";
 import { NotesBar } from "@/components/droplets/lessons/note-taking/notes-bar";
-import { LessonNotesProvider } from "@/components/droplets/lessons/note-taking/lesson-notes";
+import {
+  LessonNotesProvider,
+  useLessonNoteActions,
+} from "@/components/droplets/lessons/note-taking/lesson-notes";
 import { DropletStatus, DropletType, FocusArea, Lesson, Tag } from "@/types";
 
 jest.mock("@/lib/requests/notes");
@@ -42,6 +46,18 @@ jest.mock("@tiptap/react", () => ({
 jest.mock("next-themes", () => ({
   useTheme: jest.fn(() => ({ theme: "light" })),
 }));
+
+// Stands in for LessonRenderer: publishes where each highlight is drawn
+function Publish() {
+  const { setPlacement } = useLessonNoteActions();
+  useEffect(() => {
+    setPlacement({
+      placed: [{ id: 20, blockId: 1, position: { start: 0, end: 3 } } as any],
+      regions: [{ id: 1, text: "" }],
+    });
+  }, [setPlacement]);
+  return null;
+}
 
 describe("NotesBar", () => {
   const mockLesson: Lesson = {
@@ -127,66 +143,69 @@ describe("NotesBar", () => {
     (updateNoteContent as jest.Mock).mockResolvedValue({ success: true });
   });
 
-  describe("Component Rendering", () => {
-    it("renders notes bar with title", () => {
-      renderBar();
-      expect(screen.getByText("My Notes")).toBeInTheDocument();
-    });
+  describe("Sections", () => {
+    const placedNotes = [
+      { ...mockInitNotes[0], id: 1, content: "general old" },
+      { ...mockInitNotes[0], id: 4, content: "general new" },
+      {
+        ...mockInitNotes[0],
+        id: 2,
+        content: "on highlight",
+        highlight: { id: 20, blockId: 1, position: { start: 0, end: 3 } },
+      },
+      {
+        ...mockInitNotes[0],
+        id: 3,
+        content: "gone",
+        highlight: { id: 30, blockId: 1, position: { start: 0, end: 3 } },
+      },
+    ];
 
-    it("renders instruction badge", () => {
-      renderBar();
-      expect(
-        screen.getByText("Click anywhere to create a note"),
-      ).toBeInTheDocument();
-    });
+    it("shows General, the lesson's notes, then notes whose text is gone", async () => {
+      render(
+        <LessonNotesProvider
+          userId={1}
+          lesson={mockLesson}
+          enrollmentId="123"
+          initialNotes={placedNotes}
+        >
+          <Publish />
+          <NotesBar {...defaultProps} />
+        </LessonNotesProvider>,
+      );
 
-    it("renders all initial notes", () => {
-      const { container } = renderBar();
-      const noteBlocks = container.querySelectorAll(".note-block");
-      expect(noteBlocks.length).toBe(2);
-    });
-
-    it("renders with no enrollmentId", () => {
-      renderBar(mockInitNotes, undefined);
-      expect(screen.getByText("My Notes")).toBeInTheDocument();
-    });
-
-    it("renders with empty notes array", () => {
-      const { container } = renderBar([]);
-      expect(screen.getByText("My Notes")).toBeInTheDocument();
-      expect(container.querySelectorAll(".note-block").length).toBe(0);
-    });
-  });
-
-  describe("Note Creation", () => {
-    it("opens popover when clicking empty space", async () => {
-      const { container } = renderBar();
-      const notesBar = container.querySelector(".notes-bar")!;
-
-      fireEvent.click(notesBar, { clientY: 200, clientX: 100 });
-
-      await waitFor(() => {
-        expect(screen.getByText("Create a Note?")).toBeInTheDocument();
+      await screen.findByRole("heading", {
+        name: "Text no longer in this lesson",
       });
+      const headings = screen
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent);
+      expect(headings).toEqual([
+        "General",
+        "In this lesson",
+        "Text no longer in this lesson",
+      ]);
+      const general = screen.getByRole("list", { name: "General" });
+      expect(general.querySelectorAll("li")[0]).toHaveAttribute(
+        "data-note-id",
+        "4",
+      );
     });
 
-    it("creates new note when clicking Create button", async () => {
-      const { container } = renderBar();
-      const notesBar = container.querySelector(".notes-bar")!;
+    it("shows an empty state whose New note button creates a general note and focuses it", async () => {
+      (getNotesByAuthorizedUserAndLesson as jest.Mock).mockResolvedValue([
+        { ...mockInitNotes[0], id: 9 },
+      ]);
+      renderBar([]);
 
-      fireEvent.click(notesBar, { clientY: 250, clientX: 100 });
+      expect(screen.getByText("No notes yet")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "New note" }));
 
-      await waitFor(() => {
-        expect(screen.getByText("Create a Note?")).toBeInTheDocument();
-      });
-
-      const createButton = screen.getByText("Create a Note?");
-      await userEvent.click(createButton);
-
-      await waitFor(() => {
-        expect(createNote).toHaveBeenCalled();
-        expect(getNotesByAuthorizedUserAndLesson).toHaveBeenCalled();
-      });
+      await waitFor(() =>
+        expect(
+          screen.getByRole("heading", { name: "General" }),
+        ).toBeInTheDocument(),
+      );
       expect(createNote).toHaveBeenCalledWith(
         mockLesson,
         { id: "123" },
@@ -195,114 +214,22 @@ describe("NotesBar", () => {
         undefined,
         undefined,
       );
-      expect(getEnrollByID).not.toHaveBeenCalled();
-    });
-
-    it("handles failed note creation", async () => {
-      const consoleSpy = jest.spyOn(console, "error").mockImplementation();
-      (createNote as jest.Mock).mockResolvedValue({
-        success: false,
-        error: "Failed",
-      });
-
-      const { container } = renderBar();
-      const notesBar = container.querySelector(".notes-bar")!;
-
-      fireEvent.click(notesBar, { clientY: 200, clientX: 100 });
-
-      await waitFor(() => {
-        expect(screen.getByText("Create a Note?")).toBeInTheDocument();
-      });
-
-      const createButton = screen.getByText("Create a Note?");
-      await userEvent.click(createButton);
-
-      await waitFor(() => {
-        expect(consoleSpy).toHaveBeenCalledWith(
-          "Failed to create note:",
-          "Failed",
-        );
-      });
-
-      consoleSpy.mockRestore();
-    });
-
-    it("does not open popover when clicking on note block", () => {
-      const { container } = renderBar();
-      const noteBlock = container.querySelector(".note-block")!;
-
-      fireEvent.click(noteBlock);
-
-      expect(screen.queryByText("Create a Note?")).not.toBeInTheDocument();
-    });
-  });
-
-  describe("Note Dragging", () => {
-    it("handles note dragging via grip handle", async () => {
-      const { container } = renderBar();
-      const gripHandle = container.querySelector(".grip-handle")!;
-
-      fireEvent.mouseDown(gripHandle, { pageY: 100 });
-      fireEvent.mouseMove(document, { pageY: 200 });
-      fireEvent.mouseUp(document);
-
-      await waitFor(() => {
-        expect(updateNotePosition).toHaveBeenCalled();
-      });
-    });
-
-    it("does not drag when clicking outside grip handle", () => {
-      const { container } = renderBar();
-      const noteBlock = container.querySelector(".note-block")!;
-
-      fireEvent.mouseDown(noteBlock, { pageY: 100 });
-      fireEvent.mouseMove(document, { pageY: 200 });
-
-      expect(updateNotePosition).not.toHaveBeenCalled();
-    });
-
-    it("updates note position during drag", () => {
-      const { container } = renderBar();
-      const gripHandle = container.querySelector(".grip-handle")!;
-
-      fireEvent.mouseDown(gripHandle, { pageY: 100 });
-      fireEvent.mouseMove(document, { pageY: 250 });
-
-      const noteContainer = container.querySelector('div[style*="top"]');
-      expect(noteContainer).toBeInTheDocument();
-    });
-
-    it("constrains note position to minimum boundary", () => {
-      const { container } = renderBar();
-      const gripHandle = container.querySelector(".grip-handle")!;
-
-      fireEvent.mouseDown(gripHandle, { pageY: 100 });
-      fireEvent.mouseMove(document, { pageY: 10 });
-
-      expect(gripHandle).toBeInTheDocument();
-    });
-
-    it("handles failed position update", async () => {
-      const consoleSpy = jest.spyOn(console, "error").mockImplementation();
-      (updateNotePosition as jest.Mock).mockRejectedValue(
-        new Error("Update failed"),
+      await waitFor(() =>
+        expect(
+          document
+            .querySelector('[data-note-id="9"]')!
+            .contains(document.activeElement),
+        ).toBe(true),
       );
+    });
 
+    it("has no create popover or drag handle", () => {
       const { container } = renderBar();
-      const gripHandle = container.querySelector(".grip-handle")!;
-
-      fireEvent.mouseDown(gripHandle, { pageY: 100 });
-      fireEvent.mouseMove(document, { pageY: 200 });
-      fireEvent.mouseUp(document);
-
-      await waitFor(() => {
-        expect(consoleSpy).toHaveBeenCalledWith(
-          "Failed to update note position:",
-          expect.any(Error),
-        );
-      });
-
-      consoleSpy.mockRestore();
+      expect(
+        screen.queryByText("Click anywhere to create a note"),
+      ).not.toBeInTheDocument();
+      expect(container.querySelector(".grip-handle")).toBeNull();
+      expect(updateNotePosition).not.toHaveBeenCalled();
     });
   });
 
@@ -357,124 +284,11 @@ describe("NotesBar", () => {
     });
   });
 
-  describe("Page Height Tracking", () => {
-    it("sets page height based on lesson wrapper", () => {
-      const { container } = renderBar();
-      const notesBar = container.querySelector(".notes-bar");
-
-      expect(notesBar).toHaveAttribute("style");
-    });
-
-    it("cleans up resize listener on unmount", () => {
-      const removeEventListenerSpy = jest.spyOn(window, "removeEventListener");
-      const { unmount } = renderBar();
-
-      unmount();
-
-      expect(removeEventListenerSpy).toHaveBeenCalledWith(
-        "resize",
-        expect.any(Function),
-      );
-      removeEventListenerSpy.mockRestore();
-    });
-  });
-
   describe("Note Fetching", () => {
-    it("renders initNotes without fetching on mount", async () => {
+    it("renders initNotes without fetching on mount", () => {
       const { container } = renderBar();
-
       expect(container.querySelectorAll(".note-block").length).toBe(2);
-      // Let mount effects settle before asserting nothing was fetched
-      await waitFor(() => {
-        expect(screen.getByText("My Notes")).toBeInTheDocument();
-      });
       expect(getNotesByAuthorizedUserAndLesson).not.toHaveBeenCalled();
-    });
-
-    it("shows the refetched notes after creating a note", async () => {
-      (getNotesByAuthorizedUserAndLesson as jest.Mock).mockResolvedValue([
-        ...mockInitNotes,
-        { ...mockInitNotes[0], id: 3, positionY: 500 },
-      ]);
-
-      const { container } = renderBar();
-      await userEvent.click(screen.getByTitle("Create a note"));
-
-      await waitFor(() => {
-        expect(getNotesByAuthorizedUserAndLesson).toHaveBeenCalledWith(
-          1,
-          "test-lesson",
-        );
-        expect(container.querySelectorAll(".note-block").length).toBe(3);
-      });
-    });
-  });
-
-  describe("Focus Management", () => {
-    it("updates z-index for focused notes", () => {
-      renderBar();
-
-      const editors = screen.getAllByTestId("editor");
-      fireEvent.focus(editors[0]);
-
-      expect(editors[0]).toBeInTheDocument();
-    });
-  });
-
-  describe("Drag State Management", () => {
-    it("applies cursor-grabbing class when dragging", () => {
-      const { container } = renderBar();
-      const gripHandle = container.querySelector(".grip-handle")!;
-
-      fireEvent.mouseDown(gripHandle, { pageY: 100 });
-
-      const cursorGrabbingElement = container.querySelector(
-        'div[class*="cursor-grabbing"]',
-      );
-      expect(cursorGrabbingElement).toBeInTheDocument();
-    });
-
-    it("applies scale-105 class when dragging", () => {
-      const { container } = renderBar();
-      const gripHandle = container.querySelector(".grip-handle")!;
-
-      fireEvent.mouseDown(gripHandle, { pageY: 100 });
-
-      const scaledElement = container.querySelector('div[class*="scale-105"]');
-      expect(scaledElement).toBeInTheDocument();
-    });
-  });
-
-  describe("Popover Behavior", () => {
-    it("does not open popover when clicking trash icon", () => {
-      renderBar();
-
-      const deleteButton = screen.getAllByTestId("deleteNote")[0];
-      fireEvent.click(deleteButton);
-
-      expect(screen.queryByText("Create a Note?")).not.toBeInTheDocument();
-    });
-
-    it("calculates mouse position for popover placement", async () => {
-      const { container } = renderBar();
-      const notesBar = container.querySelector(".notes-bar")!;
-
-      const mockGetBoundingClientRect = jest.fn().mockReturnValue({
-        top: 100,
-        right: 500,
-        width: 400,
-      });
-
-      Object.defineProperty(notesBar, "getBoundingClientRect", {
-        value: mockGetBoundingClientRect,
-        configurable: true,
-      });
-
-      fireEvent.click(notesBar, { clientY: 300, clientX: 250 });
-
-      await waitFor(() => {
-        expect(screen.getByText("Create a Note?")).toBeInTheDocument();
-      });
     });
   });
 });

@@ -19,12 +19,10 @@ const HOOK_CLASSES = new Set([
   "peer",
   "note-block",
   "ph-no-capture",
-  "grip-handle",
   "trash-icon",
   "chevron-toggle",
   "trigger-icon",
   "lesson-wrapper",
-  "notes-bar",
   "quiz-rich-text-input",
   "inline-content",
 ]);

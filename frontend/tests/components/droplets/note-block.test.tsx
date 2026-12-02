@@ -77,7 +77,6 @@ describe("NoteBlock", () => {
     authorizedUserId: 1,
     onUpdate: jest.fn(),
     onDelete: jest.fn(),
-    onFocus: jest.fn(),
   };
 
   beforeEach(() => {
@@ -114,13 +113,6 @@ describe("NoteBlock", () => {
 
       expect(screen.getByTestId("editor")).toBeInTheDocument();
       expect(screen.getByTestId("toolbar")).toBeInTheDocument();
-    });
-
-    it("renders grip handle for drag and drop", () => {
-      const { container } = render(<NoteBlock {...mockProps} />);
-
-      const gripHandle = container.querySelector(".grip-handle");
-      expect(gripHandle).toBeInTheDocument();
     });
 
     it("renders delete button", () => {
@@ -240,24 +232,6 @@ describe("NoteBlock", () => {
       });
 
       consoleSpy.mockRestore();
-    });
-
-    it("calls onFocus when editor is focused", () => {
-      render(<NoteBlock {...mockProps} />);
-
-      const editor = screen.getByTestId("editor");
-      fireEvent.focus(editor);
-
-      expect(mockProps.onFocus).toHaveBeenCalledWith(mockNote.id);
-    });
-
-    it("calls onFocus with null when editor loses focus", () => {
-      render(<NoteBlock {...mockProps} />);
-
-      const editor = screen.getByTestId("editor");
-      fireEvent.blur(editor);
-
-      expect(mockProps.onFocus).toHaveBeenCalledWith(null);
     });
   });
 
@@ -547,7 +521,6 @@ describe("NoteBlock", () => {
       // Focus
       const editor = screen.getByTestId("editor");
       fireEvent.focus(editor);
-      expect(mockProps.onFocus).toHaveBeenCalledWith(mockNote.id);
 
       // Edit
       await userEvent.type(editor, " new content");
@@ -557,7 +530,6 @@ describe("NoteBlock", () => {
       await waitFor(() => {
         expect(updateNoteContent).toHaveBeenCalled();
         expect(mockProps.onUpdate).toHaveBeenCalled();
-        expect(mockProps.onFocus).toHaveBeenCalledWith(null);
       });
 
       // Delete

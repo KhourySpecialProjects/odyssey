@@ -3,12 +3,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { updateNoteContent } from "@/lib/requests/notes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  IconChevronDown,
-  IconChevronUp,
-  IconGripVertical,
-  IconTrash,
-} from "@tabler/icons-react";
+import { IconChevronDown, IconChevronUp, IconTrash } from "@tabler/icons-react";
 import { stripHtmlTags } from "@/lib/utils";
 
 import { useEditor, EditorContent } from "@tiptap/react";
@@ -26,13 +21,11 @@ export function NoteBlock({
   authorizedUserId,
   onUpdate,
   onDelete,
-  onFocus,
 }: {
   note: Note;
   authorizedUserId: number;
   onUpdate: () => void;
   onDelete: (noteId: number) => void;
-  onFocus: (focused: number | null) => void;
 }) {
   const [content, setContent] = useState(note.content);
   const [focused, setFocused] = useState(false);
@@ -190,7 +183,7 @@ export function NoteBlock({
   return (
     <div
       className={cn(
-        "note-block mr-8 ml-12 flex w-full flex-row rounded-[8px] border bg-white p-2",
+        "note-block flex w-full flex-row rounded-[8px] border bg-white p-2",
         "dark:border-slate-500 dark:bg-slate-700",
         focused
           ? "shadow-[0px_0px_16px_rgb(29,58,138)]"
@@ -199,9 +192,6 @@ export function NoteBlock({
     >
       <div className="flex w-4/5 flex-1 flex-col px-1 py-2">
         <div className="flex flex-row items-center pb-2">
-          <div className="grip-handle pr-2">
-            <IconGripVertical className="h-4 w-4" />
-          </div>
           {note.highlight?.text ? (
             <div className="flex w-full flex-row justify-between">
               <Badge
@@ -320,11 +310,9 @@ export function NoteBlock({
           <div
             onBlur={() => {
               handleBlur();
-              onFocus(null);
               setFocused(false);
             }}
             onFocus={() => {
-              onFocus(note.id);
               setFocused(true);
             }}
           >

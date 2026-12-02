@@ -13,6 +13,10 @@ import {
   type SetStateAction,
 } from "react";
 import { Highlight, Lesson, Note } from "@/types";
+import type {
+  HighlightBlock,
+  PlacedHighlight,
+} from "@/lib/highlight-placement";
 import {
   createNote,
   deleteNote,
@@ -28,6 +32,12 @@ interface CreateNoteInput {
   positionY: number;
 }
 
+/** Where the lesson drew each highlight, published by LessonRenderer */
+export interface NotePlacement {
+  placed: PlacedHighlight[];
+  regions: HighlightBlock[];
+}
+
 interface LessonNoteActions {
   /** For optimistic edits (drag, placeholder); `refresh` restores the server's list */
   setNotes: Dispatch<SetStateAction<Note[]>>;
@@ -38,6 +48,7 @@ interface LessonNoteActions {
   undo: (id: number) => void;
   focusNote: (id: number) => void;
   clearFocus: () => void;
+  setPlacement: (placement: NotePlacement | null) => void;
 }
 
 interface LessonNotesState {
@@ -46,6 +57,8 @@ interface LessonNotesState {
   pendingIds: number[];
   announcement: string;
   focusNoteId: number | null;
+  /** Null until the lesson has been read */
+  placement: NotePlacement | null;
 }
 
 // Two contexts so actions-only readers (lesson, Mentor) skip state re-renders
@@ -87,6 +100,7 @@ export function LessonNotesProvider({
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const [announcement, setAnnouncement] = useState("");
   const [focusNoteId, setFocusNoteId] = useState<number | null>(null);
+  const [placement, setPlacement] = useState<NotePlacement | null>(null);
 
   const refresh = useCallback(async () => {
     setNotes(await getNotesByAuthorizedUserAndLesson(userId, lesson.slug));
@@ -174,12 +188,21 @@ export function LessonNotesProvider({
   const clearFocus = useCallback(() => setFocusNoteId(null), []);
 
   const actions = useMemo(
-    () => ({ setNotes, refresh, create, remove, undo, focusNote, clearFocus }),
+    () => ({
+      setNotes,
+      refresh,
+      create,
+      remove,
+      undo,
+      focusNote,
+      clearFocus,
+      setPlacement,
+    }),
     [refresh, create, remove, undo, focusNote, clearFocus],
   );
   const state = useMemo(
-    () => ({ notes, pendingIds, announcement, focusNoteId }),
-    [notes, pendingIds, announcement, focusNoteId],
+    () => ({ notes, pendingIds, announcement, focusNoteId, placement }),
+    [notes, pendingIds, announcement, focusNoteId, placement],
   );
 
   return (

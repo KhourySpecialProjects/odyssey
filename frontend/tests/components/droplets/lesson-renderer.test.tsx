@@ -27,8 +27,12 @@ jest.mock("@/lib/requests/highlights", () => ({
 }));
 
 const mockCreate = jest.fn();
+const mockSetPlacement = jest.fn();
 jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
-  useLessonNoteActions: () => ({ create: mockCreate }),
+  useLessonNoteActions: () => ({
+    create: mockCreate,
+    setPlacement: mockSetPlacement,
+  }),
 }));
 
 jest.mock("@/lib/requests/enrollment", () => ({
@@ -258,6 +262,19 @@ describe("LessonRenderer (viewer)", () => {
     ]) {
       expect(request).not.toHaveBeenCalled();
     }
+  });
+
+  it("publishes where each highlight is drawn to the notes list", async () => {
+    render(<LessonRenderer {...props} />);
+
+    await waitFor(() =>
+      expect(mockSetPlacement).toHaveBeenLastCalledWith({
+        placed: expect.arrayContaining([
+          expect.objectContaining({ position: expect.any(Object) }),
+        ]),
+        regions: expect.any(Array),
+      }),
+    );
   });
 
   it("keeps the selection and the block's text when the mouse moves over another block", async () => {
