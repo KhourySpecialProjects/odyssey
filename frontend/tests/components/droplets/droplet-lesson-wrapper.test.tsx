@@ -31,17 +31,16 @@ jest.mock("@/components/droplets/lessons/lesson-renderer", () => {
   };
   return {
     LessonRenderer: ({
-      expanded,
       setExpanded,
       initialHighlights,
       completedLessonIds,
     }: {
-      expanded: boolean;
       setExpanded: (expanded: boolean) => void;
       initialHighlights: Highlight[];
       completedLessonIds: number[];
     }) => {
       const { refresh } = useLessonNotes();
+      const expanded = useLessonPanelStore((s) => s.panel === "notes");
       return (
         <div>
           <span data-testid="renderer-completed">

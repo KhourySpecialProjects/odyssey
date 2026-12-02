@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { usePathname, useRouter } from "next/navigation";
 import { Header, isLessonPath } from "@/components/header/index";
 import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
+import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import type { User } from "@/types";
 
 jest.mock("next/navigation", () => ({
@@ -64,6 +65,15 @@ describe("Header (ODY-1001)", () => {
     bar()
       .getAllByRole("link")
       .map((link) => link.firstChild?.textContent);
+
+  it("never renders Ask Mentor: it lives in the lesson's button column", () => {
+    act(() => useLessonPanelStore.getState().setMentorAvailable(true));
+    renderHeader(signedIn(Role.User), { pathname: "/d/intro-to-sql/joins" });
+
+    expect(document.getElementById("ask-mentor-button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ask Mentor/ })).toBeNull();
+    act(() => useLessonPanelStore.getState().reset());
+  });
 
   it("gives a student Home, Explore, Groups and Create (Figma Top bar)", () => {
     renderHeader(signedIn(Role.User));

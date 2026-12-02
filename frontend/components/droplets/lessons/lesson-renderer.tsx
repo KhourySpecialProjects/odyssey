@@ -92,8 +92,6 @@ interface LessonRendererProps {
   authUser?: AuthorizedUser;
   /** The user's highlights on this lesson, fetched by the lesson page */
   initialHighlights: Highlight[];
-  /** Kept for callers; the side tools read the open tab from the panel store. */
-  expanded?: boolean;
   setExpanded: (expanded: boolean) => void;
 }
 

@@ -184,7 +184,6 @@ describe("LessonRenderer (viewer)", () => {
     completedLessonIds: [],
     authUser: { id: 1 } as AuthorizedUser,
     initialHighlights: [serverHighlight],
-    expanded: false,
     setExpanded: jest.fn(),
   };
 

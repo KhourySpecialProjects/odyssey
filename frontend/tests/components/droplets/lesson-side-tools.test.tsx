@@ -125,6 +125,39 @@ describe("LessonSideTools", () => {
       expect(useLessonPanelStore.getState().panel).toBe("mentor");
     });
 
+    it("Ask Mentor closing Mentor waits for the slide-out before ending the chat", async () => {
+      act(() => useLessonPanelStore.getState().openMentor());
+      renderTools({ panel: "mentor", mentorAvailable: true });
+      await userEvent.click(screen.getByRole("button", { name: "Ask Mentor" }));
+      expect(useLessonPanelStore.getState()).toMatchObject({
+        panel: null,
+        mentorKept: true,
+        mentorClosing: true,
+      });
+    });
+
+    it("pressing Ask Mentor while Notes is open counts as an open: it asks the panel to move focus", async () => {
+      act(() => useLessonPanelStore.getState().setPanel("notes"));
+      const before = useLessonPanelStore.getState().switchFocus;
+      renderTools({ panel: "notes", mentorAvailable: true, hasNotes: true });
+      await userEvent.click(screen.getByRole("button", { name: "Ask Mentor" }));
+      expect(useLessonPanelStore.getState().switchFocus).toBe(before + 1);
+    });
+
+    it("pressing Notes while Mentor is open counts as an open and keeps the conversation", async () => {
+      act(() => useLessonPanelStore.getState().openMentor());
+      const store = useLessonPanelStore.getState;
+      // The wrapper's setExpanded is setPanel plus the remembered choice
+      setExpanded.mockImplementation((open: boolean) =>
+        store().setPanel(open ? "notes" : null),
+      );
+      const before = store().switchFocus;
+      renderTools({ panel: "mentor", mentorAvailable: true, hasNotes: true });
+      await userEvent.click(screen.getByRole("button", { name: /Notes Bar/ }));
+      expect(store()).toMatchObject({ panel: "notes", mentorKept: true });
+      expect(store().switchFocus).toBe(before + 1);
+    });
+
     it("Notes opens the panel, switches from Mentor, and closes when open", async () => {
       const { rerender } = renderTools({ hasNotes: true });
       await userEvent.click(screen.getByRole("button", { name: /Notes Bar/ }));

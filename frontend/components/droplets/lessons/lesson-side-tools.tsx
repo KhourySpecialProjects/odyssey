@@ -42,7 +42,7 @@ export function LessonSideTools({
 }: LessonSideToolsProps) {
   const [mounted, setMounted] = useState(false);
   const openMentor = useLessonPanelStore((s) => s.openMentor);
-  const closeMentor = useLessonPanelStore((s) => s.closeMentor);
+  const requestClose = useLessonPanelStore((s) => s.requestCloseMentor);
 
   useEffect(() => {
     setMounted(true);
@@ -73,7 +73,7 @@ export function LessonSideTools({
           aria-pressed={mentorOpen}
           aria-controls={controls(mentorOpen)}
           className="relative"
-          onClick={mentorOpen ? closeMentor : openMentor}
+          onClick={mentorOpen ? requestClose : openMentor}
         >
           <Sparkles className="text-mentor h-5 w-5" aria-hidden="true" />
           <span

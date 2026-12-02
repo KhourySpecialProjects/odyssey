@@ -1,7 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DropletLessonWrapper } from "@/components/droplets/lessons/droplet-lesson-wrapper";
-import { AskMentorButton } from "@/components/header/ask-mentor-button";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import type { AuthorizedUser, Droplet, Lesson, Note } from "@/types";
 
@@ -30,14 +29,32 @@ jest.mock("@/components/droplets/footer", () => ({
   __esModule: true,
   default: () => null,
 }));
+// The renderer is replaced by the real button column, wired as the renderer wires it
 jest.mock("@/components/droplets/lessons/lesson-renderer", () => ({
   LessonRenderer: ({
-    expanded,
     setExpanded,
   }: {
-    expanded: boolean;
     setExpanded: (open: boolean) => void;
-  }) => <button onClick={() => setExpanded(!expanded)}>Toggle notes</button>,
+  }) => {
+    const {
+      useLessonPanelStore: useStore,
+      useOwnedPanel: useOwned,
+    } = require("@/stores/lesson-panel-store");
+    const {
+      LessonSideTools: Tools,
+    } = require("@/components/droplets/lessons/lesson-side-tools");
+    return (
+      <Tools
+        panel={useOwned(1)}
+        setExpanded={setExpanded}
+        mentorAvailable={useStore(
+          (s: { mentorAvailable: boolean }) => s.mentorAvailable,
+        )}
+        hasNotes
+        canHighlight={false}
+      />
+    );
+  },
 }));
 jest.mock("@/components/droplets/lessons/note-taking/notes-bar", () => ({
   NotesBar: () => <div data-testid="notes-bar" />,
@@ -52,7 +69,6 @@ const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 function renderLesson() {
   return render(
     <>
-      <AskMentorButton />
       <DropletLessonWrapper
         lesson={lesson}
         droplet={droplet}
@@ -205,7 +221,7 @@ describe("DropletLessonWrapper with the real Mentor panel", () => {
     await userEvent.click(screen.getByRole("button", { name: /Ask Mentor/ }));
     await composer();
 
-    await userEvent.click(screen.getByText("Toggle notes"));
+    await userEvent.click(screen.getByRole("button", { name: /Notes Bar/ }));
 
     expect(store().panel).toBe("notes");
     expect(
