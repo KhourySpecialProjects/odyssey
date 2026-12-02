@@ -1296,7 +1296,7 @@ export function LessonRenderer({
           </FeedbackLayer>
         </div>
       ) : editorVersion === "v1" && isReviewing && reviewMode === "read" ? (
-        // Read mode shows Classic as the same prose text, with no sent marks here
+        // Read mode, no feedback sent: the same prose text (sent marks use the branch above)
         <div className="w-full px-10 md:px-40 group-data-[review-panel=open]:md:px-12">
           <ClassicReviewView
             blocks={blocks}

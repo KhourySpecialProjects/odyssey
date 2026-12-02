@@ -101,7 +101,8 @@ export function QuizRichTextInput({
   }, [editor]); // intentional: one-shot init, value prop is not reactive
 
   useEffect(() => {
-    if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly);
+    if (editor && editor.isEditable === readOnly)
+      editor.setEditable(!readOnly, false);
   }, [editor, readOnly]);
 
   return (
