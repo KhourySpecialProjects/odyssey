@@ -1,11 +1,12 @@
 "use client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { updateDroplet, publishDraftToOriginal } from "@/lib/requests/droplet";
 import { submitForReview, withdrawFromReview } from "@/lib/requests/reviews";
 import { Droplet } from "@/types";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { reviewFailureMessage } from "@/lib/review-panel/failure-message";
 import { createPortal } from "react-dom";
 type ActionType =
@@ -41,6 +42,8 @@ export type ContentActionButtonProps = {
   disabledReason?: string;
   /** An element that explains the button; when set, the caller shows `disabledReason` itself */
   describedBy?: string;
+  /** Styles the trigger with the design-system button instead of the legacy look */
+  variant?: "outline" | "brand";
 };
 
 export function ContentActionButton({
@@ -49,6 +52,7 @@ export function ContentActionButton({
   buttonText,
   disabledReason,
   describedBy,
+  variant,
 }: ContentActionButtonProps) {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -288,7 +292,11 @@ export function ContentActionButton({
           describedBy ?? (disabledReason ? reasonId : undefined)
         }
         disabled={isLoading}
-        className={`flex h-10 w-full items-center justify-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors disabled:pointer-events-none disabled:opacity-50 ${buttonColorClasses} ${disabledReason ? "cursor-not-allowed opacity-50" : ""}`}
+        className={
+          variant
+            ? cn(buttonVariants({ variant, block: true }))
+            : `flex h-10 w-full items-center justify-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors disabled:pointer-events-none disabled:opacity-50 ${buttonColorClasses} ${disabledReason ? "cursor-not-allowed opacity-50" : ""}`
+        }
       >
         {isLoading ? "Processing..." : buttonText}
       </button>

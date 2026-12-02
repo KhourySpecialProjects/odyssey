@@ -181,14 +181,22 @@ function SaveStateIndicator() {
 }
 
 /** Top of the main column: status pill and the one banner (ODY-535). */
-export function DraftStatusBar({ droplet, user, isAuthor }: BarProps) {
+export function DraftStatusBar({
+  droplet,
+  user,
+  isAuthor,
+  hidePill = false,
+}: BarProps & {
+  /** The reviewer's bottom bar shows the status instead */
+  hidePill?: boolean;
+}) {
   const frozen =
     droplet.status !== "published" &&
     isFrozenFor(user.roles, droplet.inReview, isAuthor);
   return (
     <div className="px-10 pt-4 md:px-40 group-data-[review-panel=open]:md:px-12">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <DraftStatusPill droplet={droplet} />
+        {!hidePill && <DraftStatusPill droplet={droplet} />}
         {!frozen && <SaveStateIndicator />}
       </div>
       <div className="mt-3 empty:hidden">

@@ -24,6 +24,8 @@ import {
 import { ReviewFocusProvider } from "./review/review-focus-context";
 import { ReviewPanelDock } from "./review/review-panel-dock";
 import { ReviewTranscript } from "./review/review-transcript";
+import { ReviewBar } from "./review/review-bar";
+import { ReviewProgressProvider } from "./review/review-progress-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
@@ -41,6 +43,9 @@ interface DraftLayoutShellProps {
     | "lessons"
     | "status"
     | "inReview"
+    | "reviewRound"
+    | "submittedAt"
+    | "submittedBy"
     | "focusArea"
     | "learningObjectives"
     | "isHidden"
@@ -119,6 +124,22 @@ function ReviewFrame({
         </ReviewPanelDock>
       )}
     </>
+  );
+}
+
+/** Tracks the reviewer's viewed lessons while reviewing; otherwise passes children through. */
+function ReviewProgressWrap({
+  enabled,
+  children,
+  ...rest
+}: { enabled: boolean; children: ReactNode } & Omit<
+  React.ComponentProps<typeof ReviewProgressProvider>,
+  "children"
+>) {
+  return enabled ? (
+    <ReviewProgressProvider {...rest}>{children}</ReviewProgressProvider>
+  ) : (
+    <>{children}</>
   );
 }
 
@@ -253,12 +274,27 @@ export function DraftLayoutShell({
                     />
                   }
                 >
-                  <DraftStatusBar
-                    droplet={droplet}
-                    user={user}
-                    isAuthor={isAuthor}
-                  />
-                  {children}
+                  <ReviewProgressWrap
+                    enabled={reviewing}
+                    dropletId={droplet.id}
+                    round={droplet.reviewRound ?? 0}
+                    reviewerId={user.id ?? 0}
+                    lessons={droplet.lessons ?? []}
+                  >
+                    <DraftStatusBar
+                      droplet={droplet}
+                      user={user}
+                      isAuthor={isAuthor}
+                      hidePill={reviewing}
+                    />
+                    {children}
+                    {reviewing && (
+                      <ReviewBar
+                        droplet={droplet as Droplet}
+                        reviewId={reviewPanel?.review?.id}
+                      />
+                    )}
+                  </ReviewProgressWrap>
                 </ReviewFrame>
               </div>
             </SaveStateProvider>
