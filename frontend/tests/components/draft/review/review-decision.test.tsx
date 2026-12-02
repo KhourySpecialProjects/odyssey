@@ -207,13 +207,11 @@ describe("Request changes", () => {
     [
       "conflicts",
       () =>
-        jest
-          .mocked(sendFeedback)
-          .mockResolvedValue({
-            ok: false,
-            error: "conflict",
-            data: null,
-          } as never),
+        jest.mocked(sendFeedback).mockResolvedValue({
+          ok: false,
+          error: "conflict",
+          data: null,
+        } as never),
       true,
     ],
   ])(
