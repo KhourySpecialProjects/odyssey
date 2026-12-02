@@ -9,7 +9,7 @@ import {
   type ReviewDecisionProps,
 } from "@/components/draft/review/review-decision";
 import { publishWithReview, sendFeedback } from "@/lib/requests/reviews";
-import type { ReviewChanges } from "@/types";
+import type { ReviewChanges, ReviewLessonChange } from "@/types";
 
 const user = userEvent.setup({ pointerEventsCheck: 0 });
 
@@ -232,7 +232,11 @@ describe("Request changes", () => {
 });
 
 describe("what goes live and the viewed warning", () => {
-  const lesson = (id: number, title: string, change: string) => ({
+  const lesson = (
+    id: number,
+    title: string,
+    change: ReviewLessonChange["change"],
+  ) => ({
     id,
     title,
     change,
