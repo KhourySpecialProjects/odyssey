@@ -574,11 +574,28 @@ describe("draft lesson page", () => {
 
     const element = await DraftLessonPage({
       params: params({ slug: "python-basics", lessonSlug: "v2-lesson" }),
+      searchParams: Promise.resolve({}),
     });
     render(element as React.ReactElement);
 
     expect(mockedGetDraftDroplet).toHaveBeenCalledWith("python-basics");
     expect(getDatasetsByDropletId).not.toHaveBeenCalled();
     expect(mockedLessonRenderer.mock.calls[0][0].datasets).toBe(DATASETS);
+  });
+
+  it.each([
+    ["read", "read"],
+    ["other", "comment"],
+    [undefined, "comment"],
+  ])("?view=%s opens in %s mode", async (view, mode) => {
+    mockedGetLessonBySlug.mockResolvedValue({ id: 11, name: "V2 lesson" });
+
+    const element = await DraftLessonPage({
+      params: params({ slug: "python-basics", lessonSlug: "v2-lesson" }),
+      searchParams: Promise.resolve({ view }),
+    });
+    render(element as React.ReactElement);
+
+    expect(mockedLessonRenderer.mock.calls[0][0].initialReviewMode).toBe(mode);
   });
 });
