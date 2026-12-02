@@ -154,7 +154,7 @@ describe("Notes and Mentor tabs", () => {
     expect(composer()).toHaveFocus();
   });
 
-  it("on a phone, tapping inside the Mentor tab keeps the panel and the conversation", async () => {
+  it("taps inside the Mentor view never dismiss the phone modal", async () => {
     jest.mocked(useMediaQuery).mockReturnValue(false);
     render_();
     openOn("mentor");

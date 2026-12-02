@@ -290,7 +290,7 @@ describe("MentorPanel", () => {
       mentorKept: true,
     });
     expect(screen.queryByText("What?")).toBeNull();
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
     expect(await screen.findByText("What?")).toBeInTheDocument();
   });
 
@@ -304,11 +304,11 @@ describe("MentorPanel", () => {
       ),
     );
 
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
+    act(() => useLessonPanelStore.getState().selectTab("notes"));
     await new Promise((r) => setTimeout(r, 10));
     expect(screen.getByText("Ask Mentor")).not.toHaveFocus();
 
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
     await screen.findByRole("textbox", { name: /ask about/i });
     expect(composer()).not.toHaveFocus();
     expect(document.querySelector("[aria-live=polite]")).toHaveTextContent(
@@ -384,7 +384,7 @@ describe("MentorPanel", () => {
       panel: null,
       mentorKept: true,
     });
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
     expect(await screen.findByText("A join.")).toBeInTheDocument();
   });
 
@@ -584,7 +584,7 @@ describe("MentorPanel", () => {
       renderPanel();
       await screen.findByRole("button", { name: "Got it" });
       if (swap) {
-        act(() => useLessonPanelStore.getState().setPanel("notes"));
+        act(() => useLessonPanelStore.getState().selectTab("notes"));
         act(() => useLessonPanelStore.getState().openMentor());
       }
       await userEvent.click(screen.getByRole("button", { name: "Got it" }));
@@ -706,7 +706,7 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
 
     await userEvent.type(composer(), "re-render");
     expect(opened()).toBe(1);
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
+    act(() => useLessonPanelStore.getState().selectTab("notes"));
     act(open);
 
     await waitFor(() => expect(opened()).toBe(2));
@@ -721,13 +721,13 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     );
     await userEvent.click(await screen.findByLabelText(/Share this question/));
     await waitFor(() => expect(saveMentorFeedback).toHaveBeenCalledTimes(2));
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
+    act(() => useLessonPanelStore.getState().selectTab("notes"));
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Good answer" })).toBeNull(),
     );
     jest.mocked(saveMentorFeedback).mockClear();
     jest.mocked(posthog.capture).mockClear();
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
 
     const thumb = await screen.findByRole("button", { name: "Good answer" });
     expect(thumb).toHaveAttribute("aria-pressed", "true");
@@ -753,13 +753,13 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
       await userEvent.click(
         await screen.findByRole("button", { name: "Good answer" }),
       );
-      act(() => useLessonPanelStore.getState().setPanel("notes"));
+      act(() => useLessonPanelStore.getState().selectTab("notes"));
       await waitFor(() =>
         expect(
           screen.queryByRole("button", { name: "Good answer" }),
         ).toBeNull(),
       );
-      act(() => useLessonPanelStore.getState().setPanel("mentor"));
+      act(() => useLessonPanelStore.getState().selectTab("mentor"));
       return {
         finish,
         thumb: await screen.findByRole("button", { name: "Good answer" }),
