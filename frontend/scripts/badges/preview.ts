@@ -119,7 +119,7 @@ async function main() {
     const { options, usage } = await generateEmblemOptions(d, {
       deadline: Date.now() + 50_000,
     });
-    console.log(`${d.name}: ${options.length} options`);
+    console.log(`droplet ${d.id}: ${options.length} options`);
     results.push({ name: d.name, options, usage });
   }
 
