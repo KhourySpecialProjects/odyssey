@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { IconCheck, IconMessage } from "@tabler/icons-react";
+import { IconAlertTriangle, IconCheck, IconMessage } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -11,7 +11,7 @@ import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { publishWithReview, sendFeedback } from "@/lib/requests/reviews";
 import { reviewFailureMessage } from "@/lib/review-panel/failure-message";
 import { isReviewerFor } from "@/lib/review-roles";
-import type { Droplet, User } from "@/types";
+import type { Droplet, ReviewChanges, User } from "@/types";
 
 const NOTE_MAX = 5000;
 
@@ -31,6 +31,14 @@ export const DECISION_COPY = {
   published: "Droplet published successfully!",
   feedbackFailed: "Error sending feedback",
   publishFailed: "Error publishing droplet",
+  changed: "Changed",
+  added: "Added",
+  removed: "Removed",
+  noChanges: "No lessons changed.",
+  oneLessonLive: "1 lesson goes live.",
+  lessonsLive: (n: number) => `${n} lessons go live.`,
+  notAllViewed: (n: number, total: number) =>
+    `You've viewed ${n} of ${total} lessons.`,
 } as const;
 
 export type ReviewDecisionProps = {
@@ -40,7 +48,55 @@ export type ReviewDecisionProps = {
   disabledReason?: string;
   disabledReasonId?: string;
   initialNote?: string;
+  /** What goes live, from getReviewChanges; no list when null */
+  changes?: ReviewChanges | null;
+  /** Lessons the reviewer has viewed; warns when short of the total */
+  viewed?: { viewed: number; total: number };
 };
+
+function LessonGroup({
+  label,
+  titles,
+}: {
+  label: string;
+  titles: { id: number; title: string }[];
+}) {
+  if (titles.length === 0) return null;
+  return (
+    <div>
+      <p className="text-meta text-muted font-medium">{label}</p>
+      <ul className="list-disc pl-5">
+        {titles.map((l) => (
+          <li key={l.id}>{l.title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** What approving puts live: the changed lessons of a live copy, or the lesson count of a new droplet. */
+export function WhatGoesLive({ changes }: { changes: ReviewChanges }) {
+  if (!changes.liveCopy) {
+    const n = changes.lessons.length;
+    return (
+      <p>
+        {n === 1 ? DECISION_COPY.oneLessonLive : DECISION_COPY.lessonsLive(n)}
+      </p>
+    );
+  }
+  const changed = changes.lessons.filter((l) => l.change === "changed");
+  const added = changes.lessons.filter((l) => l.change === "added");
+  if (!changed.length && !added.length && !changes.removed.length) {
+    return <p>{DECISION_COPY.noChanges}</p>;
+  }
+  return (
+    <div className="space-y-2">
+      <LessonGroup label={DECISION_COPY.changed} titles={changed} />
+      <LessonGroup label={DECISION_COPY.added} titles={added} />
+      <LessonGroup label={DECISION_COPY.removed} titles={changes.removed} />
+    </div>
+  );
+}
 
 /** Approve & publish and Request changes for a non-author reviewer (ODY-1012). */
 export function ReviewDecision({
@@ -50,6 +106,8 @@ export function ReviewDecision({
   disabledReason,
   disabledReasonId,
   initialNote,
+  changes,
+  viewed,
 }: ReviewDecisionProps) {
   const router = useRouter();
   const [approveOpen, setApproveOpen] = useState(false);
@@ -72,6 +130,8 @@ export function ReviewDecision({
     // Only reset when the dialog opens, so typing isn't overwritten
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestOpen]);
+
+  const notAllViewed = !!viewed && viewed.viewed < viewed.total;
 
   if (!droplet.inReview || !isReviewerFor(user.roles, true, isAuthor)) {
     return null;
@@ -168,7 +228,19 @@ export function ReviewDecision({
         confirmLabel={DECISION_COPY.approve}
         onConfirm={approve}
         returnFocusRef={approveRef}
-      />
+      >
+        {(changes || notAllViewed) && (
+          <div className="space-y-3">
+            {notAllViewed && viewed && (
+              <p className="bg-warning-soft border-warning-border text-warning flex items-center gap-2 rounded-lg border px-3 py-2">
+                <IconAlertTriangle className="size-4 shrink-0" aria-hidden />
+                {DECISION_COPY.notAllViewed(viewed.viewed, viewed.total)}
+              </p>
+            )}
+            {changes && <WhatGoesLive changes={changes} />}
+          </div>
+        )}
+      </ConfirmDialog>
 
       <ResponsiveDialog
         open={requestOpen}

@@ -9,6 +9,7 @@ import {
   type ReviewDecisionProps,
 } from "@/components/draft/review/review-decision";
 import { publishWithReview, sendFeedback } from "@/lib/requests/reviews";
+import type { ReviewChanges } from "@/types";
 
 const user = userEvent.setup({ pointerEventsCheck: 0 });
 
@@ -226,6 +227,95 @@ describe("Request changes", () => {
       );
       expect(screen.getByRole("dialog")).toBeVisible();
       expect(refresh.mock.calls.length > 0).toBe(refreshes);
+    },
+  );
+});
+
+describe("what goes live and the viewed warning", () => {
+  const lesson = (id: number, title: string, change: string) => ({
+    id,
+    title,
+    change,
+  });
+  const live = (over: Partial<ReviewChanges>) =>
+    ({ liveCopy: true, lessons: [], removed: [], ...over }) as ReviewChanges;
+  const dialog = async (over: Partial<ReviewDecisionProps>) => {
+    setup(over);
+    await user.click(approveBtn());
+    return within(screen.getByRole("alertdialog"));
+  };
+
+  it.each([
+    [
+      "a live copy with mixed changes",
+      live({
+        lessons: [
+          lesson(1, "Edited one", "changed"),
+          lesson(2, "Brand new", "added"),
+          lesson(3, "Same as before", "unchanged"),
+        ],
+        removed: [{ id: 4, title: "Dropped" }],
+      }),
+      ["Changed", "Edited one", "Added", "Brand new", "Removed", "Dropped"],
+      ["Same as before"],
+    ],
+    [
+      "a live copy with no changes",
+      live({ lessons: [lesson(1, "Same", "unchanged")] }),
+      [DECISION_COPY.noChanges],
+      ["Changed", "Added", "Removed"],
+    ],
+    [
+      "a new droplet with 1 lesson",
+      { liveCopy: false, lessons: [lesson(1, "Only", "added")], removed: [] },
+      ["1 lesson goes live."],
+      ["Only"],
+    ],
+    [
+      "a new droplet with 3 lessons",
+      {
+        liveCopy: false,
+        lessons: [1, 2, 3].map((i) => lesson(i, `L${i}`, "added")),
+        removed: [],
+      },
+      ["3 lessons go live."],
+      ["L1"],
+    ],
+  ])("lists %s", async (_n, changes, shown, hidden) => {
+    const d = await dialog({ changes: changes as ReviewChanges });
+    shown.forEach((t) => expect(d.getByText(t)).toBeVisible());
+    hidden.forEach((t) => expect(d.queryByText(t)).toBeNull());
+  });
+
+  it("lists nothing when changes is null", async () => {
+    const d = await dialog({ changes: null });
+    expect(d.getByText(DECISION_COPY.approveNew)).toBeVisible();
+    expect(d.queryByRole("list")).toBeNull();
+    expect(d.queryByText(/go live|No lessons/)).toBeNull();
+  });
+
+  it("decides the list from changes.liveCopy, not originalDropletId", async () => {
+    const d = await dialog({
+      droplet: { ...base.droplet, originalDropletId: 9 },
+      changes: { liveCopy: false, lessons: [], removed: [] },
+    });
+    expect(d.getByText("0 lessons go live.")).toBeVisible();
+  });
+
+  it.each([
+    [2, 5, true],
+    [5, 5, false],
+  ])(
+    "viewed %i of %i: warning %s, Approve stays enabled",
+    async (n, total, warns) => {
+      const d = await dialog({ viewed: { viewed: n, total } });
+      const text = `You've viewed ${n} of ${total} lessons.`;
+      if (warns) expect(d.getByText(text)).toBeVisible();
+      else expect(d.queryByText(text)).toBeNull();
+      expect(
+        d.getByRole("button", { name: DECISION_COPY.approve }),
+      ).toBeEnabled();
+      expect(approveBtn()).toBeEnabled();
     },
   );
 });
