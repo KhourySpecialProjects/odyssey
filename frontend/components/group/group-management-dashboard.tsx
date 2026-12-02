@@ -233,6 +233,9 @@ export function GroupDashboard({
                 group={group}
                 statuses={statuses}
                 voyageStatuses={voyageStatuses}
+                dueDates={dueDates}
+                currentUserId={authUser.id}
+                timeZone={userTimeZone(authUser.timeZone)}
               />
             ) : (
               <div className="rounded-lg border border-dashed p-8 text-center text-slate-500 dark:border-slate-500 dark:text-slate-300">

@@ -69,6 +69,7 @@ export default async function GroupDueDatesPage({ searchParams }: Props) {
         <GroupDueDateDashboard
           existingGroup={group}
           initialDueDates={await readDueDates(group)}
+          openAssign={p?.assign === "1"}
         />
       )}
     </div>
