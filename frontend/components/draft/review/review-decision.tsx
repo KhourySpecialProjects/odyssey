@@ -61,11 +61,14 @@ function LessonGroup({
   label: string;
   titles: { id: number; title: string }[];
 }) {
+  const labelId = useId();
   if (titles.length === 0) return null;
   return (
     <div>
-      <p className="text-meta text-muted font-medium">{label}</p>
-      <ul className="list-disc pl-5">
+      <p id={labelId} className="text-meta text-muted font-medium">
+        {label}
+      </p>
+      <ul aria-labelledby={labelId} className="list-disc pl-5">
         {titles.map((l) => (
           <li key={l.id}>{l.title}</li>
         ))}
@@ -131,7 +134,10 @@ export function ReviewDecision({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestOpen]);
 
-  const notAllViewed = !!viewed && viewed.viewed < viewed.total;
+  const viewedWarning =
+    viewed && viewed.viewed < viewed.total
+      ? DECISION_COPY.notAllViewed(viewed.viewed, viewed.total)
+      : null;
 
   if (!droplet.inReview || !isReviewerFor(user.roles, true, isAuthor)) {
     return null;
@@ -229,12 +235,12 @@ export function ReviewDecision({
         onConfirm={approve}
         returnFocusRef={approveRef}
       >
-        {(changes || notAllViewed) && (
+        {(changes || viewedWarning) && (
           <div className="space-y-3">
-            {notAllViewed && viewed && (
+            {viewedWarning && (
               <p className="bg-warning-soft border-warning-border text-warning flex items-center gap-2 rounded-lg border px-3 py-2">
                 <IconAlertTriangle className="size-4 shrink-0" aria-hidden />
-                {DECISION_COPY.notAllViewed(viewed.viewed, viewed.total)}
+                {viewedWarning}
               </p>
             )}
             {changes && <WhatGoesLive changes={changes} />}

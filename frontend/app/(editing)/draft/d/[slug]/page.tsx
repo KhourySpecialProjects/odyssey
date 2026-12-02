@@ -330,7 +330,7 @@ export default async function Droplet({ params }: Props) {
   ) {
     const [authors, changes] = await Promise.all([
       getAuthorNames(droplet.authorized_users?.map((u) => u.id) ?? []),
-      droplet.originalDropletId ? getReviewChanges(droplet.id) : null,
+      getReviewChanges(droplet.id),
     ]);
     return (
       <OverviewReview

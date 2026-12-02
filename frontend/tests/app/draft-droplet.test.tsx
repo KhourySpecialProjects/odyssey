@@ -509,36 +509,33 @@ describe("draft droplet overview page: review freeze", () => {
   });
 
   it.each([
-    ["a live-copy edit", 3, 1],
-    ["a new droplet", undefined, 0],
-  ])(
-    "asks what changed only for %s",
-    async (_name, originalDropletId, calls) => {
-      const changes = { liveCopy: true, lessons: [], removed: [] };
-      jest
-        .requireMock("@/lib/requests/reviews")
-        .getReviewChanges.mockResolvedValue(changes);
-      mockedGetCurrentUser.mockResolvedValue({
-        ...SESSION_USER,
-        roles: [ContentEditor],
-      } as User);
-      mockedGetCachedUser.mockResolvedValue({ id: 99 } as AuthorizedUser);
-      mockedGetDraftDroplet.mockResolvedValue({
-        ...IN_REVIEW,
-        originalDropletId,
-      } as Droplet);
+    ["a live-copy edit", 3],
+    ["a new droplet", undefined],
+  ])("asks what goes live for %s", async (_name, originalDropletId) => {
+    const changes = { liveCopy: true, lessons: [], removed: [] };
+    jest
+      .requireMock("@/lib/requests/reviews")
+      .getReviewChanges.mockResolvedValue(changes);
+    mockedGetCurrentUser.mockResolvedValue({
+      ...SESSION_USER,
+      roles: [ContentEditor],
+    } as User);
+    mockedGetCachedUser.mockResolvedValue({ id: 99 } as AuthorizedUser);
+    mockedGetDraftDroplet.mockResolvedValue({
+      ...IN_REVIEW,
+      originalDropletId,
+    } as Droplet);
 
-      await renderOverview();
+    await renderOverview();
 
-      expect(
-        jest.requireMock("@/lib/requests/reviews").getReviewChanges,
-      ).toHaveBeenCalledTimes(calls);
-      expect(screen.getByTestId("overview-review")).toHaveAttribute(
-        "data-changes",
-        JSON.stringify(calls ? changes : null),
-      );
-    },
-  );
+    expect(
+      jest.requireMock("@/lib/requests/reviews").getReviewChanges,
+    ).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("overview-review")).toHaveAttribute(
+      "data-changes",
+      JSON.stringify(changes),
+    );
+  });
 
   it("keeps the editors for an author when the droplet is not in review", async () => {
     await renderOverview();
