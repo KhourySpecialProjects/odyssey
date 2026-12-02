@@ -80,7 +80,7 @@ export function LessonSidePanel(p: Props) {
   useFooterClearance(element, wide);
 
   // Keep the last tab on screen while the panel slides out
-  const last = useRef<Tab>("notes");
+  const last = useRef<Tab>(p.hasNotes ? "notes" : "mentor");
   const open =
     p.panel !== null && (p.panel === "notes" ? p.hasNotes : p.hasMentor);
   if (p.panel) last.current = p.panel;
@@ -145,8 +145,10 @@ export function LessonSidePanel(p: Props) {
             studentClosed.current = false;
             document.getElementById(TAB[tab].returnFocusId)?.focus();
           }}
+          // Mentor's portalled view is in the panel's DOM but not its React tree
           onInteractOutside={(e) => {
-            if (wide) e.preventDefault();
+            if (wide || content.current?.contains(e.target as Node))
+              e.preventDefault();
           }}
           // Non-modal Radix hears Esc anywhere: only act when focus is in the panel
           onEscapeKeyDown={(e) => {
@@ -197,7 +199,7 @@ export function LessonSidePanel(p: Props) {
               value={tab}
               onValueChange={(v) => p.onPanelChange(v as Tab)}
               className={`${BODY} [&>[role=tablist]]:px-4`}
-              contentClassName={`${BODY}`}
+              contentClassName={BODY}
               items={[
                 {
                   value: "notes",

@@ -32,7 +32,7 @@ import { createRatingStore, type MentorFeedback } from "./mentor-rating";
 const CHAT_TITLE_MAX = 80;
 const lessonRoot = () => document.querySelector(".lesson-wrapper");
 
-/** Holds the conversation while kept and shows it in the Mentor tab's slot; unmounting aborts any request. */
+/** Holds the conversation while kept; its view shows in the Mentor tab. */
 export function MentorPanel({
   dropletId,
   lesson,
