@@ -130,7 +130,7 @@ export function ContentActionButton({
               : actionType === "withdrawReview"
                 ? await withdrawFromReview(droplet.id)
                 : actionType === "sendFeedback"
-                  ? await sendFeedback(droplet.id, note.trim() || null)
+                  ? await sendFeedback(droplet.id, note.trim())
                   : await publishWithReview(droplet.id);
           if (!result.ok) {
             // A conflict can mean this page is out of date, e.g. the creator
@@ -179,13 +179,15 @@ export function ContentActionButton({
   const needsName =
     actionType === "publish" || actionType === "publishWithReview";
 
+  const needsNote = actionType === "sendFeedback";
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (needsName) {
       if (userTxt === droplet.name) {
         handleAction();
       }
-    } else {
+    } else if (!needsNote || note.trim()) {
       handleAction();
     }
   };
@@ -195,7 +197,11 @@ export function ContentActionButton({
     setUserTxt("");
   };
 
-  const isConfirmEnabled = needsName ? userTxt === droplet.name : true;
+  const isConfirmEnabled = needsName
+    ? userTxt === droplet.name
+    : needsNote
+      ? note.trim() !== ""
+      : true;
 
   const nameInput = (
     <input
@@ -278,7 +284,7 @@ export function ContentActionButton({
                 htmlFor={noteId}
                 className="mb-2 block text-sm text-slate-600 dark:text-slate-400"
               >
-                Your review goes back to the authors. Add an optional summary:
+                Your review goes back to the authors. Add a summary for them:
               </label>
               <Textarea
                 id={noteId}
@@ -288,7 +294,7 @@ export function ContentActionButton({
                   setNoteTouched(true);
                 }}
                 maxLength={SUMMARY_NOTE_MAX}
-                placeholder="Optional summary..."
+                placeholder="Summary for the authors"
                 className="mb-4 w-full rounded-md border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50"
                 rows={5}
               />

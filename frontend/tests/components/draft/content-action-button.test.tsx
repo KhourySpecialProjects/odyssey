@@ -505,15 +505,13 @@ describe("ContentActionButton", () => {
       const textarea = screen.getByRole("textbox");
       expect(textarea).toHaveValue("");
       expect(textarea).toHaveAttribute("maxlength", "5000");
-      expect(
-        screen.getByRole("button", { name: /confirm/i }),
-      ).not.toBeDisabled();
+      expect(screen.getByRole("button", { name: /confirm/i })).toBeDisabled();
     });
 
     it("names the summary note by its visible label", () => {
       renderIt();
       fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      expect(screen.getByLabelText(/optional summary/i)).toBe(
+      expect(screen.getByLabelText(/add a summary for them/i)).toBe(
         screen.getByRole("textbox"),
       );
     });
@@ -542,20 +540,16 @@ describe("ContentActionButton", () => {
       expect(mockUpdateDroplet).not.toHaveBeenCalled();
     });
 
-    it("sends null for an empty note", async () => {
-      mockSendFeedback.mockResolvedValue({
-        ok: true,
-        error: null,
-        data: { reviewId: 4 },
-      });
+    it("keeps Confirm disabled for a blank note and enables it once typed", async () => {
+      const user = userEvent.setup();
       renderIt();
 
       fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-      fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+      await user.type(screen.getByRole("textbox"), "   ");
+      expect(screen.getByRole("button", { name: /confirm/i })).toBeDisabled();
 
-      await waitFor(() => {
-        expect(mockSendFeedback).toHaveBeenCalledWith(inReview.id, null);
-      });
+      await user.type(screen.getByRole("textbox"), "Fix it");
+      expect(screen.getByRole("button", { name: /confirm/i })).toBeEnabled();
     });
 
     it("keeps the typed note when canceling and reopening", async () => {
@@ -580,6 +574,9 @@ describe("ContentActionButton", () => {
       renderIt();
 
       fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "Note" },
+      });
       fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
 
       await waitFor(() => {
@@ -601,6 +598,9 @@ describe("ContentActionButton", () => {
       renderIt();
 
       fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "Note" },
+      });
       fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
 
       await waitFor(() => {
@@ -621,6 +621,9 @@ describe("ContentActionButton", () => {
       renderIt();
 
       fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "Note" },
+      });
       fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
 
       await waitFor(() => {

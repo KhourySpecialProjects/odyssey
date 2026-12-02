@@ -1633,7 +1633,7 @@ export async function getReviewForDroplet(
 }
 
 const SUMMARY_NOTE_MAX = 5000;
-const summaryNoteSchema = z.string().max(SUMMARY_NOTE_MAX).nullish();
+const summaryNoteSchema = z.string().trim().min(1).max(SUMMARY_NOTE_MAX);
 
 type WorkflowAction =
   | "submit-review"
@@ -1678,15 +1678,17 @@ async function postDropletWorkflow(
     const error: ReviewActionError =
       status === 400
         ? "invalid_input"
-        : status === 404
-          ? "not_found"
-          : status === 409
-            ? "conflict"
-            : status >= 500
-              ? message
-                ? "failed"
-                : "unconfirmed"
-              : "failed";
+        : status === 403
+          ? "forbidden"
+          : status === 404
+            ? "not_found"
+            : status === 409
+              ? "conflict"
+              : status >= 500
+                ? message
+                  ? "failed"
+                  : "unconfirmed"
+                : "failed";
     return { kind: "error", error, message };
   } catch (error) {
     // The request may have committed before the connection failed.
@@ -1792,10 +1794,10 @@ export async function withdrawFromReview(
   });
 }
 
-/** Sends the caller's open review back to the authors, with an optional summary note. */
+/** Sends the caller's open review back to the authors, with a required summary note. */
 export async function sendFeedback(
   dropletId: number,
-  summaryNote?: string | null,
+  summaryNote: string,
 ): Promise<ReviewActionResult<{ reviewId: number }>> {
   return withAuth(REVIEWER_ROLES, async (user) => {
     try {
@@ -1811,8 +1813,7 @@ export async function sendFeedback(
         "send-feedback",
         {
           reviewerId: user.id,
-          ...(note.data != null &&
-            note.data !== "" && { summaryNote: note.data }),
+          summaryNote: note.data,
         },
         () => revalidateDropletReview(id, true),
       );

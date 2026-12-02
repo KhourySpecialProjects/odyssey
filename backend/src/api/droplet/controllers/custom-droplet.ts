@@ -43,6 +43,7 @@ function parseBody(
 
 const ERROR_NAMES: Record<number, string> = {
   400: 'BadRequestError',
+  403: 'ForbiddenError',
   404: 'NotFoundError',
   409: 'ConflictError',
   500: 'InternalServerError',
@@ -157,20 +158,20 @@ export default {
     if (!ref) return fail(ctx, 404, DRAFT_GONE_MESSAGE);
     const body = parseReviewBody(ctx.request.body, ['reviewerId', 'summaryNote']);
     if ('error' in body) return fail(ctx, 400, body.error as string);
-    const note = body.summaryNote;
-    if (
-      note !== undefined &&
-      note !== null &&
-      (typeof note !== 'string' || note.length > MAX_NOTE)
-    ) {
-      return fail(ctx, 400, `summaryNote must be text of at most ${MAX_NOTE} characters`);
+    if (typeof body.summaryNote !== 'string') {
+      return fail(ctx, 400, 'summaryNote is required');
+    }
+    const note = body.summaryNote.trim();
+    if (!note) return fail(ctx, 400, 'summaryNote is required');
+    if (note.length > MAX_NOTE) {
+      return fail(ctx, 400, `summaryNote must be at most ${MAX_NOTE} characters`);
     }
     return run(
       ctx,
       () =>
         sendFeedback(ref, {
           reviewerId: body.reviewerId as number,
-          summaryNote: note as string | null | undefined,
+          summaryNote: note,
         }),
       'Sending feedback failed.',
     );
