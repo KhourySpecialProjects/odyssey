@@ -180,7 +180,7 @@ describe("summary note", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Send feedback" }),
     );
-    expect(screen.getByLabelText(/optional summary/i)).toHaveValue(
+    expect(screen.getByLabelText(/add a summary for them/i)).toHaveValue(
       "Needs a clearer intro",
     );
     expect(sendFeedback).not.toHaveBeenCalled();
