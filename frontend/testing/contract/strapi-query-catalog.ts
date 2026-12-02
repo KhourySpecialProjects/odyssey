@@ -770,6 +770,9 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getGroupDueDate", (m) => m.getGroupDueDate(DROPLET, GROUP)),
     call("getGroupDueDates", (m) => m.getGroupDueDates(GROUP)),
     call("getUserDueDates", (m) => m.getUserDueDates(1)),
+    call("getUserDueDates", (m) =>
+      m.getUserDueDates(1, { groupId: 1, fields: ["createdAt"] }),
+    ),
     call("createGroup", (m) =>
       m.createGroup(1, {
         groupName: "Sentinel group",
