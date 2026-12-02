@@ -78,7 +78,7 @@ export function LessonSideTools({
           <Sparkles className="text-mentor h-5 w-5" aria-hidden="true" />
           <span
             aria-hidden="true"
-            className="bg-mentor dark:bg-mentor-line absolute -top-2 -right-2 rounded-full px-1.5 text-[10px] leading-4 font-bold text-white"
+            className="bg-mentor dark:bg-mentor-line absolute -top-2 -right-2 rounded-full px-1.5 text-xs leading-4 font-bold text-white"
           >
             New
           </span>
