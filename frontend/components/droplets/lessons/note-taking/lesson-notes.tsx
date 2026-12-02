@@ -39,7 +39,7 @@ export interface NotePlacement {
 }
 
 interface LessonNoteActions {
-  /** For optimistic edits (drag, placeholder); `refresh` restores the server's list */
+  /** For optimistic edits; `refresh` restores the server's list */
   setNotes: Dispatch<SetStateAction<Note[]>>;
   refresh: () => Promise<void>;
   /** Creates a note and refreshes the list; the new id, or null on failure */

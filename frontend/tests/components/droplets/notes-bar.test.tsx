@@ -20,10 +20,13 @@ import {
   LessonNotesProvider,
   useLessonNoteActions,
 } from "@/components/droplets/lessons/note-taking/lesson-notes";
+import type { PlacedHighlight } from "@/lib/highlight-placement";
 import { DropletStatus, DropletType, FocusArea, Lesson, Tag } from "@/types";
 
 jest.mock("@/lib/requests/notes");
 jest.mock("@/lib/requests/enrollment");
+
+const mockFocus = jest.fn();
 
 // Mock TipTap editor
 jest.mock("@tiptap/react", () => ({
@@ -38,7 +41,7 @@ jest.mock("@tiptap/react", () => ({
         toggleStrike: jest.fn(() => ({ run: jest.fn() })),
       })),
     })),
-    commands: { setContent: jest.fn() },
+    commands: { setContent: jest.fn(), focus: mockFocus },
   })),
   EditorContent: ({ editor }: any) => <div data-testid="editor">Editor</div>,
 }));
@@ -52,7 +55,13 @@ function Publish() {
   const { setPlacement } = useLessonNoteActions();
   useEffect(() => {
     setPlacement({
-      placed: [{ id: 20, blockId: 1, position: { start: 0, end: 3 } } as any],
+      placed: [
+        {
+          id: 20,
+          blockId: 1,
+          position: { start: 0, end: 3 },
+        } as PlacedHighlight,
+      ],
       regions: [{ id: 1, text: "" }],
     });
   }, [setPlacement]);
@@ -116,7 +125,7 @@ describe("NotesBar", () => {
     } as any,
   ];
 
-  const defaultProps = { userId: 1, lesson: mockLesson };
+  const defaultProps = { userId: 1 };
   const renderBar = (
     initialNotes = mockInitNotes,
     enrollmentId: string | undefined = "123",
@@ -185,11 +194,15 @@ describe("NotesBar", () => {
         "In this lesson",
         "Text no longer in this lesson",
       ]);
-      const general = screen.getByRole("list", { name: "General" });
-      expect(general.querySelectorAll("li")[0]).toHaveAttribute(
-        "data-note-id",
-        "4",
-      );
+      const noteIds = (name: string) =>
+        Array.from(
+          screen
+            .getByRole("list", { name })
+            .querySelectorAll<HTMLElement>("li[data-note-id]"),
+        ).map((li) => li.dataset.noteId);
+      expect(noteIds("General")).toEqual(["4", "1"]);
+      expect(noteIds("In this lesson")).toEqual(["2"]);
+      expect(noteIds("Text no longer in this lesson")).toEqual(["3"]);
     });
 
     it("shows an empty state whose New note button creates a general note and focuses it", async () => {
@@ -214,13 +227,7 @@ describe("NotesBar", () => {
         undefined,
         undefined,
       );
-      await waitFor(() =>
-        expect(
-          document
-            .querySelector('[data-note-id="9"]')!
-            .contains(document.activeElement),
-        ).toBe(true),
-      );
+      await waitFor(() => expect(mockFocus).toHaveBeenCalledWith("end"));
     });
 
     it("has no create popover or drag handle", () => {

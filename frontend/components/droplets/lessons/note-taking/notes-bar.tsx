@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconNotebook } from "@tabler/icons-react";
-import { Lesson, Note } from "@/types";
+import { Note } from "@/types";
 import { NoteBlock } from "./note-block";
 import { NewNoteButton } from "./new-note-button";
 import { useLessonNotes } from "./lesson-notes";
@@ -22,14 +22,13 @@ function DeletedNoteRow({ onUndo }: { onUndo: () => void }) {
 }
 
 function Section({
-  id,
   title,
   children,
 }: {
-  id: string;
   title: string;
   children: React.ReactNode;
 }) {
+  const id = useId();
   return (
     <section className="px-4 py-3">
       <h3 id={id} className="text-muted mb-2 text-xs font-semibold uppercase">
@@ -42,13 +41,7 @@ function Section({
   );
 }
 
-export function NotesBar({
-  userId,
-}: {
-  userId: number;
-  /** Kept for the wrapper's call; the list no longer needs it */
-  lesson?: Lesson;
-}) {
+export function NotesBar({ userId }: { userId: number }) {
   const {
     notes,
     placement,
@@ -90,26 +83,13 @@ export function NotesBar({
     setRestoredId(null);
   }, [restoredId]);
 
-  // Open a new note for typing: its editor if it has mounted, else its first button
+  // Bring a new note into view; its editor takes focus itself (NoteBlock autoFocus)
   useEffect(() => {
     if (focusNoteId === null) return;
-    const item = listRef.current?.querySelector<HTMLElement>(
-      `[data-note-id="${focusNoteId}"]`,
-    );
-    if (!item) return;
-    item.scrollIntoView?.({ block: "nearest" });
-    const focusIt = () =>
-      (
-        item.querySelector<HTMLElement>('[contenteditable="true"]') ??
-        item.querySelector<HTMLElement>("button")
-      )?.focus();
-    focusIt();
-    const frame = requestAnimationFrame(() => {
-      if (!item.contains(document.activeElement)) focusIt();
-    });
-    clearFocus();
-    return () => cancelAnimationFrame(frame);
-  }, [focusNoteId, notes, clearFocus]);
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-note-id="${focusNoteId}"]`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [focusNoteId, notes]);
 
   const renderNote = (note: Note) => (
     <li key={note.id} data-note-id={note.id}>
@@ -121,6 +101,8 @@ export function NotesBar({
           authorizedUserId={userId}
           onUpdate={refresh}
           onDelete={remove}
+          autoFocus={note.id === focusNoteId}
+          onAutoFocused={clearFocus}
         />
       )}
     </li>
@@ -144,17 +126,15 @@ export function NotesBar({
       ) : (
         <>
           {ordered.general.length > 0 && (
-            <Section id="notes-general" title="General">
-              {ordered.general.map(renderNote)}
-            </Section>
+            <Section title="General">{ordered.general.map(renderNote)}</Section>
           )}
           {ordered.linked.length > 0 && (
-            <Section id="notes-linked" title="In this lesson">
+            <Section title="In this lesson">
               {ordered.linked.map(renderNote)}
             </Section>
           )}
           {ordered.detached.length > 0 && (
-            <Section id="notes-detached" title="Text no longer in this lesson">
+            <Section title="Text no longer in this lesson">
               {ordered.detached.map(renderNote)}
             </Section>
           )}

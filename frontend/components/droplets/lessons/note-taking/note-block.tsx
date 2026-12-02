@@ -21,11 +21,16 @@ export function NoteBlock({
   authorizedUserId,
   onUpdate,
   onDelete,
+  autoFocus = false,
+  onAutoFocused,
 }: {
   note: Note;
   authorizedUserId: number;
   onUpdate: () => void;
   onDelete: (noteId: number) => void;
+  /** Focus the editor once it exists, then call onAutoFocused */
+  autoFocus?: boolean;
+  onAutoFocused?: () => void;
 }) {
   const [content, setContent] = useState(note.content);
   const [focused, setFocused] = useState(false);
@@ -138,6 +143,12 @@ export function NoteBlock({
     shouldRerenderOnTransaction: true,
   });
   const { theme } = useTheme();
+
+  useEffect(() => {
+    if (!autoFocus || !editor) return;
+    editor.commands.focus("end");
+    onAutoFocused?.();
+  }, [autoFocus, editor, onAutoFocused]);
 
   const handleSelect = (range: Range) => {
     const startContainer = range.startContainer;

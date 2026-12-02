@@ -218,7 +218,7 @@ export function DropletLessonWrapper({
             toolbar={<NewNoteButton />}
             returnFocusId="notes-panel-button"
           >
-            <NotesBar userId={userId} lesson={lesson} />
+            <NotesBar userId={userId} />
           </LessonSidePanel>
         )}
       </div>

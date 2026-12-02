@@ -56,6 +56,7 @@ export function orderNotes(
   return {
     general: general.sort((a, b) => b.id - a.id),
     linked: linked.map((l) => l.note),
+    // Oldest first: they have no place in the lesson, so creation order is the stable choice
     detached: detached.sort((a, b) => a.id - b.id),
   };
 }
