@@ -89,7 +89,7 @@ export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
   requestCloseMentor: () =>
     set((s) => ({
       panel: s.panel === "mentor" ? null : s.panel,
-      mentorClosing: true,
+      mentorClosing: s.panel === "mentor",
       explainSelection: null,
     })),
   explain: (explainSelection) =>
@@ -99,6 +99,7 @@ export const useLessonPanelStore = create<LessonPanelState>()((set) => ({
       explainSelection,
       openedByExplain: true,
       openedQuietly: false,
+      mentorClosing: false,
     }),
   clearExplain: () => set({ explainSelection: null }),
   closeMentor: () =>
