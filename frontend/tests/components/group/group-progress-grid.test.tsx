@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import { DateTime } from "luxon";
 import userEvent from "@testing-library/user-event";
 import { GroupProgressGrid } from "@/components/group/group-progress-grid";
-import { GroupSemester } from "@/types";
+import { DueDate, GroupSemester } from "@/types";
+import { formatDueDate } from "@/lib/group-progress";
 import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
 import {
   makeDroplet,
@@ -107,7 +109,7 @@ describe("GroupProgressGrid", () => {
   });
 });
 
-describe("GroupProgressGrid staff view (ODY-1002)", () => {
+describe("GroupProgressGrid staff view (ODY-1002, Figma Group cockpit)", () => {
   const member = (id: number, firstName: string, lastName: string) => ({
     id,
     firstName,
@@ -125,42 +127,129 @@ describe("GroupProgressGrid staff view (ODY-1002)", () => {
     droplets,
     members: [member(1, "Ada", "Avery"), member(2, "Bo", "Brown")],
   } as unknown as Parameters<typeof GroupProgressGrid>[0]["group"];
-  // Ada finished two droplets; Bo is halfway through one
+  // Ada finished two droplets (40% overall); Bo is halfway through one (10%)
   const statuses = {
     "1-1": { completionPercentage: 100, completionDate: undefined },
     "1-2": { completionPercentage: 100, completionDate: undefined },
     "2-1": { completionPercentage: 50, completionDate: undefined },
   };
-  const renderGrid = () =>
-    render(<GroupProgressGrid group={group} statuses={statuses} />);
-  const memberOrder = () =>
-    screen.getAllByRole("rowheader").map((cell) => cell.textContent);
+  // Droplet 1 is due in 3 days, so the summary is about it
+  const due = DateTime.now().plus({ days: 3 });
+  const dueDates = [
+    { dueDate: due.toISO(), droplet: { id: 1 } },
+  ] as unknown as DueDate[];
+  const renderGrid = (
+    props: Partial<Parameters<typeof GroupProgressGrid>[0]> = {},
+  ) =>
+    render(
+      <GroupProgressGrid
+        group={group}
+        statuses={statuses}
+        dueDates={dueDates}
+        {...props}
+      />,
+    );
+  const rank = (name: string) =>
+    screen
+      .getAllByRole("rowheader")
+      .indexOf(screen.getByRole("rowheader", { name }));
+  const footer = () => screen.getByText(/^Showing/);
 
-  it("shows every droplet as a column, without paging", () => {
+  it("shows every droplet, its due date and an Overall column", () => {
     renderGrid();
 
-    expect(screen.getAllByRole("columnheader")).toHaveLength(1 + 5);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(1 + 5 + 1);
+    expect(
+      screen.getByRole("columnheader", {
+        name: `Droplet 1 Due ${formatDueDate(due)}`,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("No due date")).toHaveLength(4);
+    expect(screen.getByText("40%")).toBeInTheDocument(); // Ada's overall
   });
 
-  it("sums the group up in one stacked bar", () => {
+  it("sums up the item due next in one stacked bar", () => {
     renderGrid();
 
     expect(
       screen.getByRole("img", {
-        name: "Group progress: 2 done, 1 in progress, 7 not started",
+        name: `Droplet 1 · due ${formatDueDate(due)} (in 3 days): 1 finished, 1 in progress, 0 not started`,
       }),
     ).toBeInTheDocument();
   });
 
-  it("lists members by name, or Behind first", async () => {
+  it("sums up overall progress when nothing has a due date", () => {
+    renderGrid({ dueDates: [] });
+
+    expect(
+      screen.getByRole("img", {
+        name: "Overall progress: 0 finished, 2 in progress, 0 not started",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows each cell as Done, a percentage or Not started", () => {
+    renderGrid();
+
+    const bo = screen
+      .getByRole("rowheader", { name: "Bo Brown" })
+      .closest("tr")!;
+    expect(within(bo).getByText("50%")).toBeInTheDocument();
+    expect(within(bo).getAllByText("Not started")).toHaveLength(4);
+    const ada = screen
+      .getByRole("rowheader", { name: "Ada Avery" })
+      .closest("tr")!;
+    expect(within(ada).getAllByText("Done")).toHaveLength(2);
+  });
+
+  it("puts members Behind first, or sorts them by name", async () => {
     const user = userEvent.setup();
     renderGrid();
-    expect(memberOrder()).toEqual(["Ada Avery", "Bo Brown"]);
+    expect(rank("Bo Brown")).toBeLessThan(rank("Ada Avery"));
+    expect(footer()).toHaveTextContent(
+      "Showing 2 of 2 members · sorted behind first",
+    );
 
-    const behindFirst = screen.getByRole("button", { name: "Behind first" });
-    await user.click(behindFirst);
+    await user.click(
+      screen.getByRole("button", { name: "Sort: Behind first" }),
+    );
+    await user.click(screen.getByRole("menuitemradio", { name: "Name" }));
 
-    expect(behindFirst).toHaveAttribute("aria-pressed", "true");
-    expect(memberOrder()).toEqual(["Bo Brown", "Ada Avery"]);
+    expect(rank("Ada Avery")).toBeLessThan(rank("Bo Brown"));
+    expect(footer()).toHaveTextContent("sorted by name");
+  });
+
+  it.each([
+    ["Finished", "Ada Avery"], // finished the item due next
+    ["Behind", "Bo Brown"], // below the group's average
+  ])("filters to %s", async (filter, name) => {
+    const user = userEvent.setup();
+    renderGrid();
+
+    await user.click(screen.getByRole("radio", { name: filter }));
+
+    expect(screen.getAllByRole("rowheader")).toHaveLength(1);
+    expect(screen.getByRole("rowheader", { name })).toBeInTheDocument();
+  });
+
+  it("searches members by name", async () => {
+    const user = userEvent.setup();
+    renderGrid();
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search members" }),
+      "bro",
+    );
+
+    expect(screen.getAllByRole("rowheader")).toHaveLength(1);
+    expect(footer()).toHaveTextContent("Showing 1 of 2 members");
+  });
+
+  it("highlights the viewer's own row", () => {
+    renderGrid({ currentUserId: 1 });
+
+    expect(
+      screen.getByRole("rowheader", { name: "Ada Avery (you)" }).closest("tr"),
+    ).toHaveAttribute("aria-current", "true");
   });
 });
