@@ -80,13 +80,19 @@ export default {
   async pick(ctx) {
     const parsed = parseBody(
       ctx.request.body ?? {},
-      ['dropletId', 'optionId', 'userId'],
+      ['dropletId', 'optionId', 'userId', 'title'],
       ['dropletId', 'optionId', 'userId'],
     );
     if ('invalid' in parsed) return fail(ctx, 400, parsed.invalid);
     const { body } = parsed;
+    let title: string | undefined;
+    if (body.title !== undefined) {
+      const trimmed = typeof body.title === 'string' ? body.title.trim() : body.title;
+      if (!isText(trimmed, MAX_TITLE)) return fail(ctx, 400, `title must be 1 to ${MAX_TITLE} characters`);
+      title = trimmed;
+    }
     return respond(ctx, 'pick the badge', () =>
-      pickBadge({ dropletId: body.dropletId as number, optionId: body.optionId as number }),
+      pickBadge({ dropletId: body.dropletId as number, optionId: body.optionId as number, title }),
     );
   },
 
