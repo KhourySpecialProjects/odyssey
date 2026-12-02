@@ -1,7 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const user = userEvent.setup({ pointerEventsCheck: 0 });
 import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
 import { toast } from "sonner";
 import {
@@ -10,6 +9,8 @@ import {
   type ReviewDecisionProps,
 } from "@/components/draft/review/review-decision";
 import { publishWithReview, sendFeedback } from "@/lib/requests/reviews";
+
+const user = userEvent.setup({ pointerEventsCheck: 0 });
 
 const push = jest.fn();
 const refresh = jest.fn();
@@ -102,6 +103,36 @@ describe("Approve & publish", () => {
     expect(refresh.mock.calls.length > 0).toBe(refreshes);
   });
 
+  it("opens /my-content when there is no slug", async () => {
+    jest.mocked(publishWithReview).mockResolvedValue({
+      ok: true,
+      data: { slug: null, reviewId: 1, dropletId: 3 },
+    } as never);
+    setup();
+    await user.click(approveBtn());
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: DECISION_COPY.approve,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/my-content"));
+  });
+
+  it("toasts and stays open when the action throws", async () => {
+    jest.mocked(publishWithReview).mockRejectedValue(new Error("network"));
+    setup();
+    await user.click(approveBtn());
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: DECISION_COPY.approve,
+      }),
+    );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(DECISION_COPY.publishFailed),
+    );
+    expect(screen.getByRole("alertdialog")).toBeVisible();
+  });
+
   it("describes a live copy", async () => {
     setup({ droplet: { ...base.droplet, originalDropletId: 9 } });
     await user.click(approveBtn());
@@ -166,4 +197,37 @@ describe("Request changes", () => {
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
   });
+
+  it.each([
+    [
+      "rejects",
+      () => jest.mocked(sendFeedback).mockRejectedValue(new Error("x")),
+      false,
+    ],
+    [
+      "conflicts",
+      () =>
+        jest
+          .mocked(sendFeedback)
+          .mockResolvedValue({
+            ok: false,
+            error: "conflict",
+            data: null,
+          } as never),
+      true,
+    ],
+  ])(
+    "toasts, stays open and handles refresh when it %s",
+    async (_n, arrange, refreshes) => {
+      arrange();
+      setup({ initialNote: "Note" });
+      await user.click(requestBtn());
+      await user.click(submit());
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(DECISION_COPY.feedbackFailed),
+      );
+      expect(screen.getByRole("dialog")).toBeVisible();
+      expect(refresh.mock.calls.length > 0).toBe(refreshes);
+    },
+  );
 });

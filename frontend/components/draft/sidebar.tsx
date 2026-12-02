@@ -113,7 +113,7 @@ export function Sidebar({
   expanded: boolean;
   setExpanded: (v: boolean) => void;
   onRestartTour: () => void;
-  /** The Scorecard panel has Publish and Send feedback, so only Preview stays here.
+  /** The Scorecard panel has Approve & publish and Request changes, so only Preview stays here.
    *  It also has its own Pre-publish checks link, so the sidebar's link hides too. */
   hideReviewActions?: boolean;
   /** Lowest score per lesson, for the dot beside its title */
@@ -417,8 +417,7 @@ export function Sidebar({
   if (!user) return <UnauthorizedRoute />;
 
   const isDraft = droplet.status !== "published";
-  // In review, only a reviewer who isn't an author publishes (with the review)
-  // or sends feedback; authors can withdraw. Outside review, Admin and Faculty
+  // In review, reviewers decide in the Scorecard (ReviewDecision); authors can withdraw. Outside review, Admin and Faculty
   // authors publish directly, and other authors submit.
   const canPublish =
     isDraft && !droplet.inReview && isReviewerFor(user.roles, false, isAuthor);

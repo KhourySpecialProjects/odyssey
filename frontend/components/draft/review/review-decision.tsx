@@ -89,7 +89,13 @@ export function ReviewDecision({
   };
 
   const approve = async () => {
-    const result = await publishWithReview(droplet.id);
+    let result;
+    try {
+      result = await publishWithReview(droplet.id);
+    } catch (error) {
+      toast.error(DECISION_COPY.publishFailed);
+      throw error;
+    }
     if (!result.ok) return fail(result, DECISION_COPY.publishFailed);
     toast.success(DECISION_COPY.published);
     const slug = "slug" in result.data ? result.data.slug : null;
@@ -107,13 +113,19 @@ export function ReviewDecision({
     }
     setPending(true);
     try {
-      const result = await sendFeedback(droplet.id, trimmed);
-      if (!result.ok) fail(result, DECISION_COPY.feedbackFailed);
+      let result;
+      try {
+        result = await sendFeedback(droplet.id, trimmed);
+      } catch {
+        toast.error(DECISION_COPY.feedbackFailed);
+        return;
+      }
+      if (!result.ok) return fail(result, DECISION_COPY.feedbackFailed);
       toast.success(DECISION_COPY.feedbackSent);
       setRequestOpen(false);
       router.push("/review");
     } catch {
-      // fail() already showed the toast; the dialog stays open
+      // The toast is already shown; the dialog stays open
     } finally {
       setPending(false);
     }
@@ -126,6 +138,7 @@ export function ReviewDecision({
           ref={requestRef}
           type="button"
           variant="outline"
+          aria-describedby={disabledReasonId}
           onClick={() => setRequestOpen(true)}
         >
           <IconMessage className="mr-1.5 h-4 w-4" aria-hidden />
