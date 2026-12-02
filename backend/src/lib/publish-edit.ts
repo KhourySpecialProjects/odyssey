@@ -74,7 +74,7 @@ export type PublishEditSummary = {
   enrollmentsMoved: number;
 };
 
-const lessonsPopulate = {
+export const lessonsPopulate = {
   sort: ['orderIndex:asc'],
   populate: { ...LESSON_BLOCKS_POPULATE, droplets: { fields: ['id'] } },
 };

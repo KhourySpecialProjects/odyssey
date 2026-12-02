@@ -99,7 +99,10 @@ async function carryComments(
 }
 
 /** Puts a draft in review (next round), carrying each reviewer's work forward. */
-export async function submitForReview(ref: DraftRef): Promise<SubmitResult> {
+export async function submitForReview(
+  ref: DraftRef,
+  submitterId?: number,
+): Promise<SubmitResult> {
   return strapi.db.transaction(async () => {
     const droplet = await lockAndRead(ref);
     const dropletId = Number(droplet.id);
@@ -112,9 +115,20 @@ export async function submitForReview(ref: DraftRef): Promise<SubmitResult> {
       };
     }
 
+    // Stamp who submitted and when, in the same write as inReview.
+    const submitter = submitterId
+      ? await strapi
+          .documents(USER_UID)
+          .findFirst({ filters: { id: submitterId }, fields: ['id'] })
+      : null;
+    if (submitterId && !submitter) throw new PublishEditError(404, 'Unknown user');
     await strapi.documents(DROPLET_UID).update({
       documentId: droplet.documentId,
-      data: { inReview: true },
+      data: {
+        inReview: true,
+        submittedAt: new Date().toISOString(),
+        submittedBy: submitter ? submitter.documentId : null,
+      } as any,
     });
     const round = Number(
       (

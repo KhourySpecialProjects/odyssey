@@ -1215,6 +1215,11 @@ export interface ApiDropletDroplet extends Struct.CollectionTypeSchema {
     status: Schema.Attribute.Enumeration<['draft', 'edit', 'published']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'draft'>;
+    submittedAt: Schema.Attribute.DateTime;
+    submittedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::authorized-user.authorized-user'
+    >;
     tags: Schema.Attribute.Relation<'manyToMany', 'api::tag.tag'>;
     type: Schema.Attribute.Enumeration<['knowledge', 'skill']> &
       Schema.Attribute.Required;

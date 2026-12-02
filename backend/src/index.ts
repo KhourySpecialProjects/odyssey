@@ -4,6 +4,7 @@ import { seedReviewCriteria, upgradeReviewCriteria } from './lib/review-criteria
 import { seedAiScoringSettings } from './lib/ai-scoring-settings';
 import { seedMentorSettings } from './lib/mentor-settings';
 import { backfillReviewRounds } from './lib/review-round-backfill';
+import { backfillReviewSubmissions } from './lib/review-submission-backfill';
 import { backfillTimeZones } from './lib/time-zone-backfill';
 import { backfillLastProgress } from './lib/enrollment-progress-backfill';
 import { backfillAnnouncementReads } from './lib/announcement-read-backfill';
@@ -95,6 +96,14 @@ export default {
       if (count > 0) strapi.log.info(`Backfilled reviewRound on ${count} in-review droplet(s)`);
     } catch (error) {
       strapi.log.error('Could not backfill review rounds', error);
+    }
+
+    // In-review droplets get submittedAt/submittedBy without a new updatedAt (ODY-1004); never blocks startup.
+    try {
+      const count = await backfillReviewSubmissions();
+      if (count > 0) strapi.log.info(`Backfilled the submission stamp on ${count} in-review droplet(s)`);
+    } catch (error) {
+      strapi.log.error('Could not backfill review submissions', error);
     }
 
     // Time zones saved with the old enum values (padded, America/Honolulu) get fixed (ODY-627); never blocks startup.

@@ -4,6 +4,7 @@ import {
   PublishEditError,
   type DraftRef,
 } from '../../../lib/publish-edit';
+import { reviewChanges } from '../../../lib/review-changes';
 import {
   publishWithReview,
   sendFeedback,
@@ -126,7 +127,29 @@ const emptyBodyHandler =
   };
 
 export default {
-  submitReview: emptyBodyHandler(submitForReview, 'Submitting failed.'),
+  async reviewChanges(ctx) {
+    const ref = parseDraftRef(ctx.params.id);
+    if (!ref) return fail(ctx, 404, DRAFT_GONE_MESSAGE);
+    const extra = Object.keys(ctx.query ?? {})[0];
+    if (extra) return fail(ctx, 400, `Invalid key ${extra}`);
+    return run(ctx, () => reviewChanges(ref), 'Loading the changes failed.');
+  },
+
+  async submitReview(ctx) {
+    const ref = parseDraftRef(ctx.params.id);
+    if (!ref) return fail(ctx, 404, DRAFT_GONE_MESSAGE);
+    const body = ctx.request.body;
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      return fail(ctx, 400, 'Body must be an object');
+    }
+    const extra = Object.keys(body).find((key) => key !== 'submitterId');
+    if (extra) return fail(ctx, 400, `Invalid key ${extra}`);
+    const id = (body as Record<string, unknown>).submitterId;
+    if (id !== undefined && (typeof id !== 'number' || !isRowId(id))) {
+      return fail(ctx, 400, 'submitterId must be a positive integer');
+    }
+    return run(ctx, () => submitForReview(ref, id as number | undefined), 'Submitting failed.');
+  },
   withdrawReview: emptyBodyHandler(withdrawFromReview, 'Withdrawing failed.'),
 
   async sendFeedback(ctx) {
