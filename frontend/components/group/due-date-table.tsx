@@ -28,9 +28,10 @@ const KIND_LABEL: Record<DueDateItemKind, string> = {
   droplet: "Droplet",
   playlist: "Playlist",
 };
+// Same look as the progress table (Figma "Member table")
 const headCls =
-  "bg-subtle text-meta text-muted sticky top-0 z-10 h-10 border-b px-4 text-left font-medium";
-const cellCls = "h-10 border-b px-4 group-last:border-b-0";
+  "bg-surface text-label text-fg sticky top-0 z-10 border-b px-4 py-2.5 text-left font-semibold";
+const cellCls = "bg-canvas h-10 border-b px-4 py-2 group-last:border-b-0";
 
 /**
  * The group's due dates, edited in bulk (ODY-1002): changed rows get a left
@@ -116,7 +117,7 @@ export function DueDateTable({
 
   if (rows.length === 0) {
     return (
-      <p className="text-ui text-muted rounded-lg border py-12 text-center">
+      <p className="text-ui text-muted rounded-xl border py-12 text-center">
         Add droplets or playlists to this group to give them due dates.
       </p>
     );
@@ -124,7 +125,7 @@ export function DueDateTable({
 
   return (
     <div className="space-y-4">
-      <div className="max-h-[70vh] overflow-auto rounded-lg border">
+      <div className="bg-canvas max-h-[calc(100dvh-6rem)] overflow-auto rounded-xl border">
         <table className="w-full border-separate border-spacing-0">
           <caption className="sr-only">Due dates</caption>
           <thead>
@@ -144,11 +145,15 @@ export function DueDateTable({
               const isChanged = changed.includes(row);
               const name = row.item.name;
               return (
-                <tr key={key} data-changed={isChanged || undefined}>
+                <tr
+                  key={key}
+                  className="group"
+                  data-changed={isChanged || undefined}
+                >
                   <td
                     className={cn(
                       cellCls,
-                      "bg-surface border-l-4",
+                      "border-l-4",
                       isChanged ? "border-l-accent" : "border-l-transparent",
                     )}
                   >
@@ -168,19 +173,17 @@ export function DueDateTable({
                       {isChanged && <span className="sr-only">, unsaved</span>}
                     </div>
                   </td>
-                  <td
-                    className={cn(cellCls, "bg-surface text-meta text-muted")}
-                  >
+                  <td className={cn(cellCls, "text-meta text-muted")}>
                     {KIND_LABEL[row.kind]}
                   </td>
-                  <td className={cn(cellCls, "bg-surface")}>
+                  <td className={cellCls}>
                     <DateTimePicker
                       date={value}
                       onChange={(date) => edit(key, date)}
                       aria-label={`Due date for ${name}`}
                     />
                   </td>
-                  <td className={cn(cellCls, "bg-surface text-right")}>
+                  <td className={cn(cellCls, "text-right")}>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -201,7 +204,7 @@ export function DueDateTable({
       <div
         aria-live="polite"
         className={cn(
-          "bg-surface sticky bottom-4 flex items-center justify-between gap-3 rounded-lg border p-3 shadow-md",
+          "bg-canvas sticky bottom-4 flex items-center justify-between gap-3 rounded-xl border p-3 shadow-md",
           changed.length === 0 && "sr-only",
         )}
       >
