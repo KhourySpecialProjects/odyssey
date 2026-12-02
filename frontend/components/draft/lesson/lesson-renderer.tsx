@@ -140,6 +140,8 @@ interface LessonRendererProps {
   /** The draft's id, for the reviewer's comments (ODY-806) */
   dropletId?: number;
   datasets?: Dataset[];
+  /** Which review view a reviewer starts in (`?view=read`) */
+  initialReviewMode?: "read" | "comment";
 }
 
 export function LessonRenderer({
@@ -147,6 +149,7 @@ export function LessonRenderer({
   dropletSlug,
   dropletId,
   datasets = [],
+  initialReviewMode,
 }: LessonRendererProps) {
   const router = useRouter();
   // The hook calls this after it takes a lock on a copy that may be old. It is
@@ -173,7 +176,9 @@ export function LessonRenderer({
 
   // A reviewer comments or reads without the lock, or takes it to edit (ODY-806)
   const isReviewing = !reviewEnded && inReview && isReviewer && !lockLoading;
-  const [viewMode, setViewMode] = useState<"read" | "comment">("comment");
+  const [viewMode, setViewMode] = useState<"read" | "comment">(
+    initialReviewMode ?? "comment",
+  );
   const reviewMode: ReviewMode = isOwnLock ? "edit" : viewMode;
   const reviewComments = useDropletReviewComments(dropletId, isReviewing);
   const { seen } = useThreadSeen();
@@ -1290,6 +1295,18 @@ export function LessonRenderer({
             />
           </FeedbackLayer>
         </div>
+      ) : editorVersion === "v1" && isReviewing && reviewMode === "read" ? (
+        // Read mode shows Classic as the same prose text, with no sent marks here
+        <div className="w-full px-10 md:px-40 group-data-[review-panel=open]:md:px-12">
+          <ClassicReviewView
+            blocks={blocks}
+            comments={NO_COMMENTS}
+            reviewState={undefined}
+            draftAnchor={null}
+            litMarkId={null}
+            onOutdated={ignoreOutdated}
+          />
+        </div>
       ) : editorVersion === "v1" ? (
         <>
           {!isReadOnly && <AddLessonBlock onAddBlock={handleAddTool} />}
@@ -1348,6 +1365,7 @@ export function LessonRenderer({
                       }
                       anchorsFoundIn={showFeedback ? live?.doc : undefined}
                       onContent={showFeedback ? handleContent : undefined}
+                      readerLook={isReviewing && reviewMode === "read"}
                     />
                   </CommentLayer>
                 </FeedbackLayer>
