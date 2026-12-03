@@ -33,8 +33,9 @@ describe("ReviewPanelDock dialog role", () => {
   it("is still a modal dialog below 1280px", () => {
     setWidth(1000);
     render(dock);
-    expect(
-      screen.getByRole("dialog", { name: "Reviewer Transcript" }),
-    ).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByRole("dialog", { name: "Scorecard" })).toHaveAttribute(
+      "aria-modal",
+      "true",
+    );
   });
 });
