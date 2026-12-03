@@ -195,6 +195,12 @@ describe("generateBadgeOptions", () => {
     expect(r).toEqual({ ok: true, options: stored(1, 2, 3) });
   });
 
+  it("reads stored options and picks past the cache", async () => {
+    await generateBadgeOptions(1);
+    expect(mockedGetOptions).toHaveBeenCalledWith(1, { fresh: true });
+    expect(mockedGetPicked).toHaveBeenCalledWith([1], { fresh: true });
+  });
+
   it("still regenerates when the stored read fails", async () => {
     mockedGetOptions.mockResolvedValue({ ok: false, error: "failed" });
     await generateBadgeOptions(1, { regenerate: true });
