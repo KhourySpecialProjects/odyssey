@@ -23,6 +23,7 @@ import {
   mockGlobalFetch,
 } from "@/lib/testing/mock-helpers";
 import {
+  resolveDocumentIds,
   StrapiEntryNotFoundError,
   strapiEntryUrl,
 } from "@/lib/strapi-document-id";
@@ -200,6 +201,98 @@ describe("what the writes send", () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       data: { isArchived: true },
     });
+  });
+});
+
+describe("restored behaviour (from develop)", () => {
+  const failed = (message: string) =>
+    makeFetchResponse({ error: { message } }, 400);
+
+  it.each([
+    ["createPlaylist", () => createPlaylist({ ...input }), "Creation failed"],
+    ["updatePlaylist", () => updatePlaylist(10, { ...input }), "Update failed"],
+  ])(
+    "%s returns Strapi's error and revalidates nothing on failure",
+    async (_n, run, message) => {
+      fetchMock.mockResolvedValue(failed(message));
+      denied(await run(), message);
+      expect(mockedRevalidateTag).not.toHaveBeenCalled();
+    },
+  );
+
+  it("createPlaylist scopes the /dashboard invalidation to the author too", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 1 } }));
+    await createPlaylist({ ...input });
+    expect(mockedRevalidateTag).toHaveBeenCalledWith(CACHE_TAGS.playlists);
+    expect(mockedRevalidateTag).toHaveBeenCalledWith(
+      CACHE_TAGS.userDashboard(7),
+    );
+    expect(mockedRevalidateTag).not.toHaveBeenCalledWith(
+      CACHE_TAGS.allUserDashboards,
+    );
+  });
+
+  it("createPlaylist returns an error result when a related entry is gone", async () => {
+    jest
+      .mocked(resolveDocumentIds)
+      .mockRejectedValueOnce(new StrapiEntryNotFoundError("gone"));
+    denied(await createPlaylist({ ...input }), "Failed to create playlist");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("create and update resolve droplets from numeric ids and ignore client documentIds", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 10 } }));
+    const forged = {
+      ...input,
+      droplets: [{ id: 1, documentId: "forgedDroplet" }],
+    };
+    await createPlaylist(forged);
+    await updatePlaylist(10, forged);
+
+    const [create, update] = fetchMock.mock.calls.map((c) =>
+      JSON.parse(String(c[1]?.body)),
+    );
+    expect(create.data.droplets).toEqual({ connect: ["doc1"] });
+    expect(update.data.droplets).toEqual({ set: ["doc1"] });
+  });
+
+  it("deletePlaylist treats an empty 204 as success and keeps the full tag sweep", async () => {
+    fetchMock.mockResolvedValue(makeEmptyResponse(204));
+    expect(await deletePlaylist(10)).toEqual({
+      ok: true,
+      error: null,
+      data: null,
+    });
+    expect(mockedRevalidateTag).toHaveBeenCalledTimes(5);
+  });
+
+  it("deletePlaylist returns an error and revalidates nothing on failure", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({}, 500));
+    denied(await deletePlaylist(10), "Failed to delete playlist.");
+    expect(mockedRevalidateTag).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    "archivePlaylist(%s) sends isArchived and revalidates",
+    async (state) => {
+      fetchMock.mockResolvedValue(makeFetchResponse({}));
+      expect(await archivePlaylist({ id: 10 }, state)).toEqual({
+        success: true,
+      });
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+        data: { isArchived: state },
+      });
+      expect(mockedRevalidateTag).toHaveBeenCalledWith(CACHE_TAGS.playlists);
+    },
+  );
+
+  it("archivePlaylist does not revalidate on failure", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({}, 400));
+    expect(await archivePlaylist({ id: 10 }, true)).toEqual({
+      success: false,
+      error: expect.any(Error),
+    });
+    expect(mockedRevalidateTag).not.toHaveBeenCalled();
   });
 });
 
