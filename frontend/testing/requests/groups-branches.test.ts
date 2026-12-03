@@ -12,6 +12,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { fetchAPI } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
 import { createEnrollmentDirect } from "@/lib/requests/enrollment";
+import { enrollInPlaylist } from "@/lib/requests/playlist-enrollment";
 import { authFixtures } from "@/testing/helpers/server-action-auth";
 import { mockGlobalFetch, makeFetchResponse } from "@/lib/testing/mock-helpers";
 import type { Group } from "@/types";
@@ -82,9 +83,34 @@ describe("enrollUsers", () => {
     expect(mockedEnroll).toHaveBeenCalledTimes(2);
   });
 
-  it("does nothing for a group with no members", async () => {
-    mockedFetchAPI.mockResolvedValueOnce([group({ members: [] })]);
+  it.each([
+    ["an empty member list", { members: [] }],
+    ["no member list at all", { members: undefined }],
+  ])("does nothing for a group with %s", async (_n, extra) => {
+    mockedFetchAPI.mockResolvedValueOnce([
+      group({ ...extra, droplets: [{ id: 10 }], playlists: [{ id: 21 }] }),
+    ]);
     expect(await enrollUsers(1)).toEqual({ ok: true, error: null, data: null });
+    expect(mockedEnroll).not.toHaveBeenCalled();
+    expect(jest.mocked(enrollInPlaylist)).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["authorizedUser.id", { droplet: { id: 10 } }],
+    ["droplet.id", { authorizedUser: { id: 1 } }],
+  ])("ignores an existing enrollment without %s", async (_n, entry) => {
+    mockedFetchAPI
+      .mockResolvedValueOnce([group({ droplets: [{ id: 10 }] })])
+      .mockResolvedValueOnce([entry]);
+    await enrollUsers(1);
+    expect(mockedEnroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps going when a playlist enrollment fails, for a playlist with no droplets", async () => {
+    mockedFetchAPI.mockResolvedValueOnce([group({ playlists: [{ id: 21 }] })]);
+    jest.mocked(enrollInPlaylist).mockRejectedValueOnce(new Error("boom"));
+    expect((await enrollUsers(1)).ok).toBe(true);
+    expect(jest.mocked(enrollInPlaylist)).toHaveBeenCalledTimes(2);
     expect(mockedEnroll).not.toHaveBeenCalled();
   });
 });

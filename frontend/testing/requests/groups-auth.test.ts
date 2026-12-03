@@ -69,6 +69,8 @@ const STORED_GROUP = {
 const MANAGER = authFixtures.as({ id: 9 });
 const MEMBER = authFixtures.as({ id: 5 });
 const STRANGER = authFixtures.as({ id: 99 });
+// Manages some other group; group 1's stored people don't include id 30.
+const OTHER_GROUP_MANAGER = authFixtures.as({ id: 30 });
 
 let fetchMock: jest.MockedFunction<typeof fetch>;
 let existingDueDates: unknown[];
@@ -181,10 +183,7 @@ describeServerActionAuth("archiveGroup", {
     arrange: serveGroup,
     expect: (result) => expect(result).toEqual({ success: true }),
   },
-  expectDenied: (result, code) =>
-    code === "unauthenticated"
-      ? deniedSuccess(result, code)
-      : expect(result).toMatchObject({ success: false }),
+  expectDenied: deniedSuccess,
 });
 
 describe("group writes: more rules", () => {
@@ -199,6 +198,22 @@ describe("group writes: more rules", () => {
     denied(await updateGroup(404, { groupName: "x" }), "forbidden");
     expect(mockedRevalidateTag).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["a stranger", STRANGER],
+    ["a manager of another group", OTHER_GROUP_MANAGER],
+  ])(
+    "updateGroupMembers refuses %s: no PUT, no revalidation",
+    async (_n, caller) => {
+      mockedRequireRole.mockResolvedValue(caller);
+      denied(await updateGroupMembers(1, { connect }), "forbidden");
+      expect(mockedFetchAPI).not.toHaveBeenCalledWith(
+        "/groups/doc1",
+        expect.anything(),
+      );
+      expect(mockedRevalidateTag).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses a member role that isn't one of the three people fields", async () => {
     mockedRequireRole.mockResolvedValue(MANAGER);
@@ -281,6 +296,25 @@ describe("group reads", () => {
       "/due-dates",
       expect.anything(),
     );
+  });
+
+  it("getGroupDueDates and getGroupDueDate refuse a signed-out caller", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.loggedOut());
+    expect(await getGroupDueDates(1)).toEqual([]);
+    deniedSuccess(
+      await getGroupDueDate({ id: 11 } as Droplet, 1),
+      "unauthenticated",
+    );
+    expect(mockedFetchAPI).not.toHaveBeenCalled();
+  });
+
+  it("getGroupDueDate reads a member's group", async () => {
+    mockedRequireRole.mockResolvedValue(MEMBER);
+    existingDueDates = [{ id: 50, dueDate: "2030-01-01" }];
+    expect(await getGroupDueDate({ id: 11 } as Droplet, 1)).toEqual({
+      id: 50,
+      dueDate: "2030-01-01",
+    });
   });
 
   it("getGroupDueDates reads a member's group", async () => {

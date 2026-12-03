@@ -1281,13 +1281,7 @@ export async function archiveGroup(group: Group, archiveState: boolean) {
   try {
     // `group` comes from the caller, so look it up by its numeric id only.
     const access = await authorizeGroup(gate.user, group.id, "manage");
-    if (!access.ok) {
-      return {
-        success: false,
-        error:
-          "Only group creators, admins, or managers can archive this group",
-      };
-    }
+    if (!access.ok) return { success: false, error: access.error };
     const fullGroup = access.group;
 
     const data: { isArchived: boolean; users_archived?: { set: string[] } } = {
@@ -1322,7 +1316,7 @@ export async function archiveGroup(group: Group, archiveState: boolean) {
     return { success: true };
   } catch (error) {
     console.error("Error archiving group:", error);
-    return { success: false, error };
+    return { success: false, error: "Failed to archive group" };
   }
 }
 
