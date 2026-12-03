@@ -14,7 +14,7 @@ import {
   getCachedUser,
 } from "@/lib/requests/cached";
 import { getLessonBySlug } from "@/lib/requests/lesson";
-import { getReviewPanel } from "@/lib/requests/reviews";
+import { getReviewChanges, getReviewPanel } from "@/lib/requests/reviews";
 import { getTags } from "@/lib/requests/tag";
 import { DraftLayoutShell } from "@/components/draft/draft-layout-shell";
 import { GeneralInfo } from "@/components/draft/metadata/general-info";
@@ -390,6 +390,18 @@ describe("draft droplet layout", () => {
       expect(props.reviewPanel).toBe(PANEL);
     });
 
+    it("loads what goes live once for a reviewer and passes it to the shell", async () => {
+      asEditor();
+      const CHANGES = { liveCopy: false, lessons: [], removed: [] };
+      jest.mocked(getReviewChanges).mockResolvedValue(CHANGES);
+
+      const props = await renderLayout();
+
+      expect(getReviewChanges).toHaveBeenCalledTimes(1);
+      expect(getReviewChanges).toHaveBeenCalledWith(5);
+      expect(props.reviewChanges).toBe(CHANGES);
+    });
+
     it("passes the reviewer and author names for the panel header", async () => {
       asEditor();
       mockedGetCachedUser.mockResolvedValue({
@@ -433,6 +445,7 @@ describe("draft droplet layout", () => {
       const props = await renderLayout();
 
       expect(getReviewPanel).not.toHaveBeenCalled();
+      expect(getReviewChanges).not.toHaveBeenCalled();
       expect(props.reviewPanel).toBeNull();
     });
 

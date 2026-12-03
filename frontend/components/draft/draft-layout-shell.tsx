@@ -14,7 +14,7 @@ import { Sidebar } from "./sidebar";
 import { DraftTour, TOUR_KEY } from "./draft-tour";
 import { DraftStatusBar } from "./draft-status-bar";
 import { SaveStateProvider } from "./save-state-context";
-import { Droplet, User } from "@/types";
+import { Droplet, ReviewChanges, User } from "@/types";
 import { isReviewerFor } from "@/lib/review-roles";
 import {
   ReviewCommentsProvider,
@@ -60,6 +60,8 @@ interface DraftLayoutShellProps {
   reviewPanel?: ReviewPanelData | null;
   /** Names for the panel header's "Reviewed by … · Created by …" line */
   reviewMeta?: { reviewerName?: string | null; authorNames?: string[] };
+  /** What approving puts live, loaded by the layout so it shows on lesson pages too */
+  reviewChanges?: ReviewChanges | null;
   children: React.ReactNode;
 }
 
@@ -132,14 +134,18 @@ function ReviewFrame({
 function ReviewProgressWrap({
   enabled,
   children,
+  reviewChanges,
   ...rest
-}: { enabled: boolean; children: ReactNode } & Omit<
-  React.ComponentProps<typeof ReviewProgressProvider>,
-  "children"
->) {
+}: {
+  enabled: boolean;
+  children: ReactNode;
+  reviewChanges: ReviewChanges | null;
+} & Omit<React.ComponentProps<typeof ReviewProgressProvider>, "children">) {
   return enabled ? (
     <ReviewProgressProvider {...rest}>
-      <ReviewChangesProvider>{children}</ReviewChangesProvider>
+      <ReviewChangesProvider initial={reviewChanges}>
+        {children}
+      </ReviewChangesProvider>
     </ReviewProgressProvider>
   ) : (
     <>{children}</>
@@ -153,6 +159,7 @@ export function DraftLayoutShell({
   availableDroplets,
   reviewPanel = null,
   reviewMeta,
+  reviewChanges = null,
   children,
 }: DraftLayoutShellProps) {
   const [expanded, setExpandedState] = useState(true);
@@ -261,6 +268,7 @@ export function DraftLayoutShell({
                 />
                 <ReviewProgressWrap
                   enabled={reviewing}
+                  reviewChanges={reviewChanges}
                   dropletId={droplet.id}
                   round={droplet.reviewRound ?? 0}
                   reviewerId={user.id ?? 0}

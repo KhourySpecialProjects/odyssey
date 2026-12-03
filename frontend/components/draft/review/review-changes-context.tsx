@@ -18,8 +18,15 @@ type Ctx = {
 const ReviewChangesContext = createContext<Ctx | null>(null);
 
 /** Holds what the overview page loaded with getReviewChanges, for the Approve dialog (ODY-1012). */
-export function ReviewChangesProvider({ children }: { children: ReactNode }) {
-  const [changes, setChanges] = useState<ReviewChanges | null>(null);
+export function ReviewChangesProvider({
+  children,
+  initial,
+}: {
+  children: ReactNode;
+  /** What the layout loaded, so a lesson URL has the list before the Overview mounts. */
+  initial?: ReviewChanges | null;
+}) {
+  const [changes, setChanges] = useState<ReviewChanges | null>(initial ?? null);
   const value = useMemo(() => ({ changes, setChanges }), [changes]);
   return (
     <ReviewChangesContext.Provider value={value}>

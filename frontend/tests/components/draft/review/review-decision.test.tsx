@@ -303,7 +303,7 @@ describe("what goes live and the viewed warning", () => {
       droplet: { ...base.droplet, originalDropletId: 9 },
       changes: { liveCopy: false, lessons: [], removed: [] },
     });
-    expect(d.getByText("0 lessons go live.")).toBeVisible();
+    expect(d.getByText("No lessons go live.")).toBeVisible();
   });
 
   it.each([
