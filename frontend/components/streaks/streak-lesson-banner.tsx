@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, Gift, Sparkle, X } from "lucide-react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getMyStreak } from "@/lib/requests/streaks";
 import {
@@ -22,16 +22,64 @@ const card =
 /** How long the lit card stays up when it pops up over the page */
 const STREAK_POPUP_MS = 6000;
 
-/** A soft amber glow behind the lit treasure; it swells once when the streak lights */
-function TreasureGlow({ bloom }: { bloom: boolean }) {
+const gradientText =
+  "bg-gradient-to-r from-orange-600 to-rose-600 bg-clip-text text-transparent dark:from-amber-300 dark:to-orange-400";
+
+/** An animation delay, only while the card celebrates */
+const delayed = (ms: number, on: boolean): CSSProperties | undefined =>
+  on ? { animationDelay: `${ms}ms` } : undefined;
+
+/** The eight sparkles: which way each flies, and when it leaves */
+const SPARKLES = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i / 8) * 2 * Math.PI - Math.PI / 2;
+  return { x: Math.cos(angle), y: Math.sin(angle), delay: 150 + (i % 3) * 60 };
+});
+
+/**
+ * Behind the lit treasure: a soft amber glow it keeps and, when it
+ * `bursts`, two rings and eight sparkles flying `reach` px out, once.
+ */
+function TreasureBurst({ bursts, reach }: { bursts: boolean; reach: number }) {
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "absolute -inset-3 rounded-full bg-amber-300 opacity-60 blur-xl dark:bg-amber-500",
-        bloom && "animate-glow-bloom motion-reduce:animate-none",
+    <>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute -inset-3 rounded-full bg-amber-300 opacity-60 blur-xl dark:bg-amber-500",
+          bursts && "animate-glow-bloom motion-reduce:animate-none",
+        )}
+      />
+      {bursts && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+        >
+          {[100, 250].map((delay) => (
+            <span
+              key={delay}
+              className="animate-ring-burst absolute inset-0 rounded-full border-2 border-amber-400 dark:border-amber-300"
+              style={{ animationDelay: `${delay}ms` }}
+            />
+          ))}
+          {SPARKLES.map(({ x, y, delay }, i) => (
+            <Sparkle
+              key={i}
+              className={cn(
+                "animate-sparkle-burst absolute top-1/2 left-1/2 -mt-1.5 -ml-1.5 h-3 w-3 fill-current",
+                i % 2 ? "text-orange-400" : "text-amber-400",
+              )}
+              style={
+                {
+                  "--sparkle-x": `${x * reach}px`,
+                  "--sparkle-y": `${y * reach}px`,
+                  animationDelay: `${delay}ms`,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </span>
       )}
-    />
+    </>
   );
 }
 
@@ -68,9 +116,11 @@ function useAfterMount(now: boolean) {
 
 /**
  * Today's streak is lit: only the current treasure, a big day count and,
- * when it `celebrate`s, a short moment of delight. Without it, or with
- * reduced motion, the card shows its final state at once. With `onClose`
- * it's the smaller pop-up, with a close button.
+ * when it `celebrate`s, about two seconds of delight that play once: the
+ * treasure pops in with a burst, the day rolls up with a "+1", the text
+ * follows, the bar fills toward the next treasure and a shine crosses the
+ * card. Without it, or with reduced motion, the card shows its final state
+ * at once. With `onClose` it's the smaller pop-up, with a close button.
  */
 function LitCard({
   current,
@@ -97,23 +147,24 @@ function LitCard({
     <div
       className={cn(
         card,
+        "relative border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 dark:border-amber-400/30 dark:from-amber-400/10 dark:via-slate-900 dark:to-orange-500/10",
         // The toaster sets --width; on phones the pop-up spans the screen
-        popup && "relative gap-4 p-4 pr-10 shadow-lg sm:w-[var(--width)]",
-        animate && "animate-in fade-in duration-500 motion-reduce:animate-none",
+        popup && "gap-4 p-4 pr-10 shadow-lg sm:w-[var(--width)]",
+        animate &&
+          "animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none",
       )}
     >
       {icon && (
-        <div
-          className={cn(
-            "relative shrink-0",
-            // An overshoot so the treasure pops. Set directly: an arbitrary ease
-            // value is ambiguous (transition and animation both have one), so it makes no CSS.
-            animate &&
-              "animate-in zoom-in-50 fade-in duration-500 [animation-timing-function:cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:animate-none",
-          )}
-        >
-          <TreasureGlow bloom={animate} />
-          <StreakIcon icon={icon} size={popup ? 48 : 64} className="relative" />
+        <div className="relative shrink-0">
+          <TreasureBurst bursts={animate} reach={popup ? 36 : 48} />
+          <div
+            className={cn(
+              "relative",
+              animate && "animate-treasure-pop motion-reduce:animate-none",
+            )}
+          >
+            <StreakIcon icon={icon} size={popup ? 48 : 64} />
+          </div>
         </div>
       )}
       <div className="min-w-0 flex-1">
@@ -121,27 +172,38 @@ function LitCard({
         <p
           aria-hidden="true"
           className={cn(
-            "leading-none font-extrabold text-slate-900 dark:text-white",
-            popup ? "text-2xl" : "text-3xl",
+            "relative leading-none font-black tracking-tight",
+            popup ? "text-3xl" : "text-4xl",
           )}
         >
-          Day{" "}
+          <span className={gradientText}>Day </span>
           <span
             key={shown}
             className={cn(
               "inline-block",
-              animate &&
-                "animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none",
+              gradientText,
+              animate && "animate-number-roll motion-reduce:animate-none",
             )}
           >
             {shown}
           </span>
+          {animate && (
+            <span
+              className="animate-float-up absolute -top-2 ml-1.5 text-base font-extrabold text-orange-600 dark:text-amber-300"
+              style={{ animationDelay: "450ms" }}
+            >
+              +1
+            </span>
+          )}
         </p>
         <p
           className={cn(
-            "font-bold text-slate-900 dark:text-white",
-            popup ? "mt-1.5 text-base" : "mt-2 text-lg",
+            "font-extrabold text-slate-900 dark:text-white",
+            popup ? "mt-2 text-base" : "mt-2.5 text-lg",
+            animate &&
+              "animate-in fade-in slide-in-from-bottom-1 fill-mode-both duration-300 motion-reduce:animate-none",
           )}
+          style={delayed(250, animate)}
         >
           {!title.startsWith("Day ") && (
             <span className="sr-only">Day {current}. </span>
@@ -152,35 +214,66 @@ function LitCard({
           className={cn(
             "mt-0.5 text-slate-600 dark:text-slate-400",
             popup && "text-sm",
+            animate &&
+              "animate-in fade-in slide-in-from-bottom-1 fill-mode-both duration-300 motion-reduce:animate-none",
           )}
+          style={delayed(350, animate)}
         >
           {detail}
         </p>
         {progress && (
-          <div className="mt-3">
+          <div
+            className={cn(
+              "mt-3",
+              animate &&
+                "animate-in fade-in fill-mode-both duration-300 motion-reduce:animate-none",
+            )}
+            style={delayed(450, animate)}
+          >
+            {/* What the bar fills toward */}
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-200">
+              <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {progressText(progress)}
+            </p>
             <div
               aria-hidden="true"
-              className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"
+              className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-amber-100 dark:bg-slate-700"
             >
               <div
                 className={cn(
-                  "h-full rounded-full bg-amber-400",
+                  "relative h-full overflow-hidden rounded-full bg-gradient-to-r from-amber-400 to-orange-500",
                   animate &&
-                    "transition-[width] duration-700 ease-out motion-reduce:transition-none",
+                    "transition-[width] delay-500 duration-700 ease-out motion-reduce:transition-none",
                 )}
                 style={{
                   width: barReady
                     ? `${(progress.done / progress.span) * 100}%`
                     : "0%",
                 }}
-              />
+              >
+                {animate && (
+                  <span
+                    className="animate-shine absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                    style={{ animationDelay: "1300ms" }}
+                  />
+                )}
+              </div>
             </div>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              {progressText(progress)}
-            </p>
           </div>
         )}
       </div>
+      {animate && (
+        // One shine across the whole card, over everything but the close button
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+        >
+          <span
+            className="animate-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/80 to-transparent dark:via-white/10"
+            style={{ animationDelay: "400ms" }}
+          />
+        </span>
+      )}
       {onClose && (
         <button
           type="button"
