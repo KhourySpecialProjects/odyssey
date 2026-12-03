@@ -1,6 +1,10 @@
 const {
   fetchAnnouncements,
   getUnreadAnnouncementCount,
+  createFriendAnnouncement,
+  createDropletAnnouncement,
+  createGroupAnnouncement,
+  createPlaylistAnnouncement,
 } = require("../../lib/requests/feed");
 const { flattenAttributes } = require("../../lib/utils");
 const { CACHE_TAGS } = require("../../lib/cache-tags");
@@ -659,6 +663,112 @@ describe("Feed tests", () => {
           ([path]) => path === "/announcement-reads",
         ),
       ).toBe(false);
+    });
+  });
+
+  // Signed in as user 5, the owner of the record. Rows are what Strapi returns
+  // for the name lookup (and, for friend cards, the caller's own name).
+  describe("announcement creators", () => {
+    const { getCurrentUser } = require("../../lib/auth/session");
+    const { fetchAPI } = require("../../lib/utils");
+    const row = { id: 101, name: "Thing", groupName: "Thing" };
+    const owned = { ...row, authorized_users: [{ id: 5 }], creator: { id: 5 } };
+    const me = { id: 5, firstName: "Test", lastName: "User" };
+
+    const creators = [
+      [
+        "friend",
+        (id) => createFriendAnnouncement({ id }),
+        [row, me],
+        "droplet",
+      ],
+      ["playlist", createPlaylistAnnouncement, [owned], "playlist"],
+      ["group", createGroupAnnouncement, [owned], "group"],
+      ["droplet", createDropletAnnouncement, [owned], "droplet"],
+    ];
+    const arrange = (rows) => {
+      fetchAPI.mockReset();
+      rows.forEach((r) => fetchAPI.mockResolvedValueOnce([r]));
+    };
+    const body = () => JSON.parse(global.fetch.mock.calls[0][1].body).data;
+
+    beforeEach(() => {
+      global.fetch.mockReset();
+      getCurrentUser.mockResolvedValue({
+        id: 5,
+        email: "test.user@northeastern.edu",
+      });
+    });
+
+    it.each(creators)(
+      "%s: posts the announcement and revalidates",
+      async (type, run, rows, relation) => {
+        arrange(rows);
+        global.fetch.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({}),
+        });
+
+        expect(await run(101)).toEqual({ success: true });
+
+        expect(global.fetch).toHaveBeenCalledWith(
+          expect.stringContaining("/api/announcements"),
+          expect.objectContaining({
+            method: "POST",
+            headers: expect.objectContaining({
+              "Content-Type": "application/json",
+              Authorization: expect.stringContaining("Bearer"),
+            }),
+          }),
+        );
+        expect(body()).toMatchObject({
+          type,
+          [relation]: "doc101",
+          content: expect.stringContaining("Thing"),
+          firstCreated: expect.any(String),
+        });
+        if (type === "friend") {
+          expect(body().content).toContain("Test User");
+          expect(body().authorized_user).toBe("doc5");
+        }
+        expect(revalidateTag).toHaveBeenCalledWith("announcements");
+      },
+    );
+
+    it.each(creators)("%s: reports an API error", async (_t, run, rows) => {
+      arrange(rows);
+      global.fetch.mockResolvedValueOnce({
+        ok: false,
+        text: async () => "Bad Request",
+      });
+
+      expect(await run(101)).toEqual({
+        success: false,
+        error: expect.any(Error),
+      });
+      expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    it.each(creators)("%s: reports a network error", async (_t, run, rows) => {
+      arrange(rows);
+      global.fetch.mockRejectedValueOnce(new Error("Network error"));
+
+      expect(await run(101)).toEqual({
+        success: false,
+        error: expect.any(Error),
+      });
+      expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    it("friend: names the caller by email when they have no name", async () => {
+      arrange([row, { id: 5 }]);
+      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+
+      await createFriendAnnouncement({ id: 101 });
+
+      expect(body().content).toBe(
+        "test.user@northeastern.edu has completed Thing.",
+      );
     });
   });
 });

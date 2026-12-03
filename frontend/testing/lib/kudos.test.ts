@@ -95,3 +95,48 @@ describe("giveKudos checks the announcement", () => {
     expect(body.authorized_user).toBe(`doc${ME}`);
   });
 });
+
+describe("giveKudos writes", () => {
+  const ok = () => makeFetchResponse({ data: { id: 1 } });
+  const bad = () => makeFetchResponse({}, 400);
+  const sent = (n: number) => fetchMock.mock.calls[n];
+  const bodyOf = (n: number) => JSON.parse(String(sent(n)[1]?.body)).data;
+
+  beforeEach(() => {
+    mockedRequireRole.mockResolvedValue(authFixtures.as({ id: ME }));
+    arrange();
+  });
+
+  it("connects the giver to the card, then posts a kudos announcement", async () => {
+    fetchMock.mockResolvedValue(ok());
+
+    expect(await giveKudos(11)).toEqual({ success: true, error: null });
+
+    expect(String(sent(0)[0])).toContain("/api/announcements/doc11");
+    expect(sent(0)[1]?.method).toBe("PUT");
+    expect(bodyOf(0)).toEqual({ kudosGiven: { connect: [`doc${ME}`] } });
+    expect(sent(1)[1]?.method).toBe("POST");
+    expect(bodyOf(1)).toMatchObject({
+      type: "kudos",
+      droplet: "doc4",
+      firstCreated: expect.any(String),
+    });
+    expect(jest.mocked(revalidateTag)).toHaveBeenCalledWith("announcements");
+  });
+
+  it.each([
+    ["updating the kudos status", [bad()], 1],
+    ["creating the announcement", [ok(), bad()], 2],
+    ["the network", [new Error("Network error")], 1],
+  ])("fails without revalidating when %s fails", async (_n, steps, calls) => {
+    steps.forEach((step) =>
+      step instanceof Error
+        ? fetchMock.mockRejectedValueOnce(step)
+        : fetchMock.mockResolvedValueOnce(step),
+    );
+
+    expect(await giveKudos(11)).toEqual({ success: false, error: "failed" });
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    expect(jest.mocked(revalidateTag)).not.toHaveBeenCalled();
+  });
+});

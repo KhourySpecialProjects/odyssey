@@ -1412,6 +1412,77 @@ describe("Friends tests", () => {
       expect(result).toEqual([]);
     });
 
+    // The friendship lookups are private to this module; these cover them.
+    const friendship = (id, ...users) => ({
+      id,
+      attributes: { authorized_users: users },
+    });
+    const respond = (...rows) =>
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: rows }),
+      });
+    const urlOf = (n) => decodeURIComponent(global.fetch.mock.calls[n][0]);
+    beforeEach(() => signIn(1));
+
+    it("asks for all friends' friendships in one $in query, tagged per friend", async () => {
+      const { CACHE_TAGS } = require("../../lib/cache-tags");
+      const [me, a, b] = [1, 2, 3].map((id) => makeUser(id, `U${id}`, "X"));
+      respond(friendship(100, me, a), friendship(101, me, b));
+      respond();
+
+      await fetchSuggestionsById(1);
+
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(urlOf(0)).toContain("[authorized_users][id][$in][0]=1");
+      expect(urlOf(1)).toContain("[authorized_users][id][$in][0]=2");
+      expect(urlOf(1)).toContain("[authorized_users][id][$in][1]=3");
+      expect(global.fetch.mock.calls[1][1].next.tags).toEqual([
+        CACHE_TAGS.friendships(2),
+        CACHE_TAGS.friendships(3),
+      ]);
+    });
+
+    it("reads every page of the caller's friendships past 250 (ODY-720)", async () => {
+      const me = makeUser(1, "Me", "X");
+      const full = Array.from({ length: 250 }, (_, i) =>
+        friendship(i + 1, me, makeUser(2, "A", "X")),
+      );
+      respond(...full);
+      respond(friendship(251, me, makeUser(3, "B", "X")));
+      respond();
+
+      await fetchSuggestionsById(1);
+
+      expect(global.fetch).toHaveBeenCalledTimes(3);
+      expect(urlOf(1)).toContain("pagination[page]=2");
+      expect(urlOf(1)).toContain("pagination[pageSize]=250");
+      // the friends' query includes the friend from page 2
+      expect(urlOf(2)).toContain("=3");
+    });
+
+    it("reads every page of the friends' friendships", async () => {
+      const [me, a] = [makeUser(1, "Me", "X"), makeUser(2, "A", "X")];
+      respond(friendship(100, me, a));
+      respond(
+        ...Array.from({ length: 250 }, (_, i) =>
+          friendship(i + 1, a, makeUser(100 + i, "S", "X")),
+        ),
+      );
+      respond(friendship(251, a, makeUser(999, "S", "X")));
+
+      const result = await fetchSuggestionsById(1);
+
+      expect(global.fetch).toHaveBeenCalledTimes(3);
+      expect(urlOf(2)).toContain("pagination[page]=2");
+      expect(result).toHaveLength(251);
+    });
+
+    it("looks up nothing for an id that is not the caller's (null)", async () => {
+      expect(await fetchSuggestionsById(null)).toEqual([]);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
     it("should handle errors", async () => {
       global.fetch.mockRejectedValueOnce(new Error("Network error"));
 
