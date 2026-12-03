@@ -593,7 +593,7 @@ export async function updateCompletionDate(enrollmentID: string) {
 /**
  * The droplets `userId` has finished, for a profile page. A fixed query: the
  * client picks no filters, populate or fields. Same visibility rule as the
- * profile page: the caller's own data, a public profile, or a System Admin.
+ * profile page: the caller's own data, a public profile, or an admin role.
  * Anyone else (and a signed-out caller) gets null and nothing is read.
  */
 export async function getCompletedDropletsForUser(
