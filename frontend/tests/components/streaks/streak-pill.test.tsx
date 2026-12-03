@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { StreakPill } from "@/components/streaks/streak-pill";
@@ -51,6 +51,25 @@ describe("StreakPill", () => {
     expect(
       within(panel).getByText("Finish a lesson to make it 24 days."),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["lights while the page is open", false, true],
+    ["was already lit when the page opened", true, false],
+  ])("lights up with a burst only when today %s", (_, litAtFirst, burst) => {
+    const { container } = render(
+      <StreakPill streak={makeStreak({ litToday: litAtFirst })} />,
+    );
+    act(() =>
+      useStreakStore.setState({
+        streak: makeStreak({ current: 24, litToday: true }),
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: /24-day streak/ }),
+    ).toBeInTheDocument();
+    expect(!!container.querySelector(".animate-pill-pop")).toBe(burst);
   });
 
   it("has no message under the icon once today is lit", async () => {

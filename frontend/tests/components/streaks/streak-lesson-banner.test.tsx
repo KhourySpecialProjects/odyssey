@@ -79,16 +79,17 @@ describe("StreakLessonBanner", () => {
     [7, "Day 7 · A whole week!", "2 of 3 days to the Big Pile"],
     [100, "Day 100 · The final treasure is yours!", null],
   ])(
-    "once day %i is lit shows one full-colour treasure, the day and %p",
+    "once day %i is lit shows its full-colour treasure, the day and %p, with the next treasure",
     (current, title, progress) => {
       mockReducedMotion(true);
       const { container } = render(<StreakLessonBanner lessonCompleted />);
       setStreak(makeStreak({ current: current - 1 }));
       setStreak(makeStreak({ current, litToday: true }));
 
+      // The treasure, then the next one beside the bar
       const images = container.querySelectorAll("img");
-      expect(images).toHaveLength(1);
-      expect(images[0]).not.toHaveClass("grayscale");
+      expect(images).toHaveLength(progress ? 2 : 1);
+      images.forEach((image) => expect(image).not.toHaveClass("grayscale"));
       expect(screen.getByText(String(current))).toBeInTheDocument();
       expect(screen.getByText(title)).toBeInTheDocument();
       expect(screen.queryByText(/days to the/)?.textContent ?? null).toBe(
@@ -131,6 +132,22 @@ describe("StreakLessonBanner", () => {
 
     expect(screen.getByRole("status")).toBe(region);
     expect(region).toHaveTextContent("Day 3 · You earned the Three Coins!");
+  });
+
+  it("closes each card with its ×, and a closed one still celebrates when today lights", () => {
+    render(<StreakLessonBanner lessonCompleted={false} />);
+    setStreak(makeStreak({ current: 2 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText(/Finish this lesson/)).not.toBeInTheDocument();
+
+    setStreak(makeStreak({ current: 3, litToday: true }));
+    expect(
+      screen.getByText("Day 3 · You earned the Three Coins!"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText(/Three Coins/)).not.toBeInTheDocument();
   });
 });
 

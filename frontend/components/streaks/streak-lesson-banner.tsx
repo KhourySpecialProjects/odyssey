@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Gift, Sparkle, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getMyStreak } from "@/lib/requests/streaks";
@@ -14,74 +14,17 @@ import {
 import { STREAK_ICONS, type Streak } from "@/lib/streaks";
 import { cn } from "@/lib/utils";
 import { useStreakStore } from "@/stores/streak-store";
-import { StreakIcon } from "./streak-icon";
+import { StreakBurst, StreakGlow, StreakIcon } from "./streak-icon";
 
 const card =
-  "flex w-full max-w-xl items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_8px_30px_rgba(16,24,40,0.08)] dark:border-slate-700 dark:bg-slate-900";
+  "relative flex w-full max-w-xl items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 pr-10 shadow-[0_8px_30px_rgba(16,24,40,0.08)] dark:border-slate-700 dark:bg-slate-900";
 
 /** How long the lit card stays up when it pops up over the page */
 const STREAK_POPUP_MS = 6000;
 
-const gradientText =
-  "bg-gradient-to-r from-orange-600 to-rose-600 bg-clip-text text-transparent dark:from-amber-300 dark:to-orange-400";
-
 /** An animation delay, only while the card celebrates */
 const delayed = (ms: number, on: boolean): CSSProperties | undefined =>
   on ? { animationDelay: `${ms}ms` } : undefined;
-
-/** The eight sparkles: which way each flies, and when it leaves */
-const SPARKLES = Array.from({ length: 8 }, (_, i) => {
-  const angle = (i / 8) * 2 * Math.PI - Math.PI / 2;
-  return { x: Math.cos(angle), y: Math.sin(angle), delay: 150 + (i % 3) * 60 };
-});
-
-/**
- * Behind the lit treasure: a soft amber glow it keeps and, when it
- * `bursts`, two rings and eight sparkles flying `reach` px out, once.
- */
-function TreasureBurst({ bursts, reach }: { bursts: boolean; reach: number }) {
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "absolute -inset-3 rounded-full bg-amber-300 opacity-60 blur-xl dark:bg-amber-500",
-          bursts && "animate-glow-bloom motion-reduce:animate-none",
-        )}
-      />
-      {bursts && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-        >
-          {[100, 250].map((delay) => (
-            <span
-              key={delay}
-              className="animate-ring-burst absolute inset-0 rounded-full border-2 border-amber-400 dark:border-amber-300"
-              style={{ animationDelay: `${delay}ms` }}
-            />
-          ))}
-          {SPARKLES.map(({ x, y, delay }, i) => (
-            <Sparkle
-              key={i}
-              className={cn(
-                "animate-sparkle-burst absolute top-1/2 left-1/2 -mt-1.5 -ml-1.5 h-3 w-3 fill-current",
-                i % 2 ? "text-orange-400" : "text-amber-400",
-              )}
-              style={
-                {
-                  "--sparkle-x": `${x * reach}px`,
-                  "--sparkle-y": `${y * reach}px`,
-                  animationDelay: `${delay}ms`,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </span>
-      )}
-    </>
-  );
-}
 
 /** True when the learner asked for less motion (false where matchMedia is missing, as in jsdom) */
 function prefersReducedMotion() {
@@ -114,24 +57,39 @@ function useAfterMount(now: boolean) {
   return ready;
 }
 
+/** The × in a card's top-right corner */
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Close"
+      onClick={onClick}
+      className="absolute top-2 right-2 rounded-md p-1 text-slate-500 hover:bg-slate-900/5 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:outline-none dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white dark:focus-visible:ring-slate-300"
+    >
+      <X className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+}
+
 /**
  * Today's streak is lit: only the current treasure, a big day count and,
  * when it `celebrate`s, about two seconds of delight that play once: the
  * treasure pops in with a burst, the day rolls up with a "+1", the text
  * follows, the bar fills toward the next treasure and a shine crosses the
  * card. Without it, or with reduced motion, the card shows its final state
- * at once. With `onClose` it's the smaller pop-up, with a close button.
+ * at once. A `popup` is the smaller one in the corner.
  */
 function LitCard({
   current,
   celebrate,
   onClose,
+  popup = false,
 }: {
   current: number;
   celebrate: boolean;
-  onClose?: () => void;
+  onClose: () => void;
+  popup?: boolean;
 }) {
-  const popup = onClose !== undefined;
   const { icon } = iconsFor(current);
   const { title, detail } = litMessage(current);
   const progress = progressToNext(current);
@@ -147,7 +105,7 @@ function LitCard({
     <div
       className={cn(
         card,
-        "relative border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 dark:border-amber-400/30 dark:from-amber-400/10 dark:via-slate-900 dark:to-orange-500/10",
+        "border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 dark:border-amber-400/30 dark:from-amber-400/10 dark:via-slate-900 dark:to-orange-500/10",
         // The toaster sets --width; on phones the pop-up spans the screen
         popup && "gap-4 p-4 pr-10 shadow-lg sm:w-[var(--width)]",
         animate &&
@@ -156,7 +114,8 @@ function LitCard({
     >
       {icon && (
         <div className="relative shrink-0">
-          <TreasureBurst bursts={animate} reach={popup ? 36 : 48} />
+          <StreakGlow bloom={animate} />
+          {animate && <StreakBurst reach={popup ? 36 : 48} />}
           <div
             className={cn(
               "relative",
@@ -172,16 +131,15 @@ function LitCard({
         <p
           aria-hidden="true"
           className={cn(
-            "relative leading-none font-black tracking-tight",
+            "text-brand dark:text-brand-300 relative leading-none font-black tracking-tight",
             popup ? "text-3xl" : "text-4xl",
           )}
         >
-          <span className={gradientText}>Day </span>
+          Day{" "}
           <span
             key={shown}
             className={cn(
               "inline-block",
-              gradientText,
               animate && "animate-number-roll motion-reduce:animate-none",
             )}
           >
@@ -189,7 +147,7 @@ function LitCard({
           </span>
           {animate && (
             <span
-              className="animate-float-up absolute -top-2 ml-1.5 text-base font-extrabold text-orange-600 dark:text-amber-300"
+              className="animate-float-up text-brand-500 dark:text-brand-300 absolute -top-2 ml-1.5 text-base font-extrabold"
               style={{ animationDelay: "450ms" }}
             >
               +1
@@ -230,9 +188,9 @@ function LitCard({
             )}
             style={delayed(450, animate)}
           >
-            {/* What the bar fills toward */}
+            {/* The treasure the bar fills toward */}
             <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-200">
-              <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <StreakIcon icon={progress.next} size={20} />
               {progressText(progress)}
             </p>
             <div
@@ -274,16 +232,7 @@ function LitCard({
           />
         </span>
       )}
-      {onClose && (
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={onClose}
-          className="absolute top-2 right-2 rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:outline-none dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white dark:focus-visible:ring-slate-300"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
+      <CloseButton onClick={onClose} />
     </div>
   );
 }
@@ -292,9 +241,11 @@ function LitCard({
 function PendingCard({
   streak,
   lessonCompleted,
+  onClose,
 }: {
   streak: Streak;
   lessonCompleted: boolean;
+  onClose: () => void;
 }) {
   const from = iconsFor(streak.current).icon;
   const to = iconsFor(streak.current + 1).icon ?? STREAK_ICONS[0];
@@ -317,6 +268,7 @@ function PendingCard({
         </p>
         <p className="mt-0.5 text-slate-600 dark:text-slate-400">{detail}</p>
       </div>
+      <CloseButton onClick={onClose} />
     </div>
   );
 }
@@ -325,6 +277,7 @@ function PendingCard({
  * Under a lesson's Previous / Next buttons (ODY-919). Until a lesson is
  * finished today it says what finishing one unlocks; then it celebrates
  * the day (ODY-950). `lessonCompleted` is this lesson, already finished.
+ * Either card closes with its ×, for this lesson.
  */
 export function StreakLessonBanner({
   lessonCompleted,
@@ -335,16 +288,27 @@ export function StreakLessonBanner({
   // Celebrate only when today lights while this banner is on screen, not on
   // every lesson the learner opens after that
   const [sawUnlit, setSawUnlit] = useState(false);
+  // A closed "before" card doesn't hide the celebration once today lights
+  const [closed, setClosed] = useState<"pending" | "lit" | null>(null);
   if (streak && !streak.litToday && !sawUnlit) setSawUnlit(true);
   if (!streak) return null;
+  const showing = streak.litToday ? "lit" : "pending";
 
   return (
     // One status region for both cards, so screen readers hear the change
     <div role="status" className="mb-12 flex justify-end">
-      {streak.litToday ? (
-        <LitCard current={streak.current} celebrate={sawUnlit} />
+      {closed === showing ? null : streak.litToday ? (
+        <LitCard
+          current={streak.current}
+          celebrate={sawUnlit}
+          onClose={() => setClosed("lit")}
+        />
       ) : (
-        <PendingCard streak={streak} lessonCompleted={lessonCompleted} />
+        <PendingCard
+          streak={streak}
+          lessonCompleted={lessonCompleted}
+          onClose={() => setClosed("pending")}
+        />
       )}
     </div>
   );
@@ -372,7 +336,12 @@ export async function refreshStreakAfterLesson({
   // card is its own box, so the toaster's white background is dropped
   toast.custom(
     (id) => (
-      <LitCard current={current} celebrate onClose={() => toast.dismiss(id)} />
+      <LitCard
+        current={current}
+        celebrate
+        popup
+        onClose={() => toast.dismiss(id)}
+      />
     ),
     { duration: STREAK_POPUP_MS, className: "!bg-transparent !shadow-none" },
   );

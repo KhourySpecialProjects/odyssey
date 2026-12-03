@@ -271,6 +271,26 @@ const config: Config = {
           "0%": { transform: "translateX(-100%) skewX(-20deg)" },
           "100%": { transform: "translateX(400%) skewX(-20deg)" },
         },
+        // The header's streak pill as it turns gold: a bounce with a gold flash
+        "pill-pop": {
+          "0%": {
+            transform: "scale(1)",
+            boxShadow: "0 0 0 0 rgb(251 191 36 / 0.7)",
+          },
+          "30%": {
+            transform: "scale(1.2)",
+            boxShadow: "0 0 18px 6px rgb(251 191 36 / 0.55)",
+          },
+          "60%": { transform: "scale(0.96)" },
+          "100%": {
+            transform: "scale(1)",
+            boxShadow: "0 0 0 0 rgb(251 191 36 / 0)",
+          },
+        },
+        "pill-ring": {
+          "0%": { opacity: "0.8", transform: "scale(1)" },
+          "100%": { opacity: "0", transform: "scale(1.5)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -284,6 +304,8 @@ const config: Config = {
         "number-roll": "number-roll 0.5s ease-out both",
         "float-up": "float-up 1s ease-out both",
         shine: "shine 1s ease-in-out both",
+        "pill-pop": "pill-pop 0.8s ease-out",
+        "pill-ring": "pill-ring 0.9s ease-out both",
       },
     },
   },
