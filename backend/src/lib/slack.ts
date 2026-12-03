@@ -3,8 +3,9 @@
  *
  * Sends a structured Block Kit message to the configured SLACK_WEBHOOK_URL.
  * Set SLACK_WEBHOOK_URL in backend/.env (or the ECS task environment) to
- * enable notifications; if the variable is absent the function is a no-op so
- * the app never fails due to a missing webhook.
+ * enable notifications. The webhook alone decides: wherever it is set the
+ * message is sent, whatever NODE_ENV is. If the variable is absent the
+ * function is a no-op so the app never fails due to a missing webhook.
  */
 
 /**
@@ -15,7 +16,10 @@
  * only escape the user-supplied label portion.
  */
 export function escapeSlackMrkdwn(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 export interface SlackBlock {
@@ -33,9 +37,9 @@ export interface SlackPayload {
  * Silently swallows errors so a Slack outage never breaks a Strapi request.
  * Aborts after 5 s to avoid hanging lifecycle hooks.
  */
-export async function sendSlackNotification(payload: SlackPayload): Promise<void> {
-  if (process.env.NODE_ENV !== 'production') return;
-
+export async function sendSlackNotification(
+  payload: SlackPayload,
+): Promise<void> {
   const webhookUrl = process.env.SLACK_WEBHOOK_URL;
 
   if (!webhookUrl) {
@@ -54,7 +58,9 @@ export async function sendSlackNotification(payload: SlackPayload): Promise<void
     });
 
     if (!res.ok) {
-      strapi.log.warn(`[slack] Webhook responded with ${res.status}: ${await res.text()}`);
+      strapi.log.warn(
+        `[slack] Webhook responded with ${res.status}: ${await res.text()}`,
+      );
     }
   } catch (err) {
     strapi.log.warn('[slack] Failed to send notification:', err);
