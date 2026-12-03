@@ -27,7 +27,6 @@ import { useMemo } from "react";
 import { LessonNameInput } from "@/components/ui/tiptap/lesson-name-input";
 import { QuizQuestion } from "@/types";
 import BlockList from "./block_list";
-import { getDropletBySlug } from "@/lib/requests/droplet";
 
 import { Block } from "@/types";
 import type { Block as BlockNoteBlock } from "@blocknote/core";
@@ -653,10 +652,7 @@ export function LessonRenderer({
   }, []);
 
   const deleteLessonBackend = useCallback(async () => {
-    const response = await getDropletBySlug(dropletSlug, {
-      fields: ["id"],
-      populate: {},
-    }).then(() => deleteLesson(lesson.id, true));
+    const response = await deleteLesson(lesson.id, true);
     if (handleSaveResult(response)) return;
     if (response && !response.error) {
       router.replace(`/draft/d/${dropletSlug}`);

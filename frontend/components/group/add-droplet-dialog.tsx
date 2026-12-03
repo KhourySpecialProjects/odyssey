@@ -13,7 +13,7 @@ import { Plus } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Droplet } from "@/types";
 import { GroupDropletTile } from "./group-droplet-tile";
-import { getDroplets } from "@/lib/requests/droplet";
+import { getAddableDroplets } from "@/lib/requests/droplet";
 
 interface AddDropletDialogProps {
   currentDroplets: Droplet[];
@@ -31,7 +31,7 @@ export function AddDropletDialog({
 
   useEffect(() => {
     if (open) {
-      getDroplets().then((droplets) => {
+      getAddableDroplets().then((droplets) => {
         const filtered = droplets.filter(
           (d) =>
             !currentDroplets.find((cd) => cd.id === d.id) &&

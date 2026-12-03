@@ -13,7 +13,7 @@ import { ENROLLMENT_POPULATES } from "./enrollment-populates";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
 import { revalidateTag } from "next/cache";
-import { updateDropletAverageRating } from "@/lib/requests/droplet";
+import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
 import { Droplet } from "@/types";
 import { DropletEnrollmentSchema } from "../validations/enrollment";
 import { z } from "zod";

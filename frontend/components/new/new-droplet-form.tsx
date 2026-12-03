@@ -24,7 +24,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { getInitials } from "@/lib/utils";
 import { RadioSelect } from "./radio-select";
 import { createDroplet } from "@/lib/requests/droplet";
-import { getDroplets } from "@/lib/requests/droplet";
+import { findDropletByName } from "@/lib/requests/droplet";
 import Link from "next/link";
 import { CategoryInfo } from "@/components/new/category-info";
 import { DROPLET_FOCUS_AREAS, DROPLET_TYPES } from "@/lib/droplet-categories";
@@ -111,27 +111,14 @@ export function CreateDropletForm({
       if (response.error?.includes("This attribute must be unique (name)")) {
         // Fetch the existing droplet to get its slug and status
         try {
-          const existingDroplets = await getDroplets({
-            filters: { name: dropletName.trim() },
-            fields: ["name", "slug", "status"],
-            populate: {
-              authorized_users: {
-                fields: ["email"],
-              },
-            },
-            pagination: { pageSize: 1, page: 1 },
-          });
+          const existing = await findDropletByName(dropletName);
 
-          if (existingDroplets && existingDroplets.length > 0) {
-            const existingDroplet = existingDroplets[0];
-            const isDraft = existingDroplet.status === "draft";
-            const slug = existingDroplet.slug;
+          if (existing) {
+            const isDraft = existing.isDraft;
+            const slug = existing.slug;
 
             if (isDraft) {
-              // Get the first author's name
-              const firstAuthor = existingDroplet.authorized_users?.[0];
-              const authorName =
-                firstAuthor?.name || firstAuthor?.email || "the author";
+              const authorName = existing.authorName || "the author";
 
               setSubmissionState({
                 error: `There is a droplet in progress with the same title. Contact ${authorName} to become a co-author of "${dropletName.trim()}".`,

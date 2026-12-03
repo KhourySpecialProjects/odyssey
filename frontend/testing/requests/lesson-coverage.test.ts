@@ -42,6 +42,10 @@ jest.mock("@/lib/auth/review-freeze", () => ({
   checkDropletContentWrite: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
+jest.mock("@/lib/auth/droplet-read", () => ({
+  checkLessonRead: jest.fn().mockResolvedValue({ ok: true }),
+}));
+
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
   stripHtmlTags: jest.fn((str: string) => str),
@@ -69,12 +73,7 @@ describe("lesson-coverage — completeLesson error paths", () => {
   });
 
   it("returns { success: false } when response is not ok (line 117)", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user",
-    );
-    getCurrentUser.mockResolvedValue({ email: "test@test.com" });
-    getAuthorizedUserByEmail.mockResolvedValue({ id: 42 });
+    jest.requireMock("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
 
     fetchMock.mockResolvedValueOnce(
       makeFetchErrorResponse({ error: "bad request" }, 400),
@@ -86,20 +85,24 @@ describe("lesson-coverage — completeLesson error paths", () => {
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
-  it("returns { success: false } when getCurrentUser returns no email", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    getCurrentUser.mockResolvedValue({ email: null });
+  it("returns { success: false } when the caller is signed out", async () => {
+    const { requireRole } = jest.requireMock("@/lib/auth/require-role");
+    requireRole.mockResolvedValueOnce({
+      ok: false,
+      error: "unauthenticated",
+    });
 
     const result = await completeLesson(5, [1]);
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
+    expect(result).toEqual({ success: false, error: "unauthenticated" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("returns { success: false } when getCurrentUser returns null", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    getCurrentUser.mockResolvedValue(null);
+  it("returns { success: false } when the activity is not the caller's", async () => {
+    jest.requireMock("@/lib/utils").fetchAPI.mockResolvedValue([]);
 
     const result = await completeLesson(5, [1]);
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
+    expect(result).toEqual({ success: false, error: "forbidden" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -243,8 +246,8 @@ describe("lesson-coverage — markLessonAsComplete error paths", () => {
   });
 
   it("returns false when user is not authenticated (line 117)", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    getCurrentUser.mockResolvedValue(null);
+    const { requireRole } = jest.requireMock("@/lib/auth/require-role");
+    requireRole.mockResolvedValueOnce({ ok: false, error: "unauthenticated" });
 
     const result = await markLessonAsComplete("enroll-1", [1], 2);
     expect(result).toBe(false);
@@ -252,12 +255,7 @@ describe("lesson-coverage — markLessonAsComplete error paths", () => {
   });
 
   it("returns false when response is not ok (throws inside try/catch)", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user",
-    );
-    getCurrentUser.mockResolvedValue({ email: "user@test.com" });
-    getAuthorizedUserByEmail.mockResolvedValue({ id: 10 });
+    jest.requireMock("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
 
     fetchMock.mockResolvedValueOnce({
       ok: false,

@@ -31,6 +31,10 @@ jest.mock("@/lib/auth/review-freeze", () => ({
   checkDropletContentWrite: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
+jest.mock("@/lib/auth/droplet-read", () => ({
+  checkLessonRead: jest.fn().mockResolvedValue({ ok: true }),
+}));
+
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
   stripHtmlTags: jest.fn((str) => str),
@@ -459,6 +463,7 @@ describe("Lesson API Functions", () => {
       } = require("@/lib/requests/authorized-user");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
 
       fetchMock.mockResolvedValueOnce({
         ok: true,
@@ -478,6 +483,7 @@ describe("Lesson API Functions", () => {
       } = require("@/lib/requests/authorized-user");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 9 }]);
       jest
         .mocked(strapiEntryUrl)
         .mockResolvedValueOnce("http://strapi/api/enrollments/docE9");
@@ -512,6 +518,7 @@ describe("Lesson API Functions", () => {
       } = require("@/lib/requests/authorized-user");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 9 }]);
       jest
         .mocked(strapiEntryUrl)
         .mockRejectedValueOnce(new StrapiEntryNotFoundError("missing"));
@@ -524,6 +531,7 @@ describe("Lesson API Functions", () => {
     });
 
     it("handles errors when marking as complete", async () => {
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
       fetchMock.mockResolvedValueOnce({
         ok: false,
         json: () => Promise.resolve({ error: "Failed" }),
@@ -543,6 +551,7 @@ describe("Lesson API Functions", () => {
       } = require("@/lib/requests/authorized-user");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
 
       fetchMock.mockResolvedValueOnce({
         ok: true,
@@ -555,6 +564,7 @@ describe("Lesson API Functions", () => {
     });
 
     it("handles errors", async () => {
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
       fetchMock.mockRejectedValueOnce(new Error("Network error"));
 
       const result = await completeLesson(1, [1, 2, 3]);

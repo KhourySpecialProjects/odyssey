@@ -53,7 +53,9 @@ jest.mock("../../lib/requests/authorized-user", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/droplet", () => ({
+jest.mock("server-only", () => ({}));
+
+jest.mock("../../lib/requests/droplet-rating", () => ({
   updateDropletAverageRating: jest.fn(),
 }));
 
@@ -479,7 +481,7 @@ describe("Enrollment Tests", () => {
     describe("droplet average rating", () => {
       const {
         updateDropletAverageRating,
-      } = require("../../lib/requests/droplet");
+      } = require("../../lib/requests/droplet-rating");
       const fiveRatings = [4, 4, 4, 4, 4].map((rating, i) => ({
         id: i + 1,
         rating,

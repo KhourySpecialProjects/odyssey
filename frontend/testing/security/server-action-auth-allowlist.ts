@@ -1,5 +1,10 @@
 /** Intentionally unauthenticated. Each entry needs a reason a reviewer can check. */
-export const PUBLIC_ACTIONS: Record<string, string> = {};
+export const PUBLIC_ACTIONS: Record<string, string> = {
+  "lib/requests/galleries.ts#getGalleryBySlug":
+    "The logged-out /features page shows a gallery. A fixed query by slug: the caller picks no fields or populate, and galleries are marketing content with no drafts.",
+  "lib/requests/droplet.ts#getRandomFunFactDroplet":
+    "Logged-out Explore pages show a fun fact. A fixed query that takes no arguments and returns only published, visible droplets (id, name, slug, funFact).",
+};
 
 /** Known unguarded exports, owned by an ODY-501 sub-issue. This list may only shrink. */
 export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
@@ -25,30 +30,9 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/groups.ts#updateGroupMembers": "ODY-503",
 
   // ODY-504
-  "lib/actions/auto-format-slides.ts#autoFormatSlides": "ODY-504",
-  "lib/import/custom-prompt-ai.ts#customPromptAI": "ODY-504",
-  "lib/import/expand-with-ai.ts#expandLessonContent": "ODY-504",
-  "lib/import/split-with-ai.ts#splitTextWithAI": "ODY-504",
-  "lib/requests/dataset.ts#getDatasetsByDropletId": "ODY-504",
-  "lib/requests/droplet.ts#archiveDroplet": "ODY-504",
-  "lib/requests/droplet.ts#createDroplet": "ODY-504",
-  "lib/requests/droplet.ts#createNewTag": "ODY-504",
-  "lib/requests/droplet.ts#duplicateDroplet": "ODY-504",
-  "lib/requests/droplet.ts#favoriteDroplet": "ODY-504",
-  "lib/requests/droplet.ts#getDraftDroplets": "ODY-504",
   "lib/requests/droplet.ts#getDropletById": "ODY-504",
   "lib/requests/droplet.ts#getDropletBySlug": "ODY-504",
   "lib/requests/droplet.ts#getDroplets": "ODY-504",
-  "lib/requests/droplet.ts#getFavoritedDropletIds": "ODY-504",
-  "lib/requests/droplet.ts#getInReviewDroplets": "ODY-504",
-  "lib/requests/droplet.ts#getRandomFunFactDroplet": "ODY-504",
-  "lib/requests/droplet.ts#updateDropletAverageRating": "ODY-504",
-  "lib/requests/galleries.ts#getGalleryBySlug": "ODY-504",
-  "lib/requests/lesson-lock.ts#getCurrentAuthorizedUserId": "ODY-504",
-  "lib/requests/lesson.ts#completeLesson": "ODY-504",
-  "lib/requests/lesson.ts#getLessonBySlug": "ODY-504",
-  "lib/requests/lesson.ts#markLessonAsComplete": "ODY-504",
-  "lib/requests/lesson.ts#revalidateLesson": "ODY-504",
 
   // ODY-505
   "lib/requests/playlist.ts#archivePlaylist": "ODY-505",
