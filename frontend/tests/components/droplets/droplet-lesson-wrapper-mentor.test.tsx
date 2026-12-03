@@ -40,7 +40,7 @@ jest.mock("@/components/droplets/lessons/lesson-renderer", () => ({
   }) => <button onClick={() => setExpanded(!expanded)}>Toggle notes</button>,
 }));
 jest.mock("@/components/droplets/lessons/note-taking/notes-bar", () => ({
-  NotesBar: () => <button aria-label="Create a note">+</button>,
+  NotesBar: () => <div data-testid="notes-bar" />,
 }));
 
 const droplet = { id: 1, lessons: [{ id: 1, orderIndex: 1 }] } as Droplet;
@@ -192,7 +192,7 @@ describe("DropletLessonWrapper with the real Mentor panel", () => {
   it("pressing Ask Mentor while Notes is open switches tabs and moves focus in", async () => {
     renderLesson();
     act(() => store().setPanel("notes"));
-    await screen.findByRole("button", { name: "Create a note" });
+    await screen.findByTestId("notes-bar");
 
     await userEvent.click(screen.getByRole("button", { name: /Ask Mentor/ }));
 
@@ -209,7 +209,7 @@ describe("DropletLessonWrapper with the real Mentor panel", () => {
 
     expect(store().panel).toBe("notes");
     expect(
-      await screen.findByRole("button", { name: "Create a note" }),
+      await screen.findByRole("button", { name: "New note" }),
     ).toHaveFocus();
     expect(store().mentorKept).toBe(true);
   });
