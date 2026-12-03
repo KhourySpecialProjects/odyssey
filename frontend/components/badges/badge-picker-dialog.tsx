@@ -10,7 +10,12 @@ import {
   pickDropletBadge,
   type PickDropletBadgeError,
 } from "@/lib/actions/droplet-badge";
-import { BADGE_ERROR_COPY, type BadgeOptionsError } from "@/lib/badges/options";
+import {
+  BADGE_ERROR_COPY,
+  type BadgeOptionsError,
+  type BadgeOptionsResult,
+} from "@/lib/badges/options";
+import { badgeTitle } from "@/lib/badges/ribbon";
 
 type Option = { id: number; title: string; emblemSvg: string };
 
@@ -28,6 +33,8 @@ export interface BadgePickerDialogProps {
   open: boolean;
   /** The draft (or droplet) being submitted; the pick is checked against it. */
   dropletId: number;
+  /** The droplet's current name: the ribbon follows it, as on the sidebar and Recap. */
+  name: string;
   /** Where options and the pick live: the live droplet for an edit draft. */
   badgeDropletId?: number;
   /** The badge is saved, or the creator chose to go on without one. */
@@ -39,6 +46,7 @@ export interface BadgePickerDialogProps {
 export function BadgePickerDialog({
   open,
   dropletId,
+  name,
   badgeDropletId = dropletId,
   onDone,
   onCancel,
@@ -56,10 +64,11 @@ export function BadgePickerDialog({
       setLoading(true);
       setError(null);
       setSelected("");
+      // A rejected action (network drop, stale deploy) must not leave the dialog loading
       const result = await generateBadgeOptions(
         badgeDropletId,
         regenerate ? { regenerate: true } : undefined,
-      );
+      ).catch((): BadgeOptionsResult => ({ ok: false, error: "unavailable" }));
       if (mine !== request.current) return;
       setLoading(false);
       if (result.ok) {
@@ -87,9 +96,13 @@ export function BadgePickerDialog({
   const pick = async () => {
     setSaving(true);
     setError(null);
-    const result = await pickDropletBadge(dropletId, Number(selected));
+    const result = await pickDropletBadge(dropletId, Number(selected)).catch(
+      () => null,
+    );
     setSaving(false);
-    if (result.ok || result.error === "already_picked") onDone();
+    // A rejected action shows the error, so Cancel and Continue work again
+    if (!result) setError(BADGE_ERROR_COPY.unavailable);
+    else if (result.ok || result.error === "already_picked") onDone();
     else setError(PICK_ERROR_COPY[result.error]);
   };
 
@@ -162,18 +175,18 @@ export function BadgePickerDialog({
           aria-label="Badge options"
           className="grid-cols-1 justify-items-center gap-4 sm:grid-cols-3"
         >
-          {options.map((option) => (
+          {options.map((option, i) => (
             <label
               key={option.id}
               className="flex cursor-pointer rounded-xl p-2 ring-2 ring-transparent has-[:focus-visible]:ring-sky-600 has-[[data-state=checked]]:ring-sky-600"
             >
               <RadioGroupItem
                 value={String(option.id)}
-                aria-label={`${option.title} badge`}
+                aria-label={`Option ${i + 1}: ${badgeTitle(name, option.title)}`}
                 className="sr-only"
               />
               <DropletBadge
-                title={option.title}
+                title={badgeTitle(name, option.title)}
                 emblemSvg={option.emblemSvg}
                 size="md"
               />

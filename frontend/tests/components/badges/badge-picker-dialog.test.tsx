@@ -30,6 +30,7 @@ describe("BadgePickerDialog", () => {
       <BadgePickerDialog
         open
         dropletId={7}
+        name="Loops in Python"
         badgeDropletId={9}
         onDone={onDone}
         onCancel={onCancel}
@@ -47,7 +48,9 @@ describe("BadgePickerDialog", () => {
       "Designing your badges…",
     );
     expect(await screen.findAllByRole("radio")).toHaveLength(3);
-    expect(screen.getByRole("radio", { name: "Title 2 badge" })).toBeVisible();
+    expect(
+      screen.getByRole("radio", { name: "Option 2: Loops in Python" }),
+    ).toBeVisible();
     expect(generate).toHaveBeenCalledWith(9, undefined);
   });
 
@@ -56,7 +59,7 @@ describe("BadgePickerDialog", () => {
     renderDialog();
     const pickButton = await screen.findByRole("button", { name: "Pick" });
     expect(pickButton).toBeDisabled();
-    await userEvent.click(screen.getByRole("radio", { name: "Title 3 badge" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Option 3/ }));
     await userEvent.click(pickButton);
     expect(pick).toHaveBeenCalledWith(7, 3);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -82,6 +85,37 @@ describe("BadgePickerDialog", () => {
     expect(onDone).toHaveBeenCalled();
   });
 
+  it("shows the droplet's current name, not the stored title, on each ribbon", async () => {
+    renderDialog();
+    await screen.findAllByRole("radio");
+    expect(screen.queryByText("Title 1")).toBeNull();
+    expect(screen.getAllByText("Loops in Python")).toHaveLength(3);
+  });
+
+  it.each(["generate", "pick"])(
+    "lets the creator leave or continue when %s rejects",
+    async (step) => {
+      const failure = new Error("Failed to find Server Action");
+      if (step === "generate") generate.mockRejectedValue(failure);
+      else pick.mockRejectedValue(failure);
+      renderDialog();
+      if (step === "pick") {
+        await userEvent.click(
+          await screen.findByRole("radio", { name: /Option 1/ }),
+        );
+        await userEvent.click(screen.getByRole("button", { name: "Pick" }));
+      }
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        BADGE_ERROR_COPY.unavailable,
+      );
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Continue without a badge" }),
+      );
+      expect(onDone).toHaveBeenCalled();
+    },
+  );
+
   it.each([
     ["generate", "already_picked"],
     ["pick", "already_picked"],
@@ -98,7 +132,7 @@ describe("BadgePickerDialog", () => {
     renderDialog();
     if (step === "pick") {
       await userEvent.click(
-        await screen.findByRole("radio", { name: /Title 1/ }),
+        await screen.findByRole("radio", { name: /Option 1/ }),
       );
       await userEvent.click(screen.getByRole("button", { name: "Pick" }));
     }
@@ -118,7 +152,10 @@ describe("BadgePickerDialog", () => {
 describe("useBadgeGate", () => {
   const action = jest.fn();
   function Harness({ gate }: { gate?: BadgeGateState }) {
-    const { run, dialog } = useBadgeGate({ id: 7 }, gate);
+    const { run, dialog } = useBadgeGate(
+      { id: 7, name: "Loops in Python" },
+      gate,
+    );
     return (
       <>
         <button onClick={() => run(action)}>Submit</button>
@@ -148,7 +185,7 @@ describe("useBadgeGate", () => {
     render(<Harness gate={{ enabled: true, hasBadge: false }} />);
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     await userEvent.click(
-      await screen.findByRole("radio", { name: /Title 1/ }),
+      await screen.findByRole("radio", { name: /Option 1/ }),
     );
     expect(action).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Pick" }));
