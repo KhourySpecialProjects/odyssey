@@ -66,7 +66,7 @@ function friendIdsOf(
 async function buildVisibilityFilters(
   userId: number,
   email: string,
-): Promise<any[]> {
+): Promise<Record<string, unknown>[]> {
   // Fetch group IDs, playlist IDs, enrolled droplet IDs, and friend IDs in
   // parallel. Friends come from the social graph the activity layout already
   // reads (request-deduped there; a Data Cache hit from a Server Action).
@@ -120,7 +120,7 @@ async function buildVisibilityFilters(
       ),
     ]);
 
-  const orFilters: any[] = [];
+  const orFilters: Record<string, unknown>[] = [];
 
   if (groupIds.length > 0) {
     orFilters.push({
