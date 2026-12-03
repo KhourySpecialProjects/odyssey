@@ -176,11 +176,11 @@ describe("generateBadgeOptions", () => {
     expect(mockedSave).not.toHaveBeenCalled();
   });
 
-  it("regenerate avoids the stored titles and saves with model and prompt version", async () => {
+  it("regenerate asks for a new set and saves with model and prompt version", async () => {
     mockedGetOptions.mockResolvedValue({ ok: true, data: stored(8, 9) });
     const r = await generateBadgeOptions(1, { regenerate: true });
     expect(mockedGenerate.mock.calls[0][1]).toMatchObject({
-      avoidTitles: ["Title 8", "Title 9"],
+      regenerate: true,
     });
     expect(mockedSave).toHaveBeenCalledWith({
       dropletId: 1,
@@ -195,10 +195,10 @@ describe("generateBadgeOptions", () => {
     expect(r).toEqual({ ok: true, options: stored(1, 2, 3) });
   });
 
-  it("regenerates with no avoid list when the stored read fails", async () => {
+  it("still regenerates when the stored read fails", async () => {
     mockedGetOptions.mockResolvedValue({ ok: false, error: "failed" });
     await generateBadgeOptions(1, { regenerate: true });
-    expect(mockedGenerate.mock.calls[0][1]).toMatchObject({ avoidTitles: [] });
+    expect(mockedGenerate.mock.calls[0][1]).toMatchObject({ regenerate: true });
   });
 
   it("an empty generation is unavailable and saves nothing", async () => {
