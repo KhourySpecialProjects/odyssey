@@ -297,9 +297,19 @@ export function ImportFileModal({
     onClose();
   }
 
+  // The X, Escape and outside click all arrive here. Ignore them while the
+  // lessons are being saved; the finished import calls handleClose directly.
+  function handleOpenChange() {
+    if (step === "creating") return;
+    handleClose();
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col overflow-hidden">
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <DialogContent
+        className="flex max-h-[90vh] max-w-3xl flex-col overflow-hidden"
+        closeClassName={step === "creating" ? "hidden" : undefined}
+      >
         <DialogHeader>
           <DialogTitle>
             {step === "upload" && "Import from PDF or PPTX"}
