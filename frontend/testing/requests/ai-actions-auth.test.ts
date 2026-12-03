@@ -99,8 +99,8 @@ for (const [name, run] of actions) {
         retryAfterMs: 1000,
       });
 
-      expectError(
-        await errorOf(run).then((r) => ({ error: JSON.stringify(r) })),
+      expect(await errorOf(run)).toEqual(
+        expect.objectContaining({ error: expect.any(String) }),
       );
       expect(mockedCheckRateLimit).toHaveBeenCalledWith(
         "creator@test.com",

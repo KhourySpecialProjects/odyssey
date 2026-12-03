@@ -13,6 +13,7 @@ import {
   checkDropletDelete,
   checkDropletUpdate,
   checkPublishDraft,
+  loadDropletForWrite,
 } from "../auth/review-freeze";
 import { getEnrollmentByUserAndDroplet } from "./enrollment";
 import { CACHE_TAGS } from "../cache-tags";
@@ -28,7 +29,6 @@ import {
 import { readJsonOrNull } from "@/lib/strapi-response";
 import { REVIEW_FROZEN_ERROR } from "@/lib/review-roles";
 import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
-import { loadDropletForWrite } from "@/lib/auth/review-freeze";
 import { checkDropletRead } from "@/lib/auth/droplet-read";
 import { formatName } from "@/lib/author-names";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
