@@ -77,33 +77,47 @@ function flush(dropletId: number) {
   revalidateTag(CACHE_TAGS.dropletBadge(dropletId));
 }
 
+/** `fresh` skips the data cache: a flush reaches only the ECS task that ran it. */
+export type BadgeReadOptions = { fresh?: boolean };
+
+const readInit = (tags: string[], opts?: BadgeReadOptions) =>
+  opts?.fresh
+    ? { cache: "no-store" as const }
+    : { next: { tags, revalidate: REVALIDATE_SECONDS } };
+
 /** The picked badges of these droplets (1 to 100 ids); droplets with no badge are left out. */
 export async function getPickedBadges(
   dropletIds: number[],
+  opts?: BadgeReadOptions,
 ): Promise<BadgeResult<PickedBadge[]>> {
   const ids = [...new Set(dropletIds)];
   if (ids.length < 1 || ids.length > MAX_PICKED_LOOKUP || !ids.every(isRowId)) {
     return { ok: false, error: "invalid" };
   }
-  return send<PickedBadge[]>("GET", `picked?dropletIds=${ids.join(",")}`, {
-    next: {
-      tags: [CACHE_TAGS.dropletBadges, ...ids.map(CACHE_TAGS.dropletBadge)],
-      revalidate: REVALIDATE_SECONDS,
-    },
-  });
+  return send<PickedBadge[]>(
+    "GET",
+    `picked?dropletIds=${ids.join(",")}`,
+    readInit(
+      [CACHE_TAGS.dropletBadges, ...ids.map(CACHE_TAGS.dropletBadge)],
+      opts,
+    ),
+  );
 }
 
 /** The options stored for the droplet; empty when none exist or a badge is picked. */
 export async function getBadgeOptions(
   dropletId: number,
+  opts?: BadgeReadOptions,
 ): Promise<BadgeResult<BadgeOption[]>> {
   if (!isRowId(dropletId)) return { ok: false, error: "invalid" };
-  return send<BadgeOption[]>("GET", `options?dropletId=${dropletId}`, {
-    next: {
-      tags: [CACHE_TAGS.dropletBadges, CACHE_TAGS.dropletBadge(dropletId)],
-      revalidate: REVALIDATE_SECONDS,
-    },
-  });
+  return send<BadgeOption[]>(
+    "GET",
+    `options?dropletId=${dropletId}`,
+    readInit(
+      [CACHE_TAGS.dropletBadges, CACHE_TAGS.dropletBadge(dropletId)],
+      opts,
+    ),
+  );
 }
 
 /** Replaces the droplet's stored options (1 to 3). Refused once a badge is picked. */

@@ -29,6 +29,8 @@ import type { BadgeOption, BadgeOptionInput } from "@/types/droplet-badge";
 
 const GENERATION_DEADLINE_MS = 50_000; // under the ALB's 60 s idle timeout
 const REDRAW_MIN_LEFT_MS = 12_000;
+// Options and picks are read past the cache, so a pick on another task is seen at once
+const FRESH = { fresh: true } as const;
 
 type Fail = Extract<BadgeOptionsResult, { ok: false }>["error"];
 const fail = (error: Fail): BadgeOptionsResult => ({ ok: false, error });
@@ -116,7 +118,7 @@ async function recoverFromConflict(
   }
 
   if (slots.every((s) => s === null)) {
-    const picked = await getPickedBadges([droplet.id]);
+    const picked = await getPickedBadges([droplet.id], FRESH);
     if (picked.ok && picked.data.length > 0) {
       return { result: fail("already_picked"), saved: 0, outcome: "picked" };
     }
@@ -200,14 +202,14 @@ export async function generateBadgeOptions(
   if (!owner.ok) return fail("forbidden");
 
   const regenerate = opts?.regenerate === true;
-  const stored = await getBadgeOptions(dropletId);
+  const stored = await getBadgeOptions(dropletId, FRESH);
   if (!regenerate) {
     if (!stored.ok) return fail("unavailable");
     if (stored.data.length > 0) {
       return { ok: true, options: rowsOf(stored.data) };
     }
   }
-  const picked = await getPickedBadges([dropletId]);
+  const picked = await getPickedBadges([dropletId], FRESH);
   if (!picked.ok) return fail("unavailable");
   if (picked.data.length > 0) return fail("already_picked");
 
