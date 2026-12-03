@@ -140,7 +140,10 @@ describe("PlaylistDueDateBlock", () => {
       );
 
       await waitFor(() => {
-        expect(getGroupDueDate).toHaveBeenCalledWith(mockPlaylist, mockGroup.id);
+        expect(getGroupDueDate).toHaveBeenCalledWith(
+          mockPlaylist,
+          mockGroup.id,
+        );
       });
     });
 
@@ -158,7 +161,10 @@ describe("PlaylistDueDateBlock", () => {
       );
 
       await waitFor(() => {
-        expect(getGroupDueDate).toHaveBeenCalledWith(mockPlaylist, mockGroup.id);
+        expect(getGroupDueDate).toHaveBeenCalledWith(
+          mockPlaylist,
+          mockGroup.id,
+        );
       });
     });
 
