@@ -64,10 +64,7 @@ export function Header({
                   <span className="sr-only">Toggle navigation menu</span>
                 </Button>
               </SheetTrigger>
-              <SheetContent
-                side="left"
-                className="flex flex-col overflow-y-auto"
-              >
+              <SheetContent side="left">
                 <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
                 <nav className="grid gap-4">
                   <Link href="/">

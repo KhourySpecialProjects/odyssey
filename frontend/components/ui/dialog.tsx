@@ -6,6 +6,13 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * A caller that passes `overflow-hidden` (or `overflow-clip`) lays out and scrolls its own
+ * content (ODY-917), so DialogContent leaves its children alone.
+ */
+export const ownsScroll = (className?: string) =>
+  /(^|\s)overflow-(hidden|clip)(\s|$)/.test(className ?? "");
+
 /** Sonner toasts sit outside the modal; clicking one must not close it. */
 export const keepOpenOnToast = <E extends Event>(
   event: E,
@@ -44,36 +51,62 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     /** Restyles the built-in close; never add a second close inside the content. */
     closeClassName?: string;
+    /** Styles the scroll area that wraps the children (e.g. a thin scrollbar). */
+    bodyClassName?: string;
   }
 >(
   (
-    { className, closeClassName, children, onInteractOutside, ...props },
+    {
+      className,
+      closeClassName,
+      bodyClassName,
+      children,
+      onInteractOutside,
+      ...props
+    },
     ref,
-  ) => (
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        ref={ref}
-        className={cn(
-          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] bg-raised fixed top-[50%] left-[50%] z-50 grid max-h-[90vh] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-xl border p-6 shadow-lg duration-200 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
-          className,
-        )}
-        onInteractOutside={(e) => keepOpenOnToast(e, onInteractOutside)}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close
+  ) => {
+    const ownScroll = ownsScroll(className);
+    return (
+      <DialogPortal>
+        <DialogOverlay />
+        <DialogPrimitive.Content
+          ref={ref}
           className={cn(
-            "focus-visible:outline-focus absolute top-4 right-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none",
-            closeClassName,
+            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] bg-raised fixed top-[50%] left-[50%] z-50 grid max-h-[90vh] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border p-6 shadow-lg duration-200 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
+            !ownScroll && "flex flex-col",
+            className,
           )}
+          onInteractOutside={(e) => keepOpenOnToast(e, onInteractOutside)}
+          {...props}
         >
-          <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
-    </DialogPortal>
-  ),
+          {/* The children scroll here so the close below stays put (ODY-982). */}
+          {ownScroll ? (
+            children
+          ) : (
+            <div
+              data-dialog-body
+              className={cn(
+                "-m-1 grid min-h-0 flex-1 gap-4 overflow-y-auto p-1",
+                bodyClassName,
+              )}
+            >
+              {children}
+            </div>
+          )}
+          <DialogPrimitive.Close
+            className={cn(
+              "focus-visible:outline-focus absolute top-4 right-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none",
+              closeClassName,
+            )}
+          >
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    );
+  },
 );
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
