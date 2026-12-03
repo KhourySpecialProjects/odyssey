@@ -228,15 +228,18 @@ describe("generateBadgeOptions", () => {
     expect(mockedGenerate).not.toHaveBeenCalled();
   });
 
-  it("freezes an author's regenerate in review, but not a non-author System Admin's", async () => {
+  it.each([
+    ["an author", () => author()],
+    ["a non-author System Admin", () => authFixtures.admin(9)],
+  ])("refuses %s's regenerate in review", async (_who, caller) => {
     routeDroplet(true);
+    mockedRequireRole.mockResolvedValue(caller());
     expect(await generateBadgeOptions(1, { regenerate: true })).toEqual({
       ok: false,
       error: "in_review",
     });
     expect(BADGE_ERROR_COPY.in_review).toBe(REVIEW_FROZEN_MESSAGE);
-    mockedRequireRole.mockResolvedValue(authFixtures.admin(9));
-    expect((await generateBadgeOptions(1, { regenerate: true })).ok).toBe(true);
+    expect(mockedGenerate).not.toHaveBeenCalled();
   });
 
   it.each([
