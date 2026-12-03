@@ -2,9 +2,8 @@
 
 import { assertOwner, withAuth } from "@/lib/auth/guards";
 import { loadDropletForWrite } from "@/lib/auth/review-freeze";
-import { REVIEW_FROZEN_ERROR, isFrozenFor } from "@/lib/review-roles";
+import { REVIEW_FROZEN_ERROR } from "@/lib/review-roles";
 import { pickBadge } from "@/lib/requests/droplet-badge";
-import { badgeTitleSchema } from "@/lib/validations/droplet-badge";
 import type { PickedBadge } from "@/types/droplet-badge";
 
 export type PickDropletBadgeError =
@@ -36,30 +35,21 @@ const PICK_ERRORS = {
   failed: "failed",
 } as const;
 
-/** Saves the creator's pick (and edited title) on the live droplet for an edit draft. */
+/** Saves the creator's pick on the live droplet for an edit draft. */
 export async function pickDropletBadge(
   dropletId: number,
   optionId: number,
-  title?: string,
 ): Promise<PickDropletBadgeResult> {
   return withAuth([], async (user): Promise<PickDropletBadgeResult> => {
-    const parsedTitle =
-      title === undefined ? undefined : badgeTitleSchema.safeParse(title);
-    if (
-      !isRowId(dropletId) ||
-      !isRowId(optionId) ||
-      (parsedTitle && !parsedTitle.success)
-    ) {
+    if (!isRowId(dropletId) || !isRowId(optionId)) {
       return deny("invalid_input");
     }
     try {
       const draft = await loadDropletForWrite(dropletId);
       if (!draft) return deny("not_found");
       if (!assertOwner(draft.ownerIds, user).ok) return deny("forbidden");
-      const isAuthor = draft.ownerIds.includes(user.id);
-      if (isFrozenFor(user.roles, draft.inReview, isAuthor)) {
-        return deny(REVIEW_FROZEN_ERROR);
-      }
+      // No picks in review, for reviewers too: the badge is the authors' pick
+      if (draft.inReview) return deny(REVIEW_FROZEN_ERROR);
 
       let targetId = draft.id;
       if (draft.originalDropletId != null) {
@@ -73,7 +63,6 @@ export async function pickDropletBadge(
         dropletId: targetId,
         optionId,
         userId: user.id,
-        title: parsedTitle?.data,
       });
       if (!result.ok) return deny(PICK_ERRORS[result.error]);
       const { title: pickedTitle, emblemSvg } = result.data;

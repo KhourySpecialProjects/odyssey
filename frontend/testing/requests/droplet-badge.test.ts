@@ -148,12 +148,6 @@ describe("pickBadge", () => {
     expect(JSON.parse(String(init.body))).toEqual(input);
     expect(revalidateTag).toHaveBeenCalledWith("droplet-badge-5");
   });
-
-  it("sends the title only when given", async () => {
-    reply({ data: { id: 2 } });
-    await pickBadge({ dropletId: 5, optionId: 2, userId: 7, title: "Ripple" });
-    expect(JSON.parse(String(call().init.body)).title).toBe("Ripple");
-  });
 });
 
 describe("error mapping", () => {

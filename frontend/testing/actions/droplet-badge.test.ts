@@ -63,15 +63,10 @@ describeServerActionAuth("pickDropletBadge", {
 });
 
 describe("pickDropletBadge", () => {
-  it("posts the trimmed title, revalidates and returns the badge", async () => {
+  it("posts the pick, revalidates and returns the badge", async () => {
     asAuthor();
-    const result = await pickDropletBadge(5, 2, "  Ripple  ");
-    expect(pickBody()).toEqual({
-      dropletId: 5,
-      optionId: 2,
-      userId: 7,
-      title: "Ripple",
-    });
+    const result = await pickDropletBadge(5, 2);
+    expect(pickBody()).toEqual({ dropletId: 5, optionId: 2, userId: 7 });
     expect(revalidateTag).toHaveBeenCalledWith("droplet-badge-5");
     expect(result).toEqual({
       ok: true,
@@ -94,6 +89,12 @@ describe("pickDropletBadge", () => {
       "forbidden",
     ],
     ["an author while in review", { id: 7 }, { inReview: true }, "in_review"],
+    [
+      "a non-author System Admin while in review",
+      { id: 99, roles: [AuthorizedUserRoleTitle.SysAdmin] },
+      { inReview: true },
+      "in_review",
+    ],
   ])("refuses %s without posting", async (_l, user, over, error) => {
     mockedRequireRole.mockResolvedValue(authFixtures.as(user));
     mockedLoad.mockResolvedValue(droplet(over));
@@ -134,14 +135,11 @@ describe("pickDropletBadge", () => {
   });
 
   it.each([
-    ["an empty title", 5, 2, ""],
-    ["a blank title", 5, 2, "   "],
-    ["a 61-character title", 5, 2, "a".repeat(61)],
-    ["a zero droplet id", 0, 2, undefined],
-    ["a zero option id", 5, 0, undefined],
-  ])("returns invalid_input for %s before any fetch", async (_l, d, o, t) => {
+    ["a zero droplet id", 0, 2],
+    ["a zero option id", 5, 0],
+  ])("returns invalid_input for %s before any fetch", async (_l, d, o) => {
     asAuthor();
-    expect(await pickDropletBadge(d, o, t)).toMatchObject({
+    expect(await pickDropletBadge(d, o)).toMatchObject({
       ok: false,
       error: "invalid_input",
     });

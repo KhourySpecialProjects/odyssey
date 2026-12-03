@@ -159,11 +159,11 @@ export async function saveBadgeOptions(input: SaveBadgeOptionsInput) {
   }
 }
 
-export type PickBadgeInput = { dropletId: number; optionId: number; title?: string };
+export type PickBadgeInput = { dropletId: number; optionId: number };
 
-/** Makes one of the droplet's options the picked badge (with an optional new title) and deletes the others. */
+/** Makes one of the droplet's options the picked badge and deletes the others. */
 export async function pickBadge(input: PickBadgeInput) {
-  const { dropletId, optionId, title } = input;
+  const { dropletId, optionId } = input;
 
   const once = () =>
     strapi.db.transaction(async () => {
@@ -175,7 +175,7 @@ export async function pickBadge(input: PickBadgeInput) {
 
       const picked = (await strapi.documents(DROPLET_BADGE_UID as any).update({
         documentId: option.documentId,
-        data: { status: 'picked', ...(title !== undefined && { title }) },
+        data: { status: 'picked' },
       } as any)) as Row;
       await strapi.db.query(DROPLET_BADGE_UID).deleteMany({
         where: { droplet: { id: dropletId }, status: 'option', id: { $ne: optionId } },

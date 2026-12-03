@@ -122,12 +122,11 @@ export async function saveBadgeOptions(input: {
   return result;
 }
 
-/** Keeps one option as the droplet's badge (optionally retitled) and deletes the rest. */
+/** Keeps one option as the droplet's badge and deletes the rest. */
 export async function pickBadge(input: {
   dropletId: number;
   optionId: number;
   userId: number;
-  title?: string;
 }): Promise<BadgeResult<PickedBadgeRecord>> {
   const result = await send<PickedBadgeRecord>(
     "POST",
