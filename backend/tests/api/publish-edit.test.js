@@ -105,6 +105,8 @@ async function setup({
   lineage = true,
   draftEnrollments = 1,
   draftOverrides = {},
+  // Draft enrollments belong to new users, unless one is shared with the live enrollment.
+  draftEnrollmentsShareLiveUser = false,
 } = {}) {
   const user = await strapi.documents(USER_UID).create({ data: userData() });
   const tagName = unique('Tag');
@@ -162,11 +164,14 @@ async function setup({
   });
   const draftEnrollmentRows = [];
   for (let i = 0; i < draftEnrollments; i++) {
+    const enrolled = draftEnrollmentsShareLiveUser
+      ? user
+      : await strapi.documents(USER_UID).create({ data: userData() });
     draftEnrollmentRows.push(
       await strapi.documents(ENROLLMENT_UID).create({
         data: enrollmentData({
           droplet: draft.documentId,
-          authorizedUser: user.documentId,
+          authorizedUser: enrolled.documentId,
         }),
       }),
     );
@@ -439,6 +444,173 @@ describe('POST /droplets/:id/publish-edit success', () => {
         .documents(DROPLET_UID)
         .findFirst({ filters: { id: s.draft.id } }),
     ).toBeNull();
+  });
+});
+
+describe('enrollments on publish-edit', () => {
+  const readEnrollment = (documentId) =>
+    strapi.documents(ENROLLMENT_UID).findOne({
+      documentId,
+      populate: {
+        droplet: { fields: ['id'] },
+        viewedLessons: { fields: ['id'] },
+      },
+    });
+  const viewedIds = (enrollment) => enrollment.viewedLessons.map((l) => l.id);
+  const sorted = (ids) => [...ids].sort((a, b) => a - b);
+
+  it('re-points a moved enrollment onto the live lessons and drops deleted ones', async () => {
+    // Draft keeps Intro (live 0) and Wrap up (live 2), adds Extra, and drops Quiz.
+    const added = {
+      name: 'Extra',
+      orderIndex: 2,
+      blocksVersion: 'v2',
+      blocksV2: v2('Extra'),
+    };
+    const s = await setup({
+      draftSpecs: [
+        [INTRO, 0],
+        [WRAP, 2],
+        [{ ...added, orderIndex: 2 }, null],
+      ],
+    });
+    const [intro, wrap, extra] = s.draftLessons;
+    const row = s.draftEnrollmentRows[0];
+    await strapi.documents(ENROLLMENT_UID).update({
+      documentId: row.documentId,
+      data: { viewedLessons: [intro, wrap, extra].map((l) => l.documentId) },
+    });
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+    expect(res.status).toBe(200);
+    expect(res.body.data.enrollmentsMoved).toBe(1);
+
+    const after = await readDroplet(s.original.id);
+    const liveExtra = after.lessons.find((l) => l.name === 'Extra');
+    const moved = await readEnrollment(row.documentId);
+    expect(moved.droplet.id).toBe(s.original.id);
+    expect(sorted(viewedIds(moved))).toEqual(
+      sorted([s.liveLessons[0].id, s.liveLessons[2].id, liveExtra.id]),
+    );
+  });
+
+  it('drops a viewed draft lesson that has no live lesson', async () => {
+    const s = await setup({
+      draftSpecs: [
+        [INTRO, 0],
+        [QUIZ, 1],
+        [WRAP, 2],
+      ],
+    });
+    // A draft-only lesson that is not part of the publish.
+    const stray = await createLesson({ ...INTRO, name: 'Stray', orderIndex: 9 });
+    const row = s.draftEnrollmentRows[0];
+    await strapi.documents(ENROLLMENT_UID).update({
+      documentId: row.documentId,
+      data: {
+        viewedLessons: [s.draftLessons[1].documentId, stray.documentId],
+      },
+    });
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+    expect(res.status).toBe(200);
+
+    const moved = await readEnrollment(row.documentId);
+    expect(viewedIds(moved)).toEqual([s.liveLessons[1].id]);
+  });
+
+  it('merges into the live enrollment of a user enrolled in both, then deletes the draft one', async () => {
+    const s = await setup({ draftEnrollmentsShareLiveUser: true });
+    const row = s.draftEnrollmentRows[0];
+    // Live user viewed Intro and Quiz and is complete; the draft one viewed Wrap up.
+    await strapi.documents(ENROLLMENT_UID).update({
+      documentId: s.liveEnrollment.documentId,
+      data: { isComplete: true },
+    });
+    await strapi.documents(ENROLLMENT_UID).update({
+      documentId: row.documentId,
+      data: { viewedLessons: [s.draftLessons[0].documentId, s.draftLessons[2].documentId] },
+    });
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+    expect(res.status).toBe(200);
+    expect(res.body.data.enrollmentsMoved).toBe(1);
+
+    const forUser = await strapi.documents(ENROLLMENT_UID).findMany({
+      filters: { authorizedUser: { id: s.user.id } },
+      populate: { viewedLessons: { fields: ['id'] } },
+    });
+    expect(forUser.map((e) => e.documentId)).toEqual([
+      s.liveEnrollment.documentId,
+    ]);
+    // The union: live Intro and Quiz, plus the draft's Intro and Wrap up.
+    expect(forUser[0].isComplete).toBe(true);
+    expect(sorted(viewedIds(forUser[0]))).toEqual(
+      sorted(s.liveLessons.map((l) => l.id)),
+    );
+    expect(await readEnrollment(row.documentId)).toBeNull();
+  });
+
+  it('keeps the live enrollment as it is when the draft one is not complete', async () => {
+    const s = await setup({ draftEnrollmentsShareLiveUser: true });
+    await strapi.documents(ENROLLMENT_UID).update({
+      documentId: s.draftEnrollmentRows[0].documentId,
+      data: { isComplete: true },
+    });
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+    expect(res.status).toBe(200);
+
+    const live = await readEnrollment(s.liveEnrollment.documentId);
+    expect(live.isComplete).toBe(false);
+  });
+
+  it('leaves one enrollment when a user has two on the draft and none live', async () => {
+    const s = await setup({ draftEnrollments: 2 });
+    const other = await strapi.documents(USER_UID).create({ data: userData() });
+    // Both draft rows to one user who has no live enrollment.
+    for (const row of s.draftEnrollmentRows) {
+      await strapi.documents(ENROLLMENT_UID).update({
+        documentId: row.documentId,
+        data: { authorizedUser: other.documentId },
+      });
+    }
+    await strapi.documents(ENROLLMENT_UID).update({
+      documentId: s.draftEnrollmentRows[0].documentId,
+      data: { viewedLessons: [s.draftLessons[0].documentId] },
+    });
+    await strapi.documents(ENROLLMENT_UID).update({
+      documentId: s.draftEnrollmentRows[1].documentId,
+      data: { viewedLessons: [s.draftLessons[2].documentId] },
+    });
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+    expect(res.status).toBe(200);
+
+    const rows = await strapi.documents(ENROLLMENT_UID).findMany({
+      filters: { authorizedUser: { id: other.id } },
+      populate: {
+        droplet: { fields: ['id'] },
+        viewedLessons: { fields: ['id'] },
+      },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].droplet.id).toBe(s.original.id);
+    expect(sorted(viewedIds(rows[0]))).toEqual(
+      sorted([s.liveLessons[0].id, s.liveLessons[2].id]),
+    );
+  });
+
+  it('rolls the moves and merges back when the draft cannot be deleted', async () => {
+    const s = await setup({ draftEnrollmentsShareLiveUser: true });
+    const before = await snapshot(s);
+    const spy = failAfter(DROPLET_UID, 'delete');
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+    spy.mockRestore();
+
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(await snapshot(s)).toEqual(before);
   });
 });
 
