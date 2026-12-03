@@ -65,8 +65,12 @@ describe("prompts", () => {
     expect(draw.match(/<\/droplet>/g)).toHaveLength(1);
   });
 
-  it("asks for fresh ideas only on regenerate", () => {
-    expect(ideasRequest(droplet).user).not.toContain("new set");
+  it("asks for the whole droplet's subject, and fresh ideas only on regenerate", () => {
+    const { system, user } = ideasRequest(droplet);
+    expect(system).toContain("A badge stands for the whole droplet");
+    expect(system).toContain("Don't picture a single lesson");
+    expect(user).toContain("this droplet's overall subject");
+    expect(user).not.toContain("new set");
     expect(ideasRequest(droplet, true).user).toContain("new set");
   });
 

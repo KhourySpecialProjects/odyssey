@@ -4,8 +4,8 @@
  * medal face; the Odyssey look comes from the badge frame. The format rules mirror
  * the contract enforced by `sanitizeEmblem` in ./emblem.ts.
  */
-export const EMBLEM_STYLE_GUIDE = `Draw a badge emblem as one simple line icon, like a UI icon set, of one key idea from the droplet's content: read its name, learning goals and lesson main points, then pick the idea that best stands for what it teaches. Use an object or diagram from the subject itself, such as speech bubbles for communication or a database for SQL.
-- Options: when drawing 3 options, each shows a different key idea from the content.
+export const EMBLEM_STYLE_GUIDE = `Draw a badge emblem as one simple line icon, like a UI icon set, that stands for the droplet as a whole: the ribbon under it shows the droplet's name, so the icon pictures the overall subject someone has learned after finishing every lesson, not one lesson, step or detail. Read its name, description and lessons to find that subject. Use an object or diagram from the subject itself, such as speech bubbles for communication or a database for SQL.
+- Options: when drawing 3 options, each pictures the same overall subject in a different way.
 - Icon: a single glyph, with no scene and no background, in dark blue #204F66 outline strokes about 3-4 wide with round caps and joins. Optionally add one soft #204F66 fill at about 16% opacity. No other fills or colours: no white, black or other coloured fills, gradients or shadows.
 - Canvas: a square viewBox="0 0 100 100" with a transparent background, since the baby-blue medal face shows through. Centre the glyph within about 10-90 on both axes. Keep it readable when shown small.
 - No text: no words, letters or numbers anywhere, since the ribbon carries the title.
