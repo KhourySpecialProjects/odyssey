@@ -14,7 +14,7 @@ jest.mock("@/lib/requests/recommendations", () => ({
 }));
 jest.mock("@/lib/actions/onboarding", () => ({ saveOnboarding: jest.fn() }));
 jest.mock("@/lib/requests/feed", () => ({
-  createSystemAnnouncement: jest.fn().mockResolvedValue({ success: true }),
+  createWelcomeAnnouncements: jest.fn().mockResolvedValue({ success: true }),
 }));
 jest.mock("@/lib/requests/enrollment", () => ({
   createEnrollment: jest.fn(),

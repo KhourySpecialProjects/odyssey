@@ -15,7 +15,7 @@ import { AuthorizedUser } from "@/types";
 import { Input } from "../ui/input";
 import { useRouter } from "next/navigation";
 import { Logo } from "../header/logo";
-import { createSystemAnnouncement } from "@/lib/requests/feed";
+import { createWelcomeAnnouncements } from "@/lib/requests/feed";
 import { updateUserInfo } from "@/lib/requests/authorized-user";
 import { setTimeZone } from "@/lib/actions";
 import { TIME_ZONES } from "@/lib/time-zones";
@@ -71,15 +71,8 @@ export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
           bio: bio,
         });
         await setTimeZone(timeZone);
-        // createSystemAnnouncement checks server-side for existing announcements
-        await createSystemAnnouncement(
-          "Want to see what your friends are up to? Their activity will appear here on your feed — just head to your profile to follow them!",
-          user,
-        );
-        await createSystemAnnouncement(
-          "Hey there — welcome to Odyssey! This is where you'll see updates to your droplets, playlists, and groups.",
-          user,
-        );
+        // Server-side: fixed text, only for you, skipped if already posted
+        await createWelcomeAnnouncements();
         const introDroplet = await getDropletById<Droplet>(43);
         const enrollData = await getEnrollmentsByAuthorizedUser(user.id);
         if (

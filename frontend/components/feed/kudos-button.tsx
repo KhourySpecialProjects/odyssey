@@ -34,7 +34,7 @@ export function KudosButton({
 
   const handleClick = () => {
     startTransition(async () => {
-      const result = await giveKudos(announcement.id, droplet);
+      const result = await giveKudos(announcement.id);
       if (result.success) {
         toast.success("Kudos given!");
         if (!kudosGiven) setKudosCount((count) => count + 1);

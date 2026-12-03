@@ -57,7 +57,7 @@ export function CompletedDropletBlock({
 
   const handleShare = async () => {
     try {
-      await createFriendAnnouncement(droplet, authUser);
+      await createFriendAnnouncement(droplet);
       await markSeen();
       setOpen(false);
     } catch (error) {

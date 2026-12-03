@@ -15,8 +15,6 @@ const {
   BlockUser,
   sendFriendRequest,
   removeFriend,
-  fetchFriendshipsById,
-  fetchFriendshipsByUserIds,
   fetchSuggestionsById,
 } = require("../../lib/requests/friends");
 
@@ -33,6 +31,24 @@ jest.mock("../../lib/utils", () => ({
   }),
 }));
 
+jest.mock("../../lib/auth/require-role", () => ({
+  requireRole: jest.fn(),
+}));
+jest.mock("../../lib/auth/profile-access", () => ({
+  canViewProfile: jest.fn(),
+}));
+
+const { requireRole } = require("../../lib/auth/require-role");
+const { canViewProfile } = require("../../lib/auth/profile-access");
+const { fetchAPI } = require("../../lib/utils");
+
+function signIn(id) {
+  requireRole.mockResolvedValue({
+    ok: true,
+    user: { id, email: "a@northeastern.edu", roles: [] },
+  });
+}
+
 global.fetch = jest.fn();
 
 // Non-identity documentId mapping (5 -> "doc5") so the tests prove that URLs
@@ -43,6 +59,14 @@ const toDoc = (ref) => {
 };
 
 beforeEach(() => {
+  // Signed in as user 5; the profile lookup mirrors the user a test passes in
+  signIn(5);
+  canViewProfile.mockImplementation(async (_viewer, id) => ({
+    id,
+    blocked: [],
+    was_blocked: [],
+  }));
+  fetchAPI.mockResolvedValue([{ id: 5 }]);
   resolveDocumentId.mockImplementation(async (_c, ref) => toDoc(ref));
   resolveDocumentIds.mockImplementation(async (_c, refs) => refs.map(toDoc));
   strapiEntryUrl.mockImplementation(
@@ -297,6 +321,11 @@ describe("Friends tests", () => {
         }));
       });
 
+      canViewProfile.mockResolvedValue({
+        id: 5,
+        blocked: mockUser.blocked,
+        was_blocked: mockUser.was_blocked ?? [],
+      });
       const result = await fetchFriends(mockUser);
 
       expect(result.length).toBe(1);
@@ -1113,328 +1142,6 @@ describe("Friends tests", () => {
     });
   });
 
-  describe("fetchFriendshipsById", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-    });
-
-    it("should fetch and return friendships for a user ID", async () => {
-      const userId = 5;
-
-      const mockFriendships = [
-        {
-          id: 1,
-          attributes: {
-            authorized_users: {
-              data: [
-                {
-                  id: 5,
-                  attributes: {
-                    firstName: "Test",
-                    lastName: "User",
-                    email: "test.user@northeastern.edu",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                  },
-                },
-                {
-                  id: 6,
-                  attributes: {
-                    firstName: "Friend",
-                    lastName: "One",
-                    email: "friend.one@northeastern.edu",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                  },
-                },
-              ],
-            },
-          },
-        },
-        {
-          id: 2,
-          attributes: {
-            authorized_users: {
-              data: [
-                {
-                  id: 5,
-                  attributes: {
-                    firstName: "Test",
-                    lastName: "User",
-                    email: "test.user@northeastern.edu",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                  },
-                },
-                {
-                  id: 7,
-                  attributes: {
-                    firstName: "Friend",
-                    lastName: "Two",
-                    email: "friend.two@northeastern.edu",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      ];
-
-      const mockStrapiResponse = {
-        data: mockFriendships,
-      };
-
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockStrapiResponse,
-      });
-
-      flattenAttributes.mockImplementationOnce((data) => {
-        return data.map((friendship) => ({
-          id: friendship.id,
-          authorized_users: friendship.attributes.authorized_users.data.map(
-            (user) => ({
-              id: user.id,
-              ...user.attributes,
-              blocked: user.attributes.blocked.data,
-              was_blocked: user.attributes.was_blocked.data,
-            }),
-          ),
-        }));
-      });
-
-      const result = await fetchFriendshipsById(userId);
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringMatching(/\/api\/friendships\?/),
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            Authorization: expect.stringContaining("Bearer"),
-          }),
-          next: { tags: ["friendships-5"], revalidate: 900 },
-        }),
-      );
-
-      const callUrl = global.fetch.mock.calls[0][0];
-      expect(callUrl).toMatch(/filters/);
-      expect(callUrl).toMatch(/pagination/);
-      expect(callUrl).toMatch(/populate/);
-      expect(callUrl).toMatch(new RegExp(`authorized_users.*id.*${userId}`));
-
-      expect(result).toEqual(expect.any(Array));
-      expect(result).toHaveLength(2);
-
-      expect(result[0]).toMatchObject({
-        id: 1,
-        authorized_users: expect.arrayContaining([
-          expect.objectContaining({ id: 5 }),
-          expect.objectContaining({ id: 6 }),
-        ]),
-      });
-
-      expect(result[1]).toMatchObject({
-        id: 2,
-        authorized_users: expect.arrayContaining([
-          expect.objectContaining({ id: 5 }),
-          expect.objectContaining({ id: 7 }),
-        ]),
-      });
-    });
-
-    // ODY-720: one page of 250 dropped the rest of a user's friendships.
-    it("reads every page when a user has more than 250 friendships", async () => {
-      const page = (from, count) => ({
-        ok: true,
-        json: async () => ({
-          data: Array.from({ length: count }, (_, i) => ({
-            id: from + i,
-            attributes: { authorized_users: [] },
-          })),
-        }),
-      });
-      global.fetch
-        .mockResolvedValueOnce(page(1, 250))
-        .mockResolvedValueOnce(page(251, 3));
-
-      const result = await fetchFriendshipsById(5);
-
-      expect(result).toHaveLength(253);
-      expect(global.fetch).toHaveBeenCalledTimes(2);
-      const secondUrl = decodeURIComponent(global.fetch.mock.calls[1][0]);
-      expect(secondUrl).toContain("pagination[page]=2");
-      expect(secondUrl).toContain("pagination[pageSize]=250");
-    });
-
-    it("should handle fetch errors", async () => {
-      const userId = 5;
-      global.fetch.mockRejectedValueOnce(new Error("Network error"));
-
-      await expect(fetchFriendshipsById(userId)).rejects.toThrow(
-        "Failed to fetch friendships",
-      );
-    });
-
-    it("should throw error for null user ID", async () => {
-      await expect(fetchFriendshipsById(null)).rejects.toThrow(
-        "Failed to fetch friendships",
-      );
-    });
-  });
-
-  describe("fetchFriendshipsByUserIds", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-    });
-
-    it("should return empty array for empty user IDs", async () => {
-      const result = await fetchFriendshipsByUserIds([]);
-
-      expect(result).toEqual([]);
-      expect(global.fetch).not.toHaveBeenCalled();
-    });
-
-    it("should fetch friendships for multiple user IDs in a single query", async () => {
-      const userIds = [6, 7];
-
-      const mockFriendships = [
-        {
-          id: 10,
-          attributes: {
-            authorized_users: {
-              data: [
-                {
-                  id: 6,
-                  attributes: {
-                    firstName: "A",
-                    lastName: "One",
-                    email: "a@test.com",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                    received_requests: { data: [] },
-                  },
-                },
-                {
-                  id: 8,
-                  attributes: {
-                    firstName: "C",
-                    lastName: "Three",
-                    email: "c@test.com",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                    received_requests: { data: [] },
-                  },
-                },
-              ],
-            },
-          },
-        },
-        {
-          id: 11,
-          attributes: {
-            authorized_users: {
-              data: [
-                {
-                  id: 7,
-                  attributes: {
-                    firstName: "B",
-                    lastName: "Two",
-                    email: "b@test.com",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                    received_requests: { data: [] },
-                  },
-                },
-                {
-                  id: 9,
-                  attributes: {
-                    firstName: "D",
-                    lastName: "Four",
-                    email: "d@test.com",
-                    blocked: { data: [] },
-                    was_blocked: { data: [] },
-                    received_requests: { data: [] },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      ];
-
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: mockFriendships }),
-      });
-
-      flattenAttributes.mockImplementationOnce((data) =>
-        data.map((f) => ({
-          id: f.id,
-          authorized_users: f.attributes.authorized_users.data.map((u) => ({
-            id: u.id,
-            ...u.attributes,
-            blocked: u.attributes.blocked.data,
-            was_blocked: u.attributes.was_blocked.data,
-            received_requests: u.attributes.received_requests.data,
-          })),
-        })),
-      );
-
-      const result = await fetchFriendshipsByUserIds(userIds);
-
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      expect(result).toHaveLength(2);
-
-      const callUrl = global.fetch.mock.calls[0][0];
-      expect(callUrl).toMatch(/filters/);
-      expect(callUrl).toMatch(/%24in/);
-    });
-
-    it("should handle fetch errors", async () => {
-      global.fetch.mockRejectedValueOnce(new Error("Network error"));
-
-      await expect(fetchFriendshipsByUserIds([6])).rejects.toThrow();
-    });
-
-    it("should paginate when first page is full", async () => {
-      const userIds = [6];
-
-      const fullPage = Array.from({ length: 250 }, (_, i) => ({
-        id: i + 1,
-        attributes: {
-          authorized_users: { data: [] },
-        },
-      }));
-      const partialPage = [
-        { id: 251, attributes: { authorized_users: { data: [] } } },
-      ];
-
-      flattenAttributes
-        .mockImplementationOnce((data) =>
-          data.map((f) => ({ id: f.id, authorized_users: [] })),
-        )
-        .mockImplementationOnce((data) =>
-          data.map((f) => ({ id: f.id, authorized_users: [] })),
-        );
-
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ data: fullPage }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ data: partialPage }),
-        });
-
-      const result = await fetchFriendshipsByUserIds(userIds);
-
-      expect(global.fetch).toHaveBeenCalledTimes(2);
-      expect(result).toHaveLength(251);
-    });
-  });
-
   describe("fetchSuggestionsById", () => {
     beforeEach(() => {
       global.fetch.mockReset();
@@ -1579,6 +1286,7 @@ describe("Friends tests", () => {
           json: async () => ({ data: friendFriendshipsRaw }),
         });
 
+      signIn(userId);
       const result = await fetchSuggestionsById(userId);
 
       expect(global.fetch).toHaveBeenCalledTimes(2);
@@ -1681,6 +1389,7 @@ describe("Friends tests", () => {
           json: async () => ({ data: friendFriendshipsRaw }),
         });
 
+      signIn(userId);
       const result = await fetchSuggestionsById(userId);
 
       expect(result).toHaveLength(0);
@@ -1696,6 +1405,7 @@ describe("Friends tests", () => {
         json: async () => ({ data: userFriendshipsRaw }),
       });
 
+      signIn(1);
       const result = await fetchSuggestionsById(1);
 
       expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -1705,6 +1415,7 @@ describe("Friends tests", () => {
     it("should handle errors", async () => {
       global.fetch.mockRejectedValueOnce(new Error("Network error"));
 
+      signIn(1);
       await expect(fetchSuggestionsById(1)).rejects.toThrow(
         "Failed to fetch friend suggestions",
       );
@@ -1746,6 +1457,7 @@ describe("Friends tests", () => {
           json: () => Promise.resolve(mockResponse),
         });
 
+        signIn(mockUser.id);
         const result = await fetchFriends(mockUser);
         expect(result).toBeInstanceOf(Array);
       });
@@ -1765,6 +1477,7 @@ describe("Friends tests", () => {
           .mockResolvedValueOnce({ ok: true })
           .mockResolvedValueOnce({ ok: true });
 
+        signIn(1);
         const result = await acceptFriendRequest(1, 2);
         expect(result.success).toBe(true);
       });

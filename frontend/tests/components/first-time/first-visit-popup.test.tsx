@@ -15,7 +15,7 @@ jest.mock("@/lib/requests/authorized-user", () => ({
 }));
 
 jest.mock("@/lib/requests/feed", () => ({
-  createSystemAnnouncement: jest.fn(),
+  createWelcomeAnnouncements: jest.fn(),
 }));
 
 jest.mock("@/lib/actions", () => ({

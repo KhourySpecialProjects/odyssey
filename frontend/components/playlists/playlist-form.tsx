@@ -86,7 +86,7 @@ export function PlaylistForm({
     const playlist = existingPlaylist ?? createdPlaylist;
     if (!playlist) return;
     try {
-      await createPlaylistAnnouncement(playlist.name, playlist.id);
+      await createPlaylistAnnouncement(playlist.id);
       router.push("/my-content?tab=playlists");
     } catch (error) {
       console.error("Failed to make playlist announcement: ", error);

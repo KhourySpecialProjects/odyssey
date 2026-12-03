@@ -747,14 +747,12 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("fetchAnnouncementById", (m) => m.fetchAnnouncementById(1)),
     call("fetchUserAnnouncements", (m) => m.fetchUserAnnouncements(1, 1)),
     call("createFriendAnnouncement", (m) =>
-      m.createFriendAnnouncement(DROPLET, USER),
+      m.createFriendAnnouncement(DROPLET),
     ),
   ]),
   friends: defineModule<typeof import("@/lib/requests/friends")>([
     call("fetchFriends", (m) => m.fetchFriends(USER)),
     call("getSentRequestIds", (m) => m.getSentRequestIds(USER)),
-    call("fetchFriendshipsById", (m) => m.fetchFriendshipsById(1)),
-    call("fetchFriendshipsByUserIds", (m) => m.fetchFriendshipsByUserIds([1])),
     call("fetchSuggestionsById", (m) => m.fetchSuggestionsById(1)),
   ]),
   galleries: defineModule<typeof import("@/lib/requests/galleries")>([
@@ -1172,11 +1170,10 @@ export const SKIPPED: Record<string, Record<string, string>> = {
     createEnrollmentDirect: WRITE,
   },
   feed: {
-    createKudosAnnouncement: WRITE,
     createPlaylistAnnouncement: WRITE,
     createGroupAnnouncement: WRITE,
     createDropletAnnouncement: WRITE,
-    createSystemAnnouncement: WRITE,
+    createWelcomeAnnouncements: WRITE,
     createSystemBroadcast: WRITE,
     markAnnouncementRead: WRITE,
     markAnnouncementUnread: WRITE,

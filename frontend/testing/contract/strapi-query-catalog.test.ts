@@ -64,7 +64,6 @@ const CURATED_WRITES = [
   "droplet.favoriteDroplet",
   "enrollment.createEnrollment",
   "enrollment.updateViewedLessons",
-  "feed.createFriendAnnouncement",
   "groups.createGroup",
   "groups.updateGroup",
   "groups.assignDropletDueDate",

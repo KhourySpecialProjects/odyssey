@@ -302,7 +302,7 @@ export function GroupManagementForm({
     setIsOpen(false);
     try {
       if (savedGroup) {
-        await createGroupAnnouncement(savedGroup.name, savedGroup.id);
+        await createGroupAnnouncement(savedGroup.id);
       }
       router.push("/g/dashboard?tab=creator");
     } catch (error) {
