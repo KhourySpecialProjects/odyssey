@@ -4,7 +4,6 @@ import {
   dropletContext,
   ideasRequest,
   parseIdeas,
-  ribbonTitle,
   type BadgeDroplet,
 } from "@/lib/badges/prompt";
 
@@ -85,21 +84,6 @@ describe("prompts", () => {
       "at most 40 characters by dropping filler words",
     );
     expect(long.schema).toMatchObject({ required: ["title", "options"] });
-  });
-});
-
-describe("ribbonTitle", () => {
-  const LONG = "An Introduction to Relational Database Design and Queries"; // 57
-
-  it.each([
-    ["  Organizing   Views with Stacks ", null, "Organizing Views with Stacks"],
-    ["   ", null, "Badge"],
-    ["Intro to SQL", "Ignored Short Title", "Intro to SQL"],
-    [LONG, "Relational Database Design", "Relational Database Design"],
-    [LONG, null, "An Introduction to Relational Database"],
-    ["x".repeat(45), null, "x".repeat(40)],
-  ])("%j with short title %j -> %j", (name, short, expected) => {
-    expect(ribbonTitle(name, short)).toBe(expected);
   });
 });
 

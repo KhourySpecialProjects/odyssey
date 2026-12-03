@@ -41,12 +41,19 @@ describe("getDropletBadge (ODY-990)", () => {
       { ok: true, data: [{ dropletId: 5, ...BADGE }] },
       BADGE,
     ],
+    [
+      "the badge under the droplet's new name after a rename",
+      { ok: true, data: [{ dropletId: 5, ...BADGE, title: "Old Name" }] },
+      BADGE,
+    ],
     ["null when nothing is picked", { ok: true, data: [] }, null],
     ["null when the store can't be read", { ok: false, error: "failed" }, null],
   ])("reads %s", async (_label, result, expected) => {
     jest.mocked(getPickedBadges).mockResolvedValue(result as never);
 
-    await expect(getDropletBadge(5)).resolves.toEqual(expected);
+    await expect(
+      getDropletBadge({ id: 5, name: BADGE.title }),
+    ).resolves.toEqual(expected);
     expect(getPickedBadges).toHaveBeenCalledWith([5]);
   });
 });
