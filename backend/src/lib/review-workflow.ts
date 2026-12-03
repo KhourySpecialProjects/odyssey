@@ -99,7 +99,10 @@ async function carryComments(
 }
 
 /** Puts a draft in review (next round), carrying each reviewer's work forward. */
-export async function submitForReview(ref: DraftRef): Promise<SubmitResult> {
+export async function submitForReview(
+  ref: DraftRef,
+  submitterId?: number,
+): Promise<SubmitResult> {
   return strapi.db.transaction(async () => {
     const droplet = await lockAndRead(ref);
     const dropletId = Number(droplet.id);
@@ -112,9 +115,20 @@ export async function submitForReview(ref: DraftRef): Promise<SubmitResult> {
       };
     }
 
+    // Stamp who submitted and when, in the same write as inReview.
+    const submitter = submitterId
+      ? await strapi
+          .documents(USER_UID)
+          .findFirst({ filters: { id: submitterId }, fields: ['id'] })
+      : null;
+    if (submitterId && !submitter) throw new PublishEditError(404, 'Unknown user');
     await strapi.documents(DROPLET_UID).update({
       documentId: droplet.documentId,
-      data: { inReview: true },
+      data: {
+        inReview: true,
+        submittedAt: new Date().toISOString(),
+        submittedBy: submitter ? submitter.documentId : null,
+      } as any,
     });
     const round = Number(
       (
@@ -228,6 +242,13 @@ async function loadOpenReview(draft: Row, reviewerId: number): Promise<Row> {
   return review;
 }
 
+/** A draft's own authors can't review it; runs before any state check so it never leaks one. */
+function assertNotAuthor(draft: Row, reviewerId: number): void {
+  if ((draft.authorized_users ?? []).some((u: Row) => Number(u.id) === reviewerId)) {
+    throw new PublishEditError(403, "Authors can't review their own droplet.");
+  }
+}
+
 function assertInReview(draft: Row): void {
   if (draft.inReview !== true) {
     throw new PublishEditError(409, 'This droplet is not in review.');
@@ -284,10 +305,11 @@ async function announceAuthors(
 /** Sends the caller's open review to the authors and takes the draft out of review. */
 export async function sendFeedback(
   ref: DraftRef,
-  input: { reviewerId: number; summaryNote?: string | null },
+  input: { reviewerId: number; summaryNote: string },
 ): Promise<SendFeedbackResult> {
   return strapi.db.transaction(async () => {
     const draft = await lockAndRead(ref);
+    assertNotAuthor(draft, input.reviewerId);
     assertInReview(draft);
     const review = await loadOpenReview(draft, input.reviewerId);
 
@@ -296,7 +318,7 @@ export async function sendFeedback(
       data: {
         state: 'sent',
         sentAt: new Date().toISOString(),
-        ...(input.summaryNote != null ? { summaryNote: input.summaryNote } : {}),
+        summaryNote: input.summaryNote,
       } as any,
     });
     await strapi.documents(DROPLET_UID).update({
@@ -330,6 +352,7 @@ export async function publishWithReview(input: {
         draft: input.draft,
         originalDropletId: input.originalDropletId,
       });
+      assertNotAuthor(ctx.draft, input.reviewerId);
       assertInReview(ctx.draft);
       const review = await loadOpenReview(ctx.draft, input.reviewerId);
       await assertOverallConfirmed(Number(review.id));
@@ -357,6 +380,7 @@ export async function publishWithReview(input: {
     }
 
     const draft = await lockAndRead(input.draft);
+    assertNotAuthor(draft, input.reviewerId);
     if (draft.originalDropletId != null) {
       throw new PublishEditError(
         409,

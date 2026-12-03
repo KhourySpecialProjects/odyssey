@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import React, {
   createContext,
   useContext,
@@ -199,6 +200,8 @@ interface BlockNoteEditorClientProps {
    * a frame after each change, whether or not it's saved yet (ODY-807)
    */
   onContent?: (content: Block[], doc: AnchorsDoc) => void;
+  /** Reader's look for Read mode: no box, larger text, no break rows (`.bn-default-styles` sets its own size) */
+  readerLook?: boolean;
 }
 
 const NO_ANCHORS: DrawnAnchor[] = [];
@@ -210,6 +213,7 @@ export function BlockNoteEditorClient({
   anchors = NO_ANCHORS,
   anchorsFoundIn,
   onContent,
+  readerLook = false,
 }: BlockNoteEditorClientProps) {
   const { resolvedTheme } = useTheme();
   const [isReady, setIsReady] = useState(false);
@@ -740,7 +744,14 @@ export function BlockNoteEditorClient({
 
   return (
     <SlideOverflowContext.Provider value={overflowingBreaks}>
-      <div className="blocknote-no-link w-full rounded-lg border border-[#D0D5DD] dark:border-slate-600">
+      <div
+        className={cn(
+          "blocknote-no-link w-full",
+          readerLook
+            ? "[&_.bn-default-styles]:text-lg [&_[data-content-type=column-break]]:hidden [&_[data-content-type=slide-break]]:hidden"
+            : "rounded-lg border border-[#D0D5DD] dark:border-slate-600",
+        )}
+      >
         <BlockNoteView
           editor={editor}
           editable={editable}

@@ -105,6 +105,16 @@ export default async function CheckPermission({ params, children }: Props) {
     originalDropletId: droplet.originalDropletId,
     difficulty: droplet.difficulty,
     presentationEnabled: droplet.presentationEnabled,
+    reviewRound: droplet.reviewRound,
+    submittedAt: droplet.submittedAt,
+    // Only the fields the bar reads; no other user fields reach the browser.
+    submittedBy: droplet.submittedBy
+      ? {
+          id: droplet.submittedBy.id,
+          firstName: droplet.submittedBy.firstName,
+          lastName: droplet.submittedBy.lastName,
+        }
+      : null,
   };
 
   return (

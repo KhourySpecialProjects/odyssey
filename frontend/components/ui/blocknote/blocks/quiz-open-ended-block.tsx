@@ -38,6 +38,8 @@ export const OpenEndedQuiz = createReactBlockSpec(
         props.editor.removeBlocks([props.block]);
       };
 
+      const editable = props.editor.isEditable;
+
       return (
         <div className="w-full rounded-lg border-2 border-gray-200 bg-white pb-4 dark:border-gray-700 dark:bg-gray-800">
           {/* Header */}
@@ -45,12 +47,14 @@ export const OpenEndedQuiz = createReactBlockSpec(
             <h2 className="text-sm font-semibold tracking-wide text-black dark:text-white">
               Open-Ended Quiz
             </h2>
-            <Trash2Icon
-              className="cursor-pointer text-red-600 hover:text-red-700"
-              onClick={handleDelete}
-              onMouseDown={(e) => e.stopPropagation()}
-              data-testid="delete-block"
-            />
+            {editable && (
+              <Trash2Icon
+                className="cursor-pointer text-red-600 hover:text-red-700"
+                onClick={handleDelete}
+                onMouseDown={(e) => e.stopPropagation()}
+                data-testid="delete-block"
+              />
+            )}
           </div>
 
           <div className="space-y-6 px-4">
@@ -60,6 +64,7 @@ export const OpenEndedQuiz = createReactBlockSpec(
                 Question:
               </label>
               <QuizRichTextInput
+                readOnly={!editable}
                 value={question}
                 onChange={handleQuestionChange}
                 placeholder="Nothing here yet..."
@@ -72,14 +77,17 @@ export const OpenEndedQuiz = createReactBlockSpec(
                 Correct Answer:
               </label>
               <QuizRichTextInput
+                readOnly={!editable}
                 value={correctAnswer}
                 onChange={handleCorrectAnswerChange}
                 placeholder="Enter the correct answer..."
               />
-              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                Student answers will be checked for exact match
-                (case-insensitive, HTML stripped)
-              </p>
+              {editable && (
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  Student answers will be checked for exact match
+                  (case-insensitive, HTML stripped)
+                </p>
+              )}
             </div>
           </div>
         </div>

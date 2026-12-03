@@ -114,6 +114,8 @@ export const getCachedDraftDropletBySlug = cache((slug: string) =>
       "isHidden",
       "status",
       "inReview",
+      "reviewRound",
+      "submittedAt",
       "funFact",
       "originalDropletId",
       "presentationEnabled",
@@ -121,6 +123,7 @@ export const getCachedDraftDropletBySlug = cache((slug: string) =>
     populate: {
       // Layout access check and the Authors editor only compare ids.
       authorized_users: { fields: ["id"] },
+      submittedBy: { fields: ["id", "firstName", "lastName"] },
       learningObjectives: { fields: ["id", "objective"] },
       // Sidebar lesson list. Block data only feeds its slide-break check, so
       // v1 blocks are narrowed to slide-break markers; v2 JSON can't be.

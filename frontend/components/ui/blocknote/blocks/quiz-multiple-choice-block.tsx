@@ -113,6 +113,8 @@ export const MultipleChoiceQuiz = createReactBlockSpec(
         props.editor.removeBlocks([props.block]);
       };
 
+      const editable = props.editor.isEditable;
+
       return (
         <div className="w-full rounded-lg border-2 border-gray-200 bg-white pb-4 dark:border-gray-700 dark:bg-gray-800">
           {/* Header */}
@@ -120,12 +122,14 @@ export const MultipleChoiceQuiz = createReactBlockSpec(
             <h2 className="text-sm font-semibold tracking-wide text-black dark:text-white">
               Multiple Choice Quiz
             </h2>
-            <Trash2Icon
-              className="cursor-pointer text-red-600 hover:text-red-700"
-              onClick={handleDelete}
-              onMouseDown={(e) => e.preventDefault()}
-              data-testid="delete-block"
-            />
+            {editable && (
+              <Trash2Icon
+                className="cursor-pointer text-red-600 hover:text-red-700"
+                onClick={handleDelete}
+                onMouseDown={(e) => e.preventDefault()}
+                data-testid="delete-block"
+              />
+            )}
           </div>
 
           <div className="space-y-6 px-4">
@@ -135,6 +139,7 @@ export const MultipleChoiceQuiz = createReactBlockSpec(
                 Question:
               </label>
               <QuizRichTextInput
+                readOnly={!editable}
                 value={question}
                 onChange={handleQuestionChange}
                 minHeight="80px"
@@ -154,13 +159,21 @@ export const MultipleChoiceQuiz = createReactBlockSpec(
                       type="checkbox"
                       checked={option.isCorrect}
                       onChange={() => handleOptionCorrectChange(option.id)}
+                      disabled={!editable}
                       onMouseDown={(e) => e.stopPropagation()}
                       className="mt-4 h-5 w-5 cursor-pointer"
                     />
 
+                    {!editable && option.isCorrect && (
+                      <span className="mt-4 text-sm font-medium">
+                        (correct)
+                      </span>
+                    )}
+
                     {/* Option text */}
                     <div className="flex-1">
                       <QuizRichTextInput
+                        readOnly={!editable}
                         key={option.id}
                         value={option.text}
                         onChange={(html) =>
@@ -171,7 +184,7 @@ export const MultipleChoiceQuiz = createReactBlockSpec(
                     </div>
 
                     {/* Delete option button */}
-                    {options.length > 2 && (
+                    {editable && options.length > 2 && (
                       <button
                         onClick={() => handleRemoveOption(option.id)}
                         onMouseDown={(e) => e.stopPropagation()}
@@ -185,7 +198,7 @@ export const MultipleChoiceQuiz = createReactBlockSpec(
               </div>
 
               {/* Add Option Button */}
-              {options.length < 6 && (
+              {editable && options.length < 6 && (
                 <button
                   onClick={handleAddOption}
                   onMouseDown={(e) => e.stopPropagation()}

@@ -70,6 +70,20 @@ describe("DraftStatusBar", () => {
     expect(screen.queryByText(CHANGES_AUTHOR_HINT)).toBeNull();
   });
 
+  it("hides the pill but keeps the banner when hidePill is set", () => {
+    feedback = sent;
+    render(
+      <DraftStatusBar
+        droplet={{ status: "draft", inReview: false } as any}
+        user={{ roles: [] } as any}
+        isAuthor
+        hidePill
+      />,
+    );
+    expect(screen.queryByText(STATUS_LABEL.changes)).toBeNull();
+    expect(screen.getByText(/Changes requested by/)).toBeInTheDocument();
+  });
+
   it("shows the live copy banner on an edit draft", () => {
     renderBar({ originalDropletId: 3 });
     expect(screen.getByText(LIVE_COPY_TITLE)).toBeInTheDocument();

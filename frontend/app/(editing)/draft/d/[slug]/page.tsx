@@ -34,6 +34,7 @@ import { FrozenOverview } from "@/components/draft/metadata/frozen-overview";
 import { OverviewReview } from "@/components/draft/review/overview-review";
 import { OverviewFeedback } from "@/components/draft/review/overview-feedback";
 import { getAuthorNames } from "@/lib/requests/droplet-authors";
+import { getReviewChanges } from "@/lib/requests/reviews";
 import { IconLock } from "@tabler/icons-react";
 import { scanSectionId } from "@/lib/overview-scan/view";
 
@@ -327,14 +328,18 @@ export default async function Droplet({ params }: Props) {
     droplet.inReview &&
     isReviewerFor(user.roles, true, isAuthor)
   ) {
-    const authors = await getAuthorNames(
-      droplet.authorized_users?.map((u) => u.id) ?? [],
-    );
+    const [authors, changes] = await Promise.all([
+      getAuthorNames(droplet.authorized_users?.map((u) => u.id) ?? []),
+      getReviewChanges(droplet.id),
+    ]);
     return (
       <OverviewReview
         droplet={droplet}
         authors={authors}
         dropletId={droplet.id}
+        slug={droplet.slug}
+        lessons={droplet.lessons ?? []}
+        changes={changes}
       >
         {editors}
       </OverviewReview>

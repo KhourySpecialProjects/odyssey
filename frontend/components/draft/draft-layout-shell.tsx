@@ -24,6 +24,9 @@ import {
 import { ReviewFocusProvider } from "./review/review-focus-context";
 import { ReviewPanelDock } from "./review/review-panel-dock";
 import { ReviewTranscript } from "./review/review-transcript";
+import { ReviewBar } from "./review/review-bar";
+import { ReviewProgressProvider } from "./review/review-progress-context";
+import { ReviewChangesProvider } from "./review/review-changes-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
@@ -41,6 +44,9 @@ interface DraftLayoutShellProps {
     | "lessons"
     | "status"
     | "inReview"
+    | "reviewRound"
+    | "submittedAt"
+    | "submittedBy"
     | "focusArea"
     | "learningObjectives"
     | "isHidden"
@@ -119,6 +125,24 @@ function ReviewFrame({
         </ReviewPanelDock>
       )}
     </>
+  );
+}
+
+/** Tracks the reviewer's viewed lessons while reviewing; otherwise passes children through. */
+function ReviewProgressWrap({
+  enabled,
+  children,
+  ...rest
+}: { enabled: boolean; children: ReactNode } & Omit<
+  React.ComponentProps<typeof ReviewProgressProvider>,
+  "children"
+>) {
+  return enabled ? (
+    <ReviewProgressProvider {...rest}>
+      <ReviewChangesProvider>{children}</ReviewChangesProvider>
+    </ReviewProgressProvider>
+  ) : (
+    <>{children}</>
   );
 }
 
@@ -235,29 +259,48 @@ export function DraftLayoutShell({
                   hideReviewActions={reviewing}
                   lessonDots={dots}
                 />
-                <ReviewFrame
-                  expanded={expanded}
-                  reviewing={reviewing}
-                  panelMode={panelMode}
-                  mainRef={mainRef}
-                  onOpen={openPanel}
-                  onCollapse={() => setPanelMode("rail")}
-                  transcript={
-                    <ReviewTranscript
-                      droplet={droplet}
-                      panel={reviewPanel}
-                      meta={reviewMeta}
-                      onScoresChange={setLiveScores}
-                    />
-                  }
+                <ReviewProgressWrap
+                  enabled={reviewing}
+                  dropletId={droplet.id}
+                  round={droplet.reviewRound ?? 0}
+                  reviewerId={user.id ?? 0}
+                  lessons={droplet.lessons ?? []}
                 >
-                  <DraftStatusBar
-                    droplet={droplet}
-                    user={user}
-                    isAuthor={isAuthor}
-                  />
-                  {children}
-                </ReviewFrame>
+                  <ReviewFrame
+                    expanded={expanded}
+                    reviewing={reviewing}
+                    panelMode={panelMode}
+                    mainRef={mainRef}
+                    onOpen={openPanel}
+                    onCollapse={() => setPanelMode("rail")}
+                    transcript={
+                      <ReviewTranscript
+                        droplet={droplet}
+                        user={user}
+                        isAuthor={isAuthor}
+                        panel={reviewPanel}
+                        meta={reviewMeta}
+                        onScoresChange={setLiveScores}
+                      />
+                    }
+                  >
+                    <DraftStatusBar
+                      droplet={droplet}
+                      user={user}
+                      isAuthor={isAuthor}
+                      hidePill={reviewing}
+                    />
+                    {children}
+                    {reviewing && (
+                      <ReviewBar
+                        droplet={droplet as Droplet}
+                        reviewId={reviewPanel?.review?.id}
+                        user={user}
+                        isAuthor={isAuthor}
+                      />
+                    )}
+                  </ReviewFrame>
+                </ReviewProgressWrap>
               </div>
             </SaveStateProvider>
           </ReviewFocusProvider>

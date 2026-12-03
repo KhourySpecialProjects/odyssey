@@ -75,7 +75,7 @@ const submitCase: Case = {
   action: "submit-review",
   invoke: () => submitForReview(3),
   caller: author,
-  body: {},
+  body: { submitterId: AUTHOR_ID },
   okBody: { data: { changed: true, round: 2 } },
   okData: { changed: true, round: 2 },
   tags: [CACHE_TAGS.droplets, CACHE_TAGS.allUserContent, CACHE_TAGS.review(3)],
@@ -281,6 +281,14 @@ describe.each(ALL)("$name request", (c) => {
     expect(mockedRevalidateTag).not.toHaveBeenCalled();
   });
 
+  it("maps a 403 to forbidden without revalidating", async () => {
+    fetchMock.mockResolvedValue(
+      makeFetchResponse({ error: { message: "Authors can't review." } }, 403),
+    );
+    expect(await c.invoke()).toMatchObject({ error: "forbidden" });
+    expect(mockedRevalidateTag).not.toHaveBeenCalled();
+  });
+
   it("maps a 404 and a 400 without revalidating", async () => {
     fetchMock.mockResolvedValue(
       makeFetchResponse({ error: { message: "Gone." } }, 404),
@@ -358,22 +366,30 @@ describe("workflow-specific behavior", () => {
     });
   });
 
-  it("send: omits an empty note, and rejects one over 5000 characters", async () => {
+  it.each([[""], ["   "], [undefined as never], ["x".repeat(5001)]])(
+    "send: refuses the note %j without a fetch",
+    async (note) => {
+      mockedRequireRole.mockResolvedValue(editor());
+
+      expect(await sendFeedback(3, note)).toEqual({
+        ok: false,
+        error: "invalid_input",
+        data: null,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("send: posts the trimmed note", async () => {
     mockedRequireRole.mockResolvedValue(editor());
     fetchMock.mockResolvedValue(makeFetchResponse({ data: { reviewId: 1 } }));
 
-    await sendFeedback(3, "");
+    await sendFeedback(3, "  Fix it  ");
+
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
       reviewerId: REVIEWER_ID,
+      summaryNote: "Fix it",
     });
-
-    fetchMock.mockClear();
-    expect(await sendFeedback(3, "x".repeat(5001))).toEqual({
-      ok: false,
-      error: "invalid_input",
-      data: null,
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("publish: sends the read's originalDropletId and flushes both review tags", async () => {

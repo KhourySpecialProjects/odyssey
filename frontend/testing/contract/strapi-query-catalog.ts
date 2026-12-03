@@ -1256,6 +1256,8 @@ export const SKIPPED: Record<string, Record<string, string>> = {
     undoScanFlagDismissal: WRITE,
   },
   reviews: {
+    getReviewChanges:
+      "custom review-changes route, covered by testing/requests (ODY-1004)",
     saveReviewScore: "custom review-score upsert route (ODY-803)",
     acceptAiScores: "custom review-score accept-ai route (ODY-803)",
     unconfirmScores: "custom review-score unconfirm route (ODY-805)",
