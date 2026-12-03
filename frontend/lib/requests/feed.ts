@@ -32,6 +32,8 @@ import { writeReminderState } from "@/lib/reminders";
 const NEXT_PUBLIC_STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
+const REVIEW_TYPES = ["review_feedback", "review_published"];
+
 export type FeedPage = {
   data: Announcement[];
   pagination: {
@@ -161,7 +163,7 @@ async function buildVisibilityFilters(
 
   // Review outcomes reach only the recipient
   orFilters.push({
-    type: { $in: ["review_feedback", "review_published"] },
+    type: { $in: REVIEW_TYPES },
     authorized_user: { id: { $eq: userId } },
   });
 
@@ -193,7 +195,10 @@ async function buildFeedQuery(
         ...(archived
           ? [{ reads: { authorized_user: { id: { $eq: userId } } } }]
           : []),
-        ...(types?.length ? [{ type: { $in: types } }] : []),
+        // Review outcomes have no pill, so any pill selection keeps them
+        ...(types?.length
+          ? [{ type: { $in: [...types, ...REVIEW_TYPES] } }]
+          : []),
       ],
     },
     ...(archived ? {} : { unreadBy: userId }),
