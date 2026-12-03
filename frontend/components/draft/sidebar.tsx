@@ -75,6 +75,7 @@ import { isResolved } from "@/lib/review-comments";
 import { useLessonOrder } from "./metadata/hooks/useLessonOrder";
 import { Button } from "../ui/button";
 import { DropletBadge } from "@/components/badges/droplet-badge";
+import { badgeTitle } from "@/lib/badges/ribbon";
 import { useBadgeGate } from "@/hooks/use-badge-gate";
 import type { BadgeInfo } from "@/types/droplet-badge";
 import { createDropletAnnouncement } from "@/lib/requests/feed";
@@ -770,7 +771,7 @@ export function Sidebar({
             id="tour-bottom-actions"
             className="border-t border-slate-200 p-3 dark:border-slate-700"
           >
-            {badge && (badge.picked || badge.enabled) && (
+            {badge && (badge.picked || (badge.enabled && isAuthor)) && (
               <section aria-labelledby="badge-heading" className="mb-3 px-1">
                 <h3
                   id="badge-heading"
@@ -780,7 +781,7 @@ export function Sidebar({
                 </h3>
                 {badge.picked ? (
                   <DropletBadge
-                    title={badge.picked.title}
+                    title={badgeTitle(droplet.name, badge.picked.title)}
                     emblemSvg={badge.picked.emblemSvg}
                     size="md"
                   />

@@ -840,13 +840,18 @@ describe("Sidebar", () => {
   });
   describe("Badge section", () => {
     const picked = { dropletId: 1, title: "Test Droplet", emblemSvg: "<svg/>" };
-    const renderBadge = (badge: any, droplet: any = mockDroplet) =>
+    const renderBadge = (
+      badge: any,
+      droplet: any = mockDroplet,
+      isAuthor = true,
+    ) =>
       render(
         <Sidebar
           user={mockUser as any}
           droplet={droplet}
           availableDroplets={[]}
           {...defaultProps}
+          isAuthor={isAuthor}
           badge={badge}
         />,
       );
@@ -870,6 +875,11 @@ describe("Sidebar", () => {
           screen.getByRole("img", { name: "Test Droplet badge" }),
         ).toBeVisible();
       }
+    });
+
+    it("shows a non-author the badge but no pick button", () => {
+      renderBadge({ enabled: true, picked: null }, mockDroplet, false);
+      expect(screen.queryByRole("heading", { name: "Badge" })).toBeNull();
     });
 
     it("is read-only while in review", () => {
