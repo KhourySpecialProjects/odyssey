@@ -16,6 +16,7 @@ import {
   type BadgeOptionsResult,
 } from "@/lib/badges/options";
 import { badgeTitle } from "@/lib/badges/ribbon";
+import { cn } from "@/lib/utils";
 
 type Option = { id: number; title: string; emblemSvg: string };
 
@@ -178,7 +179,14 @@ export function BadgePickerDialog({
           {options.map((option, i) => (
             <label
               key={option.id}
-              className="flex cursor-pointer rounded-xl p-2 ring-2 ring-transparent has-[:focus-visible]:ring-sky-600 has-[[data-state=checked]]:ring-sky-600"
+              // Hover, keyboard focus and the chosen option lift and highlight; no motion when reduced
+              className={cn(
+                "flex cursor-pointer rounded-xl p-2 ring-2 ring-transparent transition duration-200 ease-out motion-reduce:transition-none",
+                "hover:scale-105 hover:bg-sky-50 hover:ring-sky-300 dark:hover:bg-sky-950/40",
+                "has-[:focus-visible]:scale-105 has-[:focus-visible]:ring-sky-600",
+                "has-[[data-state=checked]]:scale-105 has-[[data-state=checked]]:bg-sky-50 has-[[data-state=checked]]:ring-sky-600 dark:has-[[data-state=checked]]:bg-sky-950/40",
+                "motion-reduce:hover:scale-100 motion-reduce:has-[:focus-visible]:scale-100 motion-reduce:has-[[data-state=checked]]:scale-100",
+              )}
             >
               <RadioGroupItem
                 value={String(option.id)}
