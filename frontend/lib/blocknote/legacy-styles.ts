@@ -28,13 +28,41 @@ function renameInInline(node: unknown): unknown {
   return next;
 }
 
+type TableContent = { type: "tableContent"; rows: { cells: unknown[] }[] };
+
+function isTable(content: unknown): content is TableContent {
+  const c = content as TableContent | undefined;
+  return c?.type === "tableContent" && Array.isArray(c.rows);
+}
+
+// A cell is an inline-content array, or `{ type: "tableCell", content: [...] }`.
+function renameInCell(cell: unknown): unknown {
+  if (Array.isArray(cell)) return cell.map(renameInInline);
+  const c = cell as { content?: unknown } | null;
+  if (c && typeof c === "object" && Array.isArray(c.content)) {
+    return { ...c, content: c.content.map(renameInInline) };
+  }
+  return cell;
+}
+
+function renameInTable(table: TableContent): TableContent {
+  return {
+    ...table,
+    rows: table.rows.map((row) => ({
+      ...row,
+      cells: row.cells.map(renameInCell),
+    })),
+  };
+}
+
 function renameInBlock<T>(block: T): T {
   const b = block as BlockLike;
   if (!b || typeof b !== "object") return block;
   let next: BlockLike = b;
-  // Table content is an object, not an array; only arrays hold styled text.
   if (Array.isArray(b.content)) {
     next = { ...next, content: b.content.map(renameInInline) };
+  } else if (isTable(b.content)) {
+    next = { ...next, content: renameInTable(b.content) };
   }
   if (Array.isArray(b.children)) {
     next = { ...next, children: b.children.map(renameInBlock) };

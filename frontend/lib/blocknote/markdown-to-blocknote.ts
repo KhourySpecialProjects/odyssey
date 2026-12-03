@@ -219,9 +219,9 @@ type TextSegment = {
  * Handles: ***bold+italic***, **bold**, *italic*, ~~strikethrough~~,
  * `inline code`, <u>underline</u>
  *
- * The editor schema deliberately has no strike or underline style
- * (lib/blocknote/schema.ts), and a lesson holding a style the schema lacks
- * cannot be opened. So ~~strikethrough~~ and <u>underline</u> keep their text
+ * The editor schema has no strike or underline style (lib/blocknote/schema.ts
+ * hides them, written as a toolbar choice), and a lesson holding a style the
+ * schema lacks cannot be opened. Dropping them here is the ODY-754 choice. So ~~strikethrough~~ and <u>underline</u> keep their text
  * and lose the styling (ODY-754).
  */
 function parseBoldItalic(text: string): TextSegment[] {
