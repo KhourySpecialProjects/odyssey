@@ -119,10 +119,7 @@ describeServerActionAuth("archivePlaylist", {
     },
     expect: (r) => expect(r).toEqual({ success: true }),
   },
-  expectDenied: (r, code) => {
-    expect(r.success).toBe(false);
-    if (code === "unauthenticated") expect(r.error).toBe(code);
-  },
+  expectDenied: (r, code) => expect(r).toEqual({ success: false, error: code }),
 });
 
 describe("admins", () => {

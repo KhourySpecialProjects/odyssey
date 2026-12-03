@@ -276,12 +276,7 @@ export async function archivePlaylist(
     }
 
     const owner = assertOwner(fullPlaylist.authorIds, gate.user);
-    if (!owner.ok) {
-      return {
-        success: false,
-        error: "Only authors can archive this playlist",
-      };
-    }
+    if (!owner.ok) return { success: false, error: owner.error };
 
     const response = await fetch(
       await strapiEntryUrl("playlists", fullPlaylist),

@@ -175,4 +175,21 @@ describe("updateVoyageWithNodes: extra cases", () => {
     expect((await update({ status: "archived" })).ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("refuses a tree that create would refuse (nested branch) before any lookup", async () => {
+    mockedRequireRole.mockResolvedValue(faculty(7));
+    const branch = {
+      ...node,
+      localId: "b",
+      isMainPath: false,
+      parentLocalId: "a",
+    };
+    const nested = { ...branch, localId: "c", parentLocalId: "b" };
+
+    const result = await update({ nodes: [node, branch, nested] });
+
+    expect(result.ok).toBe(false);
+    expect(mockedFetchAPI).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
