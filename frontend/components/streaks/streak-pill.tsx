@@ -79,7 +79,7 @@ function StreakPanel({
   onDismiss: () => void;
 }) {
   const { current, longest, litToday, startedOn, revivesLeft } = streak;
-  const { icon, next } = iconsFor(current);
+  const { icon } = iconsFor(current);
   const shown = icon ?? STREAK_ICONS[0];
 
   return (
@@ -106,22 +106,20 @@ function StreakPanel({
           streak={{ revive: offer, revivesLeft }}
           onDismiss={onDismiss}
         />
-      ) : litToday ? (
-        <div className="mx-4 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-400/10 dark:text-amber-100">
-          {next && <StreakIcon icon={next} size={32} />}
-          <p>{panelMessage(streak)}</p>
-        </div>
       ) : (
-        <div className="mx-4 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-700 dark:border-slate-600 dark:text-slate-300">
-          <b>
-            {current > 0
-              ? "Not lit yet today."
-              : longest > 0
-                ? "Streak ended."
-                : "No streak yet."}
-          </b>{" "}
-          {panelMessage(streak)}
-        </div>
+        // Once today is lit, the lesson banner says what's next, so nothing here
+        !litToday && (
+          <div className="mx-4 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-700 dark:border-slate-600 dark:text-slate-300">
+            <b>
+              {current > 0
+                ? "Not lit yet today."
+                : longest > 0
+                  ? "Streak ended."
+                  : "No streak yet."}
+            </b>{" "}
+            {panelMessage(streak)}
+          </div>
+        )
       )}
 
       <div className="mt-3 border-t border-slate-200 p-4 pt-3 dark:border-slate-800">

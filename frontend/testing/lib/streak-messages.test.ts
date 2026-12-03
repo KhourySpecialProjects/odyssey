@@ -122,21 +122,10 @@ describe("pendingMessage", () => {
 
 describe("panelMessage", () => {
   it.each([
-    [0, false, "Finish a lesson to start a streak."],
-    [23, false, "Finish a lesson to make it 24 days."],
-    [
-      23,
-      true,
-      "Spilling Sack in 1 day. Finish a lesson each day to get there.",
-    ],
-    [
-      40,
-      true,
-      "Crowned Chest in 10 days. Finish a lesson each day to get there.",
-    ],
-    [100, true, "This is the final icon. It stays for as long as your streak."],
-  ])("a %i-day streak, lit %s", (current, litToday, text) => {
-    expect(panelMessage({ current, litToday })).toBe(text);
+    [0, "Finish a lesson to start a streak."],
+    [23, "Finish a lesson to make it 24 days."],
+  ])("a %i-day streak, not lit yet", (current, text) => {
+    expect(panelMessage({ current })).toBe(text);
   });
 });
 

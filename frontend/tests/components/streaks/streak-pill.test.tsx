@@ -53,15 +53,14 @@ describe("StreakPill", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what's next once today is lit", async () => {
+  it("has no message under the icon once today is lit", async () => {
     render(<StreakPill streak={makeStreak({ litToday: true })} />);
 
     const panel = await open(/23-day streak/);
+    expect(within(panel).getByText("Tied Sack")).toBeInTheDocument();
     expect(
-      within(panel).getByText(
-        "Spilling Sack in 1 day. Finish a lesson each day to get there.",
-      ),
-    ).toBeInTheDocument();
+      within(panel).queryByText(/Finish a lesson/),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a learner with no streak how to start one", async () => {

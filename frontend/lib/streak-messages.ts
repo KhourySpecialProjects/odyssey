@@ -134,17 +134,11 @@ export function pendingMessage(
   };
 }
 
-/** The popover's line under the icon: what's next once lit, or what lights today */
-export function panelMessage(streak: Pick<Streak, "current" | "litToday">) {
-  if (!streak.litToday) {
-    return streak.current > 0
-      ? `Finish a lesson to make it ${days(streak.current + 1)}.`
-      : "Finish a lesson to start a streak.";
-  }
-  const { next } = iconsFor(streak.current);
-  return next
-    ? `${next.name} in ${days(next.day - streak.current)}. Finish a lesson each day to get there.`
-    : "This is the final icon. It stays for as long as your streak.";
+/** The popover's line under the icon until today is lit: what lights it. Once lit, there's none. */
+export function panelMessage(streak: Pick<Streak, "current">) {
+  return streak.current > 0
+    ? `Finish a lesson to make it ${days(streak.current + 1)}.`
+    : "Finish a lesson to start a streak.";
 }
 
 /** The feed card for the icon a streak unlocked last */
