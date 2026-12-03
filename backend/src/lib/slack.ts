@@ -16,10 +16,7 @@
  * only escape the user-supplied label portion.
  */
 export function escapeSlackMrkdwn(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export interface SlackBlock {
@@ -37,9 +34,7 @@ export interface SlackPayload {
  * Silently swallows errors so a Slack outage never breaks a Strapi request.
  * Aborts after 5 s to avoid hanging lifecycle hooks.
  */
-export async function sendSlackNotification(
-  payload: SlackPayload,
-): Promise<void> {
+export async function sendSlackNotification(payload: SlackPayload): Promise<void> {
   const webhookUrl = process.env.SLACK_WEBHOOK_URL;
 
   if (!webhookUrl) {
@@ -58,9 +53,7 @@ export async function sendSlackNotification(
     });
 
     if (!res.ok) {
-      strapi.log.warn(
-        `[slack] Webhook responded with ${res.status}: ${await res.text()}`,
-      );
+      strapi.log.warn(`[slack] Webhook responded with ${res.status}: ${await res.text()}`);
     }
   } catch (err) {
     strapi.log.warn('[slack] Failed to send notification:', err);
