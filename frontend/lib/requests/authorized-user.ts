@@ -73,7 +73,6 @@ export async function fetchUserCards(ids: number[]) {
       filters: { id: { $in: parsed.data } },
       fields: [
         "id",
-        "email",
         "firstName",
         "lastName",
         "profilePhoto",

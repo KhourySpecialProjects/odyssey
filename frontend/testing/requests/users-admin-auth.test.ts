@@ -151,6 +151,16 @@ describe.each([
   });
 });
 
+it("fetchUserCards never selects emails, so ids can't rebuild the directory", async () => {
+  mockedRequireRole.mockResolvedValue(authFixtures.as({ id: 3 }));
+  mockedFetchAPI.mockResolvedValue([]);
+  await fetchUserCards([1]);
+  const params = mockedFetchAPI.mock.calls[0][1]?.urlParams as {
+    fields: string[];
+  };
+  expect(params.fields).not.toContain("email");
+});
+
 describe("search and card inputs are validated", () => {
   beforeEach(() => {
     mockedRequireRole.mockResolvedValue(authFixtures.as({ id: 3 }));

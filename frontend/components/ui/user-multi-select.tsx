@@ -36,7 +36,7 @@ export function UserMultiSelect({
   const getUserLabel = (user: AuthorizedUser) =>
     user.firstName && user.lastName
       ? `${user.firstName} ${user.lastName}`
-      : user.email;
+      : user.email ?? "Unnamed user";
 
   return (
     <div className="space-y-2">
@@ -106,7 +106,7 @@ export function UserPickerButton({
   const getUserLabel = (user: AuthorizedUser) =>
     user.firstName && user.lastName
       ? `${user.firstName} ${user.lastName}`
-      : user.email;
+      : user.email ?? "Unnamed user";
 
   return (
     <Popover>

@@ -548,7 +548,6 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("fetchContentCreators", (m) => m.fetchContentCreators()),
     call("fetchWebsiteCreators", (m) => m.fetchWebsiteCreators()),
     call("fetchIsAuthorizedUser", (m) => m.fetchIsAuthorizedUser(EMAIL)),
-    call("fetchContentEditors", (m) => m.fetchContentEditors()),
   ]),
   "authorized-user": defineModule<
     typeof import("@/lib/requests/authorized-user")

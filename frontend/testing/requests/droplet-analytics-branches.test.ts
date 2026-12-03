@@ -13,7 +13,7 @@
  *   225    lessonViewCounts.get(lesson.id) ?? 0 in fallback scroll depth
  */
 
-import { getDropletAnalytics } from "../helpers/droplet-analytics-call";
+import { callDropletAnalyticsAsAuthor as getDropletAnalytics } from "../helpers/droplet-analytics-call";
 import { fetchLessonScrollDepth } from "../../lib/requests/posthog";
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));

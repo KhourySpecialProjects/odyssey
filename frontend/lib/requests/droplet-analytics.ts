@@ -67,12 +67,13 @@ export async function getDropletAnalytics(
     },
     cache: "no-store",
   });
+  if (!droplet) throw new Error("not_found");
   const owner = assertOwner(
-    droplet?.authorized_users?.map((u) => u.id),
+    droplet.authorized_users?.map((u) => u.id),
     gate.user,
   );
   if (!owner.ok) throw new Error(owner.error);
-  const lessons = (droplet?.lessons ?? []).map((l) => ({
+  const lessons = (droplet.lessons ?? []).map((l) => ({
     id: l.id,
     name: l.name,
   }));

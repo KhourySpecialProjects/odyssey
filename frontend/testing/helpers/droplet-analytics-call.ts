@@ -7,7 +7,7 @@ import { getDropletAnalytics as realGetDropletAnalytics } from "@/lib/requests/d
  * (ODY-509: the action now reads the lessons from Strapi). The test file must
  * `jest.mock("@/lib/auth/require-role")` and `jest.mock("@/lib/utils")`.
  */
-export function getDropletAnalytics(
+export function callDropletAnalyticsAsAuthor(
   dropletId: number,
   lessons: { id: number; name: string }[],
 ) {

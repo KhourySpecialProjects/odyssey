@@ -20,9 +20,9 @@ export async function GET(
 
     // Await params in Next.js 15
     const { userId: userIdString } = await params;
-    const userId = parseInt(userIdString);
+    const userId = Number(userIdString);
 
-    if (isNaN(userId)) {
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
       return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
     }
 

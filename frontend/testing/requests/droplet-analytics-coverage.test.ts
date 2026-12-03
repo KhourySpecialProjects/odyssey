@@ -15,7 +15,7 @@
  * returns a well-typed Map so we can use jest.mocked() there.
  */
 
-import { getDropletAnalytics } from "../helpers/droplet-analytics-call";
+import { callDropletAnalyticsAsAuthor as getDropletAnalytics } from "../helpers/droplet-analytics-call";
 import { fetchLessonScrollDepth } from "../../lib/requests/posthog";
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
