@@ -108,6 +108,7 @@ jest.mock("@/components/ui/blocknote/blocks/notebook-code-block", () => ({
 }));
 
 import { blockNoteSchema } from "@/lib/blocknote/schema";
+import { parseMarkdownToBlockNote } from "@/lib/blocknote/markdown-to-blocknote";
 
 describe("blockNoteSchema", () => {
   it("should exclude quote block from block specs", () => {
@@ -146,6 +147,26 @@ describe("blockNoteSchema", () => {
     // A style named like the latex block clashes with it (ODY-754).
     expect(blockNoteSchema.styleSpecs).toHaveProperty("inlineLatex");
     expect(blockNoteSchema.styleSpecs).not.toHaveProperty("latex");
+  });
+
+  it("opens an imported lesson with strikethrough and underline", () => {
+    // A lesson with a style the schema lacks cannot be opened, so the importer
+    // must emit only styles the schema has (ODY-754).
+    const { blocks } = parseMarkdownToBlockNote(
+      "Plain ~~old~~ and <u>under</u> and **bold**",
+    );
+    const used = new Set<string>();
+    for (const b of blocks) {
+      for (const c of (b.content ?? []) as { styles?: object }[]) {
+        Object.keys(c.styles ?? {}).forEach((k) => used.add(k));
+      }
+    }
+    expect([...used].sort()).toEqual(["bold"]);
+    for (const style of used) {
+      expect(blockNoteSchema.styleSpecs).toHaveProperty(style);
+    }
+    expect(JSON.stringify(blocks)).toContain("old");
+    expect(JSON.stringify(blocks)).toContain("under");
   });
 
   it("should include custom code-block", () => {

@@ -218,6 +218,11 @@ type TextSegment = {
  * Parse inline markdown formatting into BlockNote text segments.
  * Handles: ***bold+italic***, **bold**, *italic*, ~~strikethrough~~,
  * `inline code`, <u>underline</u>
+ *
+ * The editor schema deliberately has no strike or underline style
+ * (lib/blocknote/schema.ts), and a lesson holding a style the schema lacks
+ * cannot be opened. So ~~strikethrough~~ and <u>underline</u> keep their text
+ * and lose the styling (ODY-754).
  */
 function parseBoldItalic(text: string): TextSegment[] {
   const segments: TextSegment[] = [];
@@ -249,17 +254,13 @@ function parseBoldItalic(text: string): TextSegment[] {
       segments.push({ text: match[3], type: "text", styles: { italic: true } });
     } else if (match[4]) {
       // ~~strikethrough~~
-      segments.push({ text: match[4], type: "text", styles: { strike: true } });
+      segments.push({ text: match[4], type: "text", styles: {} });
     } else if (match[5]) {
       // `inline code`
       segments.push({ text: match[5], type: "text", styles: { code: true } });
     } else if (match[6]) {
       // <u>underline</u>
-      segments.push({
-        text: match[6],
-        type: "text",
-        styles: { underline: true },
-      });
+      segments.push({ text: match[6], type: "text", styles: {} });
     }
 
     lastIndex = match.index + match[0].length;
