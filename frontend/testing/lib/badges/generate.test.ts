@@ -19,7 +19,7 @@ const droplet: BadgeDroplet = {
 };
 
 const svg = (n: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${20 + n}" fill="none" stroke="#FFFFFF" stroke-width="4"/></svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${20 + n}" fill="none" stroke="#204F66" stroke-width="4"/></svg>`;
 const TEXT_SVG = `<svg viewBox="0 0 100 100"><text>SQL</text></svg>`;
 
 const IDEAS = {
