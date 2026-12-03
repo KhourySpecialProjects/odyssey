@@ -11,7 +11,12 @@ import readline from "node:readline/promises";
 import { estimateCost } from "@/lib/ai-review/models";
 import { BADGE_MODEL, type BadgeDroplet } from "@/lib/badges/prompt";
 import { fetchAPI } from "@/lib/utils";
-import { parseArgv, renderPreview, type PreviewResult } from "./render";
+import {
+  badgeCss,
+  parseArgv,
+  renderPreview,
+  type PreviewResult,
+} from "./render";
 
 const HELP = `Usage: preview.ts (--droplet <id> [--droplet <id> ...] | --sample <n>) [--yes]
 Writes scripts/badges/runs/<date>-badges/preview.html. Saves nothing to Strapi.`;
@@ -130,7 +135,8 @@ async function main() {
   );
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, "preview.html");
-  fs.writeFileSync(file, renderPreview(results));
+  const css = await badgeCss(renderPreview(results));
+  fs.writeFileSync(file, renderPreview(results, css));
   console.log(`Wrote ${path.relative(process.cwd(), file)}`);
 }
 
