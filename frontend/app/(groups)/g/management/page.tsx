@@ -55,10 +55,7 @@ export default async function GroupManagementPage({ searchParams }: Props) {
         <h1 className="mb-7 text-4xl font-semibold text-black dark:text-white">
           {group ? "Edit Group" : "Create a Group"}
         </h1>
-        <GroupManagementForm
-          currentUser={authorizedUser}
-          existingGroup={group}
-        />
+        <GroupManagementForm existingGroup={group} />
       </div>
     </div>
   );

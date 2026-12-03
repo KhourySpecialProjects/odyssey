@@ -4,25 +4,6 @@ export const PUBLIC_ACTIONS: Record<string, string> = {};
 /** Known unguarded exports, owned by an ODY-501 sub-issue. This list may only shrink. */
 export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   // ODY-503
-  "lib/requests/groups.ts#addGroupMembers": "ODY-503",
-  "lib/requests/groups.ts#archiveGroup": "ODY-503",
-  "lib/requests/groups.ts#assignDropletDueDate": "ODY-503",
-  "lib/requests/groups.ts#assignPlaylistDueDate": "ODY-503",
-  "lib/requests/groups.ts#changeGroupMemberRole": "ODY-503",
-  "lib/requests/groups.ts#createGroup": "ODY-503",
-  "lib/requests/groups.ts#deleteGroup": "ODY-503",
-  "lib/requests/groups.ts#enrollUsers": "ODY-503",
-  "lib/requests/groups.ts#getGroupByID": "ODY-503",
-  "lib/requests/groups.ts#getGroupBySlug": "ODY-503",
-  "lib/requests/groups.ts#getGroupBySlugV2": "ODY-503",
-  "lib/requests/groups.ts#getGroupDueDate": "ODY-503",
-  "lib/requests/groups.ts#getGroupDueDates": "ODY-503",
-  "lib/requests/groups.ts#getManagedGroups": "ODY-503",
-  "lib/requests/groups.ts#getUserDueDates": "ODY-503",
-  "lib/requests/groups.ts#getUserGroups": "ODY-503",
-  "lib/requests/groups.ts#removeGroupMembers": "ODY-503",
-  "lib/requests/groups.ts#updateGroup": "ODY-503",
-  "lib/requests/groups.ts#updateGroupMembers": "ODY-503",
 
   // ODY-504
   "lib/actions/auto-format-slides.ts#autoFormatSlides": "ODY-504",
