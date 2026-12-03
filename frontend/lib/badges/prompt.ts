@@ -4,7 +4,7 @@ import { EMBLEM_STYLE_GUIDE } from "./emblem-style";
 export const BADGE_MODEL = "claude-sonnet-5-5";
 export const BADGE_EFFORT = "low";
 /** Saved with each badge (at most 40 characters). Bump it when a prompt changes. */
-export const BADGE_PROMPT_VERSION = "badge-2026-12-02.1";
+export const BADGE_PROMPT_VERSION = "badge-2026-12-03.1";
 export const IDEAS_MAX_TOKENS = 1024;
 export const DRAW_MAX_TOKENS = 4096;
 
