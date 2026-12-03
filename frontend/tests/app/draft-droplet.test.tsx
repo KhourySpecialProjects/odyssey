@@ -290,11 +290,38 @@ describe("draft droplet layout", () => {
         "name",
         "originalDropletId",
         "presentationEnabled",
+        "reviewRound",
         "slug",
         "status",
+        "submittedAt",
+        "submittedBy",
         "type",
       ].sort(),
     );
+  });
+
+  it("passes the review round and a trimmed submitter to the shell", async () => {
+    mockedGetDraftDroplet.mockResolvedValue({
+      ...DRAFT_DROPLET,
+      reviewRound: 2,
+      submittedAt: "2026-01-02T03:04:05.000Z",
+      submittedBy: {
+        id: 7,
+        firstName: "Ada",
+        lastName: "Lovelace",
+        email: "ada@example.com",
+      },
+    } as unknown as typeof DRAFT_DROPLET);
+
+    const { droplet } = await renderLayout();
+
+    expect(droplet.reviewRound).toBe(2);
+    expect(droplet.submittedAt).toBe("2026-01-02T03:04:05.000Z");
+    expect(droplet.submittedBy).toEqual({
+      id: 7,
+      firstName: "Ada",
+      lastName: "Lovelace",
+    });
   });
 
   it("strips lesson content down to slide-break markers", async () => {
