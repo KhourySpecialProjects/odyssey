@@ -210,6 +210,10 @@ describe("LessonNotesProvider", () => {
     renderProvider();
     const base = { ...renders };
     act(() => actionsApi.setNotes([note(1)]));
+    act(() => actionsApi.setPlacement({ placed: [], regions: [] }));
+    act(() => actionsApi.setEditingId(1));
+    act(() => actionsApi.setNoteContent(1, "x"));
+    act(() => actionsApi.announce("hi"));
     click("remove");
     click("undo");
     expect(renders.actions).toBe(base.actions);

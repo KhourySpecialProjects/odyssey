@@ -118,7 +118,7 @@ export function LessonRenderer({
   // create/delete (the wrapper is keyed by lesson, so this resets per lesson).
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
   const panel = useOwnedPanel(lesson.id);
-  const { create: createLessonNote } = useLessonNoteActions();
+  const { create: createLessonNote, setPlacement } = useLessonNoteActions();
   const mentorAvailable = useLessonPanelStore((s) => s.mentorAvailable);
   const explain = useLessonPanelStore((s) => s.explain);
   // A new highlight is shown under a temporary (negative) id until it's saved
@@ -172,6 +172,15 @@ export function LessonRenderer({
     [highlights, highlightBlocks, lesson.updatedAt],
   );
   const placedHighlights: PlacedHighlight[] = placement?.placed ?? [];
+
+  // The notes list orders itself by where the lesson drew each highlight
+  useEffect(() => {
+    setPlacement(
+      placement && highlightBlocks
+        ? { placed: placement.placed, regions: highlightBlocks }
+        : null,
+    );
+  }, [placement, highlightBlocks, setPlacement]);
 
   let headings: Heading[] = [];
   displayBlocks

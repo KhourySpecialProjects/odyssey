@@ -13,8 +13,9 @@ import {
   Highlight,
 } from "@/types";
 import { LessonNotesProvider } from "./note-taking/lesson-notes";
+import { NewNoteButton } from "./note-taking/new-note-button";
 import { cn } from "@/lib/utils";
-import { IconNotebook, IconPlus } from "@tabler/icons-react";
+import { IconNotebook } from "@tabler/icons-react";
 import {
   notesPanelStartsOpen,
   writeNotesPanelChoice,
@@ -31,33 +32,19 @@ import {
 } from "@/stores/lesson-panel-store";
 
 // NotesBar pulls in TipTap/ProseMirror for every note, so it's loaded on demand.
-// The fallback matches its header row (title + "+" button, inactive until the
-// panel loads) with the app's small loading spinner below.
+// The fallback is the app's small loading spinner (the "New note" button is in the toolbar).
 const NotesBar = dynamic(
   () => import("./note-taking/notes-bar").then((mod) => mod.NotesBar),
   {
     ssr: false,
     loading: () => (
-      <div>
-        <div className="mt-5 mb-10 flex items-center justify-between px-8 pl-12">
-          <h1 className="text-2xl font-extrabold">My Notes</h1>
-          <span
-            aria-hidden="true"
-            className="bg-surface text-fg inline-flex h-10 w-10 items-center justify-center rounded-full border opacity-50"
-          >
-            <IconPlus className="h-4 w-4" />
-          </span>
-        </div>
-        {/* Only the spinner is the live region, so screen readers announce
-            "Loading notes" rather than the heading as well. aria-live, not
-            role="status": the footer counts [role="status"] as answered quizzes */}
-        <div
-          aria-live="polite"
-          className="flex items-center justify-center py-12"
-        >
-          <Loader2 className="text-muted h-6 w-6 animate-spin" />
-          <span className="sr-only">Loading notes</span>
-        </div>
+      // aria-live, not role="status": the footer counts [role="status"] as answered quizzes
+      <div
+        aria-live="polite"
+        className="flex items-center justify-center py-12"
+      >
+        <Loader2 className="text-muted h-6 w-6 animate-spin" />
+        <span className="sr-only">Loading notes</span>
       </div>
     ),
   },
@@ -227,10 +214,11 @@ export function DropletLessonWrapper({
             subtitle={`Reading: ${lesson.name}`}
             closeLabel="Close notes"
             quiet={openedQuietly}
-            focusSelector='[aria-label="Create a note"]'
+            focusSelector="[data-new-note-button]"
+            toolbar={<NewNoteButton />}
             returnFocusId="notes-panel-button"
           >
-            <NotesBar userId={userId} lesson={lesson} />
+            <NotesBar userId={userId} />
           </LessonSidePanel>
         )}
       </div>

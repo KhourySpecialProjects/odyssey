@@ -193,12 +193,11 @@ describe("DropletLessonWrapper", () => {
 
     const liveRegion = screen.getByText("Loading notes").closest("[aria-live]");
     expect(liveRegion).toHaveAttribute("aria-live", "polite");
-    expect(liveRegion).not.toHaveTextContent("My Notes");
+    expect(liveRegion).toHaveTextContent("Loading notes");
     // The footer's quiz gate counts [role="status"] as answered questions
     expect(document.querySelector('[role="status"]')).toBeNull();
-    expect(
-      screen.getByRole("heading", { name: "My Notes" }),
-    ).toBeInTheDocument();
+    // The toolbar's button doesn't wait for the lazy list
+    expect(screen.getByRole("button", { name: "New note" })).toBeEnabled();
 
     expect(await screen.findByTestId("notes-bar")).toBeInTheDocument();
   });
