@@ -89,6 +89,24 @@ describe("fetchAnnouncementById", () => {
     jest.restoreAllMocks();
   });
 
+  it("returns nothing and queries nothing when signed out", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(undefined as never);
+
+    expect(await fetchAnnouncementById(7)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("only finds announcements in the viewer's feed", async () => {
+    jest.mocked(flattenAttributes).mockReturnValueOnce([]);
+    fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: [] }));
+
+    await fetchAnnouncementById(7);
+
+    const url = decodeURIComponent(String(fetchMock.mock.calls[0][0]));
+    expect(url).toContain("filters[$and][0][id][$eq]=7");
+    expect(url).toContain("filters[$and][1][$or]");
+  });
+
   it("fetches and returns announcement data for a given id", async () => {
     const mockAnnouncement = {
       id: 7,

@@ -76,9 +76,10 @@
  *                 removeFriend, BlockUser, unblockUser
  * announcements   Two-level tag system:                                      900s
  *                 ↳ Global tag "announcements":
- *                   createFriendAnnouncement, createKudosAnnouncement,
+ *                   createFriendAnnouncement, giveKudos,
  *                   createPlaylistAnnouncement, createGroupAnnouncement,
- *                   createDropletAnnouncement, createSystemAnnouncement,
+ *                   createDropletAnnouncement, createWelcomeAnnouncements
+ *                   (lib/system-announcement.ts),
  *                   createSystemBroadcast, sendFeedback,
  *                   publishWithReview
  *                 ↳ Per-user tag "user-feed-{userId}" (fetchAnnouncements):

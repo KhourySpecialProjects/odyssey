@@ -969,7 +969,10 @@ export async function fetchUserAnnouncements(
       },
       pagination: {
         pageSize: 10,
-        page: Number.isInteger(page) && page! > 0 ? page : 1,
+        page:
+          typeof page === "number" && Number.isInteger(page) && page > 0
+            ? page
+            : 1,
       },
     });
 
