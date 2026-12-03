@@ -1,17 +1,16 @@
 import { z } from "zod";
 import { EMBLEM_STYLE_GUIDE } from "./emblem-style";
+import { RIBBON_MAX_CHARS, cleanName, needsShortTitle } from "./ribbon";
 
 export const BADGE_MODEL = "claude-sonnet-5-5";
 export const BADGE_EFFORT = "low";
 /** Saved with each badge (at most 40 characters). Bump it when a prompt changes. */
-export const BADGE_PROMPT_VERSION = "badge-2026-12-03.4";
+export const BADGE_PROMPT_VERSION = "badge-2026-12-03.5";
 export const IDEAS_MAX_TOKENS = 1024;
 export const DRAW_MAX_TOKENS = 4096;
 
 const MAX_LESSONS = 20;
 const MAX_LESSON_CHARS = 120;
-/** The longest ribbon title that fits two lines at every badge size (measured 2026-12-03). */
-export const RIBBON_MAX_CHARS = 40;
 
 export type BadgeDroplet = {
   id: number;
@@ -70,13 +69,7 @@ const ideasSchemaFor = (withTitle: boolean) => ({
   additionalProperties: false,
 });
 
-const TITLE_RULE = `The droplet's name is too long for the badge ribbon. Also return "title": the name shortened to at most ${RIBBON_MAX_CHARS} characters by dropping filler words, such as "An Introduction to", articles, or a subtitle that repeats the main idea. Keep its key terms and meaning. Use the name's own words or their common short forms, and add no new ideas, emoji or end punctuation.`;
-
-const cleanName = (name: string) => name.replace(/\s+/g, " ").trim();
-
-/** True when the droplet's name won't fit the ribbon, so Claude writes a short title. */
-export const needsShortTitle = (name: string) =>
-  cleanName(name).length > RIBBON_MAX_CHARS;
+const TITLE_RULE = `The droplet's name is too long for the badge ribbon. Also return "title": the name shortened to at most ${RIBBON_MAX_CHARS} characters by dropping filler words, such as "An Introduction to", articles, or a subtitle that repeats the main idea. Keep its key terms and meaning. Use only the name's own words, each whole or cut to its start (such as "Intro" for "Introduction"), and add no new ideas, emoji or end punctuation.`;
 
 const DRAW_SCHEMA = {
   type: "object",
@@ -131,20 +124,6 @@ export function drawRequest(
     user: `${dropletContext(d)}\n\nDraw this idea: ${asContent(idea)}${others}`,
     schema: DRAW_SCHEMA,
   };
-}
-
-/**
- * The ribbon title: the name when it fits, else Claude's short title. Without
- * one (a rare failure) the name is cut at a word, with no ellipsis.
- */
-export function ribbonTitle(name: string, short: string | null = null): string {
-  const title = cleanName(name) || "Badge";
-  if (title.length <= RIBBON_MAX_CHARS) return title;
-  if (short) return short;
-  const cut = title.slice(0, RIBBON_MAX_CHARS + 1).lastIndexOf(" ");
-  return (
-    cut > 0 ? title.slice(0, cut) : title.slice(0, RIBBON_MAX_CHARS)
-  ).trim();
 }
 
 /** Claude's short title, trimmed of quotes and end punctuation; null unless 1 to 40 characters. */

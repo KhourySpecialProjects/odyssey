@@ -131,9 +131,9 @@ describe("generateEmblemOptions", () => {
         "Relational Database Design",
       ],
       [
-        "retries once when the title is missing",
+        "retries once when the title isn't made of the name's own words",
         [
-          () => reply(IDEAS),
+          () => reply({ ...IDEAS, title: "SQL Schemas" }),
           () => reply({ ...IDEAS, title: "Database Design" }),
         ],
         3,

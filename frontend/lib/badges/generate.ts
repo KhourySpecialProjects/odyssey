@@ -9,13 +9,12 @@ import {
   IDEAS_MAX_TOKENS,
   drawRequest,
   ideasRequest,
-  needsShortTitle,
   parseIdeas,
-  ribbonTitle,
   type BadgeDroplet,
   type BadgeIdeas,
   type BadgeRequest,
 } from "./prompt";
+import { badgeTitle, isShortTitleFor, needsShortTitle } from "./ribbon";
 
 // Time budget (ms): see Design Decision 3 of ODY-989
 const IDEAS_TIMEOUT_MS = 15_000;
@@ -155,8 +154,9 @@ async function getIdeas(
     );
     addUsage(usage, res.usage);
     const parsed = parseIdeas(res.json);
-    // A missing or too-long short title is worth one retry; the ideas are kept
-    if (parsed && (!wantsTitle || parsed.title)) return parsed;
+    // A missing or unfit short title is worth one retry; the ideas are kept
+    const titled = !!parsed?.title && isShortTitleFor(parsed.title, d.name);
+    if (parsed && (!wantsTitle || titled)) return parsed;
     usable ??= parsed;
   }
   return usable;
@@ -217,7 +217,7 @@ export async function generateEmblemOptions(
     });
   }
 
-  const title = ribbonTitle(d.name, got.title);
+  const title = badgeTitle(d.name, got.title);
   const options = svgs.flatMap((svg, i) =>
     svg ? [{ title, emblemSvg: svg, idea: ideas[i].idea }] : [],
   );
