@@ -1091,6 +1091,7 @@ describe("ContentActionButton", () => {
     it.each([
       ["requestReview", "Submit", "submit this droplet for review"],
       ["publishDraft", "Publish", "Publish Draft Changes"],
+      ["publish", "Publish", "publish this droplet"],
     ] as const)(
       "%s asks for a badge before its confirm dialog",
       async (actionType, buttonText, confirm) => {

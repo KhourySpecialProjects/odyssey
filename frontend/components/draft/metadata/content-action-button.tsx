@@ -59,8 +59,8 @@ export function ContentActionButton({
   const [userTxt, setUserTxt] = useState<string>("");
   const reasonId = useId();
   const router = useRouter();
-  // The picker comes before the confirm dialog; reviewers can't pick in review
-  const badgeGate = useBadgeGate(droplet, badge);
+  // The picker comes before the confirm dialog; review actions never ask
+  const badgeGate = useBadgeGate(droplet, badge, () => router.refresh());
   const asksBadge =
     actionType === "publish" ||
     actionType === "publishDraft" ||

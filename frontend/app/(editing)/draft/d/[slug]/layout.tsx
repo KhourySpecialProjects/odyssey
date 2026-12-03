@@ -87,12 +87,12 @@ export default async function CheckPermission({ params, children }: Props) {
   // Server env, so the flag never reaches the client bundle. A badge shows
   // even when the flag is off; options and the pick live on the live droplet.
   const badgeEnabled = process.env.ENABLE_BADGE_AI === "true";
-  const picked = isAuthor
-    ? await getPickedBadges([droplet.originalDropletId ?? droplet.id])
-    : null;
+  const picked = await getPickedBadges([
+    droplet.originalDropletId ?? droplet.id,
+  ]);
   const badge = {
     enabled: badgeEnabled,
-    picked: picked?.ok ? picked.data[0] ?? null : null,
+    picked: picked.ok ? picked.data[0] ?? null : null,
   };
   const reviewerName =
     [authorizedUser?.firstName, authorizedUser?.lastName]
