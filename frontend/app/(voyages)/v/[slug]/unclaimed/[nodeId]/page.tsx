@@ -66,7 +66,7 @@ export default async function UnclaimedDropletPage({ params }: Props) {
   const isUnclaimed = node.claimStatus === "unclaimed";
 
   const existingRequest = authUser
-    ? await fetchCreationRequestByUser(authUser.id)
+    ? await fetchCreationRequestByUser()
     : null;
 
   return (

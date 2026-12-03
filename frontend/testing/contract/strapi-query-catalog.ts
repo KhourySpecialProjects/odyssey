@@ -502,7 +502,7 @@ export const MODULE_PATHS: Record<string, string> = {
 export const CAPTURED: Record<string, Call<never>[]> = {
   actions: defineModule<typeof import("@/lib/actions")>([
     call("fetchCreationRequests", (m) => m.fetchCreationRequests()),
-    call("fetchCreationRequestByUser", (m) => m.fetchCreationRequestByUser(1)),
+    call("fetchCreationRequestByUser", (m) => m.fetchCreationRequestByUser()),
   ]),
   options: defineModule<typeof import("@/lib/auth/options")>([
     call("authOptions", (m) =>

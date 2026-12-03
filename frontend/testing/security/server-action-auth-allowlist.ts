@@ -1,5 +1,8 @@
 /** Intentionally unauthenticated. Each entry needs a reason a reviewer can check. */
-export const PUBLIC_ACTIONS: Record<string, string> = {};
+export const PUBLIC_ACTIONS: Record<string, string> = {
+  "lib/actions.ts#createAccessRequest":
+    "ODY-510: the access-request form is for people with no account yet. It validates with accessRequestSchema, rate-limits per caller address and only creates a pending request.",
+};
 
 /** Known unguarded exports, owned by an ODY-501 sub-issue. This list may only shrink. */
 export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
@@ -144,19 +147,4 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/authorized-user.ts#getAuthorizedUsersByEmails": "ODY-509",
   "lib/requests/authorized-user.ts#searchAuthorizedUsers": "ODY-509",
   "lib/requests/droplet-analytics.ts#getDropletAnalytics": "ODY-509",
-
-  // ODY-510
-  "lib/actions.ts#createAccessRequest": "ODY-510",
-  "lib/actions.ts#createAuthorizedUserWithState": "ODY-510",
-  "lib/actions.ts#createBugReport": "ODY-510",
-  "lib/actions.ts#createCreationRequest": "ODY-510",
-  "lib/actions.ts#deleteAccessRequest": "ODY-510",
-  "lib/actions.ts#deleteCreationRequest": "ODY-510",
-  "lib/actions.ts#deleteDataset": "ODY-510",
-  "lib/actions.ts#deleteImage": "ODY-510",
-  "lib/actions.ts#fetchCreationRequestByUser": "ODY-510",
-  "lib/actions.ts#fetchCreationRequests": "ODY-510",
-  "lib/actions.ts#saveNotebookContent": "ODY-510",
-  "lib/actions.ts#uploadDataset": "ODY-510",
-  "lib/actions.ts#uploadImage": "ODY-510",
 };

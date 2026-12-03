@@ -10,7 +10,8 @@ export type AIAction =
   | "ai-scoring"
   | "overview-scan"
   | "mentor"
-  | "mentor-saved";
+  | "mentor-saved"
+  | "access-request";
 
 export type RoleTier =
   | "system-admin"
@@ -84,6 +85,13 @@ export const RATE_LIMITS: Record<AIAction, Record<RoleTier, number>> = {
     faculty: 60,
     "creator-editor": 60,
     student: 60,
+  },
+  // Public form, so keyed by caller address instead of email (ODY-510).
+  "access-request": {
+    "system-admin": 5,
+    faculty: 5,
+    "creator-editor": 5,
+    student: 5,
   },
 };
 

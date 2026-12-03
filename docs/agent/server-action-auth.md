@@ -86,6 +86,14 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `getLessonLockStatus` returns `review: { inReview, isReviewer } | null`, and `acquireLessonLock` refuses a frozen caller, so `useEditingLock` never takes the lock for an author during review.
 - Tests mock `@/lib/auth/review-freeze` to `{ ok: true }` in files that don't care about auth (and set it again after any `jest.resetAllMocks()`).
 
+## Uploads, deletes and requests (ODY-510, `lib/actions.ts`)
+
+- Image and file storage lives in `lib/storage/image-store.ts` (server-only, no auth). The sign-in photo sync calls it directly, since no session exists yet. `uploadImage` and `deleteImage` wrap it.
+- `uploadImage`: `purpose=avatar` lets any signed-in user upload an image file. Otherwise an authoring role (System Admin, Content Creator, Content Editor, Faculty), plus write rights on `dropletId` when the form sends one (`create-lessons` does; the editor blocks have no droplet in scope). `deleteImage` is authoring roles only: a file name carries no droplet.
+- `uploadDataset(formData)` needs `dropletId` in the form and `deleteDataset(url, dropletId)` takes it; both check `checkDropletContentWrite`. `deleteDataset` also refuses a file that a dataset of another droplet points at.
+- `saveNotebookContent`: authoring roles only, and `existingUrl` must be a `notebooks/<uuid>.ipynb` key. No code calls it and nothing ties a notebook to a droplet or enrollment, so ownership can't be checked yet.
+- Access and creation request deletes and `fetchCreationRequests` are System Admin only. `createCreationRequest` and `fetchCreationRequestByUser()` use the session user (no id argument). `createAccessRequest` is public: zod-validated and rate-limited per caller address.
+
 ## Roles come from Strapi, and the dev persona override
 
 - `requireRole` reads roles from Strapi (via `getCachedUser`, cached up to 900s), not the JWT — a role revoked in Strapi takes effect without re-login.
@@ -139,5 +147,4 @@ A Server Action's ID is only shipped to the browser when a `"use client"` module
 
 - `withAuth` doesn't catch handler errors — a Strapi failure inside the handler rejects the whole action (e.g. `togglePresentationEnabled`, `claimNodeForUser`).
 - Ownership data can be stale: `getDropletById` (used by `togglePresentationEnabled`/`setDropletHidden`) caches for up to 900s; the voyage/node lookups (`archiveVoyage`, `claimNodeForUser`, `unclaimVoyageDropletNode`) always refetch.
-- `approveCreationRequest` ignores the `{ ok: false }` `claimNodeForUser` can return (ODY-510).
-- Rate-limit tiers still read session roles directly, not `requireRole` (ODY-504/510).
+- Rate-limit tiers in other actions may still read session roles directly, not `requireRole` (ODY-504). `createBugReport` now uses the roles from its gate (ODY-510).

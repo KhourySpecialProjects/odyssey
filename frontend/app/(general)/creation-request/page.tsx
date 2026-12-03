@@ -21,7 +21,7 @@ export default async function RequestContentCreatorRole({
   // Check if user already has a pending creation request
   const [authUser, existingRequest] = await Promise.all([
     getCachedUser(user.email),
-    fetchCreationRequestByUser(userId),
+    fetchCreationRequestByUser(),
   ]);
   if (!authUser) return notFound();
 
