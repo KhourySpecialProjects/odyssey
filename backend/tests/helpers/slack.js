@@ -5,17 +5,16 @@ const WEBHOOK_URL = 'https://hooks.slack.test/odyssey';
  * Call once at the top of a describe/test file; it installs beforeEach and
  * afterEach hooks.
  *
- * lib/slack.ts is a no-op unless NODE_ENV === "production". Strapi has to
- * boot as "test" (so config/env/test applies), so NODE_ENV is switched to
- * "production" only while a test runs. Strapi has already read its config by
- * then, and only the Slack helper reads NODE_ENV at call time.
+ * lib/slack.ts sends whenever SLACK_WEBHOOK_URL is set. The test boot sets no
+ * webhook, so nothing reaches the network outside this helper: the URL is set
+ * in beforeEach and deleted in afterEach.
  */
 function useSlackSpy() {
-  const state = { spy: null, previousNodeEnv: undefined };
+  const state = { spy: null, previousWebhookUrl: undefined };
 
   beforeEach(() => {
-    state.previousNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
+    state.previousWebhookUrl = process.env.SLACK_WEBHOOK_URL;
+    process.env.SLACK_WEBHOOK_URL = WEBHOOK_URL;
     state.spy = jest.spyOn(global, 'fetch').mockImplementation(async () => ({
       ok: true,
       status: 200,
@@ -24,7 +23,9 @@ function useSlackSpy() {
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = state.previousNodeEnv;
+    if (state.previousWebhookUrl === undefined)
+      delete process.env.SLACK_WEBHOOK_URL;
+    else process.env.SLACK_WEBHOOK_URL = state.previousWebhookUrl;
     state.spy.mockRestore();
   });
 

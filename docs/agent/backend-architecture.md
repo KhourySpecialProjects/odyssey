@@ -251,7 +251,7 @@ Hooks live in `src/api/*/content-types/*/lifecycles.ts` (droplet, lesson, playli
   - **After hooks** have `result.documentId`, so use `strapi.documents(uid).findOne({ documentId: result.documentId, fields, populate })`.
   - Relations come back as arrays of populated entries, and `populate: { blocks: true }` loads the lesson dynamic zone.
 - **`plugin::content-manager.uid` `generateUIDField` keeps its signature**, so `lib/lifecycle-utils.ts` `generateSlug` works unchanged.
-- **Slack sends are a no-op unless `NODE_ENV=production`** (`lib/slack.ts`), so tests switch it on per test and count `fetch` calls to the webhook URL.
+- **Slack sends whenever `SLACK_WEBHOOK_URL` is set, whatever `NODE_ENV` is** (`lib/slack.ts`); no webhook means no send. The test boot sets no webhook, so `useSlackSpy` sets it per test and counts `fetch` calls to it.
 
 ### Content-manager extension (ODY-699)
 

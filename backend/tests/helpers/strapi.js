@@ -24,7 +24,6 @@ function setTestEnv() {
     JWT_SECRET: 'test-jwt-secret',
     TRANSFER_TOKEN_SALT: 'test-transfer-token-salt',
     ENCRYPTION_KEY: 'test-encryption-key',
-    SLACK_WEBHOOK_URL: 'https://hooks.slack.test/odyssey',
     STRAPI_TELEMETRY_DISABLED: 'true',
     STRAPI_HIDE_STARTUP_MESSAGE: 'true',
   });
