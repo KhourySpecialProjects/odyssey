@@ -102,6 +102,28 @@ describe("ReviewBar", () => {
     expect(dialog.getByText("Edited lesson")).toBeVisible();
   });
 
+  it("lists the changes from the layout's initial value with no Overview mounted", async () => {
+    const user = userEvent.setup({
+      advanceTimers: jest.advanceTimersByTime,
+      pointerEventsCheck: 0,
+    });
+    render(
+      <ReviewChangesProvider initial={changes}>
+        <ReviewBar
+          droplet={droplet}
+          reviewId={70}
+          user={reviewer}
+          isAuthor={false}
+        />
+      </ReviewChangesProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Approve & publish" }));
+
+    expect(
+      within(screen.getByRole("alertdialog")).getByText("Edited lesson"),
+    ).toBeVisible();
+  });
+
   it("shows no decisions to a co-author", () => {
     render(bar(true));
     expect(

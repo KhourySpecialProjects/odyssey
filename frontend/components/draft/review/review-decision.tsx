@@ -36,6 +36,7 @@ export const DECISION_COPY = {
   removed: "Removed",
   noChanges: "No lessons changed.",
   oneLessonLive: "1 lesson goes live.",
+  noLessonsLive: "No lessons go live.",
   lessonsLive: (n: number) => `${n} lessons go live.`,
   notAllViewed: (n: number, total: number) =>
     `You've viewed ${n} of ${total} lessons.`,
@@ -83,7 +84,11 @@ export function WhatGoesLive({ changes }: { changes: ReviewChanges }) {
     const n = changes.lessons.length;
     return (
       <p>
-        {n === 1 ? DECISION_COPY.oneLessonLive : DECISION_COPY.lessonsLive(n)}
+        {n === 0
+          ? DECISION_COPY.noLessonsLive
+          : n === 1
+            ? DECISION_COPY.oneLessonLive
+            : DECISION_COPY.lessonsLive(n)}
       </p>
     );
   }
