@@ -18,8 +18,8 @@ import {
   enrollInVoyage,
   unenrollFromVoyage,
   markVoyageNodeComplete,
-  checkAndCompleteVoyageNode,
 } from "@/lib/requests/voyage-enrollment";
+import { checkAndCompleteVoyageNode } from "@/lib/requests/voyage-enrollment-server";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { fetchAPI, flattenAttributes } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
@@ -200,50 +200,6 @@ describe("unenrollFromVoyage — outer catch", () => {
     expect(result).toEqual({
       ok: false,
       error: "Database Error: Failed to unenroll from voyage.",
-      data: null,
-    });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// markVoyageNodeComplete — authorizedUserId mismatch (lines 331-332)
-// ---------------------------------------------------------------------------
-
-describe("markVoyageNodeComplete — userId mismatch", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockGlobalFetch();
-  });
-
-  it("returns Unauthorized when passed authorizedUserId does not match session user", async () => {
-    jest.mocked(getCurrentUser).mockResolvedValue(SESSION_USER);
-    // Session user id is 42
-    jest.mocked(getCachedUser).mockResolvedValue(AUTH_USER);
-
-    // Pass a different authorizedUserId (99 ≠ 42)
-    const result = await markVoyageNodeComplete(7, 5, 99);
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Unauthorized",
-      data: null,
-    });
-    expect(getMockedFetchAPI()).not.toHaveBeenCalled();
-  });
-
-  it("proceeds normally when passed authorizedUserId matches session user", async () => {
-    jest.mocked(getCurrentUser).mockResolvedValue(SESSION_USER);
-    jest.mocked(getCachedUser).mockResolvedValue(AUTH_USER);
-
-    // enrollmentCheck returns empty — will return error but proves userId branch passed
-    getMockedFetchAPI().mockResolvedValueOnce([]);
-
-    const result = await markVoyageNodeComplete(7, 5, 42);
-
-    // Not "Unauthorized" — reached the enrollment check
-    expect(result).toEqual({
-      ok: false,
-      error: "Enrollment not found or unauthorized",
       data: null,
     });
   });

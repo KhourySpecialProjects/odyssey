@@ -31,7 +31,7 @@ jest.mock("@/lib/requests/authorized-user", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentByUserAndDroplet: jest.fn(),
 }));
 

@@ -61,11 +61,11 @@ jest.mock("@/lib/requests/authorized-user-roles", () => ({
   getAuthorizedUserRoleIdByTitle: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   createEnrollmentDirect: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/playlist-enrollment", () => ({
+jest.mock("@/lib/requests/playlist-enrollment-server", () => ({
   enrollInPlaylist: jest.fn(),
 }));
 
@@ -75,9 +75,9 @@ jest.mock("@/lib/requests/playlist-enrollment", () => ({
 
 const mockedFetchAPI = getMockedFetchAPI();
 const { createEnrollmentDirect: mockedCreateEnrollmentDirect } =
-  jest.requireMock("@/lib/requests/enrollment");
+  jest.requireMock("@/lib/requests/enrollment-server");
 const { enrollInPlaylist: mockedEnrollInPlaylist } = jest.requireMock(
-  "@/lib/requests/playlist-enrollment",
+  "@/lib/requests/playlist-enrollment-server",
 );
 
 function makeMember(id: number) {

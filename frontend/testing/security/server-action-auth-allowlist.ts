@@ -90,35 +90,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/friends.ts#sendFriendRequest": "ODY-506",
   "lib/requests/friends.ts#unblockUser": "ODY-506",
 
-  // ODY-507
-  "lib/requests/enrollment.ts#calculateDropletAverageRating": "ODY-507",
-  "lib/requests/enrollment.ts#changeEnrollmentRating": "ODY-507",
-  "lib/requests/enrollment.ts#createEnrollment": "ODY-507",
-  "lib/requests/enrollment.ts#createEnrollmentDirect": "ODY-507",
-  "lib/requests/enrollment.ts#createEnrollmentFromEmail": "ODY-507",
-  "lib/requests/enrollment.ts#deleteEnrollment": "ODY-507",
-  "lib/requests/enrollment.ts#fetchEnrollmentMetadata": "ODY-507",
-  "lib/requests/enrollment.ts#getEnrollByID": "ODY-507",
-  "lib/requests/enrollment.ts#getEnrollmentByUserAndDroplet": "ODY-507",
-  "lib/requests/enrollment.ts#getEnrollmentsByAuthorizedUser": "ODY-507",
-  "lib/requests/enrollment.ts#getEnrollmentsForGroupMembers": "ODY-507",
-  "lib/requests/enrollment.ts#recordMissingCompletion": "ODY-507",
-  "lib/requests/enrollment.ts#updateCompletionDate": "ODY-507",
-  "lib/requests/enrollment.ts#updateEnrollmentFirstTime": "ODY-507",
-  "lib/requests/enrollment.ts#updateViewedLessons": "ODY-507",
-  "lib/requests/playlist-enrollment.ts#enrollInPlaylist": "ODY-507",
-  "lib/requests/playlist-enrollment.ts#togglePlaylistEnrollment": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#checkAndCompleteVoyageNode": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#checkDropletVoyageNode": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#enrollInVoyageDirect": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#getVoyageEnrollment": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#getVoyageEnrollmentsByUser": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#getVoyageEnrollmentsForGroupMembers":
-    "ODY-507",
-  "lib/requests/voyage-enrollment.ts#getVoyageNodeCompletions": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#markVoyageNodeComplete": "ODY-507",
-  "lib/requests/voyage-enrollment.ts#unenrollFromVoyage": "ODY-507",
-
   // ODY-508
   "lib/requests/highlights.ts#getAllHighlightsByUser": "ODY-508",
   "lib/requests/highlights.ts#getHighlightsByAuthorizedUserAndLesson":

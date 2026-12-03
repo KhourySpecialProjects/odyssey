@@ -6,10 +6,10 @@ import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 import { getAuthorizedUserByEmail } from "./authorized-user";
 import type { Droplet, DueDate, Playlist } from "@/types";
 import { revalidateTag } from "next/cache";
-import { enrollInPlaylist } from "./playlist-enrollment";
+import { enrollInPlaylist } from "./playlist-enrollment-server";
 import { getCurrentUser } from "../auth/session";
-import { createEnrollmentDirect } from "./enrollment";
-import { enrollInVoyageDirect } from "./voyage-enrollment";
+import { createEnrollmentDirect } from "./enrollment-server";
+import { enrollInVoyageDirect } from "./voyage-enrollment-server";
 import { CACHE_TAGS } from "../cache-tags";
 import { requireRole } from "@/lib/auth/require-role";
 import {

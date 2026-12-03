@@ -19,7 +19,7 @@ import {
   favoriteDroplet,
   getFavoritedDropletIds,
 } from "@/lib/requests/droplet";
-import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment";
+import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment-server";
 import { revalidateTag } from "next/cache";
 import { fetchAPI } from "@/lib/utils";
 import { CACHE_TAGS } from "@/lib/cache-tags";
@@ -78,7 +78,7 @@ jest.mock("@/lib/requests/lesson-delete", () => ({
   deleteLessonRecord: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentByUserAndDroplet: jest.fn(),
 }));
 

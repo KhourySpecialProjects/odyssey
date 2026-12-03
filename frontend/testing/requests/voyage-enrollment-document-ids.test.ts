@@ -6,12 +6,12 @@
 
 import {
   enrollInVoyage,
-  enrollInVoyageDirect,
   unenrollFromVoyage,
   markVoyageNodeComplete,
   claimNodeForUser,
   unclaimVoyageDropletNode,
 } from "@/lib/requests/voyage-enrollment";
+import { enrollInVoyageDirect } from "@/lib/requests/voyage-enrollment-server";
 import { fetchAPI } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCachedUser } from "@/lib/requests/cached";
@@ -103,7 +103,9 @@ describe("enrollInVoyage / enrollInVoyageDirect documentIds", () => {
   });
 
   it("enrollInVoyageDirect sends user and voyage documentIds", async () => {
-    mockedFetchAPI.mockResolvedValueOnce([] as never);
+    mockedFetchAPI
+      .mockResolvedValueOnce({ id: 10, status: "published" } as never) // draft check
+      .mockResolvedValueOnce([] as never);
     fetchMock.mockResolvedValueOnce(okJson({ id: 1 }));
 
     const result = await enrollInVoyageDirect(42, 10);
@@ -116,9 +118,12 @@ describe("enrollInVoyage / enrollInVoyageDirect documentIds", () => {
   });
 
   it("enrollInVoyageDirect returns a failure result when a related entry is gone", async () => {
-    mockedFetchAPI.mockResolvedValueOnce([] as never);
+    mockedFetchAPI
+      .mockResolvedValueOnce({ id: 10, status: "published" } as never) // draft check
+      .mockResolvedValueOnce([] as never);
     jest
       .mocked(resolveDocumentId)
+      .mockResolvedValueOnce("doc10") // the draft check's voyage lookup
       .mockRejectedValueOnce(new StrapiEntryNotFoundError("gone"));
 
     const result = await enrollInVoyageDirect(42, 10);

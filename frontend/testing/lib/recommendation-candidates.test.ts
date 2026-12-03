@@ -4,7 +4,7 @@ import { getCoCompletion } from "@/lib/recommendations/co-completion";
 import { getDismissedDropletIds } from "@/lib/recommendations/dismissals";
 import { getLearnerProfile } from "@/lib/learner-profile";
 import { getDroplets } from "@/lib/requests/droplet";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { fetchAPI } from "@/lib/utils";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
 import {
@@ -15,7 +15,7 @@ import {
 
 jest.mock("server-only", () => ({}));
 jest.mock("@/lib/requests/droplet", () => ({ getDroplets: jest.fn() }));
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentsByAuthorizedUser: jest.fn(),
 }));
 jest.mock("@/lib/learner-profile", () => ({ getLearnerProfile: jest.fn() }));

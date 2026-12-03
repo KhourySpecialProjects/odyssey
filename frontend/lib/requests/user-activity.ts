@@ -1,5 +1,5 @@
 // lib/requests/user-activity.ts
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 
 interface UserActivity {
   timestamp: string;

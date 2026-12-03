@@ -1,14 +1,16 @@
 import {
+  enrollInVoyage,
+  unenrollFromVoyage,
+  markVoyageNodeComplete,
+} from "@/lib/requests/voyage-enrollment";
+import {
   getVoyageEnrollment,
   getVoyageEnrollmentsByUser,
-  enrollInVoyage,
   enrollInVoyageDirect,
-  unenrollFromVoyage,
   getVoyageNodeCompletions,
-  markVoyageNodeComplete,
   checkAndCompleteVoyageNode,
   checkDropletVoyageNode,
-} from "@/lib/requests/voyage-enrollment";
+} from "@/lib/requests/voyage-enrollment-server";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { makeEmptyResponse } from "@/lib/testing/mock-helpers";
 import { fetchAPI, flattenAttributes } from "@/lib/utils";
@@ -265,6 +267,10 @@ describe("enrollInVoyageDirect", () => {
   });
 
   it("revalidates only the enrolled member's per-user tag", async () => {
+    (fetchAPI as jest.Mock).mockResolvedValueOnce({
+      id: 10,
+      status: "published",
+    });
     // getVoyageEnrollment returns null (not enrolled)
     (fetchAPI as jest.Mock).mockResolvedValueOnce([]);
     const createdEnrollment = { id: 6, completionPercentage: 0 };
@@ -285,6 +291,10 @@ describe("enrollInVoyageDirect", () => {
   });
 
   it("does not revalidate when already enrolled", async () => {
+    (fetchAPI as jest.Mock).mockResolvedValueOnce({
+      id: 10,
+      status: "published",
+    });
     (fetchAPI as jest.Mock).mockResolvedValueOnce([{ id: 6 }]);
 
     await enrollInVoyageDirect(77, 10);
@@ -294,9 +304,42 @@ describe("enrollInVoyageDirect", () => {
   });
 });
 
+describe("enrollInVoyageDirect draft check", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each([
+    ["a draft voyage", { id: 10, status: "draft" }, "forbidden"],
+    ["a missing voyage", null, "not_found"],
+  ])("refuses %s and writes nothing", async (_name, voyage, error) => {
+    (fetchAPI as jest.Mock).mockResolvedValueOnce(voyage);
+
+    const result = await enrollInVoyageDirect(77, 10);
+
+    expect(result).toEqual({ ok: false, error, data: null });
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+});
+
 describe("unenrollFromVoyage", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // The gate follows the session mock each test sets up.
+    (requireRole as jest.Mock).mockImplementation(async () => {
+      const session = await getCurrentUser();
+      return session?.email
+        ? {
+            ok: true,
+            user: {
+              id: mockAuthorizedUser.id,
+              email: session.email,
+              roles: [],
+            },
+          }
+        : { ok: false, error: "unauthenticated" };
+    });
   });
 
   it("deletes enrollment and revalidates tags", async () => {
@@ -380,7 +423,7 @@ describe("unenrollFromVoyage", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: "User not authenticated",
+      error: "unauthenticated",
       data: null,
     });
   });

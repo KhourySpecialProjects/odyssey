@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuthorizedUser, Droplet } from "@/types";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
-import { ENROLLMENT_POPULATES } from "@/lib/requests/enrollment-populates";
-import { hasDroplet } from "@/lib/enrollment-completion";
+import { getCompletedDropletsForUser } from "@/lib/requests/enrollment";
 import { FriendCompletedDropletsList } from "./friend-completed-droplets-list";
 
 export function FriendCompletedDroplets({
@@ -18,16 +16,8 @@ export function FriendCompletedDroplets({
 
   useEffect(() => {
     async function fetchCompletedDroplets() {
-      const enrollments = await getEnrollmentsByAuthorizedUser(friend.id, {
-        populate: ENROLLMENT_POPULATES.withLessonIds,
-      });
-      if (enrollments) {
-        const completed = enrollments
-          .filter(hasDroplet)
-          .filter((e) => e.viewedLessons.length === e.droplet.lessons?.length)
-          .map((e) => e.droplet);
-        setCompletedDroplets(completed);
-      }
+      const completed = await getCompletedDropletsForUser(friend.id);
+      if (completed) setCompletedDroplets(completed);
     }
 
     fetchCompletedDroplets();

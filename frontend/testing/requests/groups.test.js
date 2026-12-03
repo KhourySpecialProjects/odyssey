@@ -31,8 +31,12 @@ const {
   getAuthorizedUsersByEmails,
   createAuthorizedUser,
 } = require("../../lib/requests/authorized-user");
-const { createEnrollmentDirect } = require("../../lib/requests/enrollment");
-const { enrollInPlaylist } = require("../../lib/requests/playlist-enrollment");
+const {
+  createEnrollmentDirect,
+} = require("../../lib/requests/enrollment-server");
+const {
+  enrollInPlaylist,
+} = require("../../lib/requests/playlist-enrollment-server");
 const { revalidateTag } = require("next/cache");
 const { makeEmptyResponse } = require("../../lib/testing/mock-helpers");
 const { CACHE_TAGS } = require("../../lib/cache-tags");
@@ -81,12 +85,11 @@ jest.mock("../../lib/requests/authorized-user", () => ({
   createAuthorizedUser: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/enrollment", () => ({
-  createEnrollmentFromEmail: jest.fn(),
+jest.mock("../../lib/requests/enrollment-server", () => ({
   createEnrollmentDirect: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/playlist-enrollment", () => ({
+jest.mock("../../lib/requests/playlist-enrollment-server", () => ({
   enrollInPlaylist: jest.fn(),
 }));
 

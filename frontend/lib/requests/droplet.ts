@@ -16,7 +16,7 @@ import {
   checkPublishDraft,
 } from "../auth/review-freeze";
 import { getAuthorizedUserByEmail } from "./authorized-user";
-import { getEnrollmentByUserAndDroplet } from "./enrollment";
+import { getEnrollmentByUserAndDroplet } from "./enrollment-server";
 import { CACHE_TAGS } from "../cache-tags";
 import { LESSON_BLOCKS_POPULATE } from "./lesson-populates";
 import { USER_POPULATES } from "./user-populates";

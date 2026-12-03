@@ -14,8 +14,8 @@
 import {
   enrollInVoyage,
   markVoyageNodeComplete,
-  checkAndCompleteVoyageNode,
 } from "@/lib/requests/voyage-enrollment";
+import { checkAndCompleteVoyageNode } from "@/lib/requests/voyage-enrollment-server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCachedUser } from "@/lib/requests/cached";
 import { requireRole } from "@/lib/auth/require-role";
