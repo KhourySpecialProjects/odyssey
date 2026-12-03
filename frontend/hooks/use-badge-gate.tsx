@@ -15,7 +15,7 @@ export type BadgeGateState = {
  * a badge first and runs it after a pick or "continue without". Cancel drops it.
  */
 export function useBadgeGate(
-  droplet: { id: number; originalDropletId?: number | null },
+  droplet: { id: number; name: string; originalDropletId?: number | null },
   gate?: BadgeGateState,
   afterDone?: () => void,
 ): {
@@ -51,6 +51,7 @@ export function useBadgeGate(
     <BadgePickerDialog
       open={isOpen}
       dropletId={droplet.id}
+      name={droplet.name}
       badgeDropletId={droplet.originalDropletId ?? droplet.id}
       onDone={onDone}
       onCancel={onCancel}
