@@ -10,6 +10,7 @@ import {
   drawRequest,
   ideasRequest,
   parseIdeas,
+  ribbonTitle,
   type BadgeDroplet,
   type BadgeIdea,
   type BadgeRequest,
@@ -136,12 +137,12 @@ async function draw(
 async function getIdeas(
   anthropic: Pick<Anthropic, "messages">,
   d: BadgeDroplet,
-  avoidTitles: string[],
+  regenerate: boolean,
   deadline: number,
   now: () => number,
   usage: Usage,
 ): Promise<BadgeIdea[] | null> {
-  const params = paramsFor(ideasRequest(d, avoidTitles), IDEAS_MAX_TOKENS);
+  const params = paramsFor(ideasRequest(d, regenerate), IDEAS_MAX_TOKENS);
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt === 1 && deadline - now() < IDEAS_RETRY_MIN_LEFT_MS) break;
     const res = await callJson(
@@ -162,7 +163,7 @@ async function getIdeas(
  */
 export async function generateEmblemOptions(
   d: BadgeDroplet,
-  opts: { avoidTitles?: string[]; deadline: number },
+  opts: { regenerate?: boolean; deadline: number },
   deps: Deps = {},
 ): Promise<{ options: EmblemOption[]; usage: Usage }> {
   const anthropic = deps.client ?? badgeClient();
@@ -172,7 +173,7 @@ export async function generateEmblemOptions(
   const ideas = await getIdeas(
     anthropic,
     d,
-    opts.avoidTitles ?? [],
+    opts.regenerate === true,
     opts.deadline,
     now,
     usage,
@@ -210,8 +211,9 @@ export async function generateEmblemOptions(
     });
   }
 
+  const title = ribbonTitle(d.name);
   const options = svgs.flatMap((svg, i) =>
-    svg ? [{ title: ideas[i].title, emblemSvg: svg, idea: ideas[i].idea }] : [],
+    svg ? [{ title, emblemSvg: svg, idea: ideas[i].idea }] : [],
   );
   return { options, usage };
 }

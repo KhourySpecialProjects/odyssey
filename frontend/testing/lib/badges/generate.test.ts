@@ -24,9 +24,9 @@ const TEXT_SVG = `<svg viewBox="0 0 100 100"><text>SQL</text></svg>`;
 
 const IDEAS = {
   options: [
-    { idea: "database cylinder", title: "Data Store" },
-    { idea: "speech bubble", title: "Ask Away" },
-    { idea: "table grid", title: "Rows and Columns" },
+    { idea: "database cylinder" },
+    { idea: "speech bubble" },
+    { idea: "table grid" },
   ],
 };
 
@@ -97,11 +97,15 @@ describe("generateEmblemOptions", () => {
     ]);
     const res = await run(client);
     expect(create).toHaveBeenCalledTimes(4);
-    expect(res.options.map((o) => o.title)).toEqual([
-      "Data Store",
-      "Ask Away",
-      "Rows and Columns",
+    expect(res.options.map((o) => o.idea)).toEqual([
+      "database cylinder",
+      "speech bubble",
+      "table grid",
     ]);
+    // The ribbon title is the droplet's name on every option
+    expect(res.options.map((o) => o.title)).toEqual(
+      Array(3).fill("Intro to SQL"),
+    );
     expect(res.options.map((o) => o.emblemSvg)).toEqual(
       [0, 1, 2].map((n) => sanitizeEmblem(svg(n))),
     );
@@ -162,7 +166,7 @@ describe("generateEmblemOptions", () => {
     const res = await run(client);
     expect(create).toHaveBeenCalledTimes(5);
     expect(res.options).toHaveLength(3);
-    expect(res.options[1].title).toBe("Ask Away");
+    expect(res.options[1].idea).toBe("speech bubble");
   });
 
   it("drops a slot that is invalid twice", async () => {
@@ -173,9 +177,9 @@ describe("generateEmblemOptions", () => {
       () => reply({ svg: TEXT_SVG }),
     ]);
     const res = await run(client);
-    expect(res.options.map((o) => o.title)).toEqual([
-      "Data Store",
-      "Rows and Columns",
+    expect(res.options.map((o) => o.idea)).toEqual([
+      "database cylinder",
+      "table grid",
     ]);
   });
 
