@@ -148,6 +148,7 @@ describe("Sidebar", () => {
 
   const mockRouter = {
     push: jest.fn(),
+    refresh: jest.fn(),
   };
 
   beforeEach(() => {
@@ -835,6 +836,50 @@ describe("Sidebar", () => {
       const { instance } = bodyObserver();
       unmount();
       expect(instance.disconnect).toHaveBeenCalled();
+    });
+  });
+  describe("Badge section", () => {
+    const picked = { dropletId: 1, title: "Test Droplet", emblemSvg: "<svg/>" };
+    const renderBadge = (badge: any, droplet: any = mockDroplet) =>
+      render(
+        <Sidebar
+          user={mockUser as any}
+          droplet={droplet}
+          availableDroplets={[]}
+          {...defaultProps}
+          badge={badge}
+        />,
+      );
+
+    it.each([
+      ["flag off, no badge", { enabled: false, picked: null }, null],
+      ["no badge yet", { enabled: true, picked: null }, "button"],
+      ["badge picked", { enabled: true, picked }, "img"],
+      ["badge picked, flag off", { enabled: false, picked }, "img"],
+    ])("%s", (_name, badge, shows) => {
+      renderBadge(badge);
+      const heading = screen.queryByRole("heading", { name: "Badge" });
+      expect(!!heading).toBe(shows !== null);
+      if (shows === "button") {
+        expect(
+          screen.getByRole("button", { name: "Pick a badge" }),
+        ).toBeEnabled();
+      }
+      if (shows === "img") {
+        expect(
+          screen.getByRole("img", { name: "Test Droplet badge" }),
+        ).toBeVisible();
+      }
+    });
+
+    it("is read-only while in review", () => {
+      renderBadge(
+        { enabled: true, picked: null },
+        { ...mockDroplet, inReview: true },
+      );
+      expect(
+        screen.getByRole("button", { name: "Pick a badge" }),
+      ).toBeDisabled();
     });
   });
 });

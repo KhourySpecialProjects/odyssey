@@ -74,6 +74,9 @@ import { ScoreWithAiButton } from "@/components/draft/review/score-with-ai-butto
 import { isResolved } from "@/lib/review-comments";
 import { useLessonOrder } from "./metadata/hooks/useLessonOrder";
 import { Button } from "../ui/button";
+import { DropletBadge } from "@/components/badges/droplet-badge";
+import { useBadgeGate } from "@/hooks/use-badge-gate";
+import type { BadgeInfo } from "@/types/droplet-badge";
 import { createDropletAnnouncement } from "@/lib/requests/feed";
 import { togglePresentationEnabled } from "@/lib/requests/droplet";
 import { isFrozenFor, isReviewerFor } from "@/lib/review-roles";
@@ -89,6 +92,7 @@ export function Sidebar({
   onRestartTour,
   hideReviewActions = false,
   lessonDots,
+  badge,
 }: {
   user: User;
   /** The caller is an author of this droplet (any role). */
@@ -118,7 +122,15 @@ export function Sidebar({
   hideReviewActions?: boolean;
   /** Lowest score per lesson, for the dot beside its title */
   lessonDots?: Record<number, "ok" | "needs_work">;
+  /** The badge feature: off, or on with the live droplet's picked badge (if any) */
+  badge?: BadgeInfo;
 }) {
+  const router = useRouter();
+  const badgeGate = useBadgeGate(
+    droplet,
+    badge && { enabled: badge.enabled, hasBadge: !!badge.picked },
+    () => router.refresh(),
+  );
   const [headerHeight, setHeaderHeight] = useState(69);
   const sidebarRef = useRef<HTMLElement>(null);
   const [mounted, setMounted] = useState(false);
@@ -384,8 +396,6 @@ export function Sidebar({
       })),
     ]);
   };
-
-  const router = useRouter();
 
   useEffect(() => {
     setMounted(true);
@@ -760,6 +770,33 @@ export function Sidebar({
             id="tour-bottom-actions"
             className="border-t border-slate-200 p-3 dark:border-slate-700"
           >
+            {badge && (badge.picked || badge.enabled) && (
+              <section aria-labelledby="badge-heading" className="mb-3 px-1">
+                <h3
+                  id="badge-heading"
+                  className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-400"
+                >
+                  Badge
+                </h3>
+                {badge.picked ? (
+                  <DropletBadge
+                    title={badge.picked.title}
+                    emblemSvg={badge.picked.emblemSvg}
+                    size="md"
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={!!droplet.inReview}
+                    onClick={badgeGate.open}
+                  >
+                    Pick a badge
+                  </Button>
+                )}
+              </section>
+            )}
             <div className="mb-3 flex items-center justify-between px-1">
               <TooltipProvider>
                 <Tooltip>
@@ -839,6 +876,12 @@ export function Sidebar({
                       typeof ContentActionButton
                     >[0]["droplet"]
                   }
+                  badge={
+                    badge && {
+                      enabled: badge.enabled,
+                      hasBadge: !!badge.picked,
+                    }
+                  }
                   actionType={actionType}
                   buttonText={buttonText}
                 />
@@ -850,6 +893,7 @@ export function Sidebar({
           </div>
         </div>
       </aside>
+      {badgeGate.dialog}
     </>
   );
 }

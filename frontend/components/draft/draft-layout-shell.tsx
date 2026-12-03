@@ -27,6 +27,7 @@ import { ReviewTranscript } from "./review/review-transcript";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
+import type { BadgeInfo } from "@/types/droplet-badge";
 import type { ReviewPanelData } from "@/lib/requests/reviews";
 
 interface DraftLayoutShellProps {
@@ -54,6 +55,8 @@ interface DraftLayoutShellProps {
   reviewPanel?: ReviewPanelData | null;
   /** Names for the panel header's "Reviewed by … · Created by …" line */
   reviewMeta?: { reviewerName?: string | null; authorNames?: string[] };
+  /** The badge feature flag and the live droplet's picked badge */
+  badge?: BadgeInfo;
   children: React.ReactNode;
 }
 
@@ -129,6 +132,7 @@ export function DraftLayoutShell({
   availableDroplets,
   reviewPanel = null,
   reviewMeta,
+  badge,
   children,
 }: DraftLayoutShellProps) {
   const [expanded, setExpandedState] = useState(true);
@@ -234,6 +238,7 @@ export function DraftLayoutShell({
                   onRestartTour={restartTour}
                   hideReviewActions={reviewing}
                   lessonDots={dots}
+                  badge={badge}
                 />
                 <ReviewFrame
                   expanded={expanded}
