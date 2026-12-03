@@ -142,6 +142,12 @@ describe("blockNoteSchema", () => {
     expect(blockSpecs).toHaveProperty("latex");
   });
 
+  it("should name the inline math style inlineLatex, not latex", () => {
+    // A style named like the latex block clashes with it (ODY-754).
+    expect(blockNoteSchema.styleSpecs).toHaveProperty("inlineLatex");
+    expect(blockNoteSchema.styleSpecs).not.toHaveProperty("latex");
+  });
+
   it("should include custom code-block", () => {
     const blockSpecs = blockNoteSchema.blockSpecs;
     expect(blockSpecs).toHaveProperty("code-block");
