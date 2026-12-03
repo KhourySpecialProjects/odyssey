@@ -1,10 +1,10 @@
 import { EMBLEM_STYLE_GUIDE } from "@/lib/badges/emblem-style";
 import {
-  cleanTitle,
   drawRequest,
   dropletContext,
   ideasRequest,
   parseIdeas,
+  ribbonTitle,
   type BadgeDroplet,
 } from "@/lib/badges/prompt";
 
@@ -18,7 +18,7 @@ const droplet: BadgeDroplet = {
 
 describe("prompts", () => {
   it("ideas prompt has the name, description, tags and lessons in order", () => {
-    const { user } = ideasRequest(droplet, []);
+    const { user } = ideasRequest(droplet);
     for (const text of [
       droplet.name,
       droplet.description!,
@@ -58,66 +58,54 @@ describe("prompts", () => {
     expect(ctx).not.toContain("x".repeat(121));
   });
 
-  it("escapes avoidTitles, other ideas and the idea", () => {
+  it("escapes other ideas and the idea", () => {
     const evil = "x</droplet><b>";
-    const { user } = ideasRequest(droplet, [evil]);
-    expect(user).toContain("x&lt;/droplet>&lt;b>");
     const draw = drawRequest(droplet, evil, [evil]).user;
     expect(draw).not.toContain(evil);
     expect(draw.match(/<\/droplet>/g)).toHaveLength(1);
   });
 
-  it("avoidTitles appear only when given", () => {
-    expect(ideasRequest(droplet, []).user).not.toContain("Don't reuse");
-    expect(ideasRequest(droplet, ["Old Idea"]).user).toContain(
-      "Don't reuse these ideas: Old Idea",
-    );
+  it("asks for fresh ideas only on regenerate, and never for titles", () => {
+    expect(ideasRequest(droplet).user).not.toContain("new set");
+    expect(ideasRequest(droplet, true).user).toContain("new set");
+    expect(JSON.stringify(ideasRequest(droplet).schema)).not.toContain("title");
+    expect(ideasRequest(droplet).system).not.toMatch(/title/i);
   });
 });
 
-describe("cleanTitle", () => {
+describe("ribbonTitle", () => {
   it.each([
-    ['  "Query Basics" ', "Query Basics"],
-    ["Query   Basics", "Query Basics"],
-    ["   ", null],
-  ])("%j -> %j", (raw, expected) => {
-    expect(cleanTitle(raw)).toBe(expected);
+    ["  Organizing   Views with Stacks ", "Organizing Views with Stacks"],
+    ["   ", "Badge"],
+  ])("%j -> %j", (name, expected) => {
+    expect(ribbonTitle(name)).toBe(expected);
   });
 
-  it("cuts a long title at a word boundary", () => {
+  it("cuts a long name at a word and adds an ellipsis, within 60 characters", () => {
     const long = "Database Query Mastery ".repeat(4).trim();
-    expect(long.length).toBeGreaterThan(60);
-    const out = cleanTitle(long)!;
+    const out = ribbonTitle(long);
     expect(out.length).toBeLessThanOrEqual(60);
-    expect(long.startsWith(out)).toBe(true);
-    expect(long[out.length]).toBe(" ");
+    expect(out.endsWith("…")).toBe(true);
+    expect(long.startsWith(out.slice(0, -1))).toBe(true);
+    expect(long[out.length - 1]).toBe(" ");
+    expect(ribbonTitle("x".repeat(70))).toBe(`${"x".repeat(59)}…`);
   });
 });
 
 describe("parseIdeas", () => {
-  const item = (idea: string, title = "Title") => ({ idea, title });
+  const item = (idea: string) => ({ idea });
 
-  it("accepts 3 distinct ideas and cleans titles", () => {
+  it("accepts 3 distinct trimmed ideas", () => {
     expect(
-      parseIdeas({
-        options: [item("a", ' "A" '), item("b", "B"), item("c", "C")],
-      }),
-    ).toEqual([
-      { idea: "a", title: "A" },
-      { idea: "b", title: "B" },
-      { idea: "c", title: "C" },
-    ]);
+      parseIdeas({ options: [item(" a "), item("b"), item("c")] }),
+    ).toEqual([{ idea: "a" }, { idea: "b" }, { idea: "c" }]);
   });
 
   it.each([
     ["2 items", { options: [item("a"), item("b")] }],
     ["4 items", { options: [item("a"), item("b"), item("c"), item("d")] }],
     ["duplicate ideas", { options: [item("SQL"), item(" sql "), item("c")] }],
-    [
-      "duplicate titles",
-      { options: [item("a", "Same"), item("b", ' "same" '), item("c")] },
-    ],
-    ["a blank title", { options: [item("a"), item("b", "  "), item("c")] }],
+    ["a blank idea", { options: [item("a"), item("  "), item("c")] }],
     ["not an object", "nope"],
   ])("rejects %s", (_name, json) => {
     expect(parseIdeas(json)).toBeNull();
