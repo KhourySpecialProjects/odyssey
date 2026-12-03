@@ -1,5 +1,6 @@
 // Auth tests for archiveVoyage (ODY-502 Task 4).
-import { archiveVoyage } from "@/lib/requests/voyage";
+import { archiveVoyage, updateVoyageWithNodes } from "@/lib/requests/voyage";
+import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { requireRole } from "@/lib/auth/require-role";
 import { fetchAPI } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
@@ -94,5 +95,84 @@ describe("archiveVoyage: extra cases", () => {
     expect(result.success).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mockedRevalidateTag).not.toHaveBeenCalled();
+  });
+});
+
+// ─── updateVoyageWithNodes (ODY-505) ─────────────────────────────────────────
+
+const node = {
+  localId: "a",
+  nodeType: "droplet" as const,
+  playlistId: null,
+  dropletId: null,
+  label: "A",
+  isMainPath: true,
+  branchType: "required" as const,
+  parentLocalId: null,
+  orderIndex: 0,
+};
+const update = (over = {}) =>
+  updateVoyageWithNodes({ id: 1, name: "V", nodes: [node], ...over });
+const faculty = (id: number) =>
+  authFixtures.as({ id, roles: [AuthorizedUserRoleTitle.Faculty] });
+
+/** Ownership lookup returns voyage 1 authored by 7; the node list is empty. */
+function arrangeUpdate() {
+  mockedFetchAPI.mockImplementation(async (path: string) =>
+    path === "/voyages"
+      ? [{ id: 1, documentId: "doc1", authors: [{ id: 7 }] }]
+      : [],
+  );
+  fetchMock.mockResolvedValue(
+    makeFetchResponse({ data: { id: 1, documentId: "doc1", slug: "v" } }),
+  );
+}
+
+describeServerActionAuth("updateVoyageWithNodes", {
+  requireRole: mockedRequireRole,
+  invoke: () => update(),
+  mutations: () => [fetchMock, mockedRevalidateTag],
+  denial: {
+    kind: "owner",
+    nonOwner: faculty(99),
+    roles: [AuthorizedUserRoleTitle.SysAdmin, AuthorizedUserRoleTitle.Faculty],
+    arrange: arrangeUpdate,
+  },
+  authorized: {
+    as: faculty(7),
+    arrange: arrangeUpdate,
+    expect: (result) => expect(result.ok).toBe(true),
+  },
+  expectDenied: (result, code) =>
+    expect(result).toEqual({ ok: false, error: code, data: null }),
+});
+
+describe("updateVoyageWithNodes: extra cases", () => {
+  it("lets a System Admin update a voyage they don't own, without an ownership lookup", async () => {
+    arrangeUpdate();
+    mockedRequireRole.mockResolvedValue(authFixtures.admin(1));
+
+    expect((await update()).ok).toBe(true);
+    expect(mockedFetchAPI).not.toHaveBeenCalledWith(
+      "/voyages",
+      expect.anything(),
+    );
+  });
+
+  it("refuses invalid input before any lookup or write", async () => {
+    mockedRequireRole.mockResolvedValue(faculty(7));
+
+    const result = await update({ nodes: [] });
+
+    expect(result).toMatchObject({ ok: false, data: null });
+    expect(mockedFetchAPI).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a status other than draft or published", async () => {
+    mockedRequireRole.mockResolvedValue(faculty(7));
+
+    expect((await update({ status: "archived" })).ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

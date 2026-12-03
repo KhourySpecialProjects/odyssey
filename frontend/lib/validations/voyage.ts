@@ -102,6 +102,18 @@ export const VoyageTreeSchema = z
     }
   });
 
+/** Input for updateVoyageWithNodes: the voyage tree plus its id and settings. */
+export const VoyageUpdateSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string().trim().min(1, "Voyage name is required"),
+  description: z.string().optional(),
+  status: z.enum(["draft", "published"]).optional(),
+  isSequential: z.boolean().optional(),
+  nodes: z
+    .array(voyageNodeSchema)
+    .min(1, "Add at least one playlist or droplet"),
+});
+
 // voyageSchema is an alias for VoyageTreeSchema (backwards-compatible rename).
 // All new code should import VoyageTreeSchema directly.
 export const voyageSchema = VoyageTreeSchema;

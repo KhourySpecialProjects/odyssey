@@ -42,7 +42,7 @@ export default async function VoyagePage({ params }: Props) {
       isAuthorizedUserFaculty(sessionUser.roles));
 
   const [voyage, userId] = await Promise.all([
-    getVoyageBySlug(p.slug, { includeDrafts: isStaff }),
+    getVoyageBySlug(p.slug),
     getAuthorizedUserId(sessionUser),
   ]);
 

@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
 import { isAuthorizedUserAdmin, isAuthorizedUserFaculty } from "@/lib/utils";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getDroplets } from "@/lib/requests/droplet";
 import { getVoyageBySlug } from "@/lib/requests/voyage";
 import { VoyageForm } from "@/components/voyages/voyage-form";
@@ -25,7 +25,7 @@ export default async function EditVoyagePage({ params }: Props) {
   const [authUser, voyage, publicPlaylists, publishedDroplets] =
     await Promise.all([
       getCachedUser(user.email),
-      getVoyageBySlug(slug, { includeDrafts: true }),
+      getVoyageBySlug(slug),
       getPlaylists({
         filters: { isPublic: true },
         populate: { droplets: { fields: ["id"] } },

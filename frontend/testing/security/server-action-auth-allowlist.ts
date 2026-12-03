@@ -1,5 +1,8 @@
 /** Intentionally unauthenticated. Each entry needs a reason a reviewer can check. */
-export const PUBLIC_ACTIONS: Record<string, string> = {};
+export const PUBLIC_ACTIONS: Record<string, string> = {
+  "lib/requests/voyage.ts#getVoyages":
+    "Takes no arguments and runs one fixed query: published, non-archived voyages only, the same list the public explore page shows (ODY-505).",
+};
 
 /** Known unguarded exports, owned by an ODY-501 sub-issue. This list may only shrink. */
 export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
@@ -49,19 +52,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/lesson.ts#getLessonBySlug": "ODY-504",
   "lib/requests/lesson.ts#markLessonAsComplete": "ODY-504",
   "lib/requests/lesson.ts#revalidateLesson": "ODY-504",
-
-  // ODY-505
-  "lib/requests/playlist.ts#archivePlaylist": "ODY-505",
-  "lib/requests/playlist.ts#createPlaylist": "ODY-505",
-  "lib/requests/playlist.ts#deletePlaylist": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylistById": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylistBySlug": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylists": "ODY-505",
-  "lib/requests/playlist.ts#updatePlaylist": "ODY-505",
-  "lib/requests/voyage.ts#getArchivedVoyagesForAuthor": "ODY-505",
-  "lib/requests/voyage.ts#getVoyageBySlug": "ODY-505",
-  "lib/requests/voyage.ts#getVoyages": "ODY-505",
-  "lib/requests/voyage.ts#getVoyagesAdmin": "ODY-505",
 
   // ODY-506
   "lib/kudos.ts#giveKudos": "ODY-506",
