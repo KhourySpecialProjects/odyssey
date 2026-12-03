@@ -14,7 +14,7 @@ jest.mock("react-markdown", () => ({
 }));
 jest.mock("@/lib/import/import-orchestrator", () => ({
   extractRawText: jest.fn(),
-  sectionsToLessons: jest.fn(() => [{ title: "L1", content: "c" }]),
+  sectionsToLessons: jest.fn(() => [{ title: "L1", blocks: [] }]),
   cleanSections: jest.fn((s: unknown) => s),
 }));
 jest.mock("@/lib/import/split-with-ai", () => ({ splitTextWithAI: jest.fn() }));
@@ -86,7 +86,8 @@ describe("ImportFileModal while creating lessons", () => {
 
     await user.keyboard("{Escape}");
     const overlay = document.querySelector("[data-state='open'].fixed.inset-0");
-    if (overlay) await user.click(overlay as Element);
+    expect(overlay).not.toBeNull();
+    await user.click(overlay as Element);
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByText("Creating Lessons...")).toBeInTheDocument();
@@ -106,5 +107,24 @@ describe("ImportFileModal while creating lessons", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onAddLessons).toHaveBeenCalledWith([{ id: 9 }]);
+  });
+
+  it("returns to the preview step when creating throws", async () => {
+    const onClose = jest.fn();
+    let fail: (e: Error) => void = () => {};
+    (createLessonsFromImport as jest.Mock).mockReturnValue(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    const user = await openCreatingStep(onClose, jest.fn());
+
+    await act(async () => {
+      fail(new Error("boom"));
+    });
+
+    await screen.findByText(/Preview Lessons/);
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

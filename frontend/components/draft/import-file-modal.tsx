@@ -254,32 +254,41 @@ export function ImportFileModal({
     setStep("creating");
     setCreationError("");
 
-    const lessonsData = sectionsToLessons(sections);
-    const startOrderIndex = droplet.lessons?.length ?? 0;
+    try {
+      const lessonsData = sectionsToLessons(sections);
+      const startOrderIndex = droplet.lessons?.length ?? 0;
 
-    const { created, errors } = await createLessonsFromImport({
-      dropletId: droplet.id,
-      startOrderIndex,
-      lessons: lessonsData,
-      images: extractedImages.size > 0 ? extractedImages : undefined,
-      onProgress: (current, total, stage) => {
-        setCreationProgress({ current, total, stage });
-      },
-    });
+      const { created, errors } = await createLessonsFromImport({
+        dropletId: droplet.id,
+        startOrderIndex,
+        lessons: lessonsData,
+        images: extractedImages.size > 0 ? extractedImages : undefined,
+        onProgress: (current, total, stage) => {
+          setCreationProgress({ current, total, stage });
+        },
+      });
 
-    if (errors.length > 0) {
-      const errMsg = `${errors.length} lesson(s) failed to create.`;
-      setCreationError(errMsg);
-      toast.error(errMsg);
-    }
+      if (errors.length > 0) {
+        const errMsg = `${errors.length} lesson(s) failed to create.`;
+        setCreationError(errMsg);
+        toast.error(errMsg);
+      }
 
-    if (created.length > 0) {
-      onAddLessons(created);
-      toast.success(
-        `${created.length} lesson${created.length > 1 ? "s" : ""} imported successfully!`,
-      );
-      handleClose();
-    } else {
+      if (created.length > 0) {
+        onAddLessons(created);
+        toast.success(
+          `${created.length} lesson${created.length > 1 ? "s" : ""} imported successfully!`,
+        );
+        handleClose();
+      } else {
+        setStep("preview");
+      }
+    } catch (err) {
+      // The dialog can't be closed while creating, so always leave that step.
+      const msg =
+        err instanceof Error ? err.message : "Creating lessons failed.";
+      setCreationError(msg);
+      toast.error(msg);
       setStep("preview");
     }
   }
@@ -299,8 +308,8 @@ export function ImportFileModal({
 
   // The X, Escape and outside click all arrive here. Ignore them while the
   // lessons are being saved; the finished import calls handleClose directly.
-  function handleOpenChange() {
-    if (step === "creating") return;
+  function handleOpenChange(open: boolean) {
+    if (open || step === "creating") return;
     handleClose();
   }
 
