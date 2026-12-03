@@ -9,10 +9,11 @@ import {
   IDEAS_MAX_TOKENS,
   drawRequest,
   ideasRequest,
+  needsShortTitle,
   parseIdeas,
   ribbonTitle,
   type BadgeDroplet,
-  type BadgeIdea,
+  type BadgeIdeas,
   type BadgeRequest,
 } from "./prompt";
 
@@ -141,8 +142,10 @@ async function getIdeas(
   deadline: number,
   now: () => number,
   usage: Usage,
-): Promise<BadgeIdea[] | null> {
+): Promise<BadgeIdeas | null> {
   const params = paramsFor(ideasRequest(d, regenerate), IDEAS_MAX_TOKENS);
+  const wantsTitle = needsShortTitle(d.name);
+  let usable: BadgeIdeas | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt === 1 && deadline - now() < IDEAS_RETRY_MIN_LEFT_MS) break;
     const res = await callJson(
@@ -151,10 +154,12 @@ async function getIdeas(
       signalFor(IDEAS_TIMEOUT_MS, deadline, now),
     );
     addUsage(usage, res.usage);
-    const ideas = parseIdeas(res.json);
-    if (ideas) return ideas;
+    const parsed = parseIdeas(res.json);
+    // A missing or too-long short title is worth one retry; the ideas are kept
+    if (parsed && (!wantsTitle || parsed.title)) return parsed;
+    usable ??= parsed;
   }
-  return null;
+  return usable;
 }
 
 /**
@@ -170,7 +175,7 @@ export async function generateEmblemOptions(
   const now = deps.now ?? Date.now;
   const usage = emptyUsage();
 
-  const ideas = await getIdeas(
+  const got = await getIdeas(
     anthropic,
     d,
     opts.regenerate === true,
@@ -178,7 +183,8 @@ export async function generateEmblemOptions(
     now,
     usage,
   );
-  if (!ideas) return { options: [], usage };
+  if (!got) return { options: [], usage };
+  const { ideas } = got;
 
   const others = (i: number) =>
     ideas.filter((_, j) => j !== i).map((o) => o.idea);
@@ -211,7 +217,7 @@ export async function generateEmblemOptions(
     });
   }
 
-  const title = ribbonTitle(d.name);
+  const title = ribbonTitle(d.name, got.title);
   const options = svgs.flatMap((svg, i) =>
     svg ? [{ title, emblemSvg: svg, idea: ideas[i].idea }] : [],
   );

@@ -112,6 +112,47 @@ describe("generateEmblemOptions", () => {
     expect(res.usage).toEqual({ calls: 4, inputTokens: 68, outputTokens: 28 });
   });
 
+  describe("a name too long for the ribbon", () => {
+    const longName =
+      "An Introduction to Relational Database Design and Queries";
+    const draws = () => [0, 1, 2].map((n) => () => reply({ svg: svg(n) }));
+    const runLong = (client: Anthropic) =>
+      generateEmblemOptions(
+        { ...droplet, name: longName },
+        { deadline: 50_000 },
+        { client, now: () => 0 },
+      );
+
+    it.each([
+      [
+        "uses Claude's short title",
+        [() => reply({ ...IDEAS, title: "Relational Database Design" })],
+        2,
+        "Relational Database Design",
+      ],
+      [
+        "retries once when the title is missing",
+        [
+          () => reply(IDEAS),
+          () => reply({ ...IDEAS, title: "Database Design" }),
+        ],
+        3,
+        "Database Design",
+      ],
+      [
+        "cuts at a word, with no ellipsis, when both answers lack a title",
+        [() => reply(IDEAS), () => reply({ ...IDEAS, title: "x".repeat(41) })],
+        3,
+        "An Introduction to Relational Database",
+      ],
+    ])("%s", async (_name, ideas, ideaCalls, title) => {
+      const { client, create } = fakeClient(draws(), ideas);
+      const res = await runLong(client);
+      expect(create).toHaveBeenCalledTimes(ideaCalls + 2);
+      expect(res.options.map((o) => o.title)).toEqual(Array(3).fill(title));
+    });
+  });
+
   it("sends the model, effort, max_tokens and a json_schema format", async () => {
     const { client, create } = fakeClient([
       () => reply({ svg: svg(0) }),
