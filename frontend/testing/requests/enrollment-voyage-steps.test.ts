@@ -1,5 +1,5 @@
 /**
- * ODY-675: an enrollment completed by rating or by the completion backfill
+ * ODY-675: an enrollment completed by the completion backfill
  * also records its voyage steps (checkAndCompleteVoyageNode, which skips
  * steps already recorded).
  */
@@ -50,7 +50,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe("changeEnrollmentRating", () => {
+describe("changeEnrollmentRating (ODY-629)", () => {
   const owned = (overrides = {}) => [
     {
       id: 24,
@@ -60,18 +60,24 @@ describe("changeEnrollmentRating", () => {
       ...overrides,
     },
   ];
+  const putBody = () => JSON.parse(fetchMock.mock.calls[0][1].body);
 
-  it("records the droplet's voyage steps once the rating completes it", async () => {
+  it("writes only the rating, never completion", async () => {
     mockedFetchAPI.mockResolvedValue(owned() as never);
 
     const result = await changeEnrollmentRating(4, "24");
 
     expect(result).toEqual({ success: true });
-    expect(checkAndCompleteVoyageNode).toHaveBeenCalledWith(9, 1);
-    // After the PUT that marks the enrollment complete
-    expect(fetchMock.mock.invocationCallOrder[0]).toBeLessThan(
-      jest.mocked(checkAndCompleteVoyageNode).mock.invocationCallOrder[0],
-    );
+    expect(putBody().data).toEqual({ rating: 4 });
+  });
+
+  it("does not record voyage steps on rating", async () => {
+    mockedFetchAPI.mockResolvedValue(owned() as never);
+
+    await changeEnrollmentRating(4, "24");
+    await changeEnrollmentRating(5, "24");
+
+    expect(checkAndCompleteVoyageNode).not.toHaveBeenCalled();
   });
 
   it("asks for the droplet id along with the enrollment", async () => {
@@ -91,34 +97,13 @@ describe("changeEnrollmentRating", () => {
     );
   });
 
-  it("re-rating an already complete droplet runs the idempotent check again", async () => {
-    mockedFetchAPI.mockResolvedValue(
-      owned({ completionDate: "2025-01-01T00:00:00.000Z" }) as never,
-    );
-
-    await changeEnrollmentRating(3, "24");
-    await changeEnrollmentRating(5, "24");
-
-    expect(checkAndCompleteVoyageNode).toHaveBeenCalledTimes(2);
-  });
-
-  it("still succeeds when recording voyage steps throws", async () => {
-    mockedFetchAPI.mockResolvedValue(owned() as never);
-    jest
-      .mocked(checkAndCompleteVoyageNode)
-      .mockRejectedValue(new Error("Strapi down"));
-
-    expect(await changeEnrollmentRating(4, "24")).toEqual({ success: true });
-  });
-
-  it("does not record steps when the rating write fails", async () => {
+  it("does not report success when the rating write fails", async () => {
     mockedFetchAPI.mockResolvedValue(owned() as never);
     fetchMock.mockResolvedValue({ ok: false, status: 500 });
 
     const result = await changeEnrollmentRating(4, "24");
 
     expect(result.success).toBe(false);
-    expect(checkAndCompleteVoyageNode).not.toHaveBeenCalled();
   });
 });
 
