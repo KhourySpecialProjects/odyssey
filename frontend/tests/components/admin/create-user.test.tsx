@@ -83,3 +83,30 @@ describe("CreateUser", () => {
     });
   });
 });
+
+describe("CreateUser phone and dark mode", () => {
+  async function openDialog() {
+    render(<CreateUser />);
+    fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+    return screen.findByRole("dialog");
+  }
+
+  it("uses theme text tokens for headings so dark mode stays readable", async () => {
+    const dialog = await openDialog();
+    const headings = dialog.querySelectorAll("h2:not(.sr-only), h3");
+    expect(headings.length).toBeGreaterThan(0);
+    headings.forEach((h) => {
+      expect(h).toHaveClass("text-fg");
+      expect(h).not.toHaveClass("text-black");
+    });
+  });
+
+  it("stacks the email row and shrinks padding below sm", async () => {
+    const dialog = await openDialog();
+    const email = screen.getByPlaceholderText("Enter email address");
+    expect(email.parentElement).toHaveClass("flex-col", "sm:flex-row");
+    const button = screen.getByRole("button", { name: /^Add User$/ });
+    expect(button).toHaveClass("w-full", "sm:w-[121px]");
+    expect(dialog.querySelector(".px-5")).toHaveClass("sm:px-14");
+  });
+});
