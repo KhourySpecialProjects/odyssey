@@ -7,7 +7,7 @@ describe("EMBLEM_STYLE_GUIDE", () => {
     ["No text"],
     ["different key idea"],
     ["line icon"],
-    ["#FFFFFF"],
+    ["#204F66"],
     ["xmlns"],
     ["<foreignObject>"],
   ])("mentions %s", (phrase) => {
