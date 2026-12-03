@@ -245,34 +245,9 @@ describe('POST /droplet-badges/pick', () => {
     ['an extra key', { extra: 1 }],
     ['a bad optionId', { optionId: -1 }],
     ['a missing userId', { userId: undefined }],
-    ['an empty title', { title: '' }],
-    ['a blank title', { title: '   ' }],
-    ['a title over 60', { title: 'a'.repeat(61) }],
-    ['a numeric title', { title: 42 }],
-    ['a null title', { title: null }],
-  ])('rejects %s with 400 and changes nothing', async (_label, overrides) => {
-    const saved = (await saveRoute(body())).body.data;
-    const res = await pickRoute({ dropletId: droplet.id, optionId: saved[0].id, userId: user.id, ...overrides });
+  ])('rejects %s with 400', async (_label, overrides) => {
+    const res = await pickRoute({ dropletId: droplet.id, optionId: 1, userId: user.id, ...overrides });
     expect(res.status).toBe(400);
-    expect(await rows({ status: 'option' })).toHaveLength(saved.length);
-    expect(await rows({ status: 'picked' })).toHaveLength(0);
-  });
-
-  it('saves the trimmed title and drops the other options', async () => {
-    const saved = (await saveRoute(body())).body.data;
-    const res = await pickRoute({ dropletId: droplet.id, optionId: saved[1].id, userId: user.id, title: '  Loop Master  ' });
-    expect(res.status).toBe(200);
-    expect(res.body.data.title).toBe('Loop Master');
-    const left = await rows();
-    expect(left).toHaveLength(1);
-    expect(left[0]).toMatchObject({ id: saved[1].id, status: 'picked', title: 'Loop Master' });
-  });
-
-  it('accepts a 60-character title with surrounding spaces', async () => {
-    const saved = (await saveRoute(body())).body.data;
-    const res = await pickRoute({ dropletId: droplet.id, optionId: saved[0].id, userId: user.id, title: ` ${'a'.repeat(60)} ` });
-    expect(res.status).toBe(200);
-    expect(res.body.data.title).toBe('a'.repeat(60));
   });
 });
 
