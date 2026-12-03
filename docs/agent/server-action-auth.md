@@ -69,7 +69,7 @@ Dismissals (ODY-905): `getScanDismissals`, `dismissScanFlag` and `undoScanFlagDi
 
 ## Badge options (ODY-989)
 
-`generateBadgeOptions` lets in an author of the droplet or a System Admin (`requireRole([])`, then `assertOwner` with the default bypass, so Content Editors and Faculty who aren't authors get `forbidden`). It checks the droplet whose id was passed, so ODY-992's live-copy flow works on the live id. Reading stored options works during review; generating (no stored options, or `regenerate`) applies `isFrozenFor`, so an author gets `in_review` and a non-author System Admin doesn't. The `badge` rate-limit tier is used only once Claude is about to run, and a cache hit, a picked badge, a frozen droplet or `ENABLE_BADGE_AI` off use no slot.
+`generateBadgeOptions` lets in an author of the droplet or a System Admin (`requireRole([])`, then `assertOwner` with the default bypass, so Content Editors and Faculty who aren't authors get `forbidden`). It checks the droplet whose id was passed, so ODY-992's live-copy flow works on the live id. Reading stored options works during review; generating (no stored options, or `regenerate`) returns `in_review` to everyone while the droplet is in review, non-author System Admins included, because the badge is the authors' pick. The `badge` rate-limit tier is used only once Claude is about to run, and a cache hit, a picked badge, a droplet in review or `ENABLE_BADGE_AI` off use no slot.
 
 ## Review freeze
 

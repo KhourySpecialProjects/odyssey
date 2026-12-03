@@ -23,7 +23,6 @@ import {
   getPickedBadges,
   saveBadgeOptions,
 } from "@/lib/requests/droplet-badge";
-import { isFrozenFor } from "@/lib/review-roles";
 import { fetchAPI } from "@/lib/utils";
 import type { BadgeOption, BadgeOptionInput } from "@/types/droplet-badge";
 
@@ -213,10 +212,8 @@ export async function generateBadgeOptions(
   if (!picked.ok) return fail("unavailable");
   if (picked.data.length > 0) return fail("already_picked");
 
-  const isAuthor = loaded.ownerIds.includes(user.id);
-  if (isFrozenFor(user.roles, loaded.inReview, isAuthor)) {
-    return fail("in_review");
-  }
+  // No new badges in review, for reviewers too: the badge is the authors' pick
+  if (loaded.inReview) return fail("in_review");
 
   if (
     process.env.ENABLE_BADGE_AI !== "true" ||
