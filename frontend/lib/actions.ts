@@ -19,7 +19,6 @@ import {
   storeImage,
   removeImage,
 } from "@/lib/storage/image-store";
-import { assertOwner, withAuth, type AuthUser } from "@/lib/auth/guards";
 import { checkDropletContentWrite } from "@/lib/auth/review-freeze";
 import { createAuthorizedUser } from "./requests/authorized-user";
 import { claimNodeForUser } from "./requests/voyage-enrollment";
@@ -58,6 +57,12 @@ const AUTHOR_ROLES = [
   AuthorizedUserRoleTitle.Faculty,
 ];
 
+/** The caller's address from the proxy header (the ALB appends it last). */
+async function callerAddress(): Promise<string> {
+  const forwarded = (await headers()).get("x-forwarded-for");
+  return forwarded?.split(",").pop()?.trim() || "unknown";
+}
+
 /** Reads a positive integer droplet id from a form field, or null. */
 function parseDropletId(value: FormDataEntryValue | null): number | null {
   if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
@@ -75,7 +80,8 @@ function parseDropletId(value: FormDataEntryValue | null): number | null {
  *   carries a `dropletId`, the caller must also have write rights on that
  *   droplet (author, or System Admin / Content Editor, and not frozen).
  *   The editor blocks have no droplet in scope, so they send none.
- * The sign-in photo sync uses `storeImage` directly (no session yet).
+ * Uploads get fresh random keys, so leaving `dropletId` out can't overwrite
+ * anything. The sign-in photo sync uses `storeImage` directly (no session).
  */
 export async function uploadImage(formData: FormData) {
   const isAvatar = formData.get("purpose") === "avatar";
@@ -193,11 +199,14 @@ export async function createAuthorizedUserWithState(
 }
 
 /**
- * Deletes an uploaded image by file name. Authoring roles only (ODY-510): an
- * image's file name carries no droplet, so ownership can't be checked here.
+ * Deletes an uploaded image by file name. System Admin only (ODY-510): a file
+ * name carries no droplet, so ownership can't be checked, and any author
+ * could otherwise delete another author's image or a user's avatar. The
+ * editor's clean-up calls this fire-and-forget, so authors just leave an
+ * unused file behind.
  */
 export async function deleteImage(fileName: string) {
-  const gate = await requireRole(AUTHOR_ROLES);
+  const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
   if (!gate.ok) return { ok: false, error: gate.error };
   return removeImage(fileName);
 }
@@ -283,11 +292,15 @@ export async function deleteReport(id: string) {
 }
 
 export async function createBugReport(formData: z.infer<typeof reportSchema>) {
-  // The report form only opens inside the signed-in app. The roles come from
-  // Strapi through requireRole, so a stale or forged session can't raise the
-  // rate-limit tier below (ODY-510).
+  // The report button is in the footer of every page, so signed-out visitors
+  // can send one (public, ODY-510). A signed-in caller is rate-limited by
+  // email and tier, with the roles requireRole loads from Strapi, so a stale
+  // or forged session can't raise the tier. Anyone else is limited by address
+  // at the lowest tier.
   const gate = await requireRole([]);
-  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+  const limiter = gate.ok
+    ? { key: gate.user.email, roles: gate.user.roles }
+    : { key: `ip:${await callerAddress()}`, roles: [] };
   const parsed = reportSchema.safeParse(formData);
   if (!parsed.success) {
     return {
@@ -321,7 +334,7 @@ export async function createBugReport(formData: z.infer<typeof reportSchema>) {
     revalidateTag(CACHE_TAGS.reports);
 
     // Fire Linear issue creation — must not throw or block the return below
-    await createLinearIssue({ ...strapiData, sessionUrl }, gate.user);
+    await createLinearIssue({ ...strapiData, sessionUrl }, limiter);
 
     return { ok: true, data };
   } catch (err) {
@@ -334,7 +347,7 @@ async function createLinearIssue(
   formData: Omit<z.infer<typeof reportSchema>, "sessionUrl"> & {
     sessionUrl?: string;
   },
-  caller: AuthUser,
+  limiter: { key: string; roles: AuthorizedUserRoleTitle[] },
 ) {
   const anthropic = new Anthropic({
     apiKey: process.env.ANTHROPIC_API_KEY || "placeholder",
@@ -342,7 +355,7 @@ async function createLinearIssue(
 
   // Rate-limit the AI call (gracefully falls back to placeholder on limit)
   let generatedSections = "";
-  const rateLimited = !checkRateLimit(caller.email, caller.roles, "bug-report")
+  const rateLimited = !checkRateLimit(limiter.key, limiter.roles, "bug-report")
     .allowed;
 
   if (rateLimited) {
@@ -459,9 +472,11 @@ export async function createAccessRequest(
       data: null,
     };
   }
-  const forwarded = (await headers()).get("x-forwarded-for");
-  const ip = forwarded?.split(",").pop()?.trim() || "unknown";
-  const limit = checkRateLimit(`ip:${ip}`, [], "access-request");
+  const limit = checkRateLimit(
+    `ip:${await callerAddress()}`,
+    [],
+    "access-request",
+  );
   if (!limit.allowed) {
     return {
       ok: false,

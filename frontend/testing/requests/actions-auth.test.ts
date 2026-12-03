@@ -22,6 +22,7 @@ import { createAuthorizedUser } from "@/lib/requests/authorized-user";
 import { fetchAPI } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
+import { checkRateLimit } from "@/lib/import/rate-limiter";
 import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
 import {
   authFixtures,
@@ -55,6 +56,10 @@ jest.mock("next/cache", () => ({
   revalidateTag: jest.fn(),
   revalidatePath: jest.fn(),
 }));
+jest.mock("@/lib/import/rate-limiter", () => {
+  const actual = jest.requireActual("@/lib/import/rate-limiter");
+  return { ...actual, checkRateLimit: jest.fn(actual.checkRateLimit) };
+});
 jest.mock("next/navigation", () => ({ redirect: jest.fn() }));
 jest.mock("next/headers", () => ({ headers: jest.fn() }));
 jest.mock("@anthropic-ai/sdk", () =>
@@ -77,6 +82,7 @@ const AUTHOR_ROLES = [
   Role.ContentEditor,
   Role.Faculty,
 ];
+const ADMIN = [Role.SysAdmin];
 const creator = authFixtures.as({ id: 7, roles: [Role.ContentCreator] });
 
 let fetchMock: jest.MockedFunction<typeof fetch>;
@@ -165,8 +171,11 @@ describeServerActionAuth("deleteImage", {
   requireRole: mockedRequireRole,
   invoke: () => deleteImage("a.png"),
   mutations: () => [mockedRemove],
-  denial: { kind: "role", roles: AUTHOR_ROLES },
-  authorized: { as: creator, expect: (r) => expect(r.ok).toBe(true) },
+  denial: { kind: "role", roles: ADMIN },
+  authorized: {
+    as: authFixtures.admin(),
+    expect: (r) => expect(r.ok).toBe(true),
+  },
   expectDenied: denied("forbidden"),
 });
 
@@ -230,7 +239,6 @@ describe("saveNotebookContent overwrite target", () => {
   });
 });
 
-const ADMIN = [Role.SysAdmin];
 describeServerActionAuth("deleteAccessRequest", {
   requireRole: mockedRequireRole,
   invoke: () => {
@@ -294,27 +302,51 @@ describe("createCreationRequest requester", () => {
   });
 });
 
-describeServerActionAuth("createBugReport", {
-  requireRole: mockedRequireRole,
-  invoke: () =>
-    createBugReport({
-      type: "bug",
-      fullName: "Ada Lovelace",
-      email: "a@northeastern.edu",
-      path: "/x",
-      description: "Something is broken here",
-    }),
-  mutations: () => [fetchMock],
-  denial: { kind: "role", roles: [] },
-  authorized: {
-    as: authFixtures.as({ id: 7 }),
-    arrange: () => {
-      jest.spyOn(console, "error").mockImplementation(() => {});
-      fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 1 } }));
-    },
-    expect: (r) => expect(r.ok).toBe(true),
-  },
-  expectDenied: denied("forbidden"),
+describe("createBugReport (public)", () => {
+  const report = {
+    type: "bug",
+    fullName: "Ada Lovelace",
+    email: "a@northeastern.edu",
+    path: "/x",
+    description: "Something is broken here",
+  } as const;
+
+  beforeEach(() => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 1 } }));
+  });
+
+  it("still works signed out and limits by address at the lowest tier", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.loggedOut());
+    jest
+      .mocked(headers)
+      .mockResolvedValue(
+        new Headers({ "x-forwarded-for": "10.0.0.9" }) as never,
+      );
+    expect((await createBugReport(report)).ok).toBe(true);
+    expect(checkRateLimit).toHaveBeenCalledWith(
+      "ip:10.0.0.9",
+      [],
+      "bug-report",
+    );
+  });
+
+  it("takes the tier from the roles requireRole loaded, not the session", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.admin(4));
+    await createBugReport(report);
+    expect(checkRateLimit).toHaveBeenCalledWith(
+      "user4@northeastern.edu",
+      [Role.SysAdmin],
+      "bug-report",
+    );
+  });
+
+  it("rejects an invalid report before calling Strapi", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.loggedOut());
+    const r = await createBugReport({ ...report, description: "short" });
+    expect(r.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 describeServerActionAuth("createAuthorizedUserWithState", {

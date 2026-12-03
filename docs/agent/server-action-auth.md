@@ -89,10 +89,10 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 ## Uploads, deletes and requests (ODY-510, `lib/actions.ts`)
 
 - Image and file storage lives in `lib/storage/image-store.ts` (server-only, no auth). The sign-in photo sync calls it directly, since no session exists yet. `uploadImage` and `deleteImage` wrap it.
-- `uploadImage`: `purpose=avatar` lets any signed-in user upload an image file. Otherwise an authoring role (System Admin, Content Creator, Content Editor, Faculty), plus write rights on `dropletId` when the form sends one (`create-lessons` does; the editor blocks have no droplet in scope). `deleteImage` is authoring roles only: a file name carries no droplet.
+- `uploadImage`: `purpose=avatar` lets any signed-in user upload an image file. Otherwise an authoring role (System Admin, Content Creator, Content Editor, Faculty), plus write rights on `dropletId` when the form sends one (`create-lessons` does; the editor blocks have no droplet in scope). `deleteImage` is System Admin only: a file name carries no droplet, so ownership can't be checked (authors' editor clean-up just leaves an unused file).
 - `uploadDataset(formData)` needs `dropletId` in the form and `deleteDataset(url, dropletId)` takes it; both check `checkDropletContentWrite`. `deleteDataset` also refuses a file that a dataset of another droplet points at.
 - `saveNotebookContent`: authoring roles only, and `existingUrl` must be a `notebooks/<uuid>.ipynb` key. No code calls it and nothing ties a notebook to a droplet or enrollment, so ownership can't be checked yet.
-- Access and creation request deletes and `fetchCreationRequests` are System Admin only. `createCreationRequest` and `fetchCreationRequestByUser()` use the session user (no id argument). `createAccessRequest` is public: zod-validated and rate-limited per caller address.
+- Access and creation request deletes and `fetchCreationRequests` are System Admin only. `createCreationRequest` and `fetchCreationRequestByUser()` use the session user (no id argument). `createAccessRequest` and `createBugReport` are public (zod-validated, rate-limited per caller address; a signed-in bug reporter is limited by email and the roles `requireRole` loaded).
 
 ## Roles come from Strapi, and the dev persona override
 
