@@ -84,8 +84,10 @@ function LitCard({
         <div
           className={cn(
             "shrink-0",
+            // An overshoot so the treasure pops. Set directly: an arbitrary ease
+            // value is ambiguous (transition and animation both have one), so it makes no CSS.
             animate &&
-              "animate-in zoom-in-50 fade-in duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:animate-none",
+              "animate-in zoom-in-50 fade-in duration-500 [animation-timing-function:cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:animate-none",
           )}
         >
           <StreakIcon icon={icon} size={64} />
