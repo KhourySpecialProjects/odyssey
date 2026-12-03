@@ -11,10 +11,10 @@ Anyone could change, delete or read any group by calling its actions directly; n
 **Overlaps:** none found.
 **Suggested reviewer:** AwadBuisir10
 
-**Reviews:** 1 of 3 · last verdict ship
-**Checks:** checks: prettier ✓ · eslint ✓ · frontend jest ✓ 9843 · backend jest ✗ (log: /tmp/tmp.f1SKhLaQSd/backend-jest.log) · frontend build ✓ · ckeditor ✓ · backend build ✗ (log: /tmp/tmp.f1SKhLaQSd/backend-build.log) · 96ed2e5a
+**Reviews:** 2 of 3 · last verdict ship
+**Checks:** checks: prettier ✓ · eslint ✓ · frontend jest ✓ 9926 · backend jest ✓ 790 · frontend build ✓ · ckeditor ✓ · backend build ✓ · c36973cf
 
-**Note:** The two backend checks fail only because `jest` and `strapi` could not be installed here (Node 22 and npm 10; the backend lock file needs npm 11). This branch changes nothing under `backend/`.
+**Note:** The group request tests that the first version deleted are restored (about 75 behaviour tests, adapted to the auth checks), and `archiveGroup` now returns `'forbidden'` for a non-manager and a plain error string on failure.
 **Note:** `getUserDueDates` still accepts `sort` and `fields`, scoped to the caller's own rows, to keep its signature for ODY-1011.
 
 ## Checklist
