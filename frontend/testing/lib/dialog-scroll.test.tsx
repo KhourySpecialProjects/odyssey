@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { render, screen } from "@testing-library/react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 // ODY-982: the close button must not live inside the scrolling area.
@@ -74,6 +75,20 @@ describe("DialogContent", () => {
       expect(scroller(screen.getByRole("dialog"))).toBeNull();
     },
   );
+});
+
+describe("ResponsiveDialog", () => {
+  it("keeps the drag handle inside the scroll area's 4px padding", () => {
+    render(
+      <ResponsiveDialog open onOpenChange={() => {}} title="T">
+        <p>Body</p>
+      </ResponsiveDialog>,
+    );
+    const handle = screen
+      .getByRole("dialog")
+      .querySelector("[data-dialog-body] > [aria-hidden]");
+    expect(handle).toHaveClass("-mt-1");
+  });
 });
 
 describe("callers", () => {
