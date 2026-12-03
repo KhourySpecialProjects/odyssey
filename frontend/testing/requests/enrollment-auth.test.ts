@@ -21,6 +21,7 @@ import {
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
 import { requireRole } from "@/lib/auth/require-role";
 import { revalidateTag } from "next/cache";
+import { fetchAPI } from "@/lib/utils";
 import {
   authFixtures,
   describeServerActionAuth,
@@ -32,6 +33,10 @@ import {
 } from "@/lib/testing/mock-helpers";
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
+jest.mock("@/lib/utils", () => ({
+  ...jest.requireActual("@/lib/utils"),
+  fetchAPI: jest.fn(),
+}));
 jest.mock("@/lib/auth/session", () => ({ getCurrentUser: jest.fn() }));
 jest.mock("@/lib/requests/authorized-user", () => ({
   getAuthorizedUserByEmail: jest.fn(),
@@ -303,6 +308,26 @@ describe("createEnrollmentFromEmail input", () => {
 });
 
 describe("getCompletedDropletsForUser", () => {
+  const enrollments = [
+    {
+      id: 1,
+      droplet: { id: 1, lessons: [{ id: 1 }] },
+      viewedLessons: [{ id: 1 }],
+    },
+    {
+      id: 2,
+      droplet: { id: 2, lessons: [{ id: 1 }, { id: 2 }] },
+      viewedLessons: [{ id: 1 }],
+    },
+    { id: 3, droplet: null, viewedLessons: [] },
+  ];
+
+  beforeEach(() => {
+    jest
+      .mocked(getEnrollmentsByAuthorizedUser)
+      .mockResolvedValue(enrollments as never);
+  });
+
   it("returns null for a signed-out caller and reads nothing", async () => {
     mockedRequireRole.mockResolvedValue(authFixtures.loggedOut());
 
@@ -310,27 +335,40 @@ describe("getCompletedDropletsForUser", () => {
     expect(getEnrollmentsByAuthorizedUser).not.toHaveBeenCalled();
   });
 
-  it("returns only fully viewed droplets, from a fixed query", async () => {
-    mockedRequireRole.mockResolvedValue(authFixtures.as({ id: OWNER }));
-    jest.mocked(getEnrollmentsByAuthorizedUser).mockResolvedValue([
-      {
-        id: 1,
-        droplet: { id: 1, lessons: [{ id: 1 }] },
-        viewedLessons: [{ id: 1 }],
-      },
-      {
-        id: 2,
-        droplet: { id: 2, lessons: [{ id: 1 }, { id: 2 }] },
-        viewedLessons: [{ id: 1 }],
-      },
-      { id: 3, droplet: null, viewedLessons: [] },
-    ] as never);
+  it("refuses a private profile to another user and reads nothing", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.as({ id: OTHER }));
+    jest.mocked(fetchAPI).mockResolvedValue([{ isPublic: false }] as never);
 
-    const result = await getCompletedDropletsForUser(5);
-
-    expect(result?.map((d) => d.id)).toEqual([1]);
-    expect(getEnrollmentsByAuthorizedUser).toHaveBeenCalledWith(5, {
-      populate: expect.any(Object),
-    });
+    expect(await getCompletedDropletsForUser(5)).toBeNull();
+    expect(getEnrollmentsByAuthorizedUser).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      "a public profile",
+      authFixtures.as({ id: OTHER }),
+      5,
+      [{ isPublic: true }],
+    ],
+    [
+      "their own private profile",
+      authFixtures.as({ id: 5 }),
+      5,
+      [{ isPublic: false }],
+    ],
+    ["a System Admin", authFixtures.admin(1), 5, [{ isPublic: false }]],
+  ])(
+    "returns only fully viewed droplets for %s",
+    async (_n, caller, id, target) => {
+      mockedRequireRole.mockResolvedValue(caller);
+      jest.mocked(fetchAPI).mockResolvedValue(target as never);
+
+      const result = await getCompletedDropletsForUser(id);
+
+      expect(result?.map((d) => d.id)).toEqual([1]);
+      expect(getEnrollmentsByAuthorizedUser).toHaveBeenCalledWith(id, {
+        populate: expect.any(Object),
+      });
+    },
+  );
 });

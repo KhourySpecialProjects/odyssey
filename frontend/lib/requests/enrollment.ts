@@ -1,7 +1,11 @@
 "use server";
 
 import { Lesson } from "@/types";
-import { STRAPI_RESPONSE_FORMAT_HEADER } from "../utils";
+import {
+  fetchAPI,
+  isAuthorizedUserAdmin,
+  STRAPI_RESPONSE_FORMAT_HEADER,
+} from "../utils";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { ENROLLMENT_POPULATES } from "./enrollment-populates";
@@ -489,7 +493,7 @@ export async function updateViewedLessons(
 export async function recordMissingCompletion(enrollmentId: string) {
   try {
     const gate = await requireRole([]);
-    if (!gate.ok) return { success: false, updated: false };
+    if (!gate.ok) return { success: false, updated: false, error: gate.error };
     const authorizedUser = gate.user;
 
     const enrollment = await getEnrollByID(enrollmentId, {
@@ -588,9 +592,9 @@ export async function updateCompletionDate(enrollmentID: string) {
 
 /**
  * The droplets `userId` has finished, for a profile page. A fixed query: the
- * client picks no filters, populate or fields. `userId` is only the profile
- * being viewed, so any signed-in user may ask (profiles are visible to signed
- * in users already); signed-out callers get null. Returns null on failure.
+ * client picks no filters, populate or fields. Same visibility rule as the
+ * profile page: the caller's own data, a public profile, or a System Admin.
+ * Anyone else (and a signed-out caller) gets null and nothing is read.
  */
 export async function getCompletedDropletsForUser(
   userId: number,
@@ -599,6 +603,20 @@ export async function getCompletedDropletsForUser(
   if (!gate.ok) return null;
   if (!Number.isInteger(userId)) return null;
   try {
+    if (userId !== gate.user.id && !isAuthorizedUserAdmin(gate.user.roles)) {
+      const target = await fetchAPI<{ isPublic?: boolean }[]>(
+        "/authorized-users",
+        {
+          urlParams: {
+            filters: { id: { $eq: userId } },
+            fields: ["isPublic"],
+            pagination: { pageSize: 1, page: 1 },
+          },
+          cache: "no-store",
+        },
+      );
+      if (!target?.[0]?.isPublic) return null;
+    }
     const enrollments = await getEnrollmentsByAuthorizedUser(userId, {
       populate: ENROLLMENT_POPULATES.withLessonIds,
     });
