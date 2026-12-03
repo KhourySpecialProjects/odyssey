@@ -252,7 +252,6 @@ describe("actions-coverage: lib/actions.ts", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // Default caller: a System Admin, so the guards let the S3 paths run.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (
       require("@/lib/auth/require-role").requireRole as jest.Mock
     ).mockResolvedValue({

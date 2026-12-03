@@ -206,6 +206,17 @@ describe("deleteDataset ownership of the file", () => {
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "https://cdn.test/root/uuid-photo.png",
+    "https://cdn.test/root/notebooks/11111111-1111-1111-1111-111111111111.ipynb",
+    "/uploads/uuid-photo.jpg",
+  ])("refuses a non-dataset file: %s", async (url) => {
+    mockedRequireRole.mockResolvedValue(creator);
+    const r = await deleteDataset(url, 5);
+    expect(r).toEqual({ ok: false, error: "forbidden" });
+    expect(mockedSend).not.toHaveBeenCalled();
+  });
+
   it("fails closed when the lookup throws", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     mockedRequireRole.mockResolvedValue(creator);

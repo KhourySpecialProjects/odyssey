@@ -109,6 +109,8 @@ export async function uploadImage(formData: FormData) {
   return storeImage(file);
 }
 
+const ALLOWED_DATASET_EXTENSIONS = new Set(["csv", "json", "xlsx"]);
+
 /**
  * Deletes a dataset file from storage (a removed dataset, or the clean-up
  * after a failed save). The caller needs write rights on `dropletId`
@@ -121,6 +123,13 @@ export async function deleteDataset(fileUrl: string, dropletId: number) {
   const check = await checkDropletContentWrite(gate.user, dropletId);
   if (!check.ok) return { ok: false, error: check.error };
 
+  // Images, avatars and notebooks share the bucket root and no record ties
+  // them to this droplet, so only dataset-type files may be removed here.
+  const extension = fileUrl.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
+  if (!ALLOWED_DATASET_EXTENSIONS.has(extension)) {
+    return { ok: false, error: "forbidden" };
+  }
+
   try {
     const records = await fetchAPI<
       { id: number; droplet?: { id: number } | null }[]
@@ -129,7 +138,7 @@ export async function deleteDataset(fileUrl: string, dropletId: number) {
         filters: { fileUrl: { $eq: fileUrl } },
         fields: ["id"],
         populate: { droplet: { fields: ["id"] } },
-        pagination: { pageSize: 5, page: 1 },
+        pagination: { pageSize: 100, page: 1 },
       },
       cache: "no-store",
     });
@@ -1139,8 +1148,6 @@ export async function fetchCreationRequestByUser(): Promise<CreationRequest | nu
     return null;
   }
 }
-
-const ALLOWED_DATASET_EXTENSIONS = new Set(["csv", "json", "xlsx"]);
 
 /**
  * Uploads a dataset file. The form must carry the `dropletId` it will attach

@@ -1,4 +1,9 @@
-/** Intentionally unauthenticated. Each entry needs a reason a reviewer can check. */
+/**
+ * Intentionally unauthenticated. Each entry needs a reason a reviewer can check.
+ * Note: createBugReport is public by design (footer button, signed out too) but
+ * calls requireRole to read the caller's roles, so the guard test counts it as
+ * guarded. Don't add a refusal there (ODY-510).
+ */
 export const PUBLIC_ACTIONS: Record<string, string> = {
   "lib/actions.ts#createAccessRequest":
     "ODY-510: the access-request form is for people with no account yet. It validates with accessRequestSchema, rate-limits per caller address and only creates a pending request.",
