@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useDropletUpdate } from "./hooks/useDropletUpdate";
 import { UserPickerButton } from "@/components/ui/user-multi-select";
 import { AuthorizedUser } from "@/types";
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { useUserCards } from "@/hooks/use-user-cards";
 import { AuthorCard } from "@/components/droplets/author-block";
 
 export function Authors({
@@ -19,16 +19,6 @@ export function Authors({
   const { error, handleChange } = useDropletUpdate(dropletId);
   const [currentSelectedIds, setCurrentSelectedIds] =
     useState<number[]>(initialSelectedIds);
-  const [users, setUsers] = useState<AuthorizedUser[]>([]);
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      const fetchedUsers = await fetchAuthorizedUsers();
-      setUsers(fetchedUsers);
-    };
-    fetchUsers();
-  }, []);
-
   const handleSelectionChange = (newSelectedIds: number[]) => {
     // Prevent removing yourself as author
     if (currentUserId && !newSelectedIds.includes(currentUserId)) {
@@ -38,9 +28,7 @@ export function Authors({
     handleChange({ authorized_users: newSelectedIds });
   };
 
-  const selectedUsers = currentSelectedIds
-    .map((id) => users.find((u) => u.id === id))
-    .filter((u): u is AuthorizedUser => u !== undefined);
+  const selectedUsers = useUserCards(currentSelectedIds);
 
   return (
     <section className="w-full">

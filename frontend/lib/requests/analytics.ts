@@ -1,5 +1,7 @@
 "use server";
 
+import { requireRole } from "@/lib/auth/require-role";
+import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { fetchEnrollmentMetadata } from "./enrollment";
 
 /**
@@ -34,6 +36,10 @@ async function getIncompleteEnrollmentsCount(): Promise<number> {
  * Retrieves retention data including completion and retention rates
  */
 export async function getRetentionData() {
+  // System Admin only. Throws on a refused caller (no error channel in the shape).
+  const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
+  if (!gate.ok) throw new Error(gate.error);
+
   const [enrollmentMetadata, completedCount, incompleteCount] =
     await Promise.all([
       fetchEnrollmentMetadata(),

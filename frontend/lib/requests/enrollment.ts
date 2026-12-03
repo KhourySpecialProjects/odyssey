@@ -11,7 +11,7 @@ import {
 import { ENROLLMENT_POPULATES } from "./enrollment-populates";
 
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { revalidateTag } from "next/cache";
 import { updateDropletAverageRating } from "@/lib/requests/droplet";
 import { Droplet } from "@/types";

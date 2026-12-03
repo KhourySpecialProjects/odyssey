@@ -56,7 +56,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -71,7 +71,7 @@ describe("lesson-coverage — completeLesson error paths", () => {
   it("returns { success: false } when response is not ok (line 117)", async () => {
     const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
     const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user",
+      "@/lib/requests/authorized-user-server",
     );
     getCurrentUser.mockResolvedValue({ email: "test@test.com" });
     getAuthorizedUserByEmail.mockResolvedValue({ id: 42 });
@@ -254,7 +254,7 @@ describe("lesson-coverage — markLessonAsComplete error paths", () => {
   it("returns false when response is not ok (throws inside try/catch)", async () => {
     const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
     const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user",
+      "@/lib/requests/authorized-user-server",
     );
     getCurrentUser.mockResolvedValue({ email: "user@test.com" });
     getAuthorizedUserByEmail.mockResolvedValue({ id: 10 });

@@ -422,6 +422,27 @@ describe("posthog.ts", () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["a droplet id", "1 OR 1=1", [1]],
+      ["a lesson id", 1, ["2) OR (1=1"]],
+      ["a fractional id", 1.5, [1]],
+      ["a NaN lesson id", 1, [NaN]],
+    ])(
+      "never sends %s that isn't an integer to PostHog (ODY-509)",
+      async (_label, dropletId, lessonIds) => {
+        mockFetch.mockResolvedValue(makeHogQLResponse([]));
+
+        const { fetchLessonScrollDepth } = await importFresh();
+        const result = await fetchLessonScrollDepth(
+          dropletId as number,
+          lessonIds as number[],
+        );
+
+        expect(result).toEqual(new Map());
+        expect(mockFetch).not.toHaveBeenCalled();
+      },
+    );
+
     it("interpolates dropletId into the query", async () => {
       mockFetch.mockResolvedValue(makeHogQLResponse([]));
 

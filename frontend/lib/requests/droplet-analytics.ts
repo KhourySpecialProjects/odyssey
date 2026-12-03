@@ -1,5 +1,9 @@
 "use server";
 
+import { z } from "zod";
+import { fetchAPI } from "@/lib/utils";
+import { assertOwner } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/require-role";
 import { fetchEnrollmentMetadata } from "./enrollment";
 import { fetchLessonScrollDepth } from "./posthog";
 
@@ -28,10 +32,51 @@ export interface DropletAnalyticsData {
   scrollDepth: LessonScrollDepth[];
 }
 
+const DropletIdSchema = z.number().int().positive();
+
+/**
+ * Admin analytics for one droplet. Allowed for a System Admin or an author of
+ * the droplet. The lessons come from Strapi, never from the caller, and the
+ * droplet id is validated as an integer before it reaches Strapi or PostHog.
+ * Throws `unauthenticated`, `forbidden` or `invalid_input` (the modal treats
+ * any rejection as "no data").
+ */
 export async function getDropletAnalytics(
   dropletId: number,
-  lessons: { id: number; name: string }[],
 ): Promise<DropletAnalyticsData> {
+  const gate = await requireRole([]);
+  if (!gate.ok) throw new Error(gate.error);
+  const parsedId = DropletIdSchema.safeParse(dropletId);
+  if (!parsedId.success) throw new Error("invalid_input");
+  dropletId = parsedId.data;
+
+  const [droplet] = await fetchAPI<
+    {
+      authorized_users?: { id: number }[] | null;
+      lessons?: { id: number; name: string }[] | null;
+    }[]
+  >("/droplets", {
+    urlParams: {
+      filters: { id: { $eq: dropletId } },
+      fields: ["id"],
+      populate: {
+        authorized_users: { fields: ["id"] },
+        lessons: { fields: ["id", "name"] },
+      },
+      pagination: { pageSize: 1, page: 1 },
+    },
+    cache: "no-store",
+  });
+  const owner = assertOwner(
+    droplet?.authorized_users?.map((u) => u.id),
+    gate.user,
+  );
+  if (!owner.ok) throw new Error(owner.error);
+  const lessons = (droplet?.lessons ?? []).map((l) => ({
+    id: l.id,
+    name: l.name,
+  }));
+
   const now = new Date();
   const endOfLastMonth = new Date(
     now.getFullYear(),

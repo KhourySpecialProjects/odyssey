@@ -23,7 +23,7 @@ import {
 } from "@/components/feed/feed-filter-params";
 import { getCurrentUser } from "../auth/session";
 import { getAuthorizedUserId } from "../auth/current-user-id";
-import { getAuthorizedUserByEmail } from "./authorized-user";
+import { getAuthorizedUserByEmail } from "./authorized-user-server";
 import { getCachedUserSocial } from "./cached";
 import { resolveDocumentId, strapiEntryUrl } from "../strapi-document-id";
 import { writeAnnouncementRead } from "../announcement-reads";

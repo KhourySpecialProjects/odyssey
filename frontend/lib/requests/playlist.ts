@@ -5,7 +5,7 @@ import { StrapiRequestParams } from "@/types/strapi";
 import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
 import { getCurrentUser } from "../auth/session";
-import { getAuthorizedUserByEmail } from "./authorized-user";
+import { getAuthorizedUserByEmail } from "./authorized-user-server";
 import { CACHE_TAGS } from "../cache-tags";
 import {
   resolveDocumentId,

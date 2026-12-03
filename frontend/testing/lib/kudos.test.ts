@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { giveKudos } from "@/lib/kudos";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { fetchAPI } from "@/lib/utils";
 import { notFound } from "next/navigation";
 
@@ -16,7 +16,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 

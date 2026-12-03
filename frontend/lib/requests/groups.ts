@@ -3,7 +3,7 @@
 import { Group } from "@/types";
 import { StrapiRequestParams } from "@/types/strapi";
 import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
-import { getAuthorizedUserByEmail } from "./authorized-user";
+import { getAuthorizedUserByEmail } from "./authorized-user-server";
 import type { Droplet, DueDate, Playlist } from "@/types";
 import { revalidateTag } from "next/cache";
 import { enrollInPlaylist } from "./playlist-enrollment";

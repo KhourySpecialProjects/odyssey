@@ -280,6 +280,12 @@ export async function fetchLessonScrollDepth(
   lessonIds: number[],
 ): Promise<Map<number, Map<number, number>>> {
   if (lessonIds.length === 0) return new Map();
+  // The ids are pasted into the HogQL text below, so only safe integers may
+  // get that far (ODY-509). Anything else is a caller bug: refuse, don't query.
+  if (![dropletId, ...lessonIds].every((n) => Number.isSafeInteger(n))) {
+    console.error("PostHog scroll depth: refusing non-integer ids");
+    return new Map();
+  }
   try {
     const rows = await runHogQLQuery(
       `SELECT

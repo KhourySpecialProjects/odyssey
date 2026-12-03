@@ -16,7 +16,7 @@ jest.mock("@/lib/auth/session", () => ({
   ),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(() =>
     Promise.resolve({ id: 42, firstName: "Test", lastName: "User" }),
   ),

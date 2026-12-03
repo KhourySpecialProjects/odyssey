@@ -110,7 +110,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -128,7 +128,7 @@ function getGetCurrentUser() {
   return jest.requireMock("@/lib/auth/session").getCurrentUser;
 }
 function getGetAuthorizedUserByEmail() {
-  return jest.requireMock("@/lib/requests/authorized-user")
+  return jest.requireMock("@/lib/requests/authorized-user-server")
     .getAuthorizedUserByEmail;
 }
 function getGetEnrollmentByUserAndDroplet() {

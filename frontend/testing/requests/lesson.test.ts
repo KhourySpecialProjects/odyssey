@@ -45,7 +45,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -456,7 +456,7 @@ describe("Lesson API Functions", () => {
       const { getCurrentUser } = require("@/lib/auth/session");
       const {
         getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
+      } = require("@/lib/requests/authorized-user-server");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
 
@@ -475,7 +475,7 @@ describe("Lesson API Functions", () => {
       const { getCurrentUser } = require("@/lib/auth/session");
       const {
         getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
+      } = require("@/lib/requests/authorized-user-server");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
       jest
@@ -509,7 +509,7 @@ describe("Lesson API Functions", () => {
       const { getCurrentUser } = require("@/lib/auth/session");
       const {
         getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
+      } = require("@/lib/requests/authorized-user-server");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
       jest
@@ -540,7 +540,7 @@ describe("Lesson API Functions", () => {
       const { getCurrentUser } = require("@/lib/auth/session");
       const {
         getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
+      } = require("@/lib/requests/authorized-user-server");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
 

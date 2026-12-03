@@ -270,11 +270,11 @@ export function DropletAnalyticsModal({
     if (!open) return;
     setLoading(true);
     setActiveScrollLesson(0);
-    getDropletAnalytics(droplet.id, droplet.lessons ?? [])
+    getDropletAnalytics(droplet.id)
       .then(setAnalytics)
       .catch(() => setAnalytics(null))
       .finally(() => setLoading(false));
-  }, [open, droplet.id, droplet.lessons]);
+  }, [open, droplet.id]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

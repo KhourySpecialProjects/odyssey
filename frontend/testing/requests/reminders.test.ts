@@ -7,7 +7,7 @@ import {
 } from "@/lib/requests/reminders";
 import { requireRole } from "@/lib/auth/require-role";
 import { CACHE_TAGS } from "@/lib/cache-tags";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { runReminderCheck } from "@/lib/reminders";
 import { fetchAPI } from "@/lib/utils";
 import { makeFetchResponse } from "@/lib/testing/mock-helpers";
@@ -18,7 +18,7 @@ import {
 
 jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 jest.mock("@/lib/utils", () => ({

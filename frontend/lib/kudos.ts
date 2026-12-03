@@ -2,7 +2,7 @@
 
 import { createKudosAnnouncement } from "@/lib/requests/feed";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { notFound } from "next/navigation";
 import { Droplet } from "@/types";
 

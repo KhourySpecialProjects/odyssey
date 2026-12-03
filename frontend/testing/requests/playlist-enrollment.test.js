@@ -6,7 +6,7 @@ const {
 const { getCurrentUser } = require("../../lib/auth/session");
 const {
   getAuthorizedUserByEmail,
-} = require("../../lib/requests/authorized-user");
+} = require("../../lib/requests/authorized-user-server");
 const { CACHE_TAGS } = require("../../lib/cache-tags");
 const {
   resolveDocumentId,
@@ -21,7 +21,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 

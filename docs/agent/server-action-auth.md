@@ -86,6 +86,14 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `getLessonLockStatus` returns `review: { inReview, isReviewer } | null`, and `acquireLessonLock` refuses a frozen caller, so `useEditingLock` never takes the lock for an author during review.
 - Tests mock `@/lib/auth/review-freeze` to `{ ok: true }` in files that don't care about auth (and set it again after any `jest.resetAllMocks()`).
 
+## User directory and admin analytics (ODY-509)
+
+- `lib/requests/authorized-user-server.ts` is `import "server-only"` and not a `"use server"` file, so nothing in it is an endpoint. It holds `getAuthorizedUserByEmail` (also what `requireRole` calls through `getCachedUser`, so it can't be gated), `getAuthorizedUsersByEmails`, `fetchAuthorizedUsers` (the full directory, for admin Server Components), `countAuthorizedUsers`, `fetchIsAuthorizedUser` (sign-in in `lib/auth/options.ts`), the creator lists and `fetchContentEditors`. Import from there, never from `authorized-user.ts`, in server code.
+- `fetchContentCreators` and `fetchWebsiteCreators` feed the public `/contributors` and `/website-creators` pages and return `PublicCreator` fields only (no email, roles or account state).
+- Client pickers use `searchAuthorizedUsers` (any session, 20 rows, fixed fields) and `fetchUserCards(ids)` (any session, max 200 ids) through `hooks/use-user-cards.ts`. They never load the whole directory.
+- `resolveEmailsToUserIds` stays open to System Admin, Faculty and Content Creator: the group management page (`/g/management`, same three roles) calls it from the bulk-add dialog, and it creates User-role accounts. It now also needs at most 200 well-formed emails.
+- `getAdminDashboardStats` and `getRetentionData` are System Admin only and throw on a refused caller. `getDropletAnalytics(dropletId)` lets in a System Admin or an author (`assertOwner`), reads the lessons from Strapi, and validates the id as a positive integer. `fetchLessonScrollDepth` refuses non-integer ids, since it pastes them into HogQL.
+
 ## Roles come from Strapi, and the dev persona override
 
 - `requireRole` reads roles from Strapi (via `getCachedUser`, cached up to 900s), not the JWT — a role revoked in Strapi takes effect without re-login.
@@ -123,7 +131,7 @@ Only exported function declarations are supported. `export const`, `export { …
 - It only checks that a guard call exists — not that the result is honored, that the roles are right, or that ownership is actually checked.
 - Calling a guarded helper doesn't count as guarded; the call must be in the export's own body (a nested closure counts, even if never called).
 - Inline `"use server"` closures inside Server Components aren't scanned (e.g. `app/(editing)/draft/d/[slug]/page.tsx`) — ODY-504 audits those by hand.
-- Route Handlers aren't covered (e.g. `app/api/user-activity/[userId]/route.ts`, which checks `getServerSession` directly) — ODY-509 should audit it. `app/api/mentor/route.ts` (ODY-886) calls `requireRole([])` by hand, and its test covers the 401.
+- Route Handlers aren't covered, so audit them by hand. `app/api/user-activity/[userId]/route.ts` (ODY-509) calls `requireRole([SysAdmin])` (roles from Strapi, not the session token); its test is `testing/app/api/user-activity.test.ts`. `app/api/mentor/route.ts` (ODY-886) calls `requireRole([])` by hand, and its test covers the 401.
 
 ## Client components never call query-accepting read actions (ODY-640)
 

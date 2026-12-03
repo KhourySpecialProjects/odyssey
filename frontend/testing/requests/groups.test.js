@@ -30,7 +30,7 @@ const {
   getAuthorizedUserByEmail,
   getAuthorizedUsersByEmails,
   createAuthorizedUser,
-} = require("../../lib/requests/authorized-user");
+} = require("../../lib/requests/authorized-user-server");
 const { createEnrollmentDirect } = require("../../lib/requests/enrollment");
 const { enrollInPlaylist } = require("../../lib/requests/playlist-enrollment");
 const { revalidateTag } = require("next/cache");
@@ -75,7 +75,7 @@ jest.mock("../../lib/utils", () => ({
   fetchAPI: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/authorized-user", () => ({
+jest.mock("../../lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
   getAuthorizedUsersByEmails: jest.fn(),
   createAuthorizedUser: jest.fn(),

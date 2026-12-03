@@ -51,7 +51,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
   getAuthorizedUsersByEmails: jest.fn(),
   createAuthorizedUser: jest.fn(),
@@ -522,7 +522,7 @@ describe("groups-branches — archiveGroup: response not ok (line 1079)", () => 
   it("returns failure when PUT archive response is not ok", async () => {
     const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
     const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user",
+      "@/lib/requests/authorized-user-server",
     );
 
     getCurrentUser.mockResolvedValue({ email: "user@test.com" });

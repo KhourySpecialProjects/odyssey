@@ -2,7 +2,7 @@
 
 import { requireRole } from "@/lib/auth/require-role";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import {
   checkLessonWrite,
   getLessonReviewState,

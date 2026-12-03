@@ -1,29 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserActivity } from "@/lib/requests/user-activity";
-// Import your auth config
-import { authOptions } from "@/lib/auth/options";
-import { getServerSession } from "next-auth";
-import { isAuthorizedUserAdmin } from "@/lib/utils";
+import { requireRole } from "@/lib/auth/require-role";
+import { AuthorizedUserRoleTitle } from "@/lib/globals";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ userId: string }> },
 ) {
   try {
-    // Optional: Check if user is authenticated and authorized
-    // Uncomment these lines if you want to restrict access
-
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Check if user is admin
-    const isAdmin = isAuthorizedUserAdmin(session.user.roles);
-    if (!isAdmin) {
+    // System Admin only. Roles come from Strapi (requireRole), not the
+    // session token, so a revoked role stops working without a re-login.
+    const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
+    if (!gate.ok) {
       return NextResponse.json(
-        { error: "Forbidden - Admin access required" },
-        { status: 403 },
+        { error: gate.error === "forbidden" ? "Forbidden" : "Unauthorized" },
+        { status: gate.error === "forbidden" ? 403 : 401 },
       );
     }
 

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { LessonSchema } from "../validations/lesson";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { LESSON_BLOCKS_POPULATE } from "@/lib/requests/lesson-populates";
 import qs from "qs";
 import {

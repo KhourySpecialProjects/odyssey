@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { getAuthorizedUserByEmail } from "./authorized-user";
+import { getAuthorizedUserByEmail } from "./authorized-user-server";
 import { getDropletBySlug, getDroplets } from "./droplet";
 import { getEnrollmentsByAuthorizedUser } from "./enrollment";
 import { getLessonBySlug } from "./lesson";

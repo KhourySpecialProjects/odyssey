@@ -28,7 +28,7 @@ const { getTags, getTagBySlug } = require("../../lib/requests/tag");
 const { getCurrentUser } = require("../../lib/auth/session");
 const {
   getAuthorizedUserByEmail,
-} = require("../../lib/requests/authorized-user");
+} = require("../../lib/requests/authorized-user-server");
 const { revalidateTag } = require("next/cache");
 
 const mockGroups = require("../mocks/groupsMock");
@@ -68,7 +68,7 @@ jest.mock("../../lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/authorized-user", () => ({
+jest.mock("../../lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
