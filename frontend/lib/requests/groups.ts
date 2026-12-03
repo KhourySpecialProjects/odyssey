@@ -1151,19 +1151,26 @@ export async function getGroupDueDates(
   });
 }
 
-/** All of a user's due dates, oldest first, from every page (ODY-626). */
+/**
+ * All of a user's due dates, oldest first, from every page (ODY-626). With
+ * `groupId`, only that group's (a student's group timeline, ODY-1011).
+ */
 export async function getUserDueDates(
   authorizedUserId: number,
   {
     sort = ["dueDate:asc"],
     fields,
-  }: Pick<StrapiRequestParams, "sort" | "fields"> = {},
+    groupId,
+  }: Pick<StrapiRequestParams, "sort" | "fields"> & { groupId?: number } = {},
 ): Promise<DueDate[]> {
   return fetchAllPages<DueDate>("/due-dates", {
     urlParams: {
       sort,
       filters: {
-        $and: [{ authorized_user: { id: { $eq: authorizedUserId } } }],
+        $and: [
+          { authorized_user: { id: { $eq: authorizedUserId } } },
+          ...(groupId ? [{ group: { id: { $eq: groupId } } }] : []),
+        ],
       },
       populate: DUE_DATE_ITEM_POPULATE,
       fields: [...(fields || []), "dueDate"],
