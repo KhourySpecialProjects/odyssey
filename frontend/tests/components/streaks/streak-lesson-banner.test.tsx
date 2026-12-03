@@ -1,4 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { toast } from "sonner";
 import {
   refreshStreakAfterLesson,
@@ -8,7 +9,9 @@ import { getMyStreak } from "@/lib/requests/streaks";
 import { useStreakStore } from "@/stores/streak-store";
 import { makeStreak } from "@/testing/mocks/streakMock";
 
-jest.mock("sonner", () => ({ toast: { success: jest.fn() } }));
+jest.mock("sonner", () => ({
+  toast: { custom: jest.fn(), dismiss: jest.fn() },
+}));
 jest.mock("@/lib/requests/streaks", () => ({ getMyStreak: jest.fn() }));
 
 const mockedGetMyStreak = jest.mocked(getMyStreak);
@@ -110,6 +113,7 @@ describe("StreakLessonBanner", () => {
 
       expect(screen.getByText(first)).toBeInTheDocument();
       expect(!!container.querySelector(".animate-in")).toBe(animated);
+      expect(!!container.querySelector(".animate-glow-bloom")).toBe(animated);
       act(() => {
         jest.advanceTimersByTime(500);
       });
@@ -145,25 +149,39 @@ describe("refreshStreakAfterLesson", () => {
     [true, 1],
     [false, 0],
   ])(
-    "lights the streak, with a toast when announce is %s",
-    async (announce, toasts) => {
+    "lights the streak, popping up the card when announce is %s",
+    async (announce, popups) => {
       useStreakStore.setState({ streak: makeStreak({ current: 23 }) });
       mockedGetMyStreak.mockResolvedValue({ ok: true, error: null, data: lit });
 
       await refreshStreakAfterLesson({ announce });
 
       expect(useStreakStore.getState().streak).toBe(lit);
-      expect(toast.success).toHaveBeenCalledTimes(toasts);
-      if (toasts) {
-        expect(toast.success).toHaveBeenCalledWith(
-          "Day 24 · You earned the Spilling Sack!",
-          expect.objectContaining({
-            description: "Come back tomorrow for day 25.",
-          }),
-        );
-      }
+      expect(toast.custom).toHaveBeenCalledTimes(popups);
     },
   );
+
+  it("pops up the lit card, glowing, and its close button dismisses it", async () => {
+    mockReducedMotion(true);
+    useStreakStore.setState({ streak: makeStreak({ current: 23 }) });
+    mockedGetMyStreak.mockResolvedValue({ ok: true, error: null, data: lit });
+
+    await refreshStreakAfterLesson({ announce: true });
+    const card = jest.mocked(toast.custom).mock.calls[0][0] as (
+      id: string,
+    ) => ReactElement;
+    const { container } = render(card("t1"));
+
+    expect(
+      screen.getByText("Day 24 · You earned the Spilling Sack!"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Come back tomorrow for day 25."),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".blur-xl")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(toast.dismiss).toHaveBeenCalledWith("t1");
+  });
 
   it.each([
     ["a refused read", async () => ({ ok: false, error: "x", data: null })],
@@ -181,6 +199,6 @@ describe("refreshStreakAfterLesson", () => {
     await refreshStreakAfterLesson({ announce: true });
 
     expect(useStreakStore.getState().streak).toBe(before);
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.custom).not.toHaveBeenCalled();
   });
 });

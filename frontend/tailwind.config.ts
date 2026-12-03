@@ -230,12 +230,20 @@ const config: Config = {
           "85%": { transform: "translateY(-7px) rotate(0.6deg)" },
           "100%": { transform: "translateY(0) rotate(0deg)" },
         },
+        // The streak treasure's glow (ODY-950): swells once, then settles at
+        // the opacity-60 it keeps
+        "glow-bloom": {
+          "0%": { opacity: "0", transform: "scale(0.5)" },
+          "50%": { opacity: "1", transform: "scale(1.3)" },
+          "100%": { opacity: "0.6", transform: "scale(1)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         border: "border 2s linear infinite",
         sail: "sail 6s ease-in-out infinite",
+        "glow-bloom": "glow-bloom 1.2s ease-out",
       },
     },
   },
