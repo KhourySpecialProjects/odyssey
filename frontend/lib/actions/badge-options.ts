@@ -207,8 +207,6 @@ export async function generateBadgeOptions(
       return { ok: true, options: rowsOf(stored.data) };
     }
   }
-  const previousTitles = stored.ok ? stored.data.map((o) => o.title) : [];
-
   const picked = await getPickedBadges([dropletId]);
   if (!picked.ok) return fail("unavailable");
   if (picked.data.length > 0) return fail("already_picked");
@@ -236,7 +234,7 @@ export async function generateBadgeOptions(
   try {
     const gen = await generateEmblemOptions(
       loaded.droplet,
-      { avoidTitles: regenerate ? previousTitles : [], deadline },
+      { regenerate, deadline },
       { client: badgeClient() },
     );
     Object.assign(usage, gen.usage);
