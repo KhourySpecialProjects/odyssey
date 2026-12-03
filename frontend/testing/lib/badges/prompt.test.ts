@@ -65,40 +65,63 @@ describe("prompts", () => {
     expect(draw.match(/<\/droplet>/g)).toHaveLength(1);
   });
 
-  it("asks for fresh ideas only on regenerate, and never for titles", () => {
+  it("asks for fresh ideas only on regenerate", () => {
     expect(ideasRequest(droplet).user).not.toContain("new set");
     expect(ideasRequest(droplet, true).user).toContain("new set");
-    expect(JSON.stringify(ideasRequest(droplet).schema)).not.toContain("title");
-    expect(ideasRequest(droplet).system).not.toMatch(/title/i);
+  });
+
+  it("asks for a short title only when the name is over 40 characters", () => {
+    const short = ideasRequest(droplet);
+    expect(short.user).not.toContain("too long for the badge ribbon");
+    expect(short.schema).toMatchObject({ required: ["options"] });
+    expect(JSON.stringify(short.schema)).not.toContain("title");
+
+    const long = ideasRequest({ ...droplet, name: "x".repeat(41) });
+    expect(long.user).toContain(
+      "at most 40 characters by dropping filler words",
+    );
+    expect(long.schema).toMatchObject({ required: ["title", "options"] });
   });
 });
 
 describe("ribbonTitle", () => {
-  it.each([
-    ["  Organizing   Views with Stacks ", "Organizing Views with Stacks"],
-    ["   ", "Badge"],
-  ])("%j -> %j", (name, expected) => {
-    expect(ribbonTitle(name)).toBe(expected);
-  });
+  const LONG = "An Introduction to Relational Database Design and Queries"; // 57
 
-  it("cuts a long name at a word and adds an ellipsis, within 60 characters", () => {
-    const long = "Database Query Mastery ".repeat(4).trim();
-    const out = ribbonTitle(long);
-    expect(out.length).toBeLessThanOrEqual(60);
-    expect(out.endsWith("…")).toBe(true);
-    expect(long.startsWith(out.slice(0, -1))).toBe(true);
-    expect(long[out.length - 1]).toBe(" ");
-    expect(ribbonTitle("x".repeat(70))).toBe(`${"x".repeat(59)}…`);
+  it.each([
+    ["  Organizing   Views with Stacks ", null, "Organizing Views with Stacks"],
+    ["   ", null, "Badge"],
+    ["Intro to SQL", "Ignored Short Title", "Intro to SQL"],
+    [LONG, "Relational Database Design", "Relational Database Design"],
+    [LONG, null, "An Introduction to Relational Database"],
+    ["x".repeat(45), null, "x".repeat(40)],
+  ])("%j with short title %j -> %j", (name, short, expected) => {
+    expect(ribbonTitle(name, short)).toBe(expected);
   });
 });
 
 describe("parseIdeas", () => {
   const item = (idea: string) => ({ idea });
+  const three = [item("a"), item("b"), item("c")];
 
   it("accepts 3 distinct trimmed ideas", () => {
     expect(
       parseIdeas({ options: [item(" a "), item("b"), item("c")] }),
-    ).toEqual([{ idea: "a" }, { idea: "b" }, { idea: "c" }]);
+    ).toEqual({
+      ideas: [{ idea: "a" }, { idea: "b" }, { idea: "c" }],
+      title: null,
+    });
+  });
+
+  it.each([
+    [' "Relational Database Design." ', "Relational Database Design"],
+    ["x".repeat(40), "x".repeat(40)],
+    ["x".repeat(41), null],
+    ["  ", null],
+  ])("short title %j -> %j, ideas kept", (title, expected) => {
+    expect(parseIdeas({ title, options: three })).toMatchObject({
+      ideas: three,
+      title: expected,
+    });
   });
 
   it.each([
