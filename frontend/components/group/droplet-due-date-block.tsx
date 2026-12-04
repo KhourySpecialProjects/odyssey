@@ -27,7 +27,7 @@ export function DropletDueDateBlock({
 
   useEffect(() => {
     const getDueDates = async () => {
-      const response = await getGroupDueDate(currentDroplet, existingGroup);
+      const response = await getGroupDueDate(currentDroplet, existingGroup.id);
       if (response && "dueDate" in response) {
         setDueDate(
           response.dueDate ? DateTime.fromISO(response.dueDate) : null,
@@ -47,8 +47,8 @@ export function DropletDueDateBlock({
     const handleSaveDate = async () => {
       await assignDropletDueDate(
         dueDate?.toISO() || "America/New_York",
-        existingGroup,
-        currentDroplet,
+        existingGroup.id,
+        currentDroplet.id,
       );
     };
     handleSaveDate();
@@ -58,7 +58,7 @@ export function DropletDueDateBlock({
     setRemovePopupVisible(false);
     setIsRemoveClicked(true);
     const handleRemoveDate = async () => {
-      await assignDropletDueDate(null, existingGroup, currentDroplet);
+      await assignDropletDueDate(null, existingGroup.id, currentDroplet.id);
       setDueDate(null);
     };
     handleRemoveDate();

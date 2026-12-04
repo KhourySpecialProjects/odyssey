@@ -1,6 +1,5 @@
 import {
   addLesson,
-  completeLesson,
   deleteLesson,
   markLessonAsComplete,
   getLessonBySlug,
@@ -535,6 +534,7 @@ describe("Lesson API Functions", () => {
     });
   });
 
+<<<<<<< HEAD
   describe("completeLesson", () => {
     it("successfully completes a lesson", async () => {
       const { getCurrentUser } = require("@/lib/auth/session");
@@ -566,6 +566,8 @@ describe("Lesson API Functions", () => {
     });
   });
 
+=======
+>>>>>>> origin/develop
   describe("deleteLesson", () => {
     it("successfully deletes a lesson", async () => {
       fetchMock.mockResolvedValueOnce({

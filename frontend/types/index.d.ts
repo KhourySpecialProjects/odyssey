@@ -90,7 +90,7 @@ export type User = {
 };
 
 export type AuthorizedUser = {
-  groups: any;
+  groups: unknown;
   id: number;
   documentId?: string;
   email: string;
@@ -493,10 +493,10 @@ export type GroupListResponse = {
   };
 };
 
-export type ActionResponse<T = any> = {
+export type ActionResponse<T = unknown> = {
   ok: boolean;
   data?: T | null;
-  error?: any;
+  error?: unknown;
   message?: string;
 };
 
@@ -636,8 +636,6 @@ export type ReviewComment = {
   body: string;
   author?: AuthorizedUser | null;
   resolvedAt?: string | null;
-  /** The creator marked it addressed; only the reviewer resolves it (ODY-807) */
-  addressedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
   /** Set on a reply: the root comment it belongs to */
@@ -747,8 +745,8 @@ export type DueDate = {
 export type CreationRequest = {
   id: number;
   documentId?: string;
-  motivation: String;
-  dropletIdea: String;
+  motivation: string;
+  dropletIdea: string;
   user: AuthorizedUser;
   voyageNode?: VoyageNode;
 };
@@ -818,6 +816,7 @@ export interface StreakDayEntry {
   user?: AuthorizedUser;
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- BlockNote block props/content are dynamic, and consumers read arbitrary keys */
 interface CustomBlockNoteBlock {
   id: string;
   type: string;
@@ -831,3 +830,4 @@ interface CustomBlockNoteBlock {
       };
   children: any[];
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */

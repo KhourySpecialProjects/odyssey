@@ -4,7 +4,6 @@
  * Target: 85%+ statements/lines, 75%+ branches, 75%+ functions
  *
  * Uncovered lines addressed here:
- *   117         completeLesson — response.ok false path
  *   142         deleteLesson — response.ok false path
  *   152-153     deleteLesson — catch path
  *   204-205     updateLesson — catch path
@@ -16,7 +15,6 @@
  */
 
 import {
-  completeLesson,
   deleteLesson,
   updateLesson,
   duplicateLessonToDroplet,
@@ -60,6 +58,7 @@ jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
+<<<<<<< HEAD
 describe("lesson-coverage — completeLesson error paths", () => {
   let fetchMock: jest.MockedFunction<typeof fetch>;
 
@@ -103,6 +102,8 @@ describe("lesson-coverage — completeLesson error paths", () => {
   });
 });
 
+=======
+>>>>>>> origin/develop
 describe("lesson-coverage — deleteLesson error paths", () => {
   let fetchMock: jest.MockedFunction<typeof fetch>;
 

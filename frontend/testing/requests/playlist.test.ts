@@ -1,511 +1,320 @@
+// Playlist writes: who may call them, and what they send to Strapi (ODY-505).
 import {
+  archivePlaylist,
   createPlaylist,
   deletePlaylist,
+  getPickablePlaylists,
   updatePlaylist,
-  archivePlaylist,
 } from "@/lib/requests/playlist";
+import {
+  getPlaylistAuthors,
+  getPlaylists,
+} from "@/lib/requests/playlist-reads";
+import { requireRole } from "@/lib/auth/require-role";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+<<<<<<< HEAD
 import { makeEmptyResponse } from "@/lib/testing/mock-helpers";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
+=======
+>>>>>>> origin/develop
 import {
-  resolveDocumentId,
+  authFixtures,
+  describeServerActionAuth,
+} from "@/testing/helpers/server-action-auth";
+import {
+  makeEmptyResponse,
+  makeFetchResponse,
+  mockGlobalFetch,
+} from "@/lib/testing/mock-helpers";
+import {
   resolveDocumentIds,
-  strapiEntryUrl,
   StrapiEntryNotFoundError,
+  strapiEntryUrl,
 } from "@/lib/strapi-document-id";
-import { installDocumentIdMock } from "@/lib/testing/document-id-mock";
 
+jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
+jest.mock("@/lib/requests/playlist-reads", () => ({
+  getPlaylistAuthors: jest.fn(),
+  getPlaylists: jest.fn(),
+}));
 jest.mock("next/cache", () => ({
   revalidatePath: jest.fn(),
   revalidateTag: jest.fn(),
 }));
 
-jest.mock("@/lib/auth/session", () => ({
-  getCurrentUser: jest.fn(),
-}));
+const mockedRequireRole = jest.mocked(requireRole);
+const mockedAuthors = jest.mocked(getPlaylistAuthors);
+const mockedRevalidateTag = jest.mocked(revalidateTag);
 
+<<<<<<< HEAD
 jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
+=======
+/** A playlist whose only author is authorized user 7. */
+const ownedBySeven = { id: 10, documentId: "pl10", authorIds: [7] };
+const input = {
+  name: "P",
+  description: "d",
+  isPublic: true,
+  droplets: [{ id: 1 }, { id: 2 }],
+};
+>>>>>>> origin/develop
 
-describe("createPlaylist", () => {
-  const mockPlaylistData = {
-    name: "New Playlist",
-    isPublic: true,
-    description: "test",
-    droplets: [{ id: 1 }],
-    author: { id: 123 },
-    userId: 123,
-  };
+let fetchMock: jest.MockedFunction<typeof fetch>;
 
-  it("successfully creates a playlist", async () => {
-    const mockResponse = {
-      ok: true,
-      json: () => Promise.resolve({ data: mockPlaylistData }),
-    };
-    (global.fetch as jest.Mock).mockResolvedValueOnce(mockResponse);
+beforeEach(() => {
+  jest.clearAllMocks();
+  fetchMock = mockGlobalFetch();
+  mockedAuthors.mockResolvedValue(ownedBySeven);
+  mockedRequireRole.mockResolvedValue(authFixtures.as({ id: 7 }));
+});
 
-    const result = await createPlaylist(mockPlaylistData);
+const denied = (result: unknown, code: string) =>
+  expect(result).toEqual({ ok: false, error: code, data: null });
 
-    expect(revalidateTag).toHaveBeenCalledWith("playlists");
-    expect(result).toEqual({
-      ok: true,
-      error: null,
-      data: mockPlaylistData,
-    });
+describeServerActionAuth("createPlaylist", {
+  requireRole: mockedRequireRole,
+  invoke: () => createPlaylist({ ...input }),
+  mutations: () => [fetchMock, mockedRevalidateTag],
+  denial: { kind: "role", roles: [] },
+  authorized: {
+    as: authFixtures.as({ id: 7 }),
+    arrange: () => {
+      fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 1 } }));
+    },
+    expect: (r) => expect(r.ok).toBe(true),
+  },
+  expectDenied: denied,
+});
+
+describeServerActionAuth("updatePlaylist", {
+  requireRole: mockedRequireRole,
+  invoke: () => updatePlaylist(10, { ...input }),
+  mutations: () => [fetchMock, mockedRevalidateTag],
+  denial: { kind: "owner", nonOwner: authFixtures.as({ id: 99 }) },
+  authorized: {
+    as: authFixtures.as({ id: 7 }),
+    arrange: () => {
+      fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 10 } }));
+    },
+    expect: (r) => expect(r.ok).toBe(true),
+  },
+  expectDenied: denied,
+});
+
+describeServerActionAuth("deletePlaylist", {
+  requireRole: mockedRequireRole,
+  invoke: () => deletePlaylist(10),
+  mutations: () => [fetchMock, mockedRevalidateTag],
+  denial: { kind: "owner", nonOwner: authFixtures.as({ id: 99 }) },
+  authorized: {
+    as: authFixtures.as({ id: 7 }),
+    arrange: () => {
+      fetchMock.mockResolvedValue(makeEmptyResponse(204));
+    },
+    expect: (r) => expect(r.ok).toBe(true),
+  },
+  expectDenied: denied,
+});
+
+describeServerActionAuth("archivePlaylist", {
+  requireRole: mockedRequireRole,
+  invoke: () => archivePlaylist({ id: 10 }, true),
+  mutations: () => [fetchMock, mockedRevalidateTag],
+  denial: { kind: "owner", nonOwner: authFixtures.as({ id: 99 }) },
+  authorized: {
+    as: authFixtures.as({ id: 7 }),
+    arrange: () => {
+      fetchMock.mockResolvedValue(makeFetchResponse({}));
+    },
+    expect: (r) => expect(r).toEqual({ success: true }),
+  },
+  expectDenied: (r, code) => expect(r).toEqual({ success: false, error: code }),
+});
+
+describe("admins", () => {
+  it.each([
+    ["updatePlaylist", () => updatePlaylist(10, { ...input })],
+    ["deletePlaylist", () => deletePlaylist(10)],
+    ["archivePlaylist", () => archivePlaylist({ id: 10 }, true)],
+  ])("%s lets a System Admin who isn't the author through", async (_n, run) => {
+    mockedRequireRole.mockResolvedValue(authFixtures.admin(1));
+    fetchMock.mockResolvedValue(makeEmptyResponse(204));
+    await run();
+    expect(fetchMock).toHaveBeenCalled();
+  });
+});
+
+describe("what the writes send", () => {
+  beforeEach(() => {
+    fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 10 } }));
   });
 
-  it("scopes /my-content and /dashboard invalidation to the author", async () => {
-    jest.clearAllMocks();
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve({ data: mockPlaylistData }),
-    });
+  it("createPlaylist makes the session user the author and ignores any client author", async () => {
+    // A forged author field is not part of the signature; it must not be read.
+    await createPlaylist({ ...input, author: { id: 99 }, userId: 99 } as never);
 
-    await createPlaylist(mockPlaylistData);
-
-    // A new playlist has one author and no enrollees yet
-    expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.userContent(123));
-    expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.userDashboard(123));
-    expect(revalidateTag).not.toHaveBeenCalledWith(CACHE_TAGS.allUserContent);
-    expect(revalidateTag).not.toHaveBeenCalledWith(
-      CACHE_TAGS.allUserDashboards,
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.data.authors).toEqual({ connect: ["doc7"] });
+    expect(body.data.droplets).toEqual({ connect: ["doc1", "doc2"] });
+    expect(mockedRevalidateTag).toHaveBeenCalledWith(CACHE_TAGS.userContent(7));
+    expect(mockedRevalidateTag).not.toHaveBeenCalledWith(
+      CACHE_TAGS.allUserContent,
     );
   });
 
-  it("handles playlist creation failure", async () => {
-    const mockResponse = {
-      ok: false,
-      json: () => Promise.resolve({ error: { message: "Creation failed" } }),
-    };
-    (global.fetch as jest.Mock).mockResolvedValueOnce(mockResponse);
+  it("updatePlaylist PUTs to the fetched playlist with droplet documentIds and regenerateSlug false", async () => {
+    await updatePlaylist(10, { ...input, slug: "p" });
 
-    const result = await createPlaylist(mockPlaylistData);
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Creation failed",
-      data: null,
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/playlists\/pl10$/);
+    expect(JSON.parse(String(init?.body)).data).toMatchObject({
+      droplets: { set: ["doc1", "doc2"] },
+      regenerateSlug: false,
     });
-    expect(revalidateTag).not.toHaveBeenCalled();
   });
-});
 
-describe("updatePlaylist", () => {
-  const mockPlaylistData = {
-    name: "Test Playlist",
-    isPublic: true,
-    description: "test",
-    droplets: [{ id: 1 }],
-    userId: 123,
-    slug: "test-playlist",
-  };
+  it("updatePlaylist returns Not Found when the playlist is gone", async () => {
+    mockedAuthors.mockResolvedValue(null);
+    denied(await updatePlaylist(10, { ...input }), "Not Found");
+    jest
+      .mocked(strapiEntryUrl)
+      .mockRejectedValueOnce(new StrapiEntryNotFoundError("gone"));
+    mockedAuthors.mockResolvedValue(ownedBySeven);
+    denied(await updatePlaylist(10, { ...input }), "Not Found");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
-  it("successfully updates a playlist", async () => {
-    const mockResponse = {
-      ok: true,
-      json: () => Promise.resolve({ data: mockPlaylistData }),
-    };
-    (global.fetch as jest.Mock).mockResolvedValueOnce(mockResponse);
-
-    const result = await updatePlaylist(123, mockPlaylistData);
-
-    expect(revalidateTag).toHaveBeenCalledWith("playlists");
-    expect(result).toEqual({
+  it("deletePlaylist revalidates the global sweeps", async () => {
+    fetchMock.mockResolvedValue(makeEmptyResponse(204));
+    expect(await deletePlaylist(10)).toEqual({
       ok: true,
       error: null,
-      data: mockPlaylistData,
-    });
-  });
-
-  it("PUTs regenerateSlug: false inside data, the body the v5 backend allow-lists (ODY-700)", async () => {
-    (global.fetch as jest.Mock).mockClear();
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve({ data: mockPlaylistData }),
-    });
-
-    await updatePlaylist(123, mockPlaylistData);
-
-    const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
-    expect(init.method).toBe("PUT");
-    expect(url).toMatch(/\/api\/playlists\/doc123$/);
-    expect(JSON.parse(init.body).data.regenerateSlug).toBe(false);
-  });
-
-  it("handles playlist update failure", async () => {
-    const mockResponse = {
-      ok: false,
-      json: () => Promise.resolve({ error: { message: "Update failed" } }),
-    };
-    (global.fetch as jest.Mock).mockResolvedValueOnce(mockResponse);
-
-    const result = await updatePlaylist(123, mockPlaylistData);
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Update failed",
       data: null,
     });
-    expect(revalidateTag).not.toHaveBeenCalled();
-  });
-});
-
-describe("Playlist Actions", () => {
-  it("should create a playlist", async () => {
-    const mockPlaylistData = {
-      name: "Test Playlist",
-      isPublic: true,
-      description: "test",
-      droplets: [{ id: 1 }],
-      author: { id: 1 },
-      userId: 1,
-    };
-
-    const result = await createPlaylist(mockPlaylistData);
-    expect(result).toBeDefined();
-  });
-
-  it("should update a playlist", async () => {
-    const mockUpdateData = {
-      name: "Updated Playlist",
-      isPublic: false,
-      description: "test",
-      droplets: [{ id: 1 }],
-      authors: { id: 1 },
-      userId: 1,
-    };
-
-    const result = await updatePlaylist(1, mockUpdateData);
-    expect(result).toBeDefined();
-  });
-
-  it("should delete a playlist", async () => {
-    const result = await deletePlaylist(1);
-    expect(result).toBeDefined();
-  });
-});
-
-describe("deletePlaylist", () => {
-  it("successfully deletes a playlist and revalidates tags", async () => {
-    // Mock getPlaylistById (fetch for GET)
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: () =>
-        Promise.resolve({
-          data: [{ id: 123, attributes: { name: "Test" } }],
-        }),
-    });
-    // Mock the DELETE fetch
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve({ data: { id: 123 } }),
-    });
-
-    const result = await deletePlaylist(123);
-
-    expect(result).toEqual({ ok: true, error: null, data: { id: 123 } });
-    expect(revalidateTag).toHaveBeenCalledWith("playlists");
-    expect(revalidateTag).toHaveBeenCalledWith("authors");
-    expect(revalidateTag).toHaveBeenCalledWith("groups");
-  });
-
-  it("treats an empty 204 as success (Strapi v5)", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: () =>
-        Promise.resolve({
-          data: [{ id: 123, attributes: { name: "Test" } }],
-        }),
-    });
-    (global.fetch as jest.Mock).mockResolvedValueOnce(makeEmptyResponse(204));
-
-    const result = await deletePlaylist(123);
-
-    expect(result).toEqual({ ok: true, error: null, data: null });
-    expect(revalidateTag).toHaveBeenCalledTimes(5);
     for (const tag of [
       CACHE_TAGS.playlists,
       CACHE_TAGS.authors,
       CACHE_TAGS.allGroups,
       CACHE_TAGS.allUserContent,
       CACHE_TAGS.allUserDashboards,
-    ]) {
-      expect(revalidateTag).toHaveBeenCalledWith(tag);
-    }
+    ])
+      expect(mockedRevalidateTag).toHaveBeenCalledWith(tag);
   });
 
-  it("handles playlist deletion failure", async () => {
-    const mockResponse = { ok: false };
-    (global.fetch as jest.Mock).mockResolvedValueOnce(mockResponse);
+  it("archivePlaylist ignores a client documentId and PUTs to the fetched playlist", async () => {
+    await archivePlaylist({ id: 10, documentId: "forged" } as never, true);
 
-    const result = await deletePlaylist(123);
-
-    expect(result).toEqual({
-      error: "Database Error: Failed to Delete Playlist.",
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/playlists\/pl10$/);
+    expect(JSON.parse(String(init?.body))).toEqual({
+      data: { isArchived: true },
     });
   });
 });
 
-describe("archivePlaylist", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    (getCurrentUser as jest.Mock).mockResolvedValue({
-      email: "test@example.com",
-    });
-    (getAuthorizedUserByEmail as jest.Mock).mockResolvedValue({ id: 5 });
-  });
+describe("restored behaviour (from develop)", () => {
+  const failed = (message: string) =>
+    makeFetchResponse({ error: { message } }, 400);
 
-  const mockAuthorFetch = () =>
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: () =>
-        Promise.resolve({
-          data: [{ id: 10, attributes: { authors: { data: [{ id: 5 }] } } }],
-        }),
-    });
+  it.each([
+    ["createPlaylist", () => createPlaylist({ ...input }), "Creation failed"],
+    ["updatePlaylist", () => updatePlaylist(10, { ...input }), "Update failed"],
+  ])(
+    "%s returns Strapi's error and revalidates nothing on failure",
+    async (_n, run, message) => {
+      fetchMock.mockResolvedValue(failed(message));
+      denied(await run(), message);
+      expect(mockedRevalidateTag).not.toHaveBeenCalled();
+    },
+  );
 
-  it("successfully archives a playlist and revalidates", async () => {
-    mockAuthorFetch();
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      text: () => Promise.resolve(JSON.stringify({ data: { id: 10 } })),
-    });
-
-    const mockPlaylist = {
-      id: 10,
-      name: "Test Playlist",
-      slug: "test-playlist",
-      isPublic: true,
-      duration: "short" as const,
-    };
-    const result = await archivePlaylist(mockPlaylist, true);
-
-    expect(result).toEqual({ success: true });
-    expect(revalidateTag).toHaveBeenCalledWith("playlists");
-  });
-
-  it("successfully unarchives a playlist and revalidates", async () => {
-    mockAuthorFetch();
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      text: () => Promise.resolve(JSON.stringify({ data: { id: 10 } })),
-    });
-
-    const mockPlaylist = {
-      id: 10,
-      name: "Test Playlist",
-      slug: "test-playlist",
-      isPublic: true,
-      duration: "short" as const,
-    };
-    const result = await archivePlaylist(mockPlaylist, false);
-
-    expect(result).toEqual({ success: true });
-    expect(revalidateTag).toHaveBeenCalledWith("playlists");
-  });
-
-  it("does not revalidate on failure", async () => {
-    mockAuthorFetch();
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: false,
-      text: () => Promise.resolve("Bad Request"),
-      status: 400,
-    });
-
-    const mockPlaylist = {
-      id: 10,
-      name: "Test Playlist",
-      slug: "test-playlist",
-      isPublic: true,
-      duration: "short" as const,
-    };
-    const result = await archivePlaylist(mockPlaylist, true);
-
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
-    expect(revalidateTag).not.toHaveBeenCalled();
-  });
-
-  it("rejects non-authors", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: () =>
-        Promise.resolve({
-          data: [{ id: 10, attributes: { authors: { data: [{ id: 99 }] } } }],
-        }),
-    });
-
-    const mockPlaylist = {
-      id: 10,
-      name: "Test Playlist",
-      slug: "test-playlist",
-      isPublic: true,
-      duration: "short" as const,
-    };
-    const result = await archivePlaylist(mockPlaylist, true);
-
-    expect(result.success).toBe(false);
-  });
-});
-
-describe("documentId handling (ODY-601)", () => {
-  const toDoc = (ref: any) =>
-    ref && typeof ref === "object" && ref.documentId
-      ? ref.documentId
-      : "doc" + (typeof ref === "object" ? ref.id : ref);
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    (resolveDocumentId as jest.Mock).mockImplementation(async (_c, ref) =>
-      toDoc(ref),
+  it("createPlaylist scopes the /dashboard invalidation to the author too", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 1 } }));
+    await createPlaylist({ ...input });
+    expect(mockedRevalidateTag).toHaveBeenCalledWith(CACHE_TAGS.playlists);
+    expect(mockedRevalidateTag).toHaveBeenCalledWith(
+      CACHE_TAGS.userDashboard(7),
     );
-    (resolveDocumentIds as jest.Mock).mockImplementation(async (_c, refs) =>
-      refs.map(toDoc),
+    expect(mockedRevalidateTag).not.toHaveBeenCalledWith(
+      CACHE_TAGS.allUserDashboards,
     );
-    (strapiEntryUrl as jest.Mock).mockImplementation(
-      async (collection, ref) =>
-        `${process.env.NEXT_PUBLIC_STRAPI_API_URL}/api/${collection}/${toDoc(ref)}`,
-    );
-  });
-
-  afterEach(() => {
-    installDocumentIdMock();
-  });
-
-  const okResponse = {
-    ok: true,
-    json: () => Promise.resolve({ data: { id: 1 } }),
-  };
-
-  it("createPlaylist sends author and droplet documentIds", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce(okResponse);
-
-    await createPlaylist({
-      name: "P",
-      isPublic: true,
-      description: "d",
-      droplets: [{ id: 1 }, { id: 2 }],
-      author: { id: 123 },
-      userId: 123,
-    });
-
-    const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
-    expect(body.data.authors).toEqual({ connect: ["doc123"] });
-    expect(body.data.droplets).toEqual({ connect: ["doc1", "doc2"] });
   });
 
   it("createPlaylist returns an error result when a related entry is gone", async () => {
-    (resolveDocumentIds as jest.Mock).mockRejectedValueOnce(
-      new StrapiEntryNotFoundError("gone"),
+    jest
+      .mocked(resolveDocumentIds)
+      .mockRejectedValueOnce(new StrapiEntryNotFoundError("gone"));
+    denied(await createPlaylist({ ...input }), "Failed to create playlist");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("create and update resolve droplets from numeric ids and ignore client documentIds", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 10 } }));
+    const forged = {
+      ...input,
+      droplets: [{ id: 1, documentId: "forgedDroplet" }],
+    };
+    await createPlaylist(forged);
+    await updatePlaylist(10, forged);
+
+    const [create, update] = fetchMock.mock.calls.map((c) =>
+      JSON.parse(String(c[1]?.body)),
     );
+    expect(create.data.droplets).toEqual({ connect: ["doc1"] });
+    expect(update.data.droplets).toEqual({ set: ["doc1"] });
+  });
 
-    const result = await createPlaylist({
-      name: "P",
-      isPublic: true,
-      description: "d",
-      droplets: [{ id: 1 }],
-      author: { id: 123 },
-      userId: 123,
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Failed to create playlist",
+  it("deletePlaylist treats an empty 204 as success and keeps the full tag sweep", async () => {
+    fetchMock.mockResolvedValue(makeEmptyResponse(204));
+    expect(await deletePlaylist(10)).toEqual({
+      ok: true,
+      error: null,
       data: null,
     });
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(mockedRevalidateTag).toHaveBeenCalledTimes(5);
   });
 
-  it("updatePlaylist puts to the playlist documentId with droplet documentIds", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce(okResponse);
+  it("deletePlaylist returns an error and revalidates nothing on failure", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({}, 500));
+    denied(await deletePlaylist(10), "Failed to delete playlist.");
+    expect(mockedRevalidateTag).not.toHaveBeenCalled();
+  });
 
-    await updatePlaylist(7, {
-      name: "P",
-      description: "d",
-      isPublic: true,
-      droplets: [{ id: 1 }],
+  it.each([true, false])(
+    "archivePlaylist(%s) sends isArchived and revalidates",
+    async (state) => {
+      fetchMock.mockResolvedValue(makeFetchResponse({}));
+      expect(await archivePlaylist({ id: 10 }, state)).toEqual({
+        success: true,
+      });
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+        data: { isArchived: state },
+      });
+      expect(mockedRevalidateTag).toHaveBeenCalledWith(CACHE_TAGS.playlists);
+    },
+  );
+
+  it("archivePlaylist does not revalidate on failure", async () => {
+    fetchMock.mockResolvedValue(makeFetchResponse({}, 400));
+    expect(await archivePlaylist({ id: 10 }, true)).toEqual({
+      success: false,
+      error: expect.any(Error),
     });
-
-    const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
-    expect(url).toMatch(/\/api\/playlists\/doc7$/);
-    expect(JSON.parse(init.body).data.droplets).toEqual({ set: ["doc1"] });
+    expect(mockedRevalidateTag).not.toHaveBeenCalled();
   });
+});
 
-  it("updatePlaylist returns the not-found result when the playlist is gone", async () => {
-    (strapiEntryUrl as jest.Mock).mockRejectedValueOnce(
-      new StrapiEntryNotFoundError("gone"),
-    );
+describe("getPickablePlaylists", () => {
+  it("returns the fixed public list for a signed-in caller and nothing otherwise", async () => {
+    jest.mocked(getPlaylists).mockResolvedValue([{ id: 1 }] as never);
+    expect(await getPickablePlaylists()).toEqual([{ id: 1 }]);
+    expect(getPlaylists).toHaveBeenCalledWith();
 
-    const result = await updatePlaylist(7, {
-      name: "P",
-      description: "d",
-      isPublic: true,
-    });
-
-    expect(result).toEqual({ ok: false, error: "Not Found", data: null });
-    expect(global.fetch).not.toHaveBeenCalled();
-  });
-
-  it("archivePlaylist ignores a mismatched client documentId and PUTs to the fetched playlist", async () => {
-    (getCurrentUser as jest.Mock).mockResolvedValue({ email: "a@b.c" });
-    (getAuthorizedUserByEmail as jest.Mock).mockResolvedValue({ id: 5 });
-    (global.fetch as jest.Mock)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            data: [
-              {
-                id: 10,
-                documentId: "fetchedPlaylistDoc",
-                attributes: { authors: { data: [{ id: 5 }] } },
-              },
-            ],
-          }),
-      })
-      .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve("") });
-
-    const result = await archivePlaylist(
-      { id: 10, documentId: "someoneElsesPlaylistDoc" } as any,
-      true,
-    );
-
-    expect(result).toEqual({ success: true });
-    const putUrl = (global.fetch as jest.Mock).mock.calls[1][0];
-    expect(putUrl).toMatch(/\/api\/playlists\/fetchedPlaylistDoc$/);
-    expect(putUrl).not.toContain("someoneElsesPlaylistDoc");
-  });
-
-  it("createPlaylist resolves the author and droplets from numeric ids and ignores client documentIds", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce(okResponse);
-
-    await createPlaylist({
-      name: "P",
-      isPublic: true,
-      description: "d",
-      droplets: [{ id: 1, documentId: "forgedDroplet" } as any],
-      author: { id: 123, documentId: "forgedAuthor" } as any,
-      userId: 123,
-    });
-
-    const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
-    expect(body.data.authors).toEqual({ connect: ["doc123"] });
-    expect(body.data.droplets).toEqual({ connect: ["doc1"] });
-  });
-
-  it("updatePlaylist resolves droplets from numeric ids and ignores client documentIds", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce(okResponse);
-
-    await updatePlaylist(7, {
-      name: "P",
-      description: "d",
-      isPublic: true,
-      droplets: [{ id: 1, documentId: "forgedDroplet" } as any],
-    });
-
-    const init = (global.fetch as jest.Mock).mock.calls[0][1];
-    expect(JSON.parse(init.body).data.droplets).toEqual({ set: ["doc1"] });
+    mockedRequireRole.mockResolvedValue(authFixtures.loggedOut());
+    expect(await getPickablePlaylists()).toEqual([]);
   });
 });

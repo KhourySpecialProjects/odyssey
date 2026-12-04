@@ -153,7 +153,7 @@ describe("PlaylistsGrid", () => {
       expect(mockGetCurrentUser).toHaveBeenCalledTimes(1);
       expect(mockGetCachedUser).toHaveBeenCalledWith("test@example.com");
       expect(mockGetCachedEnrollmentsWithLessonIds).toHaveBeenCalledWith(1);
-      expect(mockGetUserDueDates).toHaveBeenCalledWith(1);
+      expect(mockGetUserDueDates).toHaveBeenCalledWith();
     });
 
     it("calculates completion percentage correctly with partial completion", async () => {

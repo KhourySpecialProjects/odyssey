@@ -1,4 +1,4 @@
-import { getPlaylistBySlug } from "@/lib/requests/playlist";
+import { getPlaylistBySlug } from "@/lib/requests/playlist-reads";
 import { notFound } from "next/navigation";
 import { DropletTile } from "@/components/droplets/droplet-tile";
 import { getCurrentUser } from "@/lib/auth/session";

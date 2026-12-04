@@ -370,10 +370,10 @@ describe("cached.ts — getCachedUserGroups", () => {
     mockedGetUserGroups.mockResolvedValue(MOCK_GROUPS);
   });
 
-  it("delegates to getUserGroups with authorizedUserId", async () => {
+  it("delegates to getUserGroups (the session user, no id)", async () => {
     const result = await getCachedUserGroups(42);
 
-    expect(mockedGetUserGroups).toHaveBeenCalledWith(42);
+    expect(mockedGetUserGroups).toHaveBeenCalledWith();
     expect(result).toEqual(MOCK_GROUPS);
   });
 
@@ -392,10 +392,10 @@ describe("cached.ts — getCachedUserDueDates", () => {
     mockedGetUserDueDates.mockResolvedValue(MOCK_DUE_DATES);
   });
 
-  it("delegates to getUserDueDates with authorizedUserId", async () => {
+  it("delegates to getUserDueDates (the session user, no id)", async () => {
     const result = await getCachedUserDueDates(42);
 
-    expect(mockedGetUserDueDates).toHaveBeenCalledWith(42);
+    expect(mockedGetUserDueDates).toHaveBeenCalledWith();
     expect(result).toEqual(MOCK_DUE_DATES);
   });
 });

@@ -73,7 +73,7 @@ async function putEnrollment(
     throw new Error(`Failed to update enrollment: ${response.status}`);
   }
   const json = await response.json();
-  return flattenAttributes(json.data);
+  return flattenAttributes(json.data) as Partial<Enrollment>;
 }
 
 /**
@@ -156,7 +156,7 @@ export async function getEnrollmentsForGroupMembers(
       authorizedUser: { fields: ["id"] },
     },
     fields = ["id", "isComplete", "completionDate"],
-  }: { populate?: Record<string, any>; fields?: string[] } = {},
+  }: { populate?: Record<string, unknown>; fields?: string[] } = {},
 ): Promise<Enrollment[]> {
   const path = `/enrollments`;
   const pageSize = 250;
@@ -245,7 +245,7 @@ export async function changeEnrollmentRating(
           authorizedUser: { fields: ["id"] },
           droplet: { fields: ["id"] },
         },
-        fields: ["id", "completionDate"],
+        fields: ["id"],
       }),
     ]);
 
@@ -253,20 +253,13 @@ export async function changeEnrollmentRating(
       throw new Error("Enrollment not found for this user");
     }
 
-    // Rating marks the droplet complete, so record when if it wasn't already
-    // (pages no longer backfill completionDate during render).
+    // Rating only saves the rating (ODY-629). Completion and its voyage steps
+    // stay with the lesson-save path (updateViewedLessons).
     await putEnrollment(enrollmentRef(enrollmentID, enrollment), {
       rating: newRating,
-      isComplete: true,
-      ...(enrollment.completionDate ? {} : { completionDate: new Date() }),
     });
 
     revalidateTag(CACHE_TAGS.enrollments(authorizedUser.id));
-
-    // The droplet is complete now, so its voyage steps are too.
-    if (enrollment.droplet?.id) {
-      await recordVoyageSteps(enrollment.droplet.id, authorizedUser.id);
-    }
 
     // Recompute the droplet's average here so clients can't choose the value.
     // Enrollments of unpublished/deleted droplets have no droplet. A failure

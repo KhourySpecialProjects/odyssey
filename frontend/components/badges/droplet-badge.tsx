@@ -23,7 +23,7 @@ function PlaceholderEmblem() {
       viewBox="0 0 24 24"
       className="h-3/5"
       fill="none"
-      stroke="#9cc4d6"
+      stroke="#2D7597"
       strokeWidth="1.5"
       aria-hidden="true"
     >

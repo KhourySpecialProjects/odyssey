@@ -81,10 +81,168 @@ export async function fetchUserCards(ids: number[]) {
         "github",
         "website",
       ],
+<<<<<<< HEAD
       pagination: { pageSize: 200, page: 1 },
     },
     next: { tags: [CACHE_TAGS.users], revalidate: 900 },
   });
+=======
+      populate: {
+        roles: {
+          fields: ["id", "title"],
+        },
+        blocked: {
+          fields: ["id"],
+        },
+        was_blocked: {
+          fields: ["id"],
+        },
+        droplets: {
+          fields: ["id"],
+        },
+      },
+      pagination: {
+        pageSize: 100,
+        page: 1,
+      },
+    });
+    // `authors` is swept by every role change (updateUserInfo,
+    // approveCreationRequest, deleteAuthorizedUser); the time-based revalidate
+    // covers edits made in the Strapi admin. Explicit caching keeps this in
+    // the Next data cache even though /contributors is force-dynamic.
+    const response = await fetch(
+      NEXT_PUBLIC_STRAPI_API_URL + "/api/authorized-users?" + query,
+      {
+        headers: {
+          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
+          ...STRAPI_RESPONSE_FORMAT_HEADER,
+        },
+        next: { tags: [CACHE_TAGS.authors], revalidate: 3600 },
+      },
+    );
+    const data = await response.json();
+    return flattenAttributes(data.data);
+  } catch (error) {
+    console.error("Database Error:", error);
+    throw new Error("Failed to fetch content creators.");
+  }
+}
+const WEBSITE_CREATOR_ORDER = [
+  "sella.j@northeastern.edu",
+  "palazzi.r@northeastern.edu",
+  "palmer.gi@northeastern.edu",
+  "houser.ch@northeastern.edu",
+  "j.almanzar@northeastern.edu",
+  "d.saadat@northeastern.edu",
+  "chapman.w@northeastern.edu",
+  "singh.simran@northeastern.edu",
+  "landerosgonzalez.r@northeastern.edu",
+  "yoon.ash@northeastern.edu",
+  "nafiu.a@northeastern.edu",
+];
+
+export async function fetchWebsiteCreators(): Promise<AuthorizedUser[]> {
+  try {
+    const query = qs.stringify({
+      filters: {
+        email: {
+          $in: WEBSITE_CREATOR_ORDER,
+        },
+      },
+      fields: [
+        "id",
+        "email",
+        "isEnabled",
+        "firstName",
+        "lastName",
+        "bio",
+        "profilePhoto",
+        "linkedin",
+        "github",
+        "website",
+      ],
+      populate: {
+        roles: {
+          fields: ["id", "title"],
+        },
+        blocked: {
+          fields: ["id"],
+        },
+        was_blocked: {
+          fields: ["id"],
+        },
+      },
+      pagination: {
+        pageSize: 50,
+        page: 1,
+      },
+    });
+
+    // Same caching as fetchContentCreators.
+    const response = await fetch(
+      NEXT_PUBLIC_STRAPI_API_URL + "/api/authorized-users?" + query,
+      {
+        headers: {
+          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
+          ...STRAPI_RESPONSE_FORMAT_HEADER,
+        },
+        next: { tags: [CACHE_TAGS.authors], revalidate: 3600 },
+      },
+    );
+
+    const data = await response.json();
+    const creators: AuthorizedUser[] = flattenAttributes(data.data);
+
+    // Sort by the custom order array
+    creators.sort((a, b) => {
+      const indexA = WEBSITE_CREATOR_ORDER.indexOf(a.email);
+      const indexB = WEBSITE_CREATOR_ORDER.indexOf(b.email);
+
+      if (indexA === -1 && indexB === -1) return 0;
+      if (indexA === -1) return 1;
+      if (indexB === -1) return -1;
+      return indexA - indexB;
+    });
+
+    return creators;
+  } catch (error) {
+    console.error("Database Error:", error);
+    throw new Error("Failed to fetch website creators.");
+  }
+}
+
+export async function fetchIsAuthorizedUser(email: string) {
+  try {
+    const query = qs.stringify({
+      filters: {
+        email: {
+          $eq: email,
+        },
+      },
+      fields: ["id", "isEnabled"],
+      pagination: {
+        pageSize: 1,
+        page: 1,
+      },
+    });
+    const response = await fetch(
+      NEXT_PUBLIC_STRAPI_API_URL + "/api/authorized-users?" + query,
+      {
+        headers: {
+          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
+          ...STRAPI_RESPONSE_FORMAT_HEADER,
+        },
+        next: { tags: [CACHE_TAGS.users], revalidate: 900 },
+      },
+    );
+    const data = await response.json();
+    const authorizedUsers = flattenAttributes(data.data);
+    return authorizedUsers.length > 0 && authorizedUsers[0]["isEnabled"];
+  } catch (error) {
+    console.error("Database Error:", error);
+    throw new Error("Failed to fetch authorized users data.");
+  }
+>>>>>>> origin/develop
 }
 
 const CreateAuthorizedUser = AuthorizedUserSchema.omit({

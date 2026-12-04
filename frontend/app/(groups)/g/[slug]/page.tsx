@@ -40,7 +40,7 @@ export default async function GroupDetailPage({ params }: Props) {
   const isCreator = group.creator?.id === authorizedUser.id;
   const canEdit = isCreator || isAuthorizedUserAdmin(user.roles);
 
-  const dueDates = await getGroupDueDates(group);
+  const dueDates = await getGroupDueDates(group.id);
 
   const filteredDueDates = dueDates.reduce(
     (acc, curr) => {
