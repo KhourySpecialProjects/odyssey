@@ -135,7 +135,9 @@ export function NotesBar({ userId }: { userId: number }) {
       ) : (
         <>
           {ordered.general.length > 0 && (
-            <Section title="General">{ordered.general.map(renderNote)}</Section>
+            <Section title="General">
+              {ordered.general.map((note) => renderNote(note))}
+            </Section>
           )}
           {ordered.linked.length > 0 && (
             <Section title="In this lesson">
@@ -144,7 +146,7 @@ export function NotesBar({ userId }: { userId: number }) {
           )}
           {ordered.detached.length > 0 && (
             <Section title="Text no longer in this lesson">
-              {ordered.detached.map(renderNote)}
+              {ordered.detached.map((note) => renderNote(note))}
             </Section>
           )}
         </>
