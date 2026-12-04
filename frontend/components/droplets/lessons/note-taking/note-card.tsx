@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import DOMPurify from "isomorphic-dompurify";
-import { IconTrash } from "@tabler/icons-react";
+import { IconSparkles, IconTrash } from "@tabler/icons-react";
 import { Note } from "@/types";
 import { updateNoteContent } from "@/lib/requests/notes";
 import { displayColor } from "@/lib/highlight-colors";
@@ -77,6 +77,7 @@ export function NoteCard({
 
   const quote = note.highlight?.text;
   const color = note.highlight ? displayColor(note.highlight.color) : undefined;
+  const fromMentor = text.includes('data-note-source="mentor"');
   const isEmpty = !stripHtmlTags(text).trim();
 
   const leaveEditing = () => {
@@ -99,6 +100,13 @@ export function NoteCard({
         >
           {quote}
         </blockquote>
+      )}
+
+      {fromMentor && (
+        <span className="border-mentor-line bg-mentor-soft text-mentor flex w-fit items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium">
+          <IconSparkles className="h-3 w-3" aria-hidden />
+          From Mentor
+        </span>
       )}
 
       {editing ? (

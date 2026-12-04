@@ -2,11 +2,32 @@
 
 import { useEditor, EditorContent } from "@tiptap/react";
 import Placeholder from "@tiptap/extension-placeholder";
+import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import type { EditorView } from "@tiptap/pm/view";
 import DefaultToolbar from "@/components/ui/tiptap/toolbar/general-toolbar";
+
+/** Keeps the "From Mentor" marker on a paragraph through edits. */
+const NoteSource = Extension.create({
+  name: "noteSource",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          noteSource: {
+            default: null,
+            parseHTML: (el) => el.getAttribute("data-note-source"),
+            renderHTML: (attrs) =>
+              attrs.noteSource ? { "data-note-source": attrs.noteSource } : {},
+          },
+        },
+      },
+    ];
+  },
+});
 
 /** The Tiptap editor for one note; loaded only when a note is opened for editing. */
 export function NoteEditor({
@@ -27,6 +48,7 @@ export function NoteEditor({
         HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" },
       }),
       Underline,
+      NoteSource,
       StarterKit.configure({
         link: false,
         underline: false,
