@@ -9,7 +9,7 @@ jest.mock("@/lib/requests/voyage-enrollment-server", () => ({
 }));
 
 // All other cached.ts deps must be mocked to avoid import errors
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 jest.mock("@/lib/requests/droplet", () => ({

@@ -1,5 +1,5 @@
 import { authOptions } from "@/lib/auth/options";
-import { fetchIsAuthorizedUser } from "@/lib/requests/authorized-user";
+import { fetchIsAuthorizedUser } from "@/lib/requests/authorized-user-server";
 import { fetchAPI } from "@/lib/utils";
 import { getUserPhoto, getUserProfile } from "@/lib/auth/azure";
 import { storeImage, removeImage } from "@/lib/storage/image-store";
@@ -30,7 +30,7 @@ jest.mock("@/lib/storage/image-store", () => ({
   removeImage: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   fetchIsAuthorizedUser: jest.fn(),
   getAuthorizedUserByEmail: jest.fn().mockResolvedValue({
     roles: [{ title: "User" }],

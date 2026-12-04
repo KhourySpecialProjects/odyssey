@@ -18,7 +18,7 @@ import {
   getEnrollmentByUserAndDroplet,
   getEnrollmentsByAuthorizedUser,
 } from "@/lib/requests/enrollment-server";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { requireRole } from "@/lib/auth/require-role";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
@@ -39,7 +39,7 @@ jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
 }));
 jest.mock("@/lib/auth/session", () => ({ getCurrentUser: jest.fn() }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 // Keep the real putEnrollment (it is the write); stub only the reads.

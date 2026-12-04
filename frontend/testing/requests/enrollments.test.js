@@ -20,7 +20,7 @@ const {
 const { getCurrentUser } = require("../../lib/auth/session");
 const {
   getAuthorizedUserByEmail,
-} = require("../../lib/requests/authorized-user");
+} = require("../../lib/requests/authorized-user-server");
 const { flattenAttributes, fetchAPI } = require("../../lib/utils");
 const {
   resolveDocumentId,
@@ -58,7 +58,7 @@ jest.mock("../../lib/auth/require-role", () => ({
     const { getCurrentUser } = require("../../lib/auth/session");
     const {
       getAuthorizedUserByEmail,
-    } = require("../../lib/requests/authorized-user");
+    } = require("../../lib/requests/authorized-user-server");
     const session = await getCurrentUser();
     if (!session?.email) return { ok: false, error: "unauthenticated" };
     const user = await getAuthorizedUserByEmail(session.email);
@@ -75,7 +75,7 @@ jest.mock("../../lib/auth/require-role", () => ({
   }),
 }));
 
-jest.mock("../../lib/requests/authorized-user", () => ({
+jest.mock("../../lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 

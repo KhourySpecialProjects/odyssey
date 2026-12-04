@@ -27,7 +27,7 @@ import {
   FILTER_VALUES,
   toFeedRoles,
 } from "@/components/feed/feed-filter-params";
-import { getAuthorizedUserByEmail } from "./authorized-user";
+import { getAuthorizedUserByEmail } from "./authorized-user-server";
 import { getCachedUserSocial } from "./cached";
 import { resolveDocumentId } from "../strapi-document-id";
 import { writeAnnouncementRead } from "../announcement-reads";

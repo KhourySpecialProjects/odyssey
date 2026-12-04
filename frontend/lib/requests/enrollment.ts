@@ -11,7 +11,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { ENROLLMENT_POPULATES } from "./enrollment-populates";
 import { hasDroplet, isEnrollmentComplete } from "../enrollment-completion";
 import { assertOwner } from "@/lib/auth/guards";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { revalidateTag } from "next/cache";
 import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
 import { Droplet } from "@/types";

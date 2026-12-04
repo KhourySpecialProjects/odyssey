@@ -6,7 +6,7 @@ import {
 } from "@/lib/requests/droplet";
 import { requireRole } from "@/lib/auth/require-role";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { fetchAPI } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
 import {
@@ -18,7 +18,7 @@ import { makeFetchResponse, mockGlobalFetch } from "@/lib/testing/mock-helpers";
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getCurrentUser: jest.fn() }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 jest.mock("@/lib/requests/enrollment-server", () => ({

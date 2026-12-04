@@ -440,6 +440,7 @@ export const MODULE_PATHS: Record<string, string> = {
   analytics: "@/lib/requests/analytics",
   "authorized-user-roles": "@/lib/requests/authorized-user-roles",
   "authorized-user": "@/lib/requests/authorized-user",
+  "authorized-user-server": "@/lib/requests/authorized-user-server",
   cached: "@/lib/requests/cached",
   data: "@/lib/requests/data",
   dataset: "@/lib/requests/dataset",
@@ -521,21 +522,24 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       m.getAuthorizedUserRoleIdByTitle(SLUG),
     ),
   ]),
-  "authorized-user": defineModule<
-    typeof import("@/lib/requests/authorized-user")
+  "authorized-user-server": defineModule<
+    typeof import("@/lib/requests/authorized-user-server")
   >([
     call("getAuthorizedUserByEmail", (m) => m.getAuthorizedUserByEmail(EMAIL)),
     call("getAuthorizedUsersByEmails", (m) =>
       m.getAuthorizedUsersByEmails([EMAIL]),
     ),
     call("fetchAuthorizedUsers", (m) => m.fetchAuthorizedUsers()),
-    call("searchAuthorizedUsers", (m) => m.searchAuthorizedUsers(SLUG)),
-    call("fetchAuthorizedUsersMetadata", (m) =>
-      m.fetchAuthorizedUsersMetadata(),
-    ),
+    call("countAuthorizedUsers", (m) => m.countAuthorizedUsers()),
     call("fetchContentCreators", (m) => m.fetchContentCreators()),
     call("fetchWebsiteCreators", (m) => m.fetchWebsiteCreators()),
     call("fetchIsAuthorizedUser", (m) => m.fetchIsAuthorizedUser(EMAIL)),
+  ]),
+  "authorized-user": defineModule<
+    typeof import("@/lib/requests/authorized-user")
+  >([
+    call("searchAuthorizedUsers", (m) => m.searchAuthorizedUsers(SLUG)),
+    call("fetchUserCards", (m) => m.fetchUserCards([1])),
     call("resolveEmailsToUserIds", (m) => m.resolveEmailsToUserIds([EMAIL])),
     call(
       "updateUserInfo",
@@ -605,11 +609,7 @@ export const CAPTURED: Record<string, Call<never>[]> = {
   ]),
   "droplet-analytics": defineModule<
     typeof import("@/lib/requests/droplet-analytics")
-  >([
-    call("getDropletAnalytics", (m) =>
-      m.getDropletAnalytics(1, [{ id: 1, name: "Sentinel" }]),
-    ),
-  ]),
+  >([call("getDropletAnalytics", (m) => m.getDropletAnalytics(1))]),
   droplet: defineModule<typeof import("@/lib/requests/droplet")>([
     call("getDroplets", (m) => m.getDroplets()),
     call("getDropletBySlug", (m) => m.getDropletBySlug(SLUG)),

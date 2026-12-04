@@ -6,7 +6,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth/options";
 import { requireRole } from "@/lib/auth/require-role";
 import { setTimeZone } from "@/lib/actions";
-import { fetchIsAuthorizedUser } from "@/lib/requests/authorized-user";
+import { fetchIsAuthorizedUser } from "@/lib/requests/authorized-user-server";
 import { getCachedUser } from "@/lib/requests/cached";
 import { fetchAPI } from "@/lib/utils";
 import { clearDocumentIdCache } from "@/lib/strapi-document-id";
@@ -32,7 +32,7 @@ jest.mock("@/lib/auth/azure", () => ({
   getUserProfile: jest.fn(),
   getUserPhoto: jest.fn(),
 }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   fetchIsAuthorizedUser: jest.fn(),
   createAuthorizedUser: jest.fn(),
 }));

@@ -2,7 +2,7 @@ import { User } from "@/types";
 import { NextAuthOptions } from "next-auth";
 import AzureADProvider from "next-auth/providers/azure-ad";
 import GitHubProvider from "next-auth/providers/github";
-import { fetchIsAuthorizedUser as fetchIsAuthorized } from "../requests/authorized-user";
+import { fetchIsAuthorizedUser as fetchIsAuthorized } from "../requests/authorized-user-server";
 import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "../utils";
 import { getUserProfile, getUserPhoto } from "./azure";
 import { storeImage, removeImage } from "@/lib/storage/image-store";

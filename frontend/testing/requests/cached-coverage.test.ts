@@ -33,7 +33,7 @@ import {
   getCachedVoyageEnrollment,
   getCachedVoyageEnrollmentsByUser,
 } from "@/lib/requests/cached";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { getUserGroups, getUserDueDates } from "@/lib/requests/groups";
@@ -50,7 +50,7 @@ import { USER_POPULATES } from "@/lib/requests/user-populates";
 // ─── module mocks ────────────────────────────────────────────────────────────
 // Every module that cached.ts imports must be mocked to avoid real network calls.
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 

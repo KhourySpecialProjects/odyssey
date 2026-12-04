@@ -35,17 +35,4 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/notes.ts#getNotesByDroplet": "ODY-508",
   "lib/requests/notes.ts#updateNoteContent": "ODY-508",
   "lib/requests/notes.ts#updateNotePosition": "ODY-508",
-
-  // ODY-509
-  "lib/requests/admin-stats.ts#getAdminDashboardStats": "ODY-509",
-  "lib/requests/analytics.ts#getRetentionData": "ODY-509",
-  "lib/requests/authorized-user.ts#fetchAuthorizedUsers": "ODY-509",
-  "lib/requests/authorized-user.ts#fetchAuthorizedUsersMetadata": "ODY-509",
-  "lib/requests/authorized-user.ts#fetchContentCreators": "ODY-509",
-  "lib/requests/authorized-user.ts#fetchIsAuthorizedUser": "ODY-509",
-  "lib/requests/authorized-user.ts#fetchWebsiteCreators": "ODY-509",
-  "lib/requests/authorized-user.ts#getAuthorizedUserByEmail": "ODY-509",
-  "lib/requests/authorized-user.ts#getAuthorizedUsersByEmails": "ODY-509",
-  "lib/requests/authorized-user.ts#searchAuthorizedUsers": "ODY-509",
-  "lib/requests/droplet-analytics.ts#getDropletAnalytics": "ODY-509",
 };

@@ -1,4 +1,7 @@
-import { getDropletAnalytics } from "../../lib/requests/droplet-analytics";
+import { callDropletAnalyticsAsAuthor as getDropletAnalytics } from "../helpers/droplet-analytics-call";
+
+jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
+jest.mock("@/lib/utils", () => ({ fetchAPI: jest.fn() }));
 
 jest.mock("../../lib/requests/enrollment-server", () => ({
   fetchEnrollmentMetadata: jest.fn(),

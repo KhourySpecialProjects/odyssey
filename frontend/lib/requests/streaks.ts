@@ -1,7 +1,7 @@
 "use server";
 
 import { withAuth } from "@/lib/auth/guards";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import {
   getStreakFor,
   reviveStreakDay,

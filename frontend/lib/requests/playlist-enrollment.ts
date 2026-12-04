@@ -1,7 +1,7 @@
 "use server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "../cache-tags";
 import { STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
