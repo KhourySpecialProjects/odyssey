@@ -138,4 +138,35 @@ describe("SelectionToolbar (ODY-889)", () => {
     await userEvent.click(screen.getByRole("button", { name }));
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
+
+  it("with quickColor, a large Highlight button comes first in the roving order", async () => {
+    const onQuickHighlight = jest.fn();
+    renderToolbar({ quickColor: "#86efac", onQuickHighlight, onExplain });
+    expect(labels()).toEqual([
+      null,
+      ...COLOURS,
+      "Add note",
+      "Explain with Mentor",
+    ]);
+    const quick = screen.getByRole("button", { name: "Highlight" });
+    expect(screen.getAllByRole("button")[0]).toBe(quick);
+    expect(quick).toHaveStyle({ backgroundColor: "#86efac" });
+
+    await userEvent.tab();
+    expect(quick).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: COLOURS[0] })).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(
+      screen.getByRole("button", { name: "Explain with Mentor" }),
+    ).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard("{Enter}");
+    expect(onQuickHighlight).toHaveBeenCalledTimes(1);
+  });
+
+  it("without quickColor there is no Highlight button", () => {
+    renderToolbar();
+    expect(screen.queryByRole("button", { name: "Highlight" })).toBeNull();
+  });
 });
