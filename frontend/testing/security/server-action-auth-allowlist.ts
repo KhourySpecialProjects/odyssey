@@ -17,32 +17,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/droplet.ts#getDropletBySlug": "ODY-504",
   "lib/requests/droplet.ts#getDroplets": "ODY-504",
 
-  // ODY-506
-  "lib/kudos.ts#giveKudos": "ODY-506",
-  "lib/requests/feed.ts#createDropletAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createFriendAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createGroupAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createKudosAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createPlaylistAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createSystemAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#fetchAnnouncements": "ODY-506",
-  "lib/requests/feed.ts#fetchUserAnnouncements": "ODY-506",
-  "lib/requests/feed.ts#getUnreadAnnouncementCount": "ODY-506",
-  "lib/requests/feed.ts#markAnnouncementRead": "ODY-506",
-  "lib/requests/feed.ts#markAnnouncementUnread": "ODY-506",
-  "lib/requests/friends.ts#acceptFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#BlockUser": "ODY-506",
-  "lib/requests/friends.ts#cancelFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#fetchFriends": "ODY-506",
-  "lib/requests/friends.ts#fetchFriendshipsById": "ODY-506",
-  "lib/requests/friends.ts#fetchFriendshipsByUserIds": "ODY-506",
-  "lib/requests/friends.ts#fetchSuggestionsById": "ODY-506",
-  "lib/requests/friends.ts#getSentRequestIds": "ODY-506",
-  "lib/requests/friends.ts#rejectFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#removeFriend": "ODY-506",
-  "lib/requests/friends.ts#sendFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#unblockUser": "ODY-506",
-
   // ODY-508
   "lib/requests/highlights.ts#getAllHighlightsByUser": "ODY-508",
   "lib/requests/highlights.ts#getHighlightsByAuthorizedUserAndLesson":

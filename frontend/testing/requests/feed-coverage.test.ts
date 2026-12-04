@@ -39,10 +39,36 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
+// The gate reads the same session mock the tests already set up.
+jest.mock("@/lib/auth/require-role", () => ({
+  requireRole: jest.fn(async () => {
+    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
+    const user = await getCurrentUser();
+    if (!user?.email) return { ok: false, error: "unauthenticated" };
+    return { ok: true, user: { id: user.id, email: user.email, roles: [] } };
+  }),
+}));
+jest.mock("@/lib/auth/profile-access", () => ({
+  canViewProfile: jest.fn(async (_viewer: unknown, id: number) => ({ id })),
+}));
+
 jest.mock("@/lib/requests/cached", () => ({
   getCachedUser: jest.fn(),
   getCachedUserSocial: jest.fn(),
 }));
+
+// Signed in as user 5 unless a test says otherwise; the feed-visibility
+// look-ups (groups, playlists, enrollments) find nothing.
+beforeEach(() => {
+  jest.mocked(getCurrentUser).mockResolvedValue({
+    id: 5,
+    email: "me@northeastern.edu",
+  } as never);
+  jest.mocked(getCachedUserSocial).mockResolvedValue({
+    friendships: [],
+  } as never);
+  jest.mocked(fetchAPI).mockResolvedValue([] as never);
+});
 
 // ---------------------------------------------------------------------------
 // fetchUserAnnouncements (lines 533-582)
@@ -256,7 +282,7 @@ describe("announcement read state", () => {
 
     const result = await markAnnouncementRead(11);
 
-    expect(result).toEqual({ success: false, error: "Not authenticated" });
+    expect(result).toEqual({ success: false, error: "unauthenticated" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
