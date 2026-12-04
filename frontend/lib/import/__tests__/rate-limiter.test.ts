@@ -281,3 +281,18 @@ describe("student tier (ODY-884)", () => {
     expect(blocked.retryAfterMs).toBeGreaterThan(0);
   });
 });
+
+describe("badge tier (ODY-989)", () => {
+  it.each([
+    ["Content Creator", [AuthorizedUserRoleTitle.ContentCreator], 5],
+    ["Faculty", [AuthorizedUserRoleTitle.Faculty], 10],
+  ])("allows %s %i calls an hour, then refuses", async (_n, roles, max) => {
+    jest.resetModules();
+    const { checkRateLimit: check } = await import("../rate-limiter");
+    setNow(1000);
+    for (let i = 0; i < max; i++) {
+      expect(check("badge@test.com", roles, "badge").allowed).toBe(true);
+    }
+    expect(check("badge@test.com", roles, "badge").allowed).toBe(false);
+  });
+});

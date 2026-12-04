@@ -67,6 +67,10 @@ Every exported function in a `"use server"` file is a public POST endpoint. Anyo
 
 Dismissals (ODY-905): `getScanDismissals`, `dismissScanFlag` and `undoScanFlagDismissal` let in the same callers (`withAuth([])`, then the shared fresh ownership read, which also reads `inReview`). Reading ignores the freeze. Writing then applies `isFrozenFor`: while the droplet is in review its authors get `in_review`, so they can't clear the scan before the reviewer reads it. A non-author System Admin or Content Editor (the reviewer) can dismiss and undo. A non-author Faculty member can only outside review. `getScanDismissals` returns `canDismiss` from the same rule. `dismissScanFlag` saves a flag only if it is in the droplet's latest scan (`stale` otherwise), so the table holds real flags. Dismissing twice is a no-op, and Undo deletes every matching row. The key is checked by `scanFlagKeySchema` (`lib/validations/overview-scan.ts`), and the documentIds come from the server, never the client. There's no rate limit: these are cheap writes open only to people who can scan.
 
+## Badge options (ODY-989)
+
+`generateBadgeOptions` lets in an author of the droplet or a System Admin (`requireRole([])`, then `assertOwner` with the default bypass, so Content Editors and Faculty who aren't authors get `forbidden`). It checks the droplet whose id was passed, so ODY-992's live-copy flow works on the live id. Reading stored options works during review; generating (no stored options, or `regenerate`) returns `in_review` to everyone while the droplet is in review, non-author System Admins included, because the badge is the authors' pick. The `badge` rate-limit tier is used only once Claude is about to run, and a cache hit, a picked badge, a droplet in review or `ENABLE_BADGE_AI` off use no slot.
+
 ## Review freeze
 
 While a droplet is in review, every one of its authors (any role, System Admin included) can read the draft but not change, review or publish it. Only a reviewer who isn't an author reviews it. Editing reopens when the reviewer sends feedback, when it's published, or when an author withdraws it (`withdrawFromReview`).
