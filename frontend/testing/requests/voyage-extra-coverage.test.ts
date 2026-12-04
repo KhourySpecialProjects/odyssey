@@ -140,131 +140,152 @@ describe("getVoyages", () => {
 });
 
 // ---------------------------------------------------------------------------
-// getVoyagesAdmin (lines 57-86)
+// Voyage reads: who sees drafts (ODY-505)
 // ---------------------------------------------------------------------------
+
+function mockAsFaculty(userId: number) {
+  getMockedRequireRole().mockResolvedValue({
+    ok: true,
+    user: {
+      id: userId,
+      email: "faculty@example.com",
+      roles: [AuthorizedUserRoleTitle.Faculty],
+    },
+  });
+}
 
 describe("getVoyagesAdmin", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("fetches all voyages including drafts", async () => {
-    const mockVoyages = [
-      { id: 1, name: "Draft Voyage", status: "draft" },
-      { id: 2, name: "Published Voyage", status: "published" },
-    ];
+  it("lets a System Admin see every voyage, unfiltered", async () => {
+    mockAsAdmin();
+    const mockVoyages = [{ id: 1, status: "draft" }];
     getMockedFetchAPI().mockResolvedValueOnce(mockVoyages);
 
-    const result = await getVoyagesAdmin();
-
-    expect(result).toEqual(mockVoyages);
-    expect(getMockedFetchAPI()).toHaveBeenCalledWith("/voyages", {
-      urlParams: expect.objectContaining({
-        sort: ["name:asc"],
-      }),
-      next: {
-        tags: [CACHE_TAGS.voyages],
-        revalidate: 0,
-      },
-    });
+    expect(await getVoyagesAdmin()).toEqual(mockVoyages);
     const urlParams = getMockedFetchAPI().mock.calls[0][1].urlParams as Record<
       string,
       unknown
     >;
     expect(urlParams).not.toHaveProperty("filters");
+    expect(urlParams).not.toHaveProperty("publicationState");
   });
 
-  it("returns empty array when no voyages exist", async () => {
+  it("limits Faculty to published voyages and their own drafts", async () => {
+    mockAsFaculty(7);
     getMockedFetchAPI().mockResolvedValueOnce([]);
 
-    const result = await getVoyagesAdmin();
+    await getVoyagesAdmin();
 
-    expect(result).toEqual([]);
+    expect(getMockedFetchAPI().mock.calls[0][1].urlParams).toMatchObject({
+      filters: {
+        $or: [
+          { status: { $eq: "published" } },
+          { authors: { id: { $eq: 7 } } },
+        ],
+      },
+    });
+  });
+
+  it("returns nothing, and fetches nothing, without the Faculty or Admin role", async () => {
+    getMockedRequireRole().mockResolvedValue({
+      ok: false,
+      error: "forbidden",
+    });
+
+    expect(await getVoyagesAdmin()).toEqual([]);
+    expect(getMockedFetchAPI()).not.toHaveBeenCalled();
   });
 });
 
-// ---------------------------------------------------------------------------
-// getVoyageBySlug (lines 93-133)
-// ---------------------------------------------------------------------------
-
-describe("getVoyageBySlug", () => {
+describe("getArchivedVoyagesForAuthor", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("returns the voyage when found by slug (published only)", async () => {
-    const mockVoyage = { id: 5, name: "Test Voyage", slug: "test-voyage" };
-    getMockedFetchAPI().mockResolvedValueOnce([mockVoyage]);
+  it("uses the session user, never a caller-chosen id", async () => {
+    mockAsFaculty(7);
+    getMockedFetchAPI().mockResolvedValueOnce([]);
 
-    const result = await getVoyageBySlug("test-voyage");
+    await getArchivedVoyagesForAuthor();
 
-    expect(result).toEqual(mockVoyage);
+    const urlParams = getMockedFetchAPI().mock.calls[0][1].urlParams as Record<
+      string,
+      unknown
+    >;
+    expect(urlParams.filters).toMatchObject({
+      authors: { id: { $eq: 7 } },
+    });
+    expect(urlParams).not.toHaveProperty("publicationState");
+  });
+
+  it("returns nothing when signed out", async () => {
+    getMockedRequireRole().mockResolvedValue({
+      ok: false,
+      error: "unauthenticated",
+    });
+    expect(await getArchivedVoyagesForAuthor()).toEqual([]);
+    expect(getMockedFetchAPI()).not.toHaveBeenCalled();
+  });
+});
+
+describe("getVoyageBySlug", () => {
+  const published = { id: 5, slug: "v", status: "published", authors: [] };
+  const draftBySeven = {
+    id: 8,
+    slug: "d",
+    status: "draft",
+    authors: [{ id: 7 }],
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAsFaculty(99);
+  });
+
+  it("returns a published voyage to anyone, even signed out", async () => {
+    getMockedRequireRole().mockResolvedValue({
+      ok: false,
+      error: "unauthenticated",
+    });
+    getMockedFetchAPI().mockResolvedValueOnce([published]);
+
+    expect(await getVoyageBySlug("v")).toEqual(published);
     expect(getMockedFetchAPI()).toHaveBeenCalledWith("/voyages", {
       urlParams: expect.objectContaining({
-        filters: expect.objectContaining({
-          slug: { $eq: "test-voyage" },
-          status: { $eq: "published" },
-        }),
+        filters: { slug: { $eq: "v" } },
         pagination: { pageSize: 1, page: 1 },
       }),
-      next: {
-        tags: [CACHE_TAGS.voyages],
-        revalidate: 900,
-      },
+      next: { tags: [CACHE_TAGS.voyages], revalidate: 900 },
     });
+    const urlParams = getMockedFetchAPI().mock.calls[0][1].urlParams as Record<
+      string,
+      unknown
+    >;
+    expect(urlParams).not.toHaveProperty("publicationState");
   });
 
   it("returns null when no voyage matches the slug", async () => {
     getMockedFetchAPI().mockResolvedValueOnce([]);
-
-    const result = await getVoyageBySlug("nonexistent-slug");
-
-    expect(result).toBeNull();
-  });
-
-  it("omits status filter when includeDrafts=true", async () => {
-    const mockDraftVoyage = {
-      id: 8,
-      name: "Draft Voyage",
-      slug: "draft-voyage",
-    };
-    getMockedFetchAPI().mockResolvedValueOnce([mockDraftVoyage]);
-
-    const result = await getVoyageBySlug("draft-voyage", {
-      includeDrafts: true,
-    });
-
-    expect(result).toEqual(mockDraftVoyage);
-    expect(getMockedFetchAPI()).toHaveBeenCalledWith("/voyages", {
-      urlParams: expect.objectContaining({
-        filters: {
-          slug: { $eq: "draft-voyage" },
-          // status filter NOT present when includeDrafts=true
-        },
-      }),
-      next: {
-        tags: [CACHE_TAGS.voyages],
-        revalidate: 900,
-      },
-    });
+    expect(await getVoyageBySlug("nope")).toBeNull();
   });
 
   it.each([
-    ["getVoyagesAdmin", () => getVoyagesAdmin()],
-    ["getArchivedVoyagesForAuthor", () => getArchivedVoyagesForAuthor(1)],
+    ["its author", () => mockAsFaculty(7), true],
+    ["a System Admin", () => mockAsAdmin(1), true],
+    ["another Faculty member", () => mockAsFaculty(99), false],
     [
-      "getVoyageBySlug (includeDrafts=true)",
-      () => getVoyageBySlug("some-voyage", { includeDrafts: true }),
+      "a signed-out visitor",
+      () =>
+        getMockedRequireRole().mockResolvedValue({
+          ok: false,
+          error: "unauthenticated",
+        }),
+      false,
     ],
-    [
-      "getVoyageBySlug (includeDrafts=false)",
-      () => getVoyageBySlug("some-voyage", { includeDrafts: false }),
-    ],
-  ])("never sends publicationState (%s)", async (_label, fn) => {
-    getMockedFetchAPI().mockResolvedValueOnce([]);
+  ])("shows a draft to %s: %s", async (_who, as, allowed) => {
+    as();
+    getMockedFetchAPI().mockResolvedValueOnce([draftBySeven]);
 
-    await fn();
-
-    expect(getMockedFetchAPI()).toHaveBeenCalledTimes(1);
-    const call = getMockedFetchAPI().mock.calls[0];
-    const urlParams = call[1].urlParams as Record<string, unknown>;
-    expect(urlParams).not.toHaveProperty("publicationState");
+    expect(await getVoyageBySlug("d")).toEqual(allowed ? draftBySeven : null);
   });
 });
 

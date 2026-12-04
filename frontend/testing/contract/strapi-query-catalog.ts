@@ -380,6 +380,10 @@ const MY_REVIEW_ROUTES = routes([
   ["GET", /^\/review-comments$/, list(REVIEW_COMMENT_ROW)],
 ]);
 
+const PLAYLIST_OWNED_ROUTES = routes([
+  ["GET", /^\/playlists$/, list(ent(1, { authors: [ent(1, {})] }))],
+]);
+
 const AI_RUN_ROUTES = routes([
   ["GET", /^\/droplets$/, list(ent(1, { inReview: true, reviewRound: 1 }))],
   ["GET", /^\/reviews$/, list(REVIEW_ROW)],
@@ -484,6 +488,7 @@ export const MODULE_PATHS: Record<string, string> = {
   notes: "@/lib/requests/notes",
   "playlist-enrollment": "@/lib/requests/playlist-enrollment",
   playlist: "@/lib/requests/playlist",
+  "playlist-reads": "@/lib/requests/playlist-reads",
   posthog: "@/lib/requests/posthog",
   recommendations: "@/lib/requests/recommendations",
   reviews: "@/lib/requests/reviews",
@@ -896,18 +901,27 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       ),
     ),
   ]),
-  playlist: defineModule<typeof import("@/lib/requests/playlist")>([
+  "playlist-reads": defineModule<
+    typeof import("@/lib/requests/playlist-reads")
+  >([
     call("getPlaylists", (m) => m.getPlaylists()),
     call("getPlaylistBySlug", (m) => m.getPlaylistBySlug(SLUG)),
     call("getPlaylistById", (m) => m.getPlaylistById(1)),
-    call("updatePlaylist", (m) =>
-      m.updatePlaylist(1, {
-        name: "Sentinel playlist",
-        description: "d",
-        isPublic: true,
-        droplets: [{ id: 1 }],
-        slug: SLUG,
-      }),
+    call("getPlaylistAuthors", (m) => m.getPlaylistAuthors(1)),
+  ]),
+  playlist: defineModule<typeof import("@/lib/requests/playlist")>([
+    call("getPickablePlaylists", (m) => m.getPickablePlaylists()),
+    call(
+      "updatePlaylist",
+      (m) =>
+        m.updatePlaylist(1, {
+          name: "Sentinel playlist",
+          description: "d",
+          isPublic: true,
+          droplets: [{ id: 1 }],
+          slug: SLUG,
+        }),
+      PLAYLIST_OWNED_ROUTES,
     ),
     call("createPlaylist", (m) =>
       m.createPlaylist({
@@ -915,8 +929,6 @@ export const CAPTURED: Record<string, Call<never>[]> = {
         isPublic: true,
         description: "d",
         droplets: [{ id: 1 }],
-        author: { id: 1 },
-        userId: 1,
       }),
     ),
   ]),
@@ -1031,9 +1043,7 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getVoyages", (m) => m.getVoyages()),
     call("getVoyagesAdmin", (m) => m.getVoyagesAdmin()),
     call("getVoyageBySlug", (m) => m.getVoyageBySlug(SLUG)),
-    call("getArchivedVoyagesForAuthor", (m) =>
-      m.getArchivedVoyagesForAuthor(1),
-    ),
+    call("getArchivedVoyagesForAuthor", (m) => m.getArchivedVoyagesForAuthor()),
     call("createVoyageWithNodes", (m) =>
       m.createVoyageWithNodes({
         name: "Sentinel voyage",
