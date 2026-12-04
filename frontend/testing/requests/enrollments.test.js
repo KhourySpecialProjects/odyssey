@@ -366,11 +366,8 @@ describe("Enrollment Tests", () => {
       expect(result).toEqual({ success: true });
       expect(revalidateTag).toHaveBeenCalledWith("enrollments-1");
       const body = JSON.parse(global.fetch.mock.calls[0][1].body).data;
-      expect(body).toEqual(
-        expect.objectContaining({ rating: 3, isComplete: true }),
-      );
-      // Rating completes the droplet, so it records when
-      expect(body.completionDate).toEqual(expect.any(String));
+      // Rating never completes the droplet (ODY-629)
+      expect(body).toEqual({ rating: 3 });
     });
 
     it("PUTs to the fetched enrollment's documentId without a lookup", async () => {
@@ -392,23 +389,6 @@ describe("Enrollment Tests", () => {
       expect(global.fetch.mock.calls[0][0]).toContain(
         "/api/enrollments/docE24",
       );
-    });
-
-    it("keeps an existing completionDate", async () => {
-      getCurrentUser.mockResolvedValue({ email: "test@northeastern.edu" });
-      getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
-      fetchAPI.mockResolvedValueOnce(
-        owned({ completionDate: "2025-01-01T00:00:00.000Z" }),
-      );
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: { id: 24 } }),
-      });
-
-      await changeEnrollmentRating(3, "24");
-
-      const body = JSON.parse(global.fetch.mock.calls[0][1].body).data;
-      expect(body).toEqual({ rating: 3, isComplete: true });
     });
 
     it("rejects an enrollment that belongs to another user", async () => {

@@ -1,10 +1,10 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { AddPlaylistDialog } from "@/components/group/add-playlist-dialog";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPickablePlaylists } from "@/lib/requests/playlist";
 import userEvent from "@testing-library/user-event";
 
 jest.mock("@/lib/requests/playlist", () => ({
-  getPlaylists: jest.fn(),
+  getPickablePlaylists: jest.fn(),
 }));
 
 describe("AddPlaylistDialog", () => {
@@ -12,7 +12,7 @@ describe("AddPlaylistDialog", () => {
   const mockOnAddPlaylists = jest.fn();
 
   beforeEach(() => {
-    (getPlaylists as jest.Mock).mockResolvedValue(mockPlaylists);
+    (getPickablePlaylists as jest.Mock).mockResolvedValue(mockPlaylists);
   });
 
   it("renders add playlist button", () => {
@@ -48,7 +48,7 @@ describe("AddPlaylistDialog", () => {
     const mockOnAddPlaylists = jest.fn();
 
     beforeEach(() => {
-      (getPlaylists as jest.Mock).mockResolvedValue(mockPlaylists);
+      (getPickablePlaylists as jest.Mock).mockResolvedValue(mockPlaylists);
     });
 
     it("filters playlists based on search input", async () => {

@@ -85,7 +85,7 @@ export function ImportLessonModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-4xl">
         <DialogHeader>
           <DialogTitle>Import Lesson from Markdown</DialogTitle>
           <DialogDescription>

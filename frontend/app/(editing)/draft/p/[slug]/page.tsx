@@ -4,7 +4,7 @@ import { isAuthorizedUserAdmin, isContentCreator } from "@/lib/utils";
 import { getDroplets } from "@/lib/requests/droplet";
 import { PlaylistForm } from "@/components/playlists/playlist-form";
 import { getCachedUser } from "@/lib/requests/cached";
-import { getPlaylistBySlug } from "@/lib/requests/playlist";
+import { getPlaylistBySlug } from "@/lib/requests/playlist-reads";
 
 interface Props {
   params: Promise<{
@@ -82,9 +82,7 @@ export default async function EditPlaylistPage({ params }: Props) {
           Edit Playlist
         </h1>
         <PlaylistForm
-          userId={authUser.id}
           droplets={availableDroplets}
-          author={authUser}
           existingPlaylist={playlist}
         />
       </div>

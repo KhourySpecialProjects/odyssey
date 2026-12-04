@@ -23,6 +23,9 @@ export function authOrigin(): string {
   return new URL(authBaseUrl()).origin;
 }
 
+/** Where sign-in lands when there is no safe callbackUrl (middleware's home for signed-in users). */
+export const DEFAULT_CALLBACK_PATH = "/explore";
+
 // Sending someone back to sign-in (or into next-auth's own routes) after
 // signing in is never what they were trying to reach.
 const REJECTED_PATHS = /^\/(auth\/login|api\/auth)(\/|$)/;

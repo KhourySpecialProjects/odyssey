@@ -83,12 +83,14 @@ export const getCachedUserDashboardFull = cache(async (email: string) => {
   ]);
 });
 
-export const getCachedUserGroups = cache((authorizedUserId: number) =>
-  getUserGroups(authorizedUserId),
+// The id only keys the per-request cache. `getUserGroups` and
+// `getUserDueDates` read the signed-in user from the session, never from it.
+export const getCachedUserGroups = cache((_authorizedUserId: number) =>
+  getUserGroups(),
 );
 
-export const getCachedUserDueDates = cache((authorizedUserId: number) =>
-  getUserDueDates(authorizedUserId),
+export const getCachedUserDueDates = cache((_authorizedUserId: number) =>
+  getUserDueDates(),
 );
 
 export const getCachedLessonBySlug = cache((slug: string) =>

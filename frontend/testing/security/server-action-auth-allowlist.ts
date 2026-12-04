@@ -1,51 +1,36 @@
 /** Intentionally unauthenticated. Each entry needs a reason a reviewer can check. */
 export const PUBLIC_ACTIONS: Record<string, string> = {
+<<<<<<< HEAD
   "lib/requests/galleries.ts#getGalleryBySlug":
     "The logged-out /features page shows a gallery. A fixed query by slug: the caller picks no fields or populate, and galleries are marketing content with no drafts.",
   "lib/requests/droplet.ts#getRandomFunFactDroplet":
     "Logged-out Explore pages show a fun fact. A fixed query that takes no arguments and returns only published, visible droplets (id, name, slug, funFact).",
+=======
+  "lib/requests/voyage.ts#getVoyages":
+    "Takes no arguments and runs one fixed query: published, non-archived voyages only, the same list the public explore page shows (ODY-505).",
+>>>>>>> origin/develop
 };
 
 /** Known unguarded exports, owned by an ODY-501 sub-issue. This list may only shrink. */
 export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   // ODY-503
-  "lib/requests/groups.ts#addGroupMembers": "ODY-503",
-  "lib/requests/groups.ts#archiveGroup": "ODY-503",
-  "lib/requests/groups.ts#assignDropletDueDate": "ODY-503",
-  "lib/requests/groups.ts#assignPlaylistDueDate": "ODY-503",
-  "lib/requests/groups.ts#changeGroupMemberRole": "ODY-503",
-  "lib/requests/groups.ts#createGroup": "ODY-503",
-  "lib/requests/groups.ts#deleteGroup": "ODY-503",
-  "lib/requests/groups.ts#enrollUsers": "ODY-503",
-  "lib/requests/groups.ts#getGroupByID": "ODY-503",
-  "lib/requests/groups.ts#getGroupBySlug": "ODY-503",
-  "lib/requests/groups.ts#getGroupBySlugV2": "ODY-503",
-  "lib/requests/groups.ts#getGroupDueDate": "ODY-503",
-  "lib/requests/groups.ts#getGroupDueDates": "ODY-503",
-  "lib/requests/groups.ts#getManagedGroups": "ODY-503",
-  "lib/requests/groups.ts#getUserDueDates": "ODY-503",
-  "lib/requests/groups.ts#getUserGroups": "ODY-503",
-  "lib/requests/groups.ts#removeGroupMembers": "ODY-503",
-  "lib/requests/groups.ts#updateGroup": "ODY-503",
-  "lib/requests/groups.ts#updateGroupMembers": "ODY-503",
 
   // ODY-504
   "lib/requests/droplet.ts#getDropletById": "ODY-504",
   "lib/requests/droplet.ts#getDropletBySlug": "ODY-504",
   "lib/requests/droplet.ts#getDroplets": "ODY-504",
-
-  // ODY-505
-  "lib/requests/playlist.ts#archivePlaylist": "ODY-505",
-  "lib/requests/playlist.ts#createPlaylist": "ODY-505",
-  "lib/requests/playlist.ts#deletePlaylist": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylistById": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylistBySlug": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylists": "ODY-505",
-  "lib/requests/playlist.ts#updatePlaylist": "ODY-505",
-  "lib/requests/voyage.ts#getArchivedVoyagesForAuthor": "ODY-505",
-  "lib/requests/voyage.ts#getVoyageBySlug": "ODY-505",
-  "lib/requests/voyage.ts#getVoyages": "ODY-505",
-  "lib/requests/voyage.ts#getVoyagesAdmin": "ODY-505",
+<<<<<<< HEAD
+=======
+  "lib/requests/droplet.ts#getFavoritedDropletIds": "ODY-504",
+  "lib/requests/droplet.ts#getInReviewDroplets": "ODY-504",
+  "lib/requests/droplet.ts#getRandomFunFactDroplet": "ODY-504",
+  "lib/requests/droplet.ts#updateDropletAverageRating": "ODY-504",
+  "lib/requests/galleries.ts#getGalleryBySlug": "ODY-504",
+  "lib/requests/lesson-lock.ts#getCurrentAuthorizedUserId": "ODY-504",
+  "lib/requests/lesson.ts#getLessonBySlug": "ODY-504",
+  "lib/requests/lesson.ts#markLessonAsComplete": "ODY-504",
+  "lib/requests/lesson.ts#revalidateLesson": "ODY-504",
+>>>>>>> origin/develop
 
   // ODY-506
   "lib/kudos.ts#giveKudos": "ODY-506",
@@ -55,7 +40,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/feed.ts#createKudosAnnouncement": "ODY-506",
   "lib/requests/feed.ts#createPlaylistAnnouncement": "ODY-506",
   "lib/requests/feed.ts#createSystemAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#fetchAnnouncementById": "ODY-506",
   "lib/requests/feed.ts#fetchAnnouncements": "ODY-506",
   "lib/requests/feed.ts#fetchUserAnnouncements": "ODY-506",
   "lib/requests/feed.ts#getUnreadAnnouncementCount": "ODY-506",
@@ -121,7 +105,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/authorized-user.ts#fetchAuthorizedUsers": "ODY-509",
   "lib/requests/authorized-user.ts#fetchAuthorizedUsersMetadata": "ODY-509",
   "lib/requests/authorized-user.ts#fetchContentCreators": "ODY-509",
-  "lib/requests/authorized-user.ts#fetchContentEditors": "ODY-509",
   "lib/requests/authorized-user.ts#fetchIsAuthorizedUser": "ODY-509",
   "lib/requests/authorized-user.ts#fetchWebsiteCreators": "ODY-509",
   "lib/requests/authorized-user.ts#getAuthorizedUserByEmail": "ODY-509",

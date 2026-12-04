@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  Droplet,
   Enrollment,
   VoyageEnrollment,
   VoyageNode,
@@ -1051,7 +1052,9 @@ async function checkPlaylistVoyageNode(
     if (voyageNodes.length === 0) return;
 
     // 2. Verify ALL droplets in this playlist are complete for the user
-    const playlistDroplets = await fetchAPI<{ id: number }[]>("/playlists", {
+    const playlistDroplets = await fetchAPI<
+      { id: number; droplets?: { id: number }[] }[]
+    >("/playlists", {
       urlParams: {
         filters: { id: { $eq: playlistId } },
         fields: ["id"],
@@ -1062,9 +1065,7 @@ async function checkPlaylistVoyageNode(
     });
 
     const dropletIds: number[] =
-      (playlistDroplets[0] as any)?.droplets?.map(
-        (d: { id: number }) => d.id,
-      ) ?? [];
+      playlistDroplets[0]?.droplets?.map((d) => d.id) ?? [];
 
     if (dropletIds.length === 0) return;
 
@@ -1184,7 +1185,7 @@ export async function claimNodeForUser(
     const voyageName = node.voyage?.name ?? "Voyage";
     const baseName = `${node.label} — ${voyageName}`;
 
-    let dropletData: any = null;
+    let dropletData: Droplet | null = null;
     let finalName = baseName;
 
     // Relation values are documentIds on Strapi v5

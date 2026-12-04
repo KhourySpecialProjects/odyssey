@@ -32,6 +32,8 @@ import { writeReminderState } from "@/lib/reminders";
 const NEXT_PUBLIC_STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
+const REVIEW_TYPES = ["review_feedback", "review_published"];
+
 export type FeedPage = {
   data: Announcement[];
   pagination: {
@@ -66,7 +68,7 @@ function friendIdsOf(
 async function buildVisibilityFilters(
   userId: number,
   email: string,
-): Promise<any[]> {
+): Promise<Record<string, unknown>[]> {
   // Fetch group IDs, playlist IDs, enrolled droplet IDs, and friend IDs in
   // parallel. Friends come from the social graph the activity layout already
   // reads (request-deduped there; a Data Cache hit from a Server Action).
@@ -120,7 +122,7 @@ async function buildVisibilityFilters(
       ),
     ]);
 
-  const orFilters: any[] = [];
+  const orFilters: Record<string, unknown>[] = [];
 
   if (groupIds.length > 0) {
     orFilters.push({
@@ -161,7 +163,7 @@ async function buildVisibilityFilters(
 
   // Review outcomes reach only the recipient
   orFilters.push({
-    type: { $in: ["review_feedback", "review_published"] },
+    type: { $in: REVIEW_TYPES },
     authorized_user: { id: { $eq: userId } },
   });
 
@@ -193,7 +195,10 @@ async function buildFeedQuery(
         ...(archived
           ? [{ reads: { authorized_user: { id: { $eq: userId } } } }]
           : []),
-        ...(types?.length ? [{ type: { $in: types } }] : []),
+        // Review outcomes have no pill, so any pill selection keeps them
+        ...(types?.length
+          ? [{ type: { $in: [...types, ...REVIEW_TYPES] } }]
+          : []),
       ],
     },
     ...(archived ? {} : { unreadBy: userId }),
@@ -954,79 +959,6 @@ export async function getUnreadAnnouncementCount(
     console.error("Error fetching unread count:", error);
     // null = unknown, so callers keep what they show instead of hiding it
     return null;
-  }
-}
-
-export async function fetchAnnouncementById(id: number) {
-  try {
-    const query = qs.stringify({
-      sort: ["firstCreated:desc"],
-      filters: {
-        id: { $eq: id },
-      },
-      populate: {
-        authorized_user: {
-          fields: [
-            "id",
-            "email",
-            "firstName",
-            "lastName",
-            "bio",
-            "github",
-            "linkedin",
-            "profilePhoto",
-            "website",
-          ],
-          populate: {
-            blocked: {
-              fields: ["id"],
-            },
-            was_blocked: {
-              fields: ["id"],
-            },
-          },
-        },
-        playlist: {
-          fields: ["id", "name", "slug", "description", "isPublic"],
-          populate: {
-            droplets: {
-              fields: ["id", "name", "slug"],
-              populate: {
-                lessons: {
-                  fields: ["id", "name", "slug"],
-                },
-              },
-            },
-          },
-        },
-        droplet: {
-          fields: ["id", "name", "slug"],
-        },
-        group: {
-          fields: ["id", "slug"],
-        },
-      },
-      pagination: {
-        pageSize: 1,
-        page: 1,
-      },
-    });
-
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements?" + query,
-      {
-        headers: {
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        next: { tags: [CACHE_TAGS.announcements], revalidate: 900 },
-      },
-    );
-    const data = await response.json();
-    return flattenAttributes(data.data);
-  } catch (error) {
-    console.error("Database Error:", error);
-    throw new Error("Failed to fetch announcement data.");
   }
 }
 

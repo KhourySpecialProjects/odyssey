@@ -735,10 +735,7 @@ describe("LessonRenderer", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Change URL" }));
 
-      // "Enter New URL Slug" is in DialogTitle > DialogHeader > DialogContent
-      const popupContent =
-        screen.getByText("Enter New URL Slug").parentElement?.parentElement;
-      expect(popupContent).toHaveClass("dark:bg-slate-900");
+      expect(screen.getByRole("dialog")).toHaveClass("dark:bg-slate-900");
     });
   });
 

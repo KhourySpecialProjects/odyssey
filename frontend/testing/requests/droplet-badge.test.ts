@@ -107,6 +107,18 @@ describe("getBadgeOptions", () => {
   });
 });
 
+describe("fresh reads", () => {
+  it.each([
+    ["getBadgeOptions", () => getBadgeOptions(9, { fresh: true })],
+    ["getPickedBadges", () => getPickedBadges([9], { fresh: true })],
+  ])("%s skips the data cache", async (_name, read) => {
+    await read();
+    const { init } = call();
+    expect(init.cache).toBe("no-store");
+    expect(init.next).toBeUndefined();
+  });
+});
+
 describe("saveBadgeOptions", () => {
   const input = { dropletId: 5, userId: 7, options: [option] };
 
