@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import Block from "@/components/droplets/lessons/generic-block-renderer";
 import { HighlightLayer } from "@/components/droplets/lessons/highlight-layer";
 import { MULTI_CLICK_DELAY_MS, SELECTION_DELAY_MS } from "@/lib/selection";
@@ -83,6 +84,29 @@ async function drag(container: HTMLElement, [from, to] = SQL, alt = false) {
   await tick(MULTI_CLICK_DELAY_MS);
 }
 
+/** A parent that saves like LessonRenderer: draws a temp highlight at once, swaps in the saved id on `gate` */
+let gate: { promise: Promise<void>; resolve: () => void };
+const newGate = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  gate = { promise, resolve };
+};
+function SavingParent() {
+  const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const save = async (requests: { draft: object }[]) => {
+    const temps = requests.map(
+      ({ draft }, i) => ({ ...draft, id: -1 - i }) as Highlight,
+    );
+    setHighlights((prev) => [...prev, ...temps]);
+    await gate.promise;
+    const done = temps.map((t, i) => ({ ...t, id: 200 + i }));
+    setHighlights((prev) => prev.map((h) => done[-1 - h.id!] ?? h));
+    return done;
+  };
+  return ui({ highlights, onHighlight: save as never });
+}
+const resolveSave = () => act(async () => void gate.resolve());
+
 const setMode = (on: boolean, color: HighlightColor = GREEN) =>
   act(() => void useHighlightModeStore.setState({ on, color }));
 const toolbar = () => screen.queryByRole("toolbar");
@@ -151,15 +175,18 @@ describe("HighlightLayer", () => {
       await drag(container);
 
       expect(onHighlight).toHaveBeenCalledTimes(1);
-      expect(onHighlight).toHaveBeenCalledWith([
-        {
-          draft: expect.objectContaining({
-            text: "SQL",
-            color: GREEN,
-            position: { start: 6, end: 9 },
-          }),
-        },
-      ]);
+      expect(onHighlight).toHaveBeenCalledWith(
+        [
+          {
+            draft: expect.objectContaining({
+              text: "SQL",
+              color: GREEN,
+              position: { start: 6, end: 9 },
+            }),
+          },
+        ],
+        { silent: true },
+      );
       expect(toolbar()).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Undo highlight" }),
@@ -328,6 +355,73 @@ describe("HighlightLayer", () => {
         expect.any(Number),
         expect.objectContaining({ id: 100 }),
       );
+    });
+
+    describe("while the save is pending (the lesson redraws the text at once)", () => {
+      beforeEach(newGate);
+
+      it("opens the Undo toolbar on the saved highlight without moving focus, and Undo deletes it", async () => {
+        const { container } = render(<SavingParent />);
+        await drag(container);
+        expect(
+          container.querySelector("[data-highlight-id='-1']"),
+        ).not.toBeNull();
+        await resolveSave();
+
+        expect(
+          screen.getByRole("button", { name: "Undo highlight" }),
+        ).toBeVisible();
+        expect(toolbar()).not.toContainElement(
+          document.activeElement as HTMLElement,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Undo highlight" }));
+        expect(onDelete).toHaveBeenCalledWith([200]);
+      });
+
+      it("shows no colour toolbar for a selection change after the quiet window", async () => {
+        const { container } = render(<SavingParent />);
+        await drag(container);
+        await tick(150);
+        select(container, ...SQL);
+        await tick(SELECTION_DELAY_MS);
+        expect(toolbar()).not.toBeInTheDocument();
+        await resolveSave();
+        expect(
+          screen.getByRole("button", { name: "Undo highlight" }),
+        ).toBeVisible();
+      });
+
+      it("leaves a selection started during the save alone and opens no toolbar", async () => {
+        const { container } = render(<SavingParent />);
+        await drag(container);
+        press(container);
+        select(container, 0, 5);
+        const clear = jest.spyOn(window.getSelection()!, "removeAllRanges");
+        await resolveSave();
+        expect(clear).not.toHaveBeenCalled();
+        expect(toolbar()).not.toBeInTheDocument();
+      });
+
+      it("does nothing when the lesson unmounts first", async () => {
+        const view = render(<SavingParent />);
+        await drag(view.container);
+        view.unmount();
+        await resolveSave();
+        expect(toolbar()).not.toBeInTheDocument();
+      });
+    });
+
+    it("opens today's toolbar after Shift is held through a window blur", async () => {
+      const container = layer();
+      fireEvent.keyDown(container.querySelector(".prose")!, {
+        key: "ArrowRight",
+        shiftKey: true,
+      });
+      fireEvent(window, new Event("blur"));
+      select(container, ...SQL);
+      await tick(SELECTION_DELAY_MS);
+      expect(toolbar()).toBeInTheDocument();
+      expect(onHighlight).not.toHaveBeenCalled();
     });
 
     it("falls back to the toolbar when the save throws", async () => {
