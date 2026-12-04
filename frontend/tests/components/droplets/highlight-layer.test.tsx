@@ -1,31 +1,123 @@
-import { render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import Block from "@/components/droplets/lessons/generic-block-renderer";
 import { HighlightLayer } from "@/components/droplets/lessons/highlight-layer";
+import { MULTI_CLICK_DELAY_MS, SELECTION_DELAY_MS } from "@/lib/selection";
 import { useHighlightModeStore } from "@/stores/highlight-mode-store";
-import type { HighlightColor } from "@/types";
+import type { Highlight, HighlightColor } from "@/types";
 
-const layer = (canHighlight = true) =>
-  render(
-    <HighlightLayer
-      highlights={[]}
-      canHighlight={canHighlight}
-      onHighlight={jest.fn()}
-      onRecolorHighlight={jest.fn()}
-      onDeleteHighlight={jest.fn()}
-      onNote={jest.fn()}
-    >
-      <Block block={{ id: 1, content: "<p>Learn SQL today</p>" }} />
-    </HighlightLayer>,
-  ).container.firstElementChild as HTMLElement;
+const sqlBlock = { id: 1, content: "<p>Learn SQL today</p>" };
+const GREEN = "#86efac";
+const onHighlight = jest.fn();
+const onDelete = jest.fn();
+const onNote = jest.fn();
+const onExplain = jest.fn();
+const onMove = jest.fn();
 
-const setMode = (on: boolean, color: HighlightColor) =>
-  useHighlightModeStore.setState({ on, color });
+const saved = (id: number, start: number, end: number, color = "#fff300") =>
+  ({ id, text: "", color, blockId: 1, position: { start, end } }) as Highlight;
+
+const ui = (props: Partial<React.ComponentProps<typeof HighlightLayer>>) => (
+  <HighlightLayer
+    highlights={[]}
+    canHighlight
+    onHighlight={onHighlight}
+    onRecolorHighlight={jest.fn()}
+    onDeleteHighlight={onDelete}
+    onNote={onNote}
+    onExplain={onExplain}
+    {...props}
+  >
+    <Block block={sqlBlock} />
+  </HighlightLayer>
+);
+function layer(
+  props: Partial<React.ComponentProps<typeof HighlightLayer>> = {},
+) {
+  const view = render(ui(props));
+  return Object.assign(view.container, {
+    update: (next: typeof props) => view.rerender(ui(next)),
+  });
+}
+
+/** The text node and offset where `offset` characters of the block's text fall */
+function at(container: HTMLElement, offset: number): [Text, number] {
+  const walker = document.createTreeWalker(
+    container.querySelector(".prose")!,
+    NodeFilter.SHOW_TEXT,
+  );
+  let left = offset;
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (left <= node.data.length) return [node, left];
+    left -= node.data.length;
+  }
+  throw new Error("offset out of range");
+}
+
+/** Selects characters `from`..`to` of "Learn SQL today" (only selectionchange fires) */
+function select(container: HTMLElement, from: number, to: number) {
+  const range = new Range();
+  range.setStart(...at(container, from));
+  range.setEnd(...at(container, to));
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  act(() => void document.dispatchEvent(new Event("selectionchange")));
+}
+const SQL: [number, number] = [6, 9];
+
+const tick = async (ms: number) =>
+  act(async () => void jest.advanceTimersByTime(ms));
+const press = (container: HTMLElement, init: PointerEventInit = {}) =>
+  fireEvent.pointerDown(container.querySelector(".prose")!, {
+    pointerType: "mouse",
+    ...init,
+  });
+const release = (init: PointerEventInit = {}) =>
+  fireEvent.pointerUp(document, { pointerType: "mouse", ...init });
+/** A finished mouse selection: press, select, release, wait for the multi-click window */
+async function drag(container: HTMLElement, [from, to] = SQL, alt = false) {
+  press(container);
+  select(container, from, to);
+  release({ altKey: alt });
+  await tick(MULTI_CLICK_DELAY_MS);
+}
+
+const setMode = (on: boolean, color: HighlightColor = GREEN) =>
+  act(() => void useHighlightModeStore.setState({ on, color }));
+const toolbar = () => screen.queryByRole("toolbar");
+
+const originalPointerEvent = window.PointerEvent;
+const originalRect = Range.prototype.getBoundingClientRect;
+beforeAll(() => {
+  // jsdom has no PointerEvent, so pointerType would be dropped
+  window.PointerEvent = class extends MouseEvent {
+    pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerType = init.pointerType ?? "";
+    }
+  } as typeof PointerEvent;
+  Range.prototype.getBoundingClientRect = () =>
+    ({ top: 140, bottom: 160, left: 50, width: 100 }) as DOMRect;
+});
+afterAll(() => {
+  window.PointerEvent = originalPointerEvent;
+  Range.prototype.getBoundingClientRect = originalRect;
+});
 
 beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
   localStorage.clear();
   sessionStorage.clear();
-  setMode(false, "#fff300");
+  window.getSelection()?.removeAllRanges();
+  onHighlight.mockImplementation(async (requests: unknown[]) =>
+    requests.map((_, i) => ({ id: 100 + i })),
+  );
+  setMode(false);
 });
+afterEach(() => jest.useRealTimers());
 
 describe("HighlightLayer", () => {
   describe("selection preview", () => {
@@ -34,7 +126,7 @@ describe("HighlightLayer", () => {
       ["#fff300", "#fef08a"],
     ])("tints the root in %s while the mode is on", (color, shown) => {
       setMode(true, color);
-      const root = layer();
+      const root = layer().firstElementChild as HTMLElement;
       expect(root).toHaveAttribute("data-highlight-mode", color);
       expect(root).toHaveClass("mode-selection");
       expect(root.style.getPropertyValue("--mode-selection")).toBe(shown);
@@ -45,9 +137,204 @@ describe("HighlightLayer", () => {
       ["highlighting isn't allowed", false, true],
     ])("leaves the root plain when %s", (_n, canHighlight, on) => {
       setMode(on, "#86efac");
-      const root = layer(canHighlight);
+      const root = layer({ canHighlight }).firstElementChild as HTMLElement;
       expect(root).not.toHaveAttribute("data-highlight-mode");
       expect(root).not.toHaveClass("mode-selection");
     });
+  });
+
+  describe("auto-highlight while the mode is on", () => {
+    beforeEach(() => setMode(true));
+
+    it("saves a finished mouse selection in the mode colour and opens the Undo toolbar", async () => {
+      const container = layer();
+      await drag(container);
+
+      expect(onHighlight).toHaveBeenCalledTimes(1);
+      expect(onHighlight).toHaveBeenCalledWith([
+        {
+          draft: expect.objectContaining({
+            text: "SQL",
+            color: GREEN,
+            position: { start: 6, end: 9 },
+          }),
+        },
+      ]);
+      expect(toolbar()).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Undo highlight" }),
+      ).toBeVisible();
+      expect(window.getSelection()?.isCollapsed).toBe(true);
+      expect(screen.getByText("Highlighted in Green")).toBeInTheDocument();
+      // Opens without taking focus
+      expect(toolbar()).not.toContainElement(
+        document.activeElement as HTMLElement,
+      );
+    });
+
+    it("does nothing while the pointer is still down, then saves on release", async () => {
+      const container = layer();
+      press(container);
+      select(container, ...SQL);
+      await tick(SELECTION_DELAY_MS * 3);
+      expect(toolbar()).not.toBeInTheDocument();
+      expect(onHighlight).not.toHaveBeenCalled();
+
+      release();
+      await tick(MULTI_CLICK_DELAY_MS);
+      expect(onHighlight).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves once for a double click", async () => {
+      const container = layer();
+      press(container);
+      select(container, ...SQL);
+      release();
+      await tick(100);
+      press(container);
+      release();
+      await tick(MULTI_CLICK_DELAY_MS);
+      expect(onHighlight).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves when Shift is released after Shift+arrow", async () => {
+      const container = layer();
+      fireEvent.keyDown(document, { key: "ArrowRight", shiftKey: true });
+      select(container, ...SQL);
+      await tick(SELECTION_DELAY_MS * 2);
+      expect(onHighlight).not.toHaveBeenCalled();
+      expect(toolbar()).not.toBeInTheDocument();
+
+      fireEvent.keyUp(document, { key: "Shift" });
+      await tick(0);
+      expect(onHighlight).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores Ctrl+A and saves nothing, leaving today's toolbar", async () => {
+      const container = layer();
+      fireEvent.keyDown(document, { key: "a", ctrlKey: true });
+      select(container, 0, 15);
+      await tick(SELECTION_DELAY_MS);
+      expect(onHighlight).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Highlight Green" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("holding Alt opens today's toolbar with the colour preselected and saves nothing", async () => {
+      const container = layer();
+      await drag(container, SQL, true);
+      expect(onHighlight).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Highlight Green" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      expect(
+        screen.queryByRole("button", { name: "Undo highlight" }),
+      ).toBeNull();
+    });
+
+    it("opens the toolbar for a selection made without the pointer or keys (screen reader)", async () => {
+      const container = layer();
+      select(container, ...SQL);
+      await tick(SELECTION_DELAY_MS);
+      expect(toolbar()).toBeInTheDocument();
+      expect(onHighlight).not.toHaveBeenCalled();
+    });
+
+    it("an exact match of a saved highlight offers recolour and remove, saving nothing", async () => {
+      const container = layer({ highlights: [saved(7, 6, 9, "#f9a8d4")] });
+      await drag(container);
+      expect(onHighlight).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Remove highlight" }),
+      ).toBeVisible();
+    });
+
+    it("a selection that would merge falls back to today's toolbar", async () => {
+      const container = layer({ highlights: [saved(7, 6, 9)] });
+      await drag(container, [8, 12]);
+      expect(onHighlight).not.toHaveBeenCalled();
+      expect(toolbar()).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Undo highlight" }),
+      ).toBeNull();
+    });
+
+    it("the same colour inside a highlight falls back, another colour saves on top", async () => {
+      const container = layer({ highlights: [saved(7, 0, 15, GREEN)] });
+      await drag(container);
+      expect(onHighlight).not.toHaveBeenCalled();
+      expect(toolbar()).toBeInTheDocument();
+
+      setMode(true, "#93c5fd");
+      await drag(container);
+      expect(onHighlight).toHaveBeenCalledTimes(1);
+    });
+
+    it("pauses while a highlight is being moved", async () => {
+      const container = layer({ onMoveHighlight: onMove });
+      await drag(container);
+      expect(onHighlight).not.toHaveBeenCalled();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Move highlight here" }),
+      );
+      expect(onMove).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text: "SQL",
+          position: { start: 6, end: 9 },
+        }),
+      );
+    });
+
+    it("Undo deletes the highlights just made", async () => {
+      const container = layer();
+      await drag(container);
+      fireEvent.click(screen.getByRole("button", { name: "Undo highlight" }));
+      expect(onDelete).toHaveBeenCalledWith([100]);
+      expect(toolbar()).not.toBeInTheDocument();
+    });
+
+    it("Explain from the post-save toolbar sends the text", async () => {
+      const container = layer();
+      await drag(container);
+      container.update({ highlights: [saved(100, 6, 9, GREEN)] });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Explain with Mentor" }),
+      );
+      expect(onExplain).toHaveBeenCalledWith("SQL");
+    });
+
+    it("Note from the post-save toolbar links the saved highlight", async () => {
+      const container = layer();
+      await drag(container);
+      container.update({ highlights: [saved(100, 6, 9, GREEN)] });
+      fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+      expect(onNote).toHaveBeenCalledWith(
+        expect.any(Number),
+        expect.objectContaining({ id: 100 }),
+      );
+    });
+
+    it("falls back to the toolbar when the save fails", async () => {
+      onHighlight.mockResolvedValue([null]);
+      const container = layer();
+      await drag(container);
+      expect(
+        screen.getByRole("button", { name: "Highlight Green" }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Undo highlight" }),
+      ).toBeNull();
+    });
+  });
+
+  it("mode off: a finished selection only opens the toolbar", async () => {
+    const container = layer();
+    await drag(container);
+    expect(onHighlight).not.toHaveBeenCalled();
+    expect(toolbar()).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Undo highlight" }),
+    ).not.toBeInTheDocument();
   });
 });

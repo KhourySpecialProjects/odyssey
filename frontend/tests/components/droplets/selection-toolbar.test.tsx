@@ -128,4 +128,14 @@ describe("SelectionToolbar (ODY-889)", () => {
     await userEvent.click(explain);
     expect(onExplain).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [false, "Remove highlight"],
+    [true, "Undo highlight"],
+  ])("with undo=%s the delete button reads %s", async (undo, name) => {
+    const onDelete = jest.fn();
+    renderToolbar({ isOnHighlight: true, undo, onDelete });
+    await userEvent.click(screen.getByRole("button", { name }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
 });
