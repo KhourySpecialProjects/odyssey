@@ -469,7 +469,7 @@ export function DropletsPageClient({ droplets }: { droplets: Droplet[] }) {
               selected={draftFilterTypes}
               onToggle={toggleDraftFilterType}
             />
-            <p className="mt-3 mb-1.5 text-xs font-semibold tracking-wide text-[#667085] uppercase">
+            <p className="mt-3 mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
               Status
             </p>
             <FilterCheckboxGroup
