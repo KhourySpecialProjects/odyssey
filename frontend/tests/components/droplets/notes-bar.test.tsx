@@ -33,7 +33,8 @@ jest.mock("next/dynamic", () => () => {
       data-testid="note-editor"
       contentEditable
       suppressContentEditableWarning
-      onClick={() => onChange("<p>typed</p>")}>
+      onClick={() => onChange("<p>typed</p>")}
+    >
       type
     </button>
   );
