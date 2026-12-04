@@ -18,7 +18,7 @@
 import { getDropletAnalytics } from "../../lib/requests/droplet-analytics";
 import { fetchLessonScrollDepth } from "../../lib/requests/posthog";
 
-jest.mock("../../lib/requests/enrollment", () => ({
+jest.mock("../../lib/requests/enrollment-server", () => ({
   fetchEnrollmentMetadata: jest.fn(),
 }));
 
@@ -34,7 +34,7 @@ jest.mock("../../lib/requests/posthog", () => ({
 // jest.requireMock matches the existing droplet-analytics.test.ts pattern —
 // enrollment's data field is raw Strapi (not Enrollment[]) so typed mocks fail.
 const { fetchEnrollmentMetadata: mockedFetchEnrollmentMetadata } =
-  jest.requireMock("../../lib/requests/enrollment");
+  jest.requireMock("../../lib/requests/enrollment-server");
 
 const mockedFetchLessonScrollDepth = jest.mocked(fetchLessonScrollDepth);
 

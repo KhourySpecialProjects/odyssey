@@ -1,7 +1,9 @@
 const {
   togglePlaylistEnrollment,
-  enrollInPlaylist,
 } = require("../../lib/requests/playlist-enrollment");
+const {
+  enrollInPlaylist,
+} = require("../../lib/requests/playlist-enrollment-server");
 
 const { getCurrentUser } = require("../../lib/auth/session");
 const {
@@ -19,6 +21,17 @@ jest.mock("next/cache", () => ({
 
 jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
+}));
+
+// The real gate reads the session and Strapi roles; here it only follows the
+// getCurrentUser mock (the togglePlaylistEnrollment tests are user 12).
+jest.mock("@/lib/auth/require-role", () => ({
+  requireRole: jest.fn(async () => {
+    const { getCurrentUser } = require("@/lib/auth/session");
+    const session = await getCurrentUser();
+    if (!session?.email) return { ok: false, error: "unauthenticated" };
+    return { ok: true, user: { id: 12, email: session.email, roles: [] } };
+  }),
 }));
 
 jest.mock("@/lib/requests/authorized-user", () => ({
@@ -159,7 +172,7 @@ describe("Playlist Enrollment Tests", () => {
 
       expect(result).toEqual({
         success: false,
-        error: "Failed to update enrollment",
+        error: "unauthenticated",
       });
       expect(revalidateTag).not.toHaveBeenCalled();
     });
@@ -194,7 +207,9 @@ describe("Playlist Enrollment Tests", () => {
     it("successfully enrolls and revalidates tags", async () => {
       global.fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ data: { id: 7 } }),
+        json: async () => ({
+          data: { id: 7, attributes: { email: "member@x.edu" } },
+        }),
       });
 
       const result = await enrollInPlaylist(55, 7);
@@ -216,6 +231,10 @@ describe("Playlist Enrollment Tests", () => {
       expect(revalidateTag).toHaveBeenCalledWith("playlists");
       expect(revalidateTag).toHaveBeenCalledWith("enrollments-7");
       expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.userDashboard(7));
+      // The member's next toggle reads this cached record to pick connect or disconnect.
+      expect(revalidateTag).toHaveBeenCalledWith(
+        CACHE_TAGS.user("member@x.edu"),
+      );
       expect(revalidateTag).not.toHaveBeenCalledWith(
         CACHE_TAGS.allUserDashboards,
       );
