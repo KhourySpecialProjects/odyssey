@@ -2,7 +2,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { ImportSection } from "./types";
-import { getCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/require-role";
+import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
 import { checkRateLimit, formatRateLimitError } from "./rate-limiter";
 
 interface LessonSplit {
@@ -29,14 +30,19 @@ export async function splitTextWithAI(
   fileType: "pdf" | "pptx",
   fileName: string,
 ): Promise<{ sections: ImportSection[]; warnings: string[] }> {
-  const user = await getCurrentUser();
-  if (!user?.email) {
-    throw new Error("You must be signed in to use AI splitting.");
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) {
+    throw new Error(
+      gate.error === "unauthenticated"
+        ? "You must be signed in to use AI splitting."
+        : "Your role can't use AI splitting.",
+    );
   }
+  const user = gate.user;
 
   const { allowed, retryAfterMs } = checkRateLimit(
     user.email,
-    user.roles ?? [],
+    user.roles,
     "split",
   );
   if (!allowed) {

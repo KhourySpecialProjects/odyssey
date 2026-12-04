@@ -19,12 +19,7 @@ import { createWelcomeAnnouncements } from "@/lib/requests/feed";
 import { updateUserInfo } from "@/lib/requests/authorized-user";
 import { setTimeZone } from "@/lib/actions";
 import { TIME_ZONES } from "@/lib/time-zones";
-import {
-  createEnrollment,
-  getEnrollmentsByAuthorizedUser,
-} from "@/lib/requests/enrollment";
-import { getDropletById } from "@/lib/requests/droplet";
-import { Droplet } from "@/types";
+import { createEnrollment } from "@/lib/requests/enrollment";
 
 export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -73,14 +68,8 @@ export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
         await setTimeZone(timeZone);
         // Server-side: fixed text, only for you, skipped if already posted
         await createWelcomeAnnouncements();
-        const introDroplet = await getDropletById<Droplet>(43);
-        const enrollData = await getEnrollmentsByAuthorizedUser(user.id);
-        if (
-          enrollData &&
-          !enrollData.some((enroll) => enroll.droplet?.id === 43)
-        ) {
-          await createEnrollment(introDroplet, []);
-        }
+        // createEnrollment does nothing when the user is already enrolled.
+        await createEnrollment({ id: 43 }, []);
         setIsOpen(false);
         router.push("/d/introduction-to-odyssey");
       }

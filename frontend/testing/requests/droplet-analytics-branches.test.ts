@@ -16,7 +16,7 @@
 import { getDropletAnalytics } from "../../lib/requests/droplet-analytics";
 import { fetchLessonScrollDepth } from "../../lib/requests/posthog";
 
-jest.mock("../../lib/requests/enrollment", () => ({
+jest.mock("../../lib/requests/enrollment-server", () => ({
   fetchEnrollmentMetadata: jest.fn(),
 }));
 
@@ -30,7 +30,7 @@ jest.mock("../../lib/requests/posthog", () => ({
 }));
 
 const { fetchEnrollmentMetadata: mockedFetchEnrollmentMetadata } =
-  jest.requireMock("../../lib/requests/enrollment");
+  jest.requireMock("../../lib/requests/enrollment-server");
 
 const mockedFetchLessonScrollDepth = jest.mocked(fetchLessonScrollDepth);
 

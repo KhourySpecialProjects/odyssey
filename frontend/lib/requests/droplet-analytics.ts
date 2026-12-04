@@ -1,6 +1,6 @@
 "use server";
 
-import { fetchEnrollmentMetadata } from "./enrollment";
+import { fetchEnrollmentMetadata } from "./enrollment-server";
 import { fetchLessonScrollDepth } from "./posthog";
 
 export interface ScrollDepthPoint {

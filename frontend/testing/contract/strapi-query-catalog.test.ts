@@ -23,6 +23,7 @@ jest.mock("next/headers", () => ({
   cookies: jest.fn(async () => ({ get: jest.fn(), getAll: () => [] })),
   headers: jest.fn(async () => new Headers()),
 }));
+jest.mock("server-only", () => ({}));
 jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(async () => ({
     email: "admin@example.invalid",

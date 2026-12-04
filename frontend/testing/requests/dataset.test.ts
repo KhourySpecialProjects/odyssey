@@ -14,6 +14,10 @@ jest.mock("@/lib/auth/review-freeze", () => ({
   checkDropletContentWrite: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
+jest.mock("@/lib/auth/droplet-read", () => ({
+  checkDropletRead: jest.fn().mockResolvedValue({ ok: true }),
+}));
+
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
   flattenAttributes: jest.fn((data) => data),
