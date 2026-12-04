@@ -12,6 +12,14 @@ import { submitForReview, withdrawFromReview } from "@/lib/requests/reviews";
 jest.mock("@/lib/requests/droplet");
 jest.mock("@/lib/requests/reviews");
 jest.mock("sonner");
+jest.mock("@/lib/actions/badge-options", () => ({
+  generateBadgeOptions: jest
+    .fn()
+    .mockResolvedValue({ ok: false, error: "unavailable" }),
+}));
+jest.mock("@/lib/actions/droplet-badge", () => ({
+  pickDropletBadge: jest.fn(),
+}));
 jest.mock("next/navigation");
 jest.mock("react-dom", () => ({
   ...jest.requireActual("react-dom"),
@@ -1076,6 +1084,50 @@ describe("ContentActionButton", () => {
       expect(
         screen.getByRole("button", { name: "Publish droplet" }),
       ).not.toHaveAttribute("aria-disabled");
+    });
+  });
+
+  describe("badge picker", () => {
+    it.each([
+      ["requestReview", "Submit", "submit this droplet for review"],
+      ["publishDraft", "Publish", "Publish Draft Changes"],
+      ["publish", "Publish", "publish this droplet"],
+    ] as const)(
+      "%s asks for a badge before its confirm dialog",
+      async (actionType, buttonText, confirm) => {
+        render(
+          <ContentActionButton
+            droplet={mockEditDraft}
+            actionType={actionType}
+            buttonText={buttonText}
+            badge={{ enabled: true, hasBadge: false }}
+          />,
+        );
+        await userEvent.click(screen.getByRole("button", { name: buttonText }));
+        expect(await screen.findByText("Pick a badge")).toBeInTheDocument();
+        expect(screen.queryByText(new RegExp(confirm))).not.toBeInTheDocument();
+        await userEvent.click(
+          await screen.findByRole("button", {
+            name: "Continue without a badge",
+          }),
+        );
+        expect(
+          await screen.findByText(new RegExp(confirm)),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it("skips the picker when the live droplet has a badge", async () => {
+      render(
+        <ContentActionButton
+          droplet={mockEditDraft}
+          actionType="requestReview"
+          buttonText="Submit"
+          badge={{ enabled: true, hasBadge: true }}
+        />,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+      expect(screen.queryByText("Pick a badge")).not.toBeInTheDocument();
     });
   });
 });

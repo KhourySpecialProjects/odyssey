@@ -13,6 +13,7 @@ import { SLIDE_BREAK_TYPE } from "@/lib/blocknote/slide-break";
 import { getReviewChanges, getReviewPanel } from "@/lib/requests/reviews";
 import { getAuthorNames } from "@/lib/requests/droplet-authors";
 import { isReviewerFor } from "@/lib/review-roles";
+import { getPickedBadges } from "@/lib/requests/droplet-badge";
 
 type params = {
   slug: string;
@@ -83,6 +84,16 @@ export default async function CheckPermission({ params, children }: Props) {
         getReviewChanges(droplet.id),
       ])
     : [null, [], null];
+  // Server env, so the flag never reaches the client bundle. A badge shows
+  // even when the flag is off; options and the pick live on the live droplet.
+  const badgeEnabled = process.env.ENABLE_BADGE_AI === "true";
+  const picked = await getPickedBadges([
+    droplet.originalDropletId ?? droplet.id,
+  ]);
+  const badge = {
+    enabled: badgeEnabled,
+    picked: picked.ok ? picked.data[0] ?? null : null,
+  };
   const reviewerName =
     [authorizedUser?.firstName, authorizedUser?.lastName]
       .filter(Boolean)
@@ -124,6 +135,7 @@ export default async function CheckPermission({ params, children }: Props) {
       isAuthor={isAuthor}
       user={user}
       availableDroplets={availableDroplets}
+      badge={badge}
       reviewPanel={panel?.ok ? panel.data : null}
       reviewChanges={reviewChanges}
       reviewMeta={

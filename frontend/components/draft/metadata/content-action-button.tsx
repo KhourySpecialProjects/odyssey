@@ -8,6 +8,7 @@ import { ChangeEvent, FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import { reviewFailureMessage } from "@/lib/review-panel/failure-message";
 import { createPortal } from "react-dom";
+import { useBadgeGate, type BadgeGateState } from "@/hooks/use-badge-gate";
 type ActionType =
   | "publish"
   | "requestReview"
@@ -41,6 +42,8 @@ export type ContentActionButtonProps = {
   disabledReason?: string;
   /** An element that explains the button; when set, the caller shows `disabledReason` itself */
   describedBy?: string;
+  /** Ask for a badge before submitting or publishing a draft; omitted: never ask */
+  badge?: BadgeGateState;
 };
 
 export function ContentActionButton({
@@ -49,12 +52,19 @@ export function ContentActionButton({
   buttonText,
   disabledReason,
   describedBy,
+  badge,
 }: ContentActionButtonProps) {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [userTxt, setUserTxt] = useState<string>("");
   const reasonId = useId();
   const router = useRouter();
+  // The picker comes before the confirm dialog; review actions never ask
+  const badgeGate = useBadgeGate(droplet, badge, () => router.refresh());
+  const asksBadge =
+    actionType === "publish" ||
+    actionType === "publishDraft" ||
+    actionType === "requestReview";
 
   const handleAction = async () => {
     setIsLoading(true);
@@ -281,7 +291,8 @@ export function ContentActionButton({
       <button
         onClick={() => {
           if (disabledReason) return;
-          setIsPopupOpen(true);
+          if (asksBadge) badgeGate.run(() => setIsPopupOpen(true));
+          else setIsPopupOpen(true);
         }}
         aria-disabled={disabledReason ? true : undefined}
         aria-describedby={
@@ -297,6 +308,8 @@ export function ContentActionButton({
           {disabledReason}
         </p>
       )}
+
+      {asksBadge && badgeGate.dialog}
 
       {typeof document !== "undefined" &&
         modalContent &&

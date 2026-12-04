@@ -17,6 +17,8 @@ import {
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { CompletedDropletBlock } from "@/components/droplets/completed-droplet-block";
+import { RecapBadge } from "@/components/badges/recap-badge";
+import { earnedBadge, getDropletBadge } from "@/lib/badges/earned";
 import { getNotesByDroplet } from "@/lib/requests/notes";
 import { getHighlightsByDroplet } from "@/lib/requests/highlights";
 import { NotesContainer } from "@/components/droplets/notes-container";
@@ -66,13 +68,15 @@ export default async function DropletRecapRoute({ params }: Props) {
     redirect(`/d/${p.slug}`);
   }
 
-  const [recap, authUser, enrollments, highlights, notes] = await Promise.all([
-    getRecapPicks(userId, droplet.id),
-    getCachedUser(currentUser.email),
-    getCachedEnrollmentsWithLessonIds(userId),
-    getHighlightsByDroplet(userId, droplet.id),
-    getNotesByDroplet(userId, droplet.id),
-  ]);
+  const [recap, authUser, enrollments, highlights, notes, dropletBadge] =
+    await Promise.all([
+      getRecapPicks(userId, droplet.id),
+      getCachedUser(currentUser.email),
+      getCachedEnrollmentsWithLessonIds(userId),
+      getHighlightsByDroplet(userId, droplet.id),
+      getNotesByDroplet(userId, droplet.id),
+      getDropletBadge(droplet),
+    ]);
 
   let enrollID: string = "";
   const filteredHighlights = highlights.filter(
@@ -88,6 +92,13 @@ export default async function DropletRecapRoute({ params }: Props) {
     enrollID = enrollment.id;
   }
 
+  const badge = earnedBadge(enrollment, dropletBadge);
+  // The first visit after finishing: the dialog, the confetti and the badge's reveal
+  const celebrating =
+    !!enrollment &&
+    enrollment.viewedLessons.length === enrollment.droplet.lessons?.length &&
+    enrollment.isFirstTime !== false;
+
   const allNotes = {
     dropletId: enrollment?.droplet.id || 1,
     notes: notes,
@@ -101,24 +112,27 @@ export default async function DropletRecapRoute({ params }: Props) {
       {enrollment && enrollmentNeedsCompletionBackfill(enrollment) && (
         <CompletionBackfill enrollmentId={enrollment.id} />
       )}
-      {enrollment &&
-        enrollment.viewedLessons.length ===
-          enrollment.droplet.lessons?.length &&
-        !(enrollment.isFirstTime === false) && (
-          <>
-            <CompletedDropletBlock
-              droplet={droplet}
-              enrollment={enrollment}
-              authUser={authUser}
-            />
-            <Confetti />
-          </>
-        )}
+      {enrollment && celebrating && (
+        <>
+          <CompletedDropletBlock
+            droplet={droplet}
+            enrollment={enrollment}
+            authUser={authUser}
+            badge={badge}
+          />
+          <Confetti />
+        </>
+      )}
 
       <div className="px-4 pt-6 sm:px-8 lg:px-40">
         <h1 className="text-[2.5rem] font-bold text-slate-900 dark:text-white">
           Recap
         </h1>
+        {badge && (
+          <div className="mt-6">
+            <RecapBadge badge={badge} reveal={celebrating} />
+          </div>
+        )}
         {recap.next && (
           <div className="mt-6">
             <VoyageBanner recommendation={recap.next} />

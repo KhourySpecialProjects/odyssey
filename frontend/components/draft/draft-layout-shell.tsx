@@ -30,6 +30,7 @@ import { ReviewChangesProvider } from "./review/review-changes-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
+import type { BadgeInfo } from "@/types/droplet-badge";
 import type { ReviewPanelData } from "@/lib/requests/reviews";
 
 interface DraftLayoutShellProps {
@@ -62,6 +63,8 @@ interface DraftLayoutShellProps {
   reviewMeta?: { reviewerName?: string | null; authorNames?: string[] };
   /** What approving puts live, loaded by the layout so it shows on lesson pages too */
   reviewChanges?: ReviewChanges | null;
+  /** The badge feature flag and the live droplet's picked badge */
+  badge?: BadgeInfo;
   children: React.ReactNode;
 }
 
@@ -160,6 +163,7 @@ export function DraftLayoutShell({
   reviewPanel = null,
   reviewMeta,
   reviewChanges = null,
+  badge,
   children,
 }: DraftLayoutShellProps) {
   const [expanded, setExpandedState] = useState(true);
@@ -265,6 +269,7 @@ export function DraftLayoutShell({
                   onRestartTour={restartTour}
                   hideReviewActions={reviewing}
                   lessonDots={dots}
+                  badge={badge}
                 />
                 <ReviewProgressWrap
                   enabled={reviewing}

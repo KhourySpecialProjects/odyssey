@@ -16,26 +16,38 @@ export function needsCompletionBackfill(
   return (!!isComplete || allLessonsViewed) && (!isComplete || !completionDate);
 }
 
-type EnrollmentProgress = {
+export type EnrollmentProgress = {
   isComplete?: boolean | null;
   completionDate?: Date | string | null;
   viewedLessons?: { id: number }[] | null;
   droplet?: { lessons?: { id: number }[] | null } | null;
 };
 
+/** Whether every lesson of the droplet was viewed; never true for a droplet with no lessons. */
+function allLessonsViewed(enrollment: EnrollmentProgress): boolean {
+  const viewed = new Set((enrollment.viewedLessons ?? []).map((l) => l.id));
+  const lessons = enrollment.droplet?.lessons ?? [];
+  return lessons.length > 0 && lessons.every((l) => viewed.has(l.id));
+}
+
 /** needsCompletionBackfill for an enrollment with viewedLessons and droplet.lessons ids. */
 export function enrollmentNeedsCompletionBackfill(
   enrollment: EnrollmentProgress,
 ): boolean {
-  const viewed = new Set((enrollment.viewedLessons ?? []).map((l) => l.id));
-  const lessons = enrollment.droplet?.lessons ?? [];
-  const allViewed =
-    lessons.length > 0 && lessons.every((l) => viewed.has(l.id));
   return needsCompletionBackfill(
     enrollment.isComplete,
     enrollment.completionDate,
-    allViewed,
+    allLessonsViewed(enrollment),
   );
+}
+
+/**
+ * Whether the student has finished the droplet: marked complete, or every
+ * lesson viewed before the completion is recorded (CompletionBackfill records
+ * it on the same visit).
+ */
+export function isEnrollmentComplete(enrollment: EnrollmentProgress): boolean {
+  return !!enrollment.isComplete || allLessonsViewed(enrollment);
 }
 
 /**
