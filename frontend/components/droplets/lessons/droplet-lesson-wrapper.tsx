@@ -2,7 +2,9 @@
 
 import { LessonRenderer } from "./lesson-renderer";
 import { LessonSidePanel } from "./side-panel/lesson-side-panel";
-import { useCallback, useEffect, useRef } from "react";
+import { MentorSlotProvider } from "./side-panel/mentor-slot";
+import { usePanelControls } from "./side-panel/use-panel-controls";
+import { useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import {
   Droplet,
@@ -15,11 +17,7 @@ import {
 import { LessonNotesProvider } from "./note-taking/lesson-notes";
 import { NewNoteButton } from "./note-taking/new-note-button";
 import { cn } from "@/lib/utils";
-import { IconNotebook } from "@tabler/icons-react";
-import {
-  notesPanelStartsOpen,
-  writeNotesPanelChoice,
-} from "@/lib/notes-panel-preference";
+import { notesPanelStartsOpen } from "@/lib/notes-panel-preference";
 import { Loader2 } from "lucide-react";
 import DropletFooter from "../footer";
 import { useViewedLessonIds } from "@/stores/viewed-lessons-store";
@@ -50,7 +48,7 @@ const NotesBar = dynamic(
   },
 );
 
-// The sheet pulls in Radix Dialog and Markdown, so it loads when first opened
+// Mentor's panel pulls in Markdown and the chat client, so it loads when first opened
 const MentorPanel = dynamic(
   () => import("./mentor/mentor-panel").then((mod) => mod.MentorPanel),
   { ssr: false },
@@ -91,16 +89,8 @@ export function DropletLessonWrapper({
   const panel = useOwnedPanel(lesson.id);
   const mentorKept = useOwnedMentorKept(lesson.id);
   const openedQuietly = useLessonPanelStore((s) => s.openedQuietly);
-  const setPanel = useLessonPanelStore((s) => s.setPanel);
+  const { setExpanded, onClose, onClosed, onPanelChange } = usePanelControls();
   const expanded = panel === "notes";
-  // Every open or close here is the learner's choice, so it is remembered
-  const setExpanded = useCallback(
-    (open: boolean) => {
-      writeNotesPanelChoice(open ? "open" : "closed");
-      setPanel(open ? "notes" : null);
-    },
-    [setPanel],
-  );
   // Claim the store for this lesson; leaving or changing lesson clears it
   useEffect(() => {
     const { claim, reset } = useLessonPanelStore.getState();
@@ -115,7 +105,7 @@ export function DropletLessonWrapper({
     if (useLessonPanelStore.getState().panel !== null) return;
     // A phone's panel is a full-screen modal: never open it unasked
     const wide = window.matchMedia?.("(min-width: 640px)").matches;
-    if (wide && notesPanelStartsOpen(initialNoteCount))
+    if (wide && enrollmentId && notesPanelStartsOpen(initialNoteCount))
       useLessonPanelStore.getState().openQuietly("notes");
     // Only on entering a lesson, not whenever the note count changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -198,29 +188,30 @@ export function DropletLessonWrapper({
             completedLessonIds={viewedLessonIds}
           />
         </div>
-        {mentorKept && (
-          <MentorPanel
-            dropletId={droplet.id}
-            lesson={lesson}
-            enrollmentId={enrollmentId}
-          />
-        )}
-        {enrollmentId && (
-          <LessonSidePanel
-            open={expanded}
-            onOpenChange={setExpanded}
-            icon={<IconNotebook className="text-fg h-4 w-4" aria-hidden />}
-            title="Notes"
-            subtitle={`Reading: ${lesson.name}`}
-            closeLabel="Close notes"
-            quiet={openedQuietly}
-            focusSelector="[data-new-note-button]"
-            toolbar={<NewNoteButton />}
-            returnFocusId="notes-panel-button"
-          >
-            <NotesBar userId={userId} />
-          </LessonSidePanel>
-        )}
+        <MentorSlotProvider>
+          {mentorKept && (
+            <MentorPanel
+              dropletId={droplet.id}
+              lesson={lesson}
+              enrollmentId={enrollmentId}
+            />
+          )}
+          {(enrollmentId || available) && (
+            <LessonSidePanel
+              panel={panel}
+              onPanelChange={onPanelChange}
+              onClose={onClose}
+              onClosed={onClosed}
+              hasNotes={!!enrollmentId}
+              hasMentor={available}
+              subtitle={`Reading: ${lesson.name}`}
+              quiet={openedQuietly}
+              toolbar={<NewNoteButton />}
+            >
+              <NotesBar userId={userId} />
+            </LessonSidePanel>
+          )}
+        </MentorSlotProvider>
       </div>
     </LessonNotesProvider>
   );

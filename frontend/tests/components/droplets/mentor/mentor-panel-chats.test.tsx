@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { toast } from "sonner";
-import { MentorPanel } from "@/components/droplets/lessons/mentor/mentor-panel";
+import { MentorHarness } from "./mentor-harness";
 import { acceptNotice } from "@/components/droplets/lessons/mentor/mentor-notice";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import {
@@ -30,6 +30,7 @@ jest.mock("@/hooks/use-media-query", () => ({
 const mockCreate = jest.fn();
 jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
   useLessonNoteActions: () => ({ create: mockCreate }),
+  useLessonNotes: () => ({ notes: [], pendingIds: [] }),
 }));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
@@ -97,14 +98,14 @@ const withChatId = (res: Response, id: string) =>
 const panel = (l: Lesson = lesson) => (
   <>
     <button id="ask-mentor-button">Ask Mentor</button>
-    <MentorPanel dropletId={3} lesson={l} />
+    <MentorHarness lesson={l} />
   </>
 );
 const renderPanel = () =>
   render(
     <>
       <button id="ask-mentor-button">Ask Mentor</button>
-      <MentorPanel dropletId={3} lesson={lesson} />
+      <MentorHarness lesson={lesson} />
     </>,
   );
 const open = () =>

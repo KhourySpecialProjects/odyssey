@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useMentorChat } from "@/hooks/use-mentor-chat";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -22,7 +23,8 @@ import {
 } from "@/lib/requests/mentor-chats";
 
 import type { ChatListState } from "./mentor-chat-list";
-import { MentorSheet } from "./mentor-sheet";
+import { useMentorSlot } from "../side-panel/mentor-slot";
+import { MentorView } from "./mentor-view";
 import { acceptNotice, noticeAccepted } from "./mentor-notice";
 import { createRatingStore, type MentorFeedback } from "./mentor-rating";
 
@@ -30,7 +32,7 @@ import { createRatingStore, type MentorFeedback } from "./mentor-rating";
 const CHAT_TITLE_MAX = 80;
 const lessonRoot = () => document.querySelector(".lesson-wrapper");
 
-/** Holds the conversation while kept; unmounting it aborts any request. */
+/** Holds the conversation while kept; its view shows in the Mentor tab. */
 export function MentorPanel({
   dropletId,
   lesson,
@@ -42,10 +44,11 @@ export function MentorPanel({
 }) {
   const open = useOwnedPanel(lesson.id) === "mentor";
   const setPanel = useLessonPanelStore((s) => s.setPanel);
-  const closeMentor = useLessonPanelStore((s) => s.closeMentor);
+  const selectTab = useLessonPanelStore((s) => s.selectTab);
   const explainSelection = useLessonPanelStore((s) => s.explainSelection);
   const clearExplain = useLessonPanelStore((s) => s.clearExplain);
   const openedByExplain = useLessonPanelStore((s) => s.openedByExplain);
+  const { element: slot } = useMentorSlot();
   const { create } = useLessonNoteActions();
   const wide = useMediaQuery("(min-width: 640px)");
   const chat = useMentorChat({ dropletId, lessonId: lesson.id });
@@ -59,9 +62,13 @@ export function MentorPanel({
   const [chatList, setChatList] = useState<ChatListState>({
     status: "loading",
   });
-  const defaulted = useRef(false);
+  // A ?mentorChat link mounts the panel already open: it must beat the default load
+  const defaulted = useRef(
+    typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).has("mentorChat"),
+  );
 
-  // A reopened sheet shouldn't replay the last announcement
+  // A reopened tab shouldn't replay the last announcement
   useEffect(() => {
     if (!open) return;
     setAnnouncement((a) => ({ n: a.n + 1, text: "" }));
@@ -131,7 +138,7 @@ export function MentorPanel({
     [loadList],
   );
 
-  // The toast sits outside the phone's modal sheet, where it can't be reached
+  // The toast sits outside the phone's modal panel, where it can't be reached
   const fail = useCallback(
     (text: string) => {
       toast.error(text);
@@ -299,14 +306,14 @@ export function MentorPanel({
           droplet_id: dropletId,
           lesson_id: lesson.id,
         });
-        // The toast sits outside the phone's modal sheet, where it can't be reached
+        // The toast sits outside the phone's modal panel, where it can't be reached
         toast.success(
           "Saved to your notes",
           wide
             ? {
                 action: {
                   label: "View notes",
-                  onClick: () => setPanel("notes"),
+                  onClick: () => selectTab("notes"),
                 },
               }
             : undefined,
@@ -317,16 +324,16 @@ export function MentorPanel({
         return false;
       }
     },
-    [chat.messages, lesson, create, setPanel, wide, dropletId],
+    [chat.messages, lesson, create, selectTab, wide, dropletId],
   );
-  // Ratings live here so they survive the sheet closing
+  // Ratings live here so they survive the panel closing
   const [ratings] = useState(createRatingStore);
   const feedback = useMemo<MentorFeedback>(
     () => ({
       dropletId,
       lessonId: lesson.id,
       memory: ratings,
-      // The desktop sheet's toasts are reachable; only the modal one needs this
+      // The desktop panel's toasts are reachable; only the modal one needs this
       announce: wide
         ? undefined
         : (text) => setAnnouncement((a) => ({ n: a.n + 1, text })),
@@ -334,9 +341,9 @@ export function MentorPanel({
     [dropletId, lesson.id, wide, ratings],
   );
 
-  return (
-    <MentorSheet
-      open={open}
+  if (!slot) return null;
+  return createPortal(
+    <MentorView
       modal={!wide}
       lessonId={lesson.id}
       lessonName={lesson.name}
@@ -348,7 +355,6 @@ export function MentorPanel({
       announcement={announcement}
       draft={draft}
       setDraft={setDraft}
-      onClose={closeMentor}
       onAccept={() => {
         acceptNotice();
         setAccepted(true);
@@ -367,6 +373,7 @@ export function MentorPanel({
       onOpenChat={openChat}
       onDeleteChat={removeChat}
       onRetryChats={() => showList("list")}
-    />
+    />,
+    slot,
   );
 }
