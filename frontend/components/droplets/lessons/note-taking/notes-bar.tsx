@@ -95,17 +95,20 @@ export function NotesBar({ userId }: { userId: number }) {
     if (!item) return;
     item.scrollIntoView?.({ block: "nearest" });
     clearFocus();
-    // The editor loads lazily and the panel's open focus runs late: wait, then type here
+    // The panel's open focus runs after this effect, so type on the next frame
     const editor = () =>
       item.querySelector<HTMLElement>("[contenteditable='true']");
     if (editingId !== focusNoteId) return;
+    const focusLater = (el: HTMLElement) =>
+      requestAnimationFrame(() => el.focus());
     const found = editor();
-    if (found) return found.focus();
+    if (found) return void focusLater(found);
+    // The editor loads lazily: wait for it
     const watch = new MutationObserver(() => {
       const el = editor();
       if (!el) return;
       watch.disconnect();
-      el.focus();
+      focusLater(el);
     });
     watch.observe(item, { childList: true, subtree: true });
     setTimeout(() => watch.disconnect(), 3000);

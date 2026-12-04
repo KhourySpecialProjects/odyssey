@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   render,
   screen,
@@ -20,6 +20,8 @@ import {
   LessonNotesProvider,
   useLessonNoteActions,
 } from "@/components/droplets/lessons/note-taking/lesson-notes";
+import { LessonSidePanel } from "@/components/droplets/lessons/side-panel/lesson-side-panel";
+import { MentorSlotProvider } from "@/components/droplets/lessons/side-panel/mentor-slot";
 import type { PlacedHighlight } from "@/lib/highlight-placement";
 import { DropletStatus, DropletType, FocusArea, Lesson, Tag } from "@/types";
 
@@ -271,6 +273,54 @@ describe("NotesBar", () => {
       // Cleared: a second ask for the same note scrolls again
       fireEvent.click(screen.getByRole("button", { name: "ask" }));
       await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
+    });
+
+    it("types in the note after the panel's own open focus when the panel was closed", async () => {
+      function Closed() {
+        const [open, setOpen] = useState(false);
+        const { focusNote, setEditingId } = useLessonNoteActions();
+        return (
+          <>
+            <button
+              onClick={() => {
+                setOpen(true);
+                setEditingId(2);
+                focusNote(2);
+              }}
+            >
+              ask
+            </button>
+            <LessonSidePanel
+              panel={open ? "notes" : null}
+              onPanelChange={jest.fn()}
+              onClose={() => setOpen(false)}
+              hasNotes
+              hasMentor={false}
+              subtitle="Reading"
+              toolbar={<button data-new-note-button>New note</button>}
+            >
+              <NotesBar {...defaultProps} />
+            </LessonSidePanel>
+          </>
+        );
+      }
+      render(
+        <MentorSlotProvider>
+          <LessonNotesProvider
+            userId={1}
+            lesson={mockLesson}
+            enrollmentId="123"
+            initialNotes={mockInitNotes}
+          >
+            <Closed />
+          </LessonNotesProvider>
+        </MentorSlotProvider>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "ask" }));
+
+      const editor = await screen.findByTestId("note-editor");
+      await waitFor(() => expect(editor).toHaveFocus());
     });
 
     it("keeps one note in edit mode at a time", () => {
