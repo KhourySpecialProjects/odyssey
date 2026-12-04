@@ -16,13 +16,16 @@ export function ribbonTitle(name: string, short: string | null = null): string {
   if (title.length <= RIBBON_MAX_CHARS) return title;
   if (short) return short;
   const cut = title.slice(0, RIBBON_MAX_CHARS + 1).lastIndexOf(" ");
-  return (
-    cut > 0 ? title.slice(0, cut) : title.slice(0, RIBBON_MAX_CHARS)
-  ).trim();
+  const kept = cut > 0 ? title.slice(0, cut) : title.slice(0, RIBBON_MAX_CHARS);
+  // Never leave half of an emoji (a lone high surrogate) at the end
+  return kept.replace(/[\uD800-\uDBFF]$/, "").trim();
 }
 
+/** Lowercased words, keeping a trailing + or # so C++ and C# stay different. */
 const words = (text: string) =>
-  text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  [...text.toLowerCase().matchAll(/([\p{L}\p{N}]+)([+#]*)/gu)].map(
+    ([, base, mark]) => ({ base, mark }),
+  );
 
 /** True when `short` fits and each of its words starts a word of `name`, so it still shortens that name. */
 export function isShortTitleFor(short: string, name: string): boolean {
@@ -31,7 +34,9 @@ export function isShortTitleFor(short: string, name: string): boolean {
   return (
     short.trim().length <= RIBBON_MAX_CHARS &&
     kept.length > 0 &&
-    kept.every((w) => named.some((n) => n.startsWith(w)))
+    kept.every((w) =>
+      named.some((n) => n.mark === w.mark && n.base.startsWith(w.base)),
+    )
   );
 }
 

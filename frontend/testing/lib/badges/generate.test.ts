@@ -273,6 +273,15 @@ describe("generateEmblemOptions", () => {
     expect(res.usage.calls).toBe(2);
   });
 
+  it("counts rejected calls as attempts, with no tokens", async () => {
+    const fail = () => {
+      throw new Error("overloaded");
+    };
+    const { client } = fakeClient([], [fail, fail]);
+    const res = await run(client);
+    expect(res.usage).toEqual({ calls: 2, inputTokens: 0, outputTokens: 0 });
+  });
+
   it("doesn't retry the ideas call with under 25 s left", async () => {
     const { client, create } = fakeClient([], [() => reply({}, "refusal")]);
     const res = await generateEmblemOptions(
