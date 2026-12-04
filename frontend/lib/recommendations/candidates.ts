@@ -12,7 +12,7 @@ import type {
   VoyageNodeInput,
 } from "@/lib/recommendations/rules";
 import { getDroplets } from "@/lib/requests/droplet";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
 import { fetchAPI } from "@/lib/utils";
 

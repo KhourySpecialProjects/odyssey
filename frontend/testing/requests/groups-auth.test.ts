@@ -23,8 +23,8 @@ import {
 import { requireRole } from "@/lib/auth/require-role";
 import { fetchAPI } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
-import { createEnrollmentDirect } from "@/lib/requests/enrollment";
-import { enrollInPlaylist } from "@/lib/requests/playlist-enrollment";
+import { createEnrollmentDirect } from "@/lib/requests/enrollment-server";
+import { enrollInPlaylist } from "@/lib/requests/playlist-enrollment-server";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import {
   authFixtures,
@@ -39,13 +39,13 @@ jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
 }));
 jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   createEnrollmentDirect: jest.fn(),
 }));
-jest.mock("@/lib/requests/playlist-enrollment", () => ({
+jest.mock("@/lib/requests/playlist-enrollment-server", () => ({
   enrollInPlaylist: jest.fn(),
 }));
-jest.mock("@/lib/requests/voyage-enrollment", () => ({
+jest.mock("@/lib/requests/voyage-enrollment-server", () => ({
   enrollInVoyageDirect: jest.fn().mockResolvedValue({ ok: true }),
 }));
 

@@ -1,14 +1,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getCompletedDropletsForUser } from "@/lib/requests/enrollment";
 import { FriendCompletedDroplets } from "@/components/friends/friend-completed-droplets";
 import { TimeZone } from "@/types";
 
 jest.mock("@/lib/requests/enrollment", () => ({
-  getEnrollmentsByAuthorizedUser: jest.fn(() => Promise.resolve([])),
-}));
-
-jest.mock("@/lib/requests/enrollment-populates", () => ({
-  ENROLLMENT_POPULATES: { withLessonIds: {} },
+  getCompletedDropletsForUser: jest.fn(() => Promise.resolve([])),
 }));
 
 jest.mock("@/components/friends/friend-completed-droplets-list", () => ({
@@ -55,30 +51,10 @@ describe("FriendCompletedDroplets", () => {
     expect(screen.getByText("Loading...")).toBeInTheDocument();
   });
 
-  it("displays completed droplets when available", async () => {
-    const mockEnrollments = [
-      {
-        id: 1,
-        authorizedUser: mockFriend,
-        droplet: {
-          id: 1,
-          name: "Test Droplet",
-          lessons: [
-            { id: 1, name: "Lesson 1" },
-            { id: 2, name: "Lesson 2" },
-          ],
-        },
-        viewedLessons: [
-          { id: 1, name: "Lesson 1" },
-          { id: 2, name: "Lesson 2" },
-        ],
-        completed: true,
-      },
-    ];
-
-    (getEnrollmentsByAuthorizedUser as jest.Mock).mockResolvedValueOnce(
-      mockEnrollments,
-    );
+  it("asks for the friend's completed droplets and lists them", async () => {
+    (getCompletedDropletsForUser as jest.Mock).mockResolvedValueOnce([
+      { id: 1, name: "Test Droplet" },
+    ]);
 
     render(<FriendCompletedDroplets friend={mockFriend} />);
 
@@ -86,43 +62,22 @@ describe("FriendCompletedDroplets", () => {
       expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
     });
 
+    expect(getCompletedDropletsForUser).toHaveBeenCalledWith(mockFriend.id);
     expect(screen.getByText("Test Droplet")).toBeInTheDocument();
   });
 
-  it("shows no completed droplets message when none available", async () => {
-    (getEnrollmentsByAuthorizedUser as jest.Mock).mockResolvedValueOnce([]);
+  it("shows the empty state, not loading, when the list is withheld", async () => {
+    (getCompletedDropletsForUser as jest.Mock).mockResolvedValueOnce(null);
 
     render(<FriendCompletedDroplets friend={mockFriend} />);
 
-    await waitFor(() => {
-      expect(
-        screen.getByText("No completed droplets yet."),
-      ).toBeInTheDocument();
-    });
+    expect(
+      await screen.findByText("No completed droplets yet."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
   });
 
-  it("filters incomplete droplets correctly", async () => {
-    const mockEnrollments = [
-      {
-        id: 1,
-        authorizedUser: mockFriend,
-        droplet: {
-          id: 1,
-          name: "Incomplete Droplet",
-          lessons: [
-            { id: 1, name: "Lesson 1" },
-            { id: 2, name: "Lesson 2" },
-          ],
-        },
-        viewedLessons: [{ id: 1, name: "Lesson 1" }],
-        completed: false,
-      },
-    ];
-
-    (getEnrollmentsByAuthorizedUser as jest.Mock).mockResolvedValueOnce(
-      mockEnrollments,
-    );
-
+  it("shows no completed droplets message when none available", async () => {
     render(<FriendCompletedDroplets friend={mockFriend} />);
 
     await waitFor(() => {

@@ -61,6 +61,12 @@ Every exported function in a `"use server"` file is a public POST endpoint. Anyo
 
 `"unauthenticated"` or `"forbidden"` from the gate, plus `"in_review"` (`REVIEW_FROZEN_ERROR` in `lib/review-roles.ts`) when the droplet is frozen for the caller. The lesson editor, `useDropletUpdate` and the fun fact generator read `"in_review"` to show the freeze message; nothing else reads the error text. The review checks can also return `"Not Found"` and `"Could not verify edit access."` (a failed lookup fails closed).
 
+## Enrollment actions (ODY-507)
+
+- `lib/requests/enrollment.ts`, `voyage-enrollment.ts` and `playlist-enrollment.ts` hold only guarded actions. Every write is the session user's: no user id comes from the client, and a write on an existing enrollment loads it and checks `assertOwner(enrollment.authorizedUser.id, gate.user, { bypassRoles: [] })` (no admin bypass).
+- `enrollment-server.ts`, `voyage-enrollment-server.ts` and `playlist-enrollment-server.ts` are `import "server-only"`, not `"use server"`. They hold the reads that take a user id or Strapi query options, the `*Direct` enrollment helpers (`createEnrollmentDirect`, `enrollInVoyageDirect`, `enrollInPlaylist`, used by group enrollment) and shared write helpers. They do no auth: check before calling, and never import them from a client component.
+- A client that needs another user's data gets a narrow guarded action with a fixed query (`getCompletedDropletsForUser`).
+
 ## Overview scan
 
 `runOverviewScan` and `getLatestOverviewScan` (ODY-794) let in an author or a System Admin, Faculty or Content Editor, and ignore the review freeze, since a scan never writes the droplet. A refused caller costs one fresh ownership read and no rate-limit slot.

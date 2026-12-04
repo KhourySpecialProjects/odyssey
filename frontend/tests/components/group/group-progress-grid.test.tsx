@@ -1,14 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { GroupProgressGrid } from "@/components/group/group-progress-grid";
 import { GroupSemester } from "@/types";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import {
   makeDroplet,
   makeEnrollment,
   makeLesson,
 } from "@/lib/testing/mock-helpers";
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentsByAuthorizedUser: jest.fn(),
 }));
 

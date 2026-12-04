@@ -1,11 +1,11 @@
 import { getDropletAnalytics } from "../../lib/requests/droplet-analytics";
 
-jest.mock("../../lib/requests/enrollment", () => ({
+jest.mock("../../lib/requests/enrollment-server", () => ({
   fetchEnrollmentMetadata: jest.fn(),
 }));
 
 const { fetchEnrollmentMetadata } = jest.requireMock(
-  "../../lib/requests/enrollment",
+  "../../lib/requests/enrollment-server",
 );
 
 // Helper to build a raw enrollment object with optional rating

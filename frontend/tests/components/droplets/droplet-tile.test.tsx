@@ -385,7 +385,7 @@ describe("DropletTile", () => {
       fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
       await waitFor(() => {
-        expect(archiveDroplet).toHaveBeenCalledWith(mockDroplet, true);
+        expect(archiveDroplet).toHaveBeenCalledWith(mockDroplet.id, true);
         expect(toast.success).toHaveBeenCalledWith(
           `${mockDroplet.name} is now archived!`,
         );
@@ -406,7 +406,7 @@ describe("DropletTile", () => {
       fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
 
       await waitFor(() => {
-        expect(archiveDroplet).toHaveBeenCalledWith(mockDroplet, false);
+        expect(archiveDroplet).toHaveBeenCalledWith(mockDroplet.id, false);
         expect(toast.success).toHaveBeenCalledWith(
           `${mockDroplet.name} is now unarchived!`,
         );

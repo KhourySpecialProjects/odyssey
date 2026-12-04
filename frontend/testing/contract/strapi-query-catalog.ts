@@ -208,6 +208,8 @@ const FREEZE_LOOKUPS: Route[] = [
 
 const DUPLICATE_DROPLET = routes([
   ME_ROUTE,
+  // The write-rights check reads inReview; the draft lookup below does not.
+  ["GET", /^\/droplets$/, list(FREEZE_DROPLET), /inReview/],
   ["GET", /^\/droplets$/, list(), /originalDropletId/],
   ["GET", /^\/droplets$/, list(dropletEnt(1))],
 ]);
@@ -443,6 +445,7 @@ export const MODULE_PATHS: Record<string, string> = {
   dataset: "@/lib/requests/dataset",
   "droplet-analytics": "@/lib/requests/droplet-analytics",
   "droplet-badge": "@/lib/requests/droplet-badge",
+  "droplet-rating": "@/lib/requests/droplet-rating",
   droplet: "@/lib/requests/droplet",
   enrollment: "@/lib/requests/enrollment",
   feed: "@/lib/requests/feed",
@@ -462,6 +465,9 @@ export const MODULE_PATHS: Record<string, string> = {
   "quiz-attempts-recent": "@/lib/requests/quiz-attempts-recent",
   notes: "@/lib/requests/notes",
   "playlist-enrollment": "@/lib/requests/playlist-enrollment",
+  "playlist-enrollment-server": "@/lib/requests/playlist-enrollment-server",
+  "enrollment-server": "@/lib/requests/enrollment-server",
+  "voyage-enrollment-server": "@/lib/requests/voyage-enrollment-server",
   playlist: "@/lib/requests/playlist",
   "playlist-reads": "@/lib/requests/playlist-reads",
   posthog: "@/lib/requests/posthog",
@@ -611,7 +617,10 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getDraftDroplets", (m) => m.getDraftDroplets()),
     call("getInReviewDroplets", (m) => m.getInReviewDroplets()),
     call("getRandomFunFactDroplet", (m) => m.getRandomFunFactDroplet()),
-    call("getFavoritedDropletIds", (m) => m.getFavoritedDropletIds(1)),
+    call("getFavoritedDropletIds", (m) => m.getFavoritedDropletIds()),
+    call("getAddableDroplets", (m) => m.getAddableDroplets()),
+    call("findDropletByName", (m) => m.findDropletByName("Sentinel droplet")),
+    call("getDropletForExport", (m) => m.getDropletForExport(SLUG)),
     call(
       "updateDroplet",
       (m) =>
@@ -669,7 +678,7 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("duplicateDroplet", (m) => m.duplicateDroplet(1), DUPLICATE_DROPLET),
     call(
       "favoriteDroplet",
-      (m) => m.favoriteDroplet(DROPLET, true),
+      (m) => m.favoriteDroplet(1, true),
       routes([
         ME_ROUTE,
         [
@@ -680,7 +689,9 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       ]),
     ),
   ]),
-  enrollment: defineModule<typeof import("@/lib/requests/enrollment")>([
+  "enrollment-server": defineModule<
+    typeof import("@/lib/requests/enrollment-server")
+  >([
     call("getEnrollmentsByAuthorizedUser", (m) =>
       m.getEnrollmentsByAuthorizedUser(1),
     ),
@@ -695,6 +706,8 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       m.calculateDropletAverageRating(DROPLET),
     ),
     call("fetchEnrollmentMetadata", (m) => m.fetchEnrollmentMetadata()),
+  ]),
+  enrollment: defineModule<typeof import("@/lib/requests/enrollment")>([
     call(
       "createEnrollment",
       (m) => m.createEnrollment(DROPLET, [{ id: 1 }] as never),
@@ -725,14 +738,12 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getUnreadAnnouncementCount", (m) => m.getUnreadAnnouncementCount()),
     call("fetchUserAnnouncements", (m) => m.fetchUserAnnouncements(1, 1)),
     call("createFriendAnnouncement", (m) =>
-      m.createFriendAnnouncement(DROPLET, USER),
+      m.createFriendAnnouncement(DROPLET),
     ),
   ]),
   friends: defineModule<typeof import("@/lib/requests/friends")>([
     call("fetchFriends", (m) => m.fetchFriends(USER)),
     call("getSentRequestIds", (m) => m.getSentRequestIds(USER)),
-    call("fetchFriendshipsById", (m) => m.fetchFriendshipsById(1)),
-    call("fetchFriendshipsByUserIds", (m) => m.fetchFriendshipsByUserIds([1])),
     call("fetchSuggestionsById", (m) => m.fetchSuggestionsById(1)),
   ]),
   galleries: defineModule<typeof import("@/lib/requests/galleries")>([
@@ -1061,8 +1072,8 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       }),
     ),
   ]),
-  "voyage-enrollment": defineModule<
-    typeof import("@/lib/requests/voyage-enrollment")
+  "voyage-enrollment-server": defineModule<
+    typeof import("@/lib/requests/voyage-enrollment-server")
   >([
     call("getVoyageEnrollment", (m) => m.getVoyageEnrollment(1, 1)),
     call("getVoyageEnrollmentsByUser", (m) => m.getVoyageEnrollmentsByUser(1)),
@@ -1070,6 +1081,10 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       m.getVoyageEnrollmentsForGroupMembers([1], [1]),
     ),
     call("getVoyageNodeCompletions", (m) => m.getVoyageNodeCompletions(1, 1)),
+  ]),
+  "voyage-enrollment": defineModule<
+    typeof import("@/lib/requests/voyage-enrollment")
+  >([
     call(
       "claimNodeForUser",
       (m) => m.claimNodeForUser(1, 1),
@@ -1104,6 +1119,7 @@ export const SKIPPED: Record<string, Record<string, string>> = {
     deleteMentorChat: WRITE,
     deleteAllMentorChats: WRITE,
   },
+  "droplet-rating": { updateDropletAverageRating: WRITE },
   "droplet-badge": {
     getPickedBadges:
       "custom route GET /droplet-badges/picked, not a v4 entry (ODY-987)",
@@ -1133,7 +1149,6 @@ export const SKIPPED: Record<string, Record<string, string>> = {
   },
   dataset: { createDataset: WRITE, deleteDataset: WRITE },
   droplet: {
-    updateDropletAverageRating: WRITE,
     updateDropletFunFact: WRITE,
     deepDeleteDroplet: "custom deep-delete route (ODY-211)",
     togglePresentationEnabled: WRITE,
@@ -1150,14 +1165,20 @@ export const SKIPPED: Record<string, Record<string, string>> = {
     deleteEnrollment: WRITE,
     recordMissingCompletion: WRITE,
     updateCompletionDate: WRITE,
+    getCompletedDropletsForUser:
+      "gate, then the getEnrollmentsByAuthorizedUser read captured under enrollment-server (ODY-507)",
+  },
+  "enrollment-server": {
     createEnrollmentDirect: WRITE,
+    enrollmentRef: "pure helper, no Strapi call",
+    putEnrollment: WRITE,
+    recordVoyageSteps: WRITE,
   },
   feed: {
-    createKudosAnnouncement: WRITE,
     createPlaylistAnnouncement: WRITE,
     createGroupAnnouncement: WRITE,
     createDropletAnnouncement: WRITE,
-    createSystemAnnouncement: WRITE,
+    createWelcomeAnnouncements: WRITE,
     createSystemBroadcast: WRITE,
     markAnnouncementRead: WRITE,
     markAnnouncementUnread: WRITE,
@@ -1205,6 +1226,8 @@ export const SKIPPED: Record<string, Record<string, string>> = {
   },
   "playlist-enrollment": {
     togglePlaylistEnrollment: WRITE,
+  },
+  "playlist-enrollment-server": {
     enrollInPlaylist: WRITE,
   },
   playlist: {
@@ -1255,12 +1278,19 @@ export const SKIPPED: Record<string, Record<string, string>> = {
   },
   "voyage-enrollment": {
     enrollInVoyage: WRITE,
-    enrollInVoyageDirect: WRITE,
     unenrollFromVoyage: WRITE,
     markVoyageNodeComplete: WRITE,
-    checkAndCompleteVoyageNode: WRITE,
-    checkDropletVoyageNode: WRITE,
     claimVoyageDropletNode: WRITE,
     unclaimVoyageDropletNode: WRITE,
+  },
+  "voyage-enrollment-server": {
+    enrollInVoyageDirect: WRITE,
+    checkAndCompleteVoyageNode: WRITE,
+    checkDropletVoyageNode: WRITE,
+    checkPlaylistVoyageNode: WRITE,
+    recordFinishedVoyageNodes: WRITE,
+    recordVoyageNodeCompletion: WRITE,
+    putCompletionPercentage: WRITE,
+    nodeDropletIds: "pure helper, no Strapi call",
   },
 };
