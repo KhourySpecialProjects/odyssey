@@ -1,12 +1,10 @@
 const {
   fetchAnnouncements,
+  getUnreadAnnouncementCount,
   createFriendAnnouncement,
   createDropletAnnouncement,
-  createKudosAnnouncement,
-  createPlaylistAnnouncement,
   createGroupAnnouncement,
-  createSystemAnnouncement,
-  getUnreadAnnouncementCount,
+  createPlaylistAnnouncement,
 } = require("../../lib/requests/feed");
 const { flattenAttributes } = require("../../lib/utils");
 const { CACHE_TAGS } = require("../../lib/cache-tags");
@@ -54,6 +52,18 @@ afterEach(() => {
 jest.mock("next/cache", () => ({
   revalidatePath: jest.fn(),
   revalidateTag: jest.fn(),
+}));
+
+// The gate reads the same session mock the tests already set up.
+jest.mock("../../lib/auth/require-role", () => ({
+  requireRole: jest.fn(async () => {
+    const user = await require("../../lib/auth/session").getCurrentUser();
+    if (!user?.email) return { ok: false, error: "unauthenticated" };
+    return { ok: true, user: { id: user.id, email: user.email, roles: [] } };
+  }),
+}));
+jest.mock("../../lib/auth/profile-access", () => ({
+  canViewProfile: jest.fn(async (_viewer, id) => ({ id })),
 }));
 
 jest.mock("../../lib/auth/session", () => ({
@@ -434,22 +444,6 @@ describe("Feed tests", () => {
       ]);
     });
 
-    it("falls back to the email lookup for tokens without an id", async () => {
-      const { fetchAPI } = require("../../lib/utils");
-      getCurrentUser.mockResolvedValue({ email: "test.user@northeastern.edu" });
-      getCachedUser.mockResolvedValue({ id: 5 });
-      mockPrecompute();
-      mockAnnouncementsResponse();
-
-      await fetchAnnouncements(1);
-
-      expect(getCachedUser).toHaveBeenCalledWith("test.user@northeastern.edu");
-      expect(fetchAPI).toHaveBeenCalledTimes(3);
-      expect(global.fetch.mock.calls[0][1].next.tags).toContain(
-        CACHE_TAGS.userFeed(5),
-      );
-    });
-
     it("rejects without a signed-in user and queries nothing", async () => {
       const { fetchAPI } = require("../../lib/utils");
       getCurrentUser.mockResolvedValue(undefined);
@@ -705,566 +699,109 @@ describe("Feed tests", () => {
     });
   });
 
-  describe("createFriendAnnouncement", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-    });
-
-    it("should successfully create a friend announcement", async () => {
-      const mockDroplet = { id: 101, name: "Test Droplet" };
-      const mockUser = {
-        id: 5,
-        firstName: "Test",
-        lastName: "User",
-        email: "test.user@northeastern.edu",
-      };
-
-      const mockResponse = {
-        ok: true,
-        json: async () => ({ data: { id: 1 } }),
-      };
-
-      global.fetch.mockResolvedValueOnce(mockResponse);
-
-      const result = await createFriendAnnouncement(mockDroplet, mockUser);
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/announcements"),
-        expect.objectContaining({
-          method: "POST",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            Authorization: expect.stringContaining("Bearer"),
-          }),
-          body: expect.stringContaining(mockUser.firstName),
-        }),
-      );
-
-      const requestBody = JSON.parse(global.fetch.mock.calls[0][1].body);
-      expect(requestBody.data.content).toContain(mockUser.firstName);
-      expect(requestBody.data.content).toContain(mockUser.lastName);
-      expect(requestBody.data.content).toContain(mockDroplet.name);
-      expect(requestBody.data.type).toBe("friend");
-      expect(requestBody.data.droplet).toBe(`doc${mockDroplet.id}`);
-      // Only numeric ids are passed: the entities come from the caller.
-      expect(resolveDocumentId).toHaveBeenCalledWith(
-        "droplets",
-        mockDroplet.id,
-      );
-      expect(resolveDocumentId).toHaveBeenCalledWith(
-        "authorized-users",
-        mockUser.id,
-      );
-      expect(requestBody.data.authorized_user).toBe(`doc${mockUser.id}`);
-
-      expect(revalidateTag).toHaveBeenCalledWith("announcements");
-
-      expect(result).toEqual({ success: true });
-    });
-
-    it("should handle case when user has no firstName/lastName", async () => {
-      const mockDroplet = { id: 101, name: "Test Droplet" };
-      const mockUser = { id: 5, email: "anonymous@northeastern.edu" };
-
-      const mockResponse = {
-        ok: true,
-        json: async () => ({ data: { id: 1 } }),
-      };
-
-      global.fetch.mockResolvedValueOnce(mockResponse);
-
-      await createFriendAnnouncement(mockDroplet, mockUser);
-
-      const requestBody = JSON.parse(global.fetch.mock.calls[0][1].body);
-      expect(requestBody.data.content).toContain(mockUser.email);
-      expect(requestBody.data.content).toContain(mockDroplet.name);
-    });
-
-    it("should handle API errors when creating a friend announcement", async () => {
-      const mockDroplet = { id: 101, name: "Test Droplet" };
-      const mockUser = { id: 5 };
-
-      global.fetch.mockResolvedValueOnce({
-        ok: false,
-        text: async () => "Bad Request",
-      });
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createFriendAnnouncement(mockDroplet, mockUser);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle network errors when creating a friend announcement", async () => {
-      const mockDroplet = { id: 101, name: "Test Droplet" };
-      const mockUser = { id: 5 };
-
-      global.fetch.mockRejectedValueOnce(new Error("Network error"));
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createFriendAnnouncement(mockDroplet, mockUser);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe("createKudosAnnouncement", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-      process.env.NEXT_PUBLIC_STRAPI_API_URL = "http://test-api-url";
-      process.env.STRAPI_ACCESS_TOKEN = "test-token";
-    });
-
-    it("should successfully update kudos status and create a kudos announcement", async () => {
-      const mockDroplet = { id: 101, name: "Test Droplet" };
-      const mockUser = {
-        id: 5,
-        firstName: "Test",
-        lastName: "User",
-        email: "test.user@northeastern.edu",
-      };
-      const announcementId = 123;
-
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ data: { id: announcementId } }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ data: { id: 456 } }),
-        });
-
-      const result = await createKudosAnnouncement(
-        mockUser,
-        announcementId,
-        mockDroplet,
-      );
-
-      expect(global.fetch).toHaveBeenNthCalledWith(
-        1,
-        `http://test-api-url/api/announcements/doc${announcementId}`,
-        expect.objectContaining({
-          method: "PUT",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            Authorization: "Bearer test-token",
-          }),
-          body: JSON.stringify({
-            data: {
-              kudosGiven: {
-                connect: [`doc${mockUser.id}`],
-              },
-            },
-          }),
-        }),
-      );
-
-      expect(global.fetch).toHaveBeenNthCalledWith(
-        2,
-        expect.stringContaining("/api/announcements"),
-        expect.objectContaining({
-          method: "POST",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            Authorization: expect.stringContaining("Bearer"),
-          }),
-          body: expect.stringContaining("kudos"),
-        }),
-      );
-
-      const requestBody = JSON.parse(global.fetch.mock.calls[1][1].body);
-      // expect(requestBody.data.content).toContain(mockUser.firstName);
-      expect(requestBody.data.content).toContain("kudos");
-      expect(requestBody.data.type).toBe("kudos");
-      expect(requestBody.data.authorized_user).toBe(`doc${mockUser.id}`);
-
-      expect(revalidateTag).toHaveBeenCalledWith("announcements");
-
-      expect(result).toEqual({ success: true });
-    });
-
-    it("should handle error in updating kudos status", async () => {
-      const mockUser = { id: 5 };
-      const announcementId = 123;
-
-      global.fetch.mockResolvedValueOnce({
-        ok: false,
-        statusText: "Bad Request",
-      });
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      await expect(
-        createKudosAnnouncement(mockUser, announcementId),
-      ).rejects.toThrow("Failed to update kudos status");
-
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle error in creating kudos announcement", async () => {
-      const mockUser = { id: 5 };
-      const mockDroplet = { id: 101, name: "Test Droplet" };
-      const announcementId = 123;
-
-      global.fetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ data: { id: announcementId } }),
-        })
-        .mockResolvedValueOnce({
-          ok: false,
-          text: async () => "Bad Request",
-        });
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createKudosAnnouncement(
-        mockUser,
-        announcementId,
-        mockDroplet,
-      );
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle network errors", async () => {
-      const mockUser = { id: 5 };
-      const announcementId = 123;
-
-      global.fetch.mockRejectedValueOnce(new Error("Network error"));
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      await expect(
-        createKudosAnnouncement(mockUser, announcementId),
-      ).rejects.toThrow();
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe("createPlaylistAnnouncement", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-    });
-
-    it("should successfully create a playlist announcement", async () => {
-      const playlistName = "Test Playlist";
-      const playlistId = 101;
-
-      const mockResponse = {
-        ok: true,
-        json: async () => ({ data: { id: 1 } }),
-      };
-
-      global.fetch.mockResolvedValueOnce(mockResponse);
-
-      const result = await createPlaylistAnnouncement(playlistName, playlistId);
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/announcements"),
-        expect.objectContaining({
-          method: "POST",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            Authorization: expect.stringContaining("Bearer"),
-          }),
-          body: expect.stringContaining(playlistName),
-        }),
-      );
-
-      const requestBody = JSON.parse(global.fetch.mock.calls[0][1].body);
-      expect(requestBody.data.content).toContain(playlistName);
-      expect(requestBody.data.type).toBe("playlist");
-      expect(requestBody.data.playlist).toBe(`doc${playlistId}`);
-      expect(requestBody.data.firstCreated).toBeDefined();
-
-      expect(revalidateTag).toHaveBeenCalledWith("announcements");
-
-      expect(result).toEqual({ success: true });
-    });
-
-    it("should handle API errors when creating a playlist announcement", async () => {
-      const playlistName = "Test Playlist";
-      const playlistId = 101;
-
-      global.fetch.mockResolvedValueOnce({
-        ok: false,
-        text: async () => "Bad Request",
-      });
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createPlaylistAnnouncement(playlistName, playlistId);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle network errors when creating a playlist announcement", async () => {
-      const playlistName = "Test Playlist";
-      const playlistId = 101;
-
-      global.fetch.mockRejectedValueOnce(new Error("Network error"));
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createPlaylistAnnouncement(playlistName, playlistId);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe("createGroupAnnouncement", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-    });
-
-    it("should successfully create a group announcement", async () => {
-      const groupName = "Test Group";
-      const groupId = 101;
-
-      const mockResponse = {
-        ok: true,
-        json: async () => ({ data: { id: 1 } }),
-      };
-
-      global.fetch.mockResolvedValueOnce(mockResponse);
-
-      const result = await createGroupAnnouncement(groupName, groupId);
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/announcements"),
-        expect.objectContaining({
-          method: "POST",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            Authorization: expect.stringContaining("Bearer"),
-          }),
-          body: expect.stringContaining(groupName),
-        }),
-      );
-
-      const requestBody = JSON.parse(global.fetch.mock.calls[0][1].body);
-      expect(requestBody.data.content).toContain(groupName);
-      expect(requestBody.data.type).toBe("group");
-      expect(requestBody.data.group).toBe(`doc${groupId}`);
-      expect(requestBody.data.firstCreated).toBeDefined();
-
-      expect(revalidateTag).toHaveBeenCalledWith("announcements");
-
-      expect(result).toEqual({ success: true });
-    });
-
-    it("should handle API errors when creating a group announcement", async () => {
-      const groupName = "Test Group";
-      const groupId = 101;
-
-      global.fetch.mockResolvedValueOnce({
-        ok: false,
-        text: async () => "Bad Request",
-      });
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createGroupAnnouncement(groupName, groupId);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle network errors when creating a group announcement", async () => {
-      const groupName = "Test Group";
-      const groupId = 101;
-
-      global.fetch.mockRejectedValueOnce(new Error("Network error"));
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createGroupAnnouncement(groupName, groupId);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe("createDropletAnnouncement", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-    });
-
-    it("should successfully create a droplet announcement", async () => {
-      const dropletName = "Test Droplet";
-      const dropletId = 101;
-
-      const mockResponse = {
-        ok: true,
-        json: async () => ({ data: { id: 1 } }),
-      };
-
-      global.fetch.mockResolvedValueOnce(mockResponse);
-
-      const result = await createDropletAnnouncement(dropletName, dropletId);
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/announcements"),
-        expect.objectContaining({
-          method: "POST",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            Authorization: expect.stringContaining("Bearer"),
-          }),
-          body: expect.stringContaining(dropletName),
-        }),
-      );
-
-      const requestBody = JSON.parse(global.fetch.mock.calls[0][1].body);
-      expect(requestBody.data.content).toContain(dropletName);
-      expect(requestBody.data.type).toBe("droplet");
-      expect(requestBody.data.droplet).toBe(`doc${dropletId}`);
-      expect(requestBody.data.firstCreated).toBeDefined();
-
-      expect(revalidateTag).toHaveBeenCalledWith("announcements");
-
-      expect(result).toEqual({ success: true });
-    });
-
-    it("should handle API errors when creating a droplet announcement", async () => {
-      const dropletName = "Test Droplet";
-      const dropletId = 101;
-
-      global.fetch.mockResolvedValueOnce({
-        ok: false,
-        text: async () => "Bad Request",
-      });
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createDropletAnnouncement(dropletName, dropletId);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle network errors when creating a droplet announcement", async () => {
-      const dropletName = "Test Droplet";
-      const dropletId = 101;
-
-      global.fetch.mockRejectedValueOnce(new Error("Network error"));
-
-      const consoleSpy = jest
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createDropletAnnouncement(dropletName, dropletId);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
-      expect(revalidateTag).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe("createSystemAnnouncement", () => {
-    beforeEach(() => {
-      global.fetch.mockReset();
-      revalidateTag.mockReset();
-      const { fetchAPI } = require("../../lib/utils");
+  // Signed in as user 5, the owner of the record. Rows are what Strapi returns
+  // for the name lookup (and, for friend cards, the caller's own name).
+  describe("announcement creators", () => {
+    const { getCurrentUser } = require("../../lib/auth/session");
+    const { fetchAPI } = require("../../lib/utils");
+    const row = { id: 101, name: "Thing", groupName: "Thing" };
+    const owned = { ...row, authorized_users: [{ id: 5 }], creator: { id: 5 } };
+    const me = { id: 5, firstName: "Test", lastName: "User" };
+
+    const creators = [
+      [
+        "friend",
+        (id) => createFriendAnnouncement({ id }),
+        [row, me],
+        "droplet",
+      ],
+      ["playlist", createPlaylistAnnouncement, [owned], "playlist"],
+      ["group", createGroupAnnouncement, [owned], "group"],
+      ["droplet", createDropletAnnouncement, [owned], "droplet"],
+    ];
+    const arrange = (rows) => {
       fetchAPI.mockReset();
-    });
+      rows.forEach((r) => fetchAPI.mockResolvedValueOnce([r]));
+    };
+    const body = () => JSON.parse(global.fetch.mock.calls[0][1].body).data;
 
-    it("should successfully create a system announcement and revalidate", async () => {
-      const mockAuthUser = { id: 5, email: "admin@northeastern.edu" };
-      const content = "System maintenance scheduled";
-
-      // Mock fetchAPI to return no existing announcements (duplicate check)
-      const { fetchAPI } = require("../../lib/utils");
-      fetchAPI.mockResolvedValueOnce([]);
-
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: { id: 1 } }),
+    beforeEach(() => {
+      global.fetch.mockReset();
+      getCurrentUser.mockResolvedValue({
+        id: 5,
+        email: "test.user@northeastern.edu",
       });
-
-      const result = await createSystemAnnouncement(content, mockAuthUser);
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/announcements"),
-        expect.objectContaining({
-          method: "POST",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-          }),
-        }),
-      );
-
-      const requestBody = JSON.parse(global.fetch.mock.calls[0][1].body);
-      expect(requestBody.data.content).toBe(content);
-      expect(requestBody.data.authorized_user).toBe(`doc${mockAuthUser.id}`);
-      expect(requestBody.data.type).toBe("system");
-      expect(requestBody.data.firstCreated).toBeDefined();
-
-      expect(revalidateTag).toHaveBeenCalledWith("announcements");
-      expect(result).toEqual({ success: true });
     });
 
-    it("should handle API errors when creating a system announcement", async () => {
-      const mockAuthUser = { id: 5 };
+    it.each(creators)(
+      "%s: posts the announcement and revalidates",
+      async (type, run, rows, relation) => {
+        arrange(rows);
+        global.fetch.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({}),
+        });
 
+        expect(await run(101)).toEqual({ success: true });
+
+        expect(global.fetch).toHaveBeenCalledWith(
+          expect.stringContaining("/api/announcements"),
+          expect.objectContaining({
+            method: "POST",
+            headers: expect.objectContaining({
+              "Content-Type": "application/json",
+              Authorization: expect.stringContaining("Bearer"),
+            }),
+          }),
+        );
+        expect(body()).toMatchObject({
+          type,
+          [relation]: "doc101",
+          content: expect.stringContaining("Thing"),
+          firstCreated: expect.any(String),
+        });
+        if (type === "friend") {
+          expect(body().content).toContain("Test User");
+          expect(body().authorized_user).toBe("doc5");
+        }
+        expect(revalidateTag).toHaveBeenCalledWith("announcements");
+      },
+    );
+
+    it.each(creators)("%s: reports an API error", async (_t, run, rows) => {
+      arrange(rows);
       global.fetch.mockResolvedValueOnce({
         ok: false,
         text: async () => "Bad Request",
       });
 
-      const result = await createSystemAnnouncement("Test", mockAuthUser);
-
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
+      expect(await run(101)).toEqual({
+        success: false,
+        error: expect.any(Error),
+      });
       expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    it.each(creators)("%s: reports a network error", async (_t, run, rows) => {
+      arrange(rows);
+      global.fetch.mockRejectedValueOnce(new Error("Network error"));
+
+      expect(await run(101)).toEqual({
+        success: false,
+        error: expect.any(Error),
+      });
+      expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    it("friend: names the caller by email when they have no name", async () => {
+      arrange([row, { id: 5 }]);
+      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+
+      await createFriendAnnouncement({ id: 101 });
+
+      expect(body().content).toBe(
+        "test.user@northeastern.edu has completed Thing.",
+      );
     });
   });
 });

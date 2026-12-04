@@ -17,7 +17,7 @@ export async function OnboardingQuizLoader() {
     // The host stays mounted for signed-in users so its Results screen survives
     // the save's refresh; topics and prefill are sent only while the quiz shows.
     if (!needsOnboarding(user, enrollments ?? [])) {
-      return <OnboardingQuizHost show={false} user={user} />;
+      return <OnboardingQuizHost show={false} />;
     }
 
     const tags = await getTags();
@@ -37,7 +37,6 @@ export async function OnboardingQuizLoader() {
           bio: user.bio || "",
           timeZone: isTimeZone(user.timeZone) ? user.timeZone : undefined,
         }}
-        user={user}
       />
     );
   } catch (error) {

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { fetchAPI } from "@/lib/utils";
 import { assertOwner } from "@/lib/auth/guards";
 import { requireRole } from "@/lib/auth/require-role";
-import { fetchEnrollmentMetadata } from "./enrollment";
+import { fetchEnrollmentMetadata } from "./enrollment-server";
 import { fetchLessonScrollDepth } from "./posthog";
 
 export interface ScrollDepthPoint {

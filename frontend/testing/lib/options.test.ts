@@ -2,7 +2,7 @@ import { authOptions } from "@/lib/auth/options";
 import { fetchIsAuthorizedUser } from "@/lib/requests/authorized-user-server";
 import { fetchAPI } from "@/lib/utils";
 import { getUserPhoto, getUserProfile } from "@/lib/auth/azure";
-import { uploadImage, deleteImage } from "@/lib/actions";
+import { storeImage, removeImage } from "@/lib/storage/image-store";
 import {
   strapiEntryUrl,
   StrapiEntryNotFoundError,
@@ -25,9 +25,9 @@ jest.mock("@/lib/auth/azure", () => ({
   getUserPhoto: jest.fn().mockResolvedValue(null),
 }));
 
-jest.mock("@/lib/actions", () => ({
-  uploadImage: jest.fn(),
-  deleteImage: jest.fn().mockResolvedValue({ ok: true }),
+jest.mock("@/lib/storage/image-store", () => ({
+  storeImage: jest.fn(),
+  removeImage: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
 jest.mock("@/lib/requests/authorized-user-server", () => ({
@@ -478,7 +478,7 @@ describe("options", () => {
           },
         ]);
         (getUserPhoto as jest.Mock).mockResolvedValueOnce(Buffer.from("img"));
-        (uploadImage as jest.Mock).mockResolvedValueOnce({
+        (storeImage as jest.Mock).mockResolvedValueOnce({
           ok: true,
           url: "/uploads/uuid-photo.jpg",
         });
@@ -527,7 +527,7 @@ describe("options", () => {
         });
 
         expect(global.fetch).not.toHaveBeenCalled();
-        expect(deleteImage).toHaveBeenCalledWith("uuid-photo.jpg");
+        expect(removeImage).toHaveBeenCalledWith("uuid-photo.jpg");
         expect(consoleError).toHaveBeenCalledWith(
           "Strapi profile photo save failed:",
           404,

@@ -10,7 +10,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StarRating } from "@/components/ui/rating-stars";
 import {
-  getCachedUser,
   getCachedEnrollmentsWithLessonIds,
   getCachedDropletBySlug,
 } from "@/lib/requests/cached";
@@ -68,10 +67,9 @@ export default async function DropletRecapRoute({ params }: Props) {
     redirect(`/d/${p.slug}`);
   }
 
-  const [recap, authUser, enrollments, highlights, notes, dropletBadge] =
+  const [recap, enrollments, highlights, notes, dropletBadge] =
     await Promise.all([
       getRecapPicks(userId, droplet.id),
-      getCachedUser(currentUser.email),
       getCachedEnrollmentsWithLessonIds(userId),
       getHighlightsByDroplet(userId, droplet.id),
       getNotesByDroplet(userId, droplet.id),
@@ -117,7 +115,6 @@ export default async function DropletRecapRoute({ params }: Props) {
           <CompletedDropletBlock
             droplet={droplet}
             enrollment={enrollment}
-            authUser={authUser}
             badge={badge}
           />
           <Confetti />

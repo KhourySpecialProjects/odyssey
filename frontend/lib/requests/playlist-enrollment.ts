@@ -1,13 +1,11 @@
 "use server";
 
-import { getCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/require-role";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "../cache-tags";
 import { STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 import { resolveDocumentId, strapiEntryUrl } from "../strapi-document-id";
-
-const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
 interface PlaylistWithId {
   id: number;
@@ -15,10 +13,11 @@ interface PlaylistWithId {
 
 export async function togglePlaylistEnrollment(playlistId: number) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) {
-      throw new Error("User not authenticated");
+    const gate = await requireRole([]);
+    if (!gate.ok) {
+      return { success: false, error: gate.error };
     }
+    const user = gate.user;
 
     const authorizedUser = await getAuthorizedUserByEmail(user.email, {
       populate: {
@@ -75,42 +74,5 @@ export async function togglePlaylistEnrollment(playlistId: number) {
   } catch (error) {
     console.error("Error in togglePlaylistEnrollment:", error);
     return { success: false, error: "Failed to update enrollment" };
-  }
-}
-
-export async function enrollInPlaylist(playlistId: number, userId: number) {
-  try {
-    const response = await fetch(
-      await strapiEntryUrl("authorized-users", userId),
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        body: JSON.stringify({
-          data: {
-            playlists: {
-              connect: [await resolveDocumentId("playlists", playlistId)],
-            },
-          },
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to update playlists");
-    }
-    // Same reasoning as togglePlaylistEnrollment: only this user's
-    // `playlists` relation changes (playlists stays global because playlist
-    // reads carry authorized_users).
-    revalidateTag(CACHE_TAGS.playlists);
-    revalidateTag(CACHE_TAGS.enrollments(userId));
-    revalidateTag(CACHE_TAGS.userDashboard(userId));
-    return { success: true };
-  } catch (error) {
-    console.error("Error updating playlists:", error);
-    return { success: false, error: "Failed to enroll in playlist" };
   }
 }

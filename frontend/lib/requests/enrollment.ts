@@ -1,26 +1,34 @@
 "use server";
 
-import { Enrollment, Lesson } from "@/types";
-import { StrapiRequestParams } from "@/types/strapi";
-import qs from "qs";
+import { Lesson } from "@/types";
 import {
   fetchAPI,
-  flattenAttributes,
+  isAuthorizedUserAdmin,
   STRAPI_RESPONSE_FORMAT_HEADER,
 } from "../utils";
-import { ENROLLMENT_POPULATES } from "./enrollment-populates";
 
-import { getCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/require-role";
+import { ENROLLMENT_POPULATES } from "./enrollment-populates";
+import { hasDroplet, isEnrollmentComplete } from "../enrollment-completion";
+import { assertOwner } from "@/lib/auth/guards";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { revalidateTag } from "next/cache";
-import { updateDropletAverageRating } from "@/lib/requests/droplet";
+import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
 import { Droplet } from "@/types";
+import {
+  calculateDropletAverageRating,
+  enrollmentRef,
+  getEnrollByID,
+  getEnrollmentsByAuthorizedUser,
+  getEnrollmentByUserAndDroplet,
+  putEnrollment,
+  recordVoyageSteps,
+} from "./enrollment-server";
 import { DropletEnrollmentSchema } from "../validations/enrollment";
 import { z } from "zod";
 import { CACHE_TAGS } from "../cache-tags";
 import { enrollmentNeedsCompletionBackfill } from "../enrollment-completion";
 import {
-  EntryRef,
   resolveDocumentId,
   resolveDocumentIds,
   strapiEntryUrl,
@@ -33,225 +41,30 @@ import { recordStreakDay } from "@/lib/streak-days";
 const STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
-/**
- * Builds the ref passed to the documentId helper: the caller's enrollment id,
- * plus the fetched enrollment's documentId when we have it (skips the lookup).
- */
-function enrollmentRef(
-  enrollmentId: string,
-  fetched?: { documentId?: string } | null,
-): EntryRef {
-  return { id: enrollmentId, documentId: fetched?.documentId };
-}
-
-/**
- * PUTs `data` to an enrollment and returns the flattened enrollment from the
- * response; `responseQuery` (fields/populate) shapes what comes back.
- * `enrollment` is the enrollment id, or a ref carrying its documentId.
- */
-async function putEnrollment(
-  enrollment: EntryRef,
-  data: Record<string, unknown>,
-  responseQuery?: Record<string, unknown>,
-): Promise<Partial<Enrollment>> {
-  const query = responseQuery
-    ? qs.stringify(responseQuery, { encodeValuesOnly: true })
-    : undefined;
-  const response = await fetch(
-    await strapiEntryUrl("enrollments", enrollment, query),
-    {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
-        ...STRAPI_RESPONSE_FORMAT_HEADER,
-      },
-      body: JSON.stringify({ data }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(`Failed to update enrollment: ${response.status}`);
-  }
-  const json = await response.json();
-  return flattenAttributes(json.data) as Partial<Enrollment>;
-}
-
-/**
- * Records the voyage steps this complete droplet finishes for the user: its
- * droplet nodes, and playlist nodes whose droplets are now all complete
- * (ODY-675). Safe to repeat, since steps already recorded are skipped. Errors
- * are logged, never thrown, so the caller's own write still succeeds.
- */
-async function recordVoyageSteps(dropletId: number, userId: number) {
-  try {
-    const { checkAndCompleteVoyageNode } = await import("./voyage-enrollment");
-    await checkAndCompleteVoyageNode(dropletId, userId);
-  } catch (err) {
-    console.error("Voyage node completion failed:", err);
-  }
-}
-
-/**
- * Gets the first 25 enrollments matching the specified criteria, unless overridden by `options`.
- * @param options Strapi query modifiers.
- * @returns The matching Droplets.
- */
-export async function getEnrollmentsByAuthorizedUser(
-  authorizedUserId: number,
-  {
-    sort,
-    filters,
-    pagination = { pageSize: 250, page: 1 },
-    populate = ENROLLMENT_POPULATES.minimal,
-    fields = [
-      "id",
-      "rating",
-      "isComplete",
-      "isFirstTime",
-      "isArchived",
-      "completionDate",
-    ],
-  }: StrapiRequestParams = {},
-): Promise<Enrollment[]> {
-  const path = `/enrollments`;
-  const urlParams = {
-    sort,
-    filters: {
-      $and: [
-        filters,
-        { authorizedUser: { id: { $eq: authorizedUserId } } },
-        { droplet: { id: { $notNull: true } } },
-      ],
-    },
-    populate,
-    fields,
-    pagination,
-  };
-  return await fetchAPI<Enrollment[]>(path, {
-    urlParams,
-    next: {
-      tags: [
-        CACHE_TAGS.enrollments(authorizedUserId),
-        CACHE_TAGS.allEnrollments,
-      ],
-      revalidate: 900,
-    },
-  });
-}
-
-/**
- * Fetches enrollments for multiple members filtered to specific droplets in a
- * single paginated Strapi query. Replaces N per-member calls with 1 batched call.
- */
-export async function getEnrollmentsForGroupMembers(
-  memberIds: number[],
-  groupDropletIds: number[],
-  {
-    populate = {
-      droplet: {
-        populate: { lessons: { fields: ["id", "name", "slug"] } },
-        fields: ["id"],
-      },
-      viewedLessons: { fields: ["id", "name", "slug"] },
-      authorizedUser: { fields: ["id"] },
-    },
-    fields = ["id", "isComplete", "completionDate"],
-  }: { populate?: Record<string, unknown>; fields?: string[] } = {},
-): Promise<Enrollment[]> {
-  const path = `/enrollments`;
-  const pageSize = 250;
-  let page = 1;
-  let allEnrollments: Enrollment[] = [];
-
-  while (true) {
-    const urlParams = {
-      filters: {
-        $and: [
-          { authorizedUser: { id: { $in: memberIds } } },
-          { droplet: { id: { $in: groupDropletIds } } },
-        ],
-      },
-      populate,
-      fields,
-      pagination: { page, pageSize },
-    };
-
-    const enrollmentsPage = await fetchAPI<Enrollment[]>(path, {
-      urlParams,
-      next: {
-        tags: [
-          ...memberIds.map((id) => CACHE_TAGS.enrollments(id)),
-          CACHE_TAGS.allEnrollments,
-        ],
-        revalidate: 900,
-      },
-    });
-
-    if (!enrollmentsPage || enrollmentsPage.length === 0) break;
-
-    allEnrollments = allEnrollments.concat(enrollmentsPage);
-
-    if (enrollmentsPage.length < pageSize) break;
-    page++;
-  }
-
-  return allEnrollments;
-}
-
-/**
- * Determines if the given authorized user is enrolled in the given Droplet.
- * @param authorizedUserId The unique ID of the authorized user.
- * @param dropletId The unique ID of the Droplet.
- * @param options Strapi query modifiers.
- * @returns `true` if the authorized user is already enrolled in the Droplet, else `false`.
- */
-/**
- * Fetches a single enrollment for a specific user and droplet.
- * Returns null if no enrollment exists.
- */
-export async function getEnrollmentByUserAndDroplet(
-  authorizedUserId: number,
-  dropletId: number,
-): Promise<Enrollment | null> {
-  return fetchAPI<Enrollment[]>("/enrollments", {
-    urlParams: {
-      filters: {
-        $and: [
-          { authorizedUser: { id: { $eq: authorizedUserId } } },
-          { droplet: { id: { $eq: dropletId } } },
-        ],
-      },
-      fields: ["id", "isComplete", "isArchived"],
-      populate: { viewedLessons: { fields: ["id"] } },
-      pagination: { pageSize: 1, page: 1 },
-    },
-  }).then((enrollments) => enrollments[0] || null);
-}
-
 export async function changeEnrollmentRating(
   newRating: number,
   enrollmentID: string,
 ) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) {
-      throw new Error("User not authenticated");
-    }
+    const gate = await requireRole([]);
+    if (!gate.ok) return { success: false, error: gate.error };
+    const authorizedUser = gate.user;
 
-    const [authorizedUser, enrollment] = await Promise.all([
-      getAuthorizedUserByEmail(user.email),
-      getEnrollByID(enrollmentID, {
-        populate: {
-          authorizedUser: { fields: ["id"] },
-          droplet: { fields: ["id"] },
-        },
-        fields: ["id"],
-      }),
-    ]);
+    const enrollment = await getEnrollByID(enrollmentID, {
+      populate: {
+        authorizedUser: { fields: ["id"] },
+        droplet: { fields: ["id"] },
+      },
+      fields: ["id"],
+    });
 
-    if (!enrollment || enrollment.authorizedUser?.id !== authorizedUser?.id) {
-      throw new Error("Enrollment not found for this user");
-    }
+    // Own enrollment only, and no admin bypass: nobody records progress for
+    // someone else (ODY-507).
+    const owner = assertOwner(enrollment?.authorizedUser?.id, gate.user, {
+      bypassRoles: [],
+    });
+    if (!enrollment) throw new Error("Enrollment not found for this user");
+    if (!owner.ok) return { success: false, error: owner.error };
 
     // Rating only saves the rating (ODY-629). Completion and its voyage steps
     // stay with the lesson-save path (updateViewedLessons).
@@ -283,163 +96,31 @@ export async function changeEnrollmentRating(
   }
 }
 
-/**
- * Gets the rating of the Enrollment with the given ID
- *  @param options Strapi query modifiers.
- * @returns The Enrollment with this ID..
- */
-export async function getEnrollByID<T extends Partial<Enrollment> = Enrollment>(
-  enrollID: string,
-  { sort, filters, populate = "*", fields = ["*"] }: StrapiRequestParams = {},
-): Promise<T> {
-  const path = `/enrollments`;
-  const urlParams = {
-    sort,
-    filters: {
-      ...filters,
-      id: { $eq: enrollID },
-    },
-    populate,
-    fields,
-    pagination: {
-      pageSize: 1,
-      page: 1,
-    },
-  };
-
-  try {
-    return await fetchAPI<T[]>(path, {
-      urlParams,
-    }).then((enrollments) => enrollments[0]);
-  } catch (error) {
-    console.error("Error getting Enrollment from ID:", error);
-    return Promise.reject(new Error("Try again"));
-  }
-}
-
-/**
- * Calculates the average rating of a given Droplet from all its enrollments.
- * @param droplet The Droplet to calculate the average rating for
- * @returns The average rating or 0 if no ratings exist
- */
-export async function calculateDropletAverageRating(
-  droplet: Droplet,
-): Promise<number> {
-  const path = `/enrollments`;
-
-  let page = 1;
-  const pageSize = 250;
-  let allEnrollments: Enrollment[] = [];
-
-  try {
-    while (true) {
-      const urlParams = {
-        filters: {
-          droplet: { id: { $eq: droplet.id } },
-          rating: { $notNull: true },
-        },
-        fields: ["rating"],
-        pagination: {
-          page,
-          pageSize,
-        },
-      };
-
-      const enrollmentsPage = await fetchAPI<Enrollment[]>(path, {
-        urlParams,
-      });
-
-      if (!enrollmentsPage || enrollmentsPage.length === 0) {
-        break;
-      }
-
-      allEnrollments = allEnrollments.concat(enrollmentsPage);
-
-      // if fewer results than pageSize, this was the last page
-      if (enrollmentsPage.length < pageSize) {
-        break;
-      }
-
-      page++;
-    }
-
-    // If fewer than 5 ratings, return 0
-    if (allEnrollments.length < 5) {
-      return 0;
-    }
-
-    const totalRating = allEnrollments.reduce(
-      (sum, enrollment) => sum + (enrollment.rating || 0),
-      0,
-    );
-
-    return totalRating / allEnrollments.length;
-  } catch (error) {
-    console.error("Error calculating droplet average rating:", error);
-    throw new Error("Error getting droplet average rating");
-  }
-}
-
-//Gets just one enrollment but also returns the response metadata to get pagination data
-export async function fetchEnrollmentMetadata({
-  sort,
-  filters,
-  pagination = { pageSize: 1, page: 1 },
-  populate,
-  fields = ["id"],
-}: StrapiRequestParams = {}): Promise<{
-  data: Enrollment[];
-  meta: {
-    pagination: {
-      page: number;
-      pageCount: number;
-      pageSize: number;
-      total: number;
-    };
-  };
-}> {
-  const path = `/enrollments`;
-  const urlParams = {
-    sort,
-    filters,
-    populate,
-    fields,
-    pagination,
-  };
-
-  try {
-    const response = await fetchAPI<{
-      data: Enrollment[];
-      meta: {
-        pagination: {
-          page: number;
-          pageCount: number;
-          pageSize: number;
-          total: number;
-        };
-      };
-    }>(path, {
-      urlParams,
-      cache: "no-store",
-      flattenResponse: false,
-    });
-
-    return response;
-  } catch (error) {
-    console.error("Error fetching enrollment metadata:", error);
-    return Promise.reject(new Error("Error getting enrollment metadata"));
-  }
-}
-
 export async function updateEnrollmentFirstTime(enrollmentId: string) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("User not authenticated");
-    const authorizedUser = await getAuthorizedUserByEmail(user.email);
+    const gate = await requireRole([]);
+    if (!gate.ok) throw new Error(gate.error);
+    const authorizedUser = gate.user;
+
+    // Load the enrollment and make sure it is the caller's own.
+    const enrollment = await getEnrollByID(enrollmentId, {
+      populate: { authorizedUser: { fields: ["id"] } },
+      fields: ["id"],
+    });
+    // Own enrollment only, and no admin bypass: nobody records progress for
+    // someone else (ODY-507).
+    const owner = assertOwner(enrollment?.authorizedUser?.id, gate.user, {
+      bypassRoles: [],
+    });
+    if (!enrollment) throw new Error("Enrollment not found for this user");
+    if (!owner.ok) throw new Error(owner.error);
 
     let url: string;
     try {
-      url = await strapiEntryUrl("enrollments", enrollmentId);
+      url = await strapiEntryUrl(
+        "enrollments",
+        enrollmentRef(enrollmentId, enrollment),
+      );
     } catch (err) {
       // Same failure as the 404 Strapi used to return for a missing enrollment.
       if (err instanceof StrapiEntryNotFoundError) {
@@ -473,15 +154,20 @@ export async function updateEnrollmentFirstTime(enrollmentId: string) {
   }
 }
 
-export async function createEnrollmentFromEmail(
-  formData: z.infer<typeof DropletEnrollmentSchema>,
-  email: string,
-) {
+export async function createEnrollmentFromEmail(formData: unknown) {
   try {
-    const authorizedUser = await getAuthorizedUserByEmail(email);
+    // The enrollment is always the session user's: no email or user id from
+    // the client, and only the schema's fields are copied into the record.
+    const gate = await requireRole([]);
+    if (!gate.ok) return { ok: false, error: gate.error, data: null };
+    const parsed = DropletEnrollmentSchema.strict().safeParse(formData);
+    if (!parsed.success) {
+      return { ok: false, error: "Invalid enrollment", data: null };
+    }
+    const authorizedUser = gate.user;
     const existing = await getEnrollmentByUserAndDroplet(
       authorizedUser.id,
-      formData.droplet,
+      parsed.data.droplet,
     );
 
     if (!existing) {
@@ -493,15 +179,15 @@ export async function createEnrollmentFromEmail(
       };
       try {
         relations = {
-          droplet: await resolveDocumentId("droplets", formData.droplet),
+          droplet: await resolveDocumentId("droplets", parsed.data.droplet),
           viewedLessons: await resolveDocumentIds(
             "lessons",
-            formData.viewedLessons,
+            parsed.data.viewedLessons,
           ),
-          authorizedUser: await resolveDocumentId(
-            "authorized-users",
-            authorizedUser,
-          ),
+          authorizedUser: await resolveDocumentId("authorized-users", {
+            id: authorizedUser.id,
+            documentId: authorizedUser.documentId,
+          }),
         };
       } catch (err) {
         // Same result as Strapi rejecting a relation that does not exist.
@@ -514,7 +200,7 @@ export async function createEnrollmentFromEmail(
       const response = await fetch(STRAPI_API_URL + "/api/enrollments", {
         method: "POST",
         body: JSON.stringify({
-          data: { ...formData, ...relations },
+          data: relations,
         }),
         headers: {
           "Content-Type": "application/json",
@@ -542,12 +228,19 @@ export async function deleteEnrollment(
   formData: z.infer<typeof DropletEnrollmentSchema>,
 ) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-    const authorizedUser = await getAuthorizedUserByEmail(user.email);
+    const gate = await requireRole([]);
+    if (!gate.ok) return { ok: false, error: gate.error, data: null };
+    const authorizedUser = gate.user;
+    const parsed = DropletEnrollmentSchema.pick({ droplet: true }).safeParse(
+      formData,
+    );
+    if (!parsed.success) {
+      return { ok: false, error: "Invalid enrollment", data: null };
+    }
+    // Looked up by the session user, so it is always the caller's own.
     const enrollment = await getEnrollmentByUserAndDroplet(
       authorizedUser.id,
-      formData.droplet,
+      parsed.data.droplet,
     );
 
     if (enrollment) {
@@ -585,9 +278,9 @@ export async function createEnrollment(
   viewedLessons: Lesson[],
 ) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-    const authorizedUser = await getAuthorizedUserByEmail(user.email);
+    const gate = await requireRole([]);
+    if (!gate.ok) return { ok: false, error: gate.error, data: null };
+    const authorizedUser = gate.user;
     const existing = await getEnrollmentByUserAndDroplet(
       authorizedUser.id,
       droplet.id,
@@ -605,10 +298,10 @@ export async function createEnrollment(
       };
       try {
         relations = {
-          authorizedUser: await resolveDocumentId(
-            "authorized-users",
-            authorizedUser,
-          ),
+          authorizedUser: await resolveDocumentId("authorized-users", {
+            id: authorizedUser.id,
+            documentId: authorizedUser.documentId,
+          }),
           droplet: await resolveDocumentId("droplets", droplet.id),
           viewedLessons: await resolveDocumentIds(
             "lessons",
@@ -658,14 +351,14 @@ export async function updateViewedLessons(
   allDropletLessonIds: number[],
 ) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) {
-      throw new Error("User not authenticated");
-    }
+    const gate = await requireRole([]);
+    if (!gate.ok) return { success: false, error: gate.error };
 
-    const [authorizedUser, enrollment] = await Promise.all([
-      // timeZone dates the streak day (ODY-918)
-      getAuthorizedUserByEmail(user.email, {
+    // The caller's id comes from requireRole; this read only adds timeZone,
+    // which dates the streak day (ODY-918). A missing row leaves it unset.
+    const authorizedUser = gate.user;
+    const [streakUser, enrollment] = await Promise.all([
+      getAuthorizedUserByEmail(gate.user.email, {
         fields: ["id", "email", "timeZone"],
       }),
       getEnrollByID(enrollmentId, {
@@ -681,9 +374,13 @@ export async function updateViewedLessons(
       }),
     ]);
 
-    if (!enrollment || enrollment.authorizedUser?.id !== authorizedUser?.id) {
-      throw new Error("Enrollment not found for this user");
-    }
+    // Own enrollment only, and no admin bypass: nobody records progress for
+    // someone else (ODY-507).
+    const owner = assertOwner(enrollment?.authorizedUser?.id, gate.user, {
+      bypassRoles: [],
+    });
+    if (!enrollment) throw new Error("Enrollment not found for this user");
+    if (!owner.ok) return { success: false, error: owner.error };
 
     const viewedIds = enrollment.viewedLessons?.map((l: Lesson) => l.id) || [];
     const alreadyViewed = viewedIds.includes(lessonId);
@@ -728,7 +425,7 @@ export async function updateViewedLessons(
       // Streak (ODY-918) and reminder clear (ODY-932) never throw, so the lesson always saves
       await Promise.all([
         recordStreakDay(
-          { id: authorizedUser.id, timeZone: authorizedUser.timeZone },
+          { id: authorizedUser.id, timeZone: streakUser?.timeZone },
           lessonId,
         ),
         dropletId != null &&
@@ -765,7 +462,7 @@ export async function updateViewedLessons(
     // When the droplet is newly completed, check if it belongs to a voyage node
     // and auto-complete that node. Fire-and-forget: do not block the response.
     if (isNowComplete && !enrollment.isComplete && dropletId) {
-      import("./voyage-enrollment")
+      import("./voyage-enrollment-server")
         .then(({ checkAndCompleteVoyageNode }) =>
           checkAndCompleteVoyageNode(dropletId, authorizedUser.id),
         )
@@ -789,29 +486,29 @@ export async function updateViewedLessons(
  */
 export async function recordMissingCompletion(enrollmentId: string) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) {
-      throw new Error("User not authenticated");
-    }
+    const gate = await requireRole([]);
+    if (!gate.ok) return { success: false, updated: false, error: gate.error };
+    const authorizedUser = gate.user;
 
-    const [authorizedUser, enrollment] = await Promise.all([
-      getAuthorizedUserByEmail(user.email),
-      getEnrollByID(enrollmentId, {
-        populate: {
-          viewedLessons: { fields: ["id"] },
-          droplet: {
-            fields: ["id"],
-            populate: { lessons: { fields: ["id"] } },
-          },
-          authorizedUser: { fields: ["id"] },
+    const enrollment = await getEnrollByID(enrollmentId, {
+      populate: {
+        viewedLessons: { fields: ["id"] },
+        droplet: {
+          fields: ["id"],
+          populate: { lessons: { fields: ["id"] } },
         },
-        fields: ["id", "isComplete", "completionDate"],
-      }),
-    ]);
+        authorizedUser: { fields: ["id"] },
+      },
+      fields: ["id", "isComplete", "completionDate"],
+    });
 
-    if (!enrollment || enrollment.authorizedUser?.id !== authorizedUser?.id) {
-      throw new Error("Enrollment not found for this user");
-    }
+    // Own enrollment only, and no admin bypass: nobody records progress for
+    // someone else (ODY-507).
+    const owner = assertOwner(enrollment?.authorizedUser?.id, gate.user, {
+      bypassRoles: [],
+    });
+    if (!enrollment) throw new Error("Enrollment not found for this user");
+    if (!owner.ok) return { success: false, updated: false };
 
     if (!enrollmentNeedsCompletionBackfill(enrollment)) {
       return { success: true, updated: false };
@@ -835,16 +532,30 @@ export async function recordMissingCompletion(enrollmentId: string) {
 // Function to update completion date of enrollment
 export async function updateCompletionDate(enrollmentID: string) {
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) {
-      throw new Error("User not authenticated");
-    }
-    const authorizedUser = await getAuthorizedUserByEmail(user.email);
+    const gate = await requireRole([]);
+    if (!gate.ok) return { success: false, error: gate.error };
+    const authorizedUser = gate.user;
+
+    // Load the enrollment and make sure it is the caller's own.
+    const enrollment = await getEnrollByID(enrollmentID, {
+      populate: { authorizedUser: { fields: ["id"] } },
+      fields: ["id"],
+    });
+    // Own enrollment only, and no admin bypass: nobody records progress for
+    // someone else (ODY-507).
+    const owner = assertOwner(enrollment?.authorizedUser?.id, gate.user, {
+      bypassRoles: [],
+    });
+    if (!enrollment) throw new Error("Enrollment not found for this user");
+    if (!owner.ok) return { success: false, error: owner.error };
 
     // A missing enrollment throws StrapiEntryNotFoundError, which the catch
     // below turns into the same failure result the old 404 produced.
     const response = await fetch(
-      await strapiEntryUrl("enrollments", enrollmentID),
+      await strapiEntryUrl(
+        "enrollments",
+        enrollmentRef(enrollmentID, enrollment),
+      ),
       {
         method: "PUT",
         headers: {
@@ -873,56 +584,42 @@ export async function updateCompletionDate(enrollmentID: string) {
   }
 }
 
-export async function createEnrollmentDirect(
-  authorizedUserId: number,
-  dropletId: number,
-) {
+/**
+ * The droplets `userId` has finished, for a profile page. A fixed query: the
+ * client picks no filters, populate or fields. Same visibility rule as the
+ * profile page: the caller's own data, a public profile, or an admin role.
+ * Anyone else (and a signed-out caller) gets null and nothing is read.
+ */
+export async function getCompletedDropletsForUser(
+  userId: number,
+): Promise<Droplet[] | null> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return null;
+  if (!Number.isInteger(userId)) return null;
   try {
-    // Strapi v5 relation writes take documentIds.
-    let relations: { authorizedUser: string; droplet: string };
-    try {
-      relations = {
-        authorizedUser: await resolveDocumentId(
-          "authorized-users",
-          authorizedUserId,
-        ),
-        droplet: await resolveDocumentId("droplets", dropletId),
-      };
-    } catch (err) {
-      // Same result as Strapi rejecting a relation that does not exist.
-      if (err instanceof StrapiEntryNotFoundError) {
-        return { ok: false, error: err.message, data: null };
-      }
-      throw err;
-    }
-
-    const response = await fetch(STRAPI_API_URL + "/api/enrollments", {
-      method: "POST",
-      body: JSON.stringify({
-        data: {
-          ...relations,
-          viewedLessons: [],
+    if (userId !== gate.user.id && !isAuthorizedUserAdmin(gate.user.roles)) {
+      const target = await fetchAPI<{ isPublic?: boolean }[]>(
+        "/authorized-users",
+        {
+          urlParams: {
+            filters: { id: { $eq: userId } },
+            fields: ["isPublic"],
+            pagination: { pageSize: 1, page: 1 },
+          },
+          cache: "no-store",
         },
-      }),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-        ...STRAPI_RESPONSE_FORMAT_HEADER,
-      },
-    });
-    const data = await response.json();
-
-    if (!response.ok || (response.ok && data.error)) {
-      const errorPath =
-        data?.error?.details?.errors?.[0]?.path?.[0] || "Unknown";
-      const errorMessage = `${data?.error?.message} (${errorPath})`;
-      return { ok: false, error: errorMessage, data: null };
+      );
+      if (!target?.[0]?.isPublic) return null;
     }
-
-    revalidateTag(CACHE_TAGS.enrollments(authorizedUserId));
-    return { ok: true, data: data.data };
-  } catch (err) {
-    console.error("Error in createEnrollmentDirect:", err);
-    return { error: "Database Error: Failed to enroll directly." };
+    const enrollments = await getEnrollmentsByAuthorizedUser(userId, {
+      populate: ENROLLMENT_POPULATES.withLessonIds,
+    });
+    return enrollments
+      .filter(hasDroplet)
+      .filter(isEnrollmentComplete)
+      .map((e) => e.droplet);
+  } catch (error) {
+    console.error("Error in getCompletedDropletsForUser:", error);
+    return null;
   }
 }

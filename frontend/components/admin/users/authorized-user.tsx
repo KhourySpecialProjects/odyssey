@@ -126,6 +126,7 @@ export function AuthorizedUserBlock({
 
         const newFormData: FormData = new FormData();
         newFormData.append("image", compressedFile as Blob);
+        newFormData.append("purpose", "avatar");
 
         const response = await uploadImage(newFormData);
 

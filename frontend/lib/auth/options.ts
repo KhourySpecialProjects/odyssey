@@ -5,7 +5,7 @@ import GitHubProvider from "next-auth/providers/github";
 import { fetchIsAuthorizedUser as fetchIsAuthorized } from "../requests/authorized-user-server";
 import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "../utils";
 import { getUserProfile, getUserPhoto } from "./azure";
-import { uploadImage, deleteImage } from "../actions";
+import { storeImage, removeImage } from "@/lib/storage/image-store";
 import { AuthorizedUserRoleTitle } from "../globals";
 import {
   strapiEntryUrl,
@@ -62,9 +62,7 @@ async function syncAzureProfilePhoto(
   const file = new File([new Uint8Array(photoBuffer)], "profile-photo.jpg", {
     type: "image/jpeg",
   });
-  const formData = new FormData();
-  formData.set("image", file);
-  const uploadResult = await uploadImage(formData);
+  const uploadResult = await storeImage(file);
   if (!uploadResult.ok || !uploadResult.url) return null;
 
   const profilePhoto = uploadResult.url;
@@ -81,18 +79,18 @@ async function syncAzureProfilePhoto(
     });
     if (!res.ok) {
       console.error("Strapi profile photo save failed:", res.status);
-      await deleteImage(fileName).catch(() => {});
+      await removeImage(fileName).catch(() => {});
       return null;
     }
   } catch (err) {
     if (err instanceof StrapiEntryNotFoundError) {
       // Same outcome as the 404 the PUT used to return.
       console.error("Strapi profile photo save failed:", 404);
-      await deleteImage(fileName).catch(() => {});
+      await removeImage(fileName).catch(() => {});
       return null;
     }
     console.error("Failed to save profile photo to Strapi:", err);
-    await deleteImage(fileName).catch(() => {});
+    await removeImage(fileName).catch(() => {});
     return null;
   }
 

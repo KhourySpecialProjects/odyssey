@@ -8,7 +8,7 @@ import {
   changeEnrollmentRating,
   recordMissingCompletion,
 } from "@/lib/requests/enrollment";
-import { checkAndCompleteVoyageNode } from "@/lib/requests/voyage-enrollment";
+import { checkAndCompleteVoyageNode } from "@/lib/requests/voyage-enrollment-server";
 import { fetchAPI } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
@@ -23,7 +23,7 @@ jest.mock("@/lib/auth/session", () => ({ getCurrentUser: jest.fn() }));
 jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
-jest.mock("@/lib/requests/voyage-enrollment", () => ({
+jest.mock("@/lib/requests/voyage-enrollment-server", () => ({
   checkAndCompleteVoyageNode: jest.fn(),
 }));
 

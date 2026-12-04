@@ -1,8 +1,6 @@
 "use server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import {
   checkLessonWrite,
   getLessonReviewState,
@@ -31,23 +29,14 @@ export type LockStatus = {
   review: LessonReviewState | null;
 };
 
-/** Resolve the current user's authorized-user ID. Called once on mount. */
+/** The caller's own authorized-user ID, from the session. Called once on mount. */
 export async function getCurrentAuthorizedUserId(): Promise<number | null> {
-  const user = await getCurrentUser();
-  if (!user?.email) {
-    console.warn(
-      "[lesson-lock] No session user or email — cannot acquire lock",
-    );
+  const gate = await requireRole([]);
+  if (!gate.ok) {
+    console.warn("[lesson-lock] No session user — cannot acquire lock");
     return null;
   }
-  const authorizedUser = await getAuthorizedUserByEmail(user.email);
-  if (!authorizedUser?.id) {
-    console.warn(
-      `[lesson-lock] No authorized user found for email: ${user.email}`,
-    );
-    return null;
-  }
-  return authorizedUser.id;
+  return gate.user.id;
 }
 
 export async function acquireLessonLock(lessonId: number): Promise<{

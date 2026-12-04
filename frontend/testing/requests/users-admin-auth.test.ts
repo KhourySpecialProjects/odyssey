@@ -10,7 +10,7 @@ import { getDropletAnalytics } from "@/lib/requests/droplet-analytics";
 import { getAuthorizedUsersByEmails } from "@/lib/requests/authorized-user-server";
 import { requireRole } from "@/lib/auth/require-role";
 import { fetchAPI } from "@/lib/utils";
-import { fetchEnrollmentMetadata } from "@/lib/requests/enrollment";
+import { fetchEnrollmentMetadata } from "@/lib/requests/enrollment-server";
 import { fetchLessonScrollDepth } from "@/lib/requests/posthog";
 import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
 import { authFixtures } from "@/testing/helpers/server-action-auth";
@@ -20,7 +20,7 @@ jest.mock("@/lib/utils", () => ({
   ...jest.requireActual("@/lib/utils"),
   fetchAPI: jest.fn(),
 }));
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   fetchEnrollmentMetadata: jest.fn(),
 }));
 jest.mock("@/lib/requests/posthog", () => ({

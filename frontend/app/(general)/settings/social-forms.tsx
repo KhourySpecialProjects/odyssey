@@ -144,6 +144,7 @@ export function SocialForms({
     if (profileFile) {
       const formData = new FormData();
       formData.append("image", profileFile as Blob);
+      formData.append("purpose", "avatar");
       const response = await uploadImage(formData);
       if (response.ok && response.url) {
         const photoResult = await updateUserInfo(authorizedUser.id, {

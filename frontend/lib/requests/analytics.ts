@@ -2,7 +2,7 @@
 
 import { requireRole } from "@/lib/auth/require-role";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
-import { fetchEnrollmentMetadata } from "./enrollment";
+import { fetchEnrollmentMetadata } from "./enrollment-server";
 
 /**
  * Gets the count of completed enrollments using the isComplete field

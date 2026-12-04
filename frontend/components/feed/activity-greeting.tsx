@@ -7,6 +7,7 @@ const SUBHEADINGS: Record<string, string> = {
   "/activity/droplets": "View and manage your enrolled droplets.",
   "/activity/playlists": "View and manage your saved playlists.",
   "/activity/voyages": "View and manage your learning voyages.",
+  "/activity/badges": "Every badge you have earned.",
   "/activity/favorited": "View and manage your favorited droplets.",
   "/activity/archived": "View and manage your archived content.",
 };

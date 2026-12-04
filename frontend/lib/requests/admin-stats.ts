@@ -4,7 +4,7 @@ import qs from "qs";
 import { countAuthorizedUsers } from "./authorized-user-server";
 import { requireRole } from "@/lib/auth/require-role";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
-import { fetchEnrollmentMetadata } from "./enrollment";
+import { fetchEnrollmentMetadata } from "./enrollment-server";
 import { STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 
 const STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
