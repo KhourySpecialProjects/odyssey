@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DropletLessonWrapper } from "@/components/droplets/lessons/droplet-lesson-wrapper";
+import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import type { AuthorizedUser, Droplet, Lesson, Note } from "@/types";
 
@@ -85,6 +86,8 @@ function renderLesson() {
   );
 }
 
+afterEach(() => act(() => useHighlightModeStore.setState({ on: false })));
+
 beforeEach(async () => {
   // A previous test's closing focus timer would otherwise steal this one's focus
   await new Promise((r) => setTimeout(r, 10));
@@ -119,6 +122,21 @@ describe("DropletLessonWrapper with the real Mentor panel", () => {
     act(() => store().setPanel("notes"));
     await userEvent.click(tab("Mentor"));
     expect(await composer()).toBeVisible();
+  });
+
+  it("leaves highlight mode on when the panel moves to Mentor and back", async () => {
+    renderLesson();
+    act(() => store().setPanel("notes"));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Highlight mode" }),
+    );
+
+    await userEvent.click(tab("Mentor"));
+    expect(await composer()).toBeVisible();
+    expect(useHighlightModeStore.getState().on).toBe(true);
+
+    await userEvent.click(tab(/Notes/));
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   });
 
   it("the arrow keys in the tab list reach a working Mentor tab", async () => {

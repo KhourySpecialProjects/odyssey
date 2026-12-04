@@ -31,6 +31,8 @@ import {
   setRegionReader,
   trimmed,
 } from "@/lib/highlight-regions";
+import { cn } from "@/lib/utils";
+import { displayColor } from "@/lib/highlight-colors";
 import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { SelectionToolbar } from "./selection-toolbar";
 import {
@@ -214,6 +216,7 @@ export function HighlightLayer({
   const rootRef = useRef<HTMLDivElement>(null);
   const selectedColor = useHighlightModeStore((s) => s.color);
   const setSelectedColor = useHighlightModeStore((s) => s.setColor);
+  const active = useHighlightModeStore((s) => s.on) && canHighlight;
   const [toolbar, setToolbar] = useState<ToolbarState | null>(null);
   useEffect(() => {
     void useHighlightModeStore.persist.rehydrate();
@@ -534,7 +537,19 @@ export function HighlightLayer({
 
   return (
     <HighlightsContext.Provider value={highlights}>
-      <div ref={rootRef} onClick={handleClick} className={className}>
+      <div
+        ref={rootRef}
+        onClick={handleClick}
+        className={cn(className, active && "mode-selection")}
+        data-highlight-mode={active ? selectedColor : undefined}
+        style={
+          active
+            ? ({
+                "--mode-selection": displayColor(selectedColor),
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
         {children}
       </div>
       {/* At the end of the block, right after its text, so Tab reaches it
