@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { moveReviewsToLive } from './review-move';
+import { carryEnrollmentsToLive } from './enrollment-carry';
 import {
   planLessonSync,
   type LessonSyncPlan,
@@ -263,7 +264,7 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
   counts: PublishEditSummary['lessons'] & { enrollmentsMoved: number };
 }> {
   assertInTransaction('applyPublishEdit');
-  const { draft, original, plan, enrollmentDocumentIds } = ctx;
+  const { draft, original, plan } = ctx;
   const liveDocumentId = new Map<number, string>(
     (original.lessons ?? []).map((l: Row) => [l.id, l.documentId]),
   );
@@ -313,12 +314,7 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
     }
   }
 
-  for (const documentId of enrollmentDocumentIds) {
-    await strapi.documents(ENROLLMENT_UID).update({
-      documentId,
-      data: { droplet: original.documentId } as any,
-    });
-  }
+  const enrollmentsMoved = await carryEnrollmentsToLive(ctx, lessonMap);
 
   return {
     lessonMap,
@@ -327,7 +323,7 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
       unchanged: plan.unchanged.length,
       created: plan.creates.length,
       deleted: plan.deletes.length,
-      enrollmentsMoved: enrollmentDocumentIds.length,
+      enrollmentsMoved,
     },
   };
 }

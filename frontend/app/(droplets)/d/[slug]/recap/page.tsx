@@ -75,7 +75,7 @@ export default async function DropletRecapRoute({ params }: Props) {
       getCachedEnrollmentsWithLessonIds(userId),
       getHighlightsByDroplet(userId, droplet.id),
       getNotesByDroplet(userId, droplet.id),
-      getDropletBadge(droplet.id),
+      getDropletBadge(droplet),
     ]);
 
   let enrollID: string = "";

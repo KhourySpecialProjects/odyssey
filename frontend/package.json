@@ -139,6 +139,7 @@
     "react-markdown": "^10.1.0",
     "react-wavify": "^1.12.0",
     "recharts": "^2.15.0",
+    "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^2.2.1",
     "tailwindcss-animate": "^1.0.7",

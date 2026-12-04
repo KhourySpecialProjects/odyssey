@@ -56,7 +56,7 @@ export async function changeEnrollmentRating(
         authorizedUser: { fields: ["id"] },
         droplet: { fields: ["id"] },
       },
-      fields: ["id", "completionDate"],
+      fields: ["id"],
     });
 
     // Own enrollment only, and no admin bypass: nobody records progress for
@@ -67,20 +67,13 @@ export async function changeEnrollmentRating(
     if (!enrollment) throw new Error("Enrollment not found for this user");
     if (!owner.ok) return { success: false, error: owner.error };
 
-    // Rating marks the droplet complete, so record when if it wasn't already
-    // (pages no longer backfill completionDate during render).
+    // Rating only saves the rating (ODY-629). Completion and its voyage steps
+    // stay with the lesson-save path (updateViewedLessons).
     await putEnrollment(enrollmentRef(enrollmentID, enrollment), {
       rating: newRating,
-      isComplete: true,
-      ...(enrollment.completionDate ? {} : { completionDate: new Date() }),
     });
 
     revalidateTag(CACHE_TAGS.enrollments(authorizedUser.id));
-
-    // The droplet is complete now, so its voyage steps are too.
-    if (enrollment.droplet?.id) {
-      await recordVoyageSteps(enrollment.droplet.id, authorizedUser.id);
-    }
 
     // Recompute the droplet's average here so clients can't choose the value.
     // Enrollments of unpublished/deleted droplets have no droplet. A failure

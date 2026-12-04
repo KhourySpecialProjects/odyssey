@@ -112,13 +112,13 @@ describe("DropletBadge", () => {
     );
   });
 
-  it("draws a rosette: 24-point seal, light ring, black face and a ribbon behind them", () => {
+  it("draws a rosette: 24-point seal, light ring, baby-blue face and a ribbon behind them", () => {
     const { container } = render(<DropletBadge title="T" size="md" />);
     const part = (name: string) =>
       container.querySelector(`[data-part="${name}"]`)!;
     expect(part("seal").getAttribute("points")!.split(" ")).toHaveLength(48);
     expect(part("ring")).toHaveAttribute("r", "310");
-    expect(part("face")).toHaveAttribute("fill", "#000");
+    expect(part("face")).toHaveAttribute("fill", "#AED8EA");
     // The ribbon is drawn first, so the seal covers its top.
     expect(
       part("ribbon").compareDocumentPosition(part("seal")) &
