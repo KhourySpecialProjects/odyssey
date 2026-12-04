@@ -216,7 +216,14 @@ export function MentorPanel({
       droplet: null,
     };
     return { status: "ready", chats: [row, ...chatList.chats] };
-  }, [chatList, openChatId, firstQuestion, lesson.name, lesson.slug]);
+  }, [
+    chatList,
+    openChatId,
+    firstQuestion,
+    lesson.id,
+    lesson.name,
+    lesson.slug,
+  ]);
 
   // Say what the list holds when it shows and when its count changes
   const listCount =
