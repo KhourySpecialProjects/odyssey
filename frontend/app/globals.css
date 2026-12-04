@@ -218,6 +218,7 @@
 }
 
 /* Highlight mode previews a selection in the mode's colour. */
+.mode-selection::selection,
 .mode-selection *::selection {
   background: var(--mode-selection);
   color: inherit;

@@ -32,6 +32,8 @@ interface LessonSideToolsProps {
   mentorAvailable: boolean;
   hasNotes: boolean;
   canHighlight: boolean;
+  /** Show the highlight mode dot: a learner who can highlight, not an author */
+  highlightMode?: boolean;
 }
 
 /** Ask Mentor, Notes and Help in one floating column beside the lesson panel. */
@@ -41,6 +43,7 @@ export function LessonSideTools({
   mentorAvailable,
   hasNotes,
   canHighlight,
+  highlightMode = false,
 }: LessonSideToolsProps) {
   const [mounted, setMounted] = useState(false);
   const openMentor = useLessonPanelStore((s) => s.openMentor);
@@ -57,8 +60,9 @@ export function LessonSideTools({
   const mentorOpen = panel === "mentor";
   const notesOpen = panel === "notes";
   const controls = (open: boolean) => (open ? LESSON_PANEL_ID : undefined);
-  const modeName = HIGHLIGHT_COLORS.find((c) => c.color === modeColor)?.label;
-  const showMode = modeOn && canHighlight;
+  const modeName =
+    HIGHLIGHT_COLORS.find((c) => c.color === modeColor)?.label ?? "Yellow";
+  const showMode = modeOn && highlightMode;
   const notesLabel = `${notesOpen ? "Hide Notes Bar" : "View Notes Bar"}${
     showMode ? `. Highlight mode on, ${modeName}` : ""
   }`;

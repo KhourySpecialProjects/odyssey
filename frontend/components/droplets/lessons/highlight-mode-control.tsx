@@ -31,7 +31,7 @@ export function HighlightModeControl() {
   };
 
   return (
-    <div className="ml-auto flex items-center gap-2">
+    <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
       <button
         type="button"
         role="switch"
@@ -76,7 +76,7 @@ export function HighlightModeControl() {
               style={{ backgroundColor: displayColor(c) }}
               className={cn(
                 "h-5 w-5 rounded-full border focus-visible:ring-2 focus-visible:outline-none",
-                c === color && "ring-2 ring-offset-1",
+                c === color && "border-strong border-2",
               )}
             />
           ))}
