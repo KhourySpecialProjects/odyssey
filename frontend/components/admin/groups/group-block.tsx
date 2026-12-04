@@ -20,7 +20,7 @@ export function GroupBlock({ group: initialGroup }: { group: Group }) {
       groupName: group.groupName,
     });
 
-    if (result) {
+    if (result.ok) {
       toast.success(
         `Group ${!group.isArchived ? "archived" : "unarchived"} successfully`,
       );

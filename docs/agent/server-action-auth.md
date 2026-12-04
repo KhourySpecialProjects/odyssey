@@ -90,6 +90,16 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `getLessonLockStatus` returns `review: { inReview, isReviewer } | null`, and `acquireLessonLock` refuses a frozen caller, so `useEditingLock` never takes the lock for an author during review.
 - Tests mock `@/lib/auth/review-freeze` to `{ ok: true }` in files that don't care about auth (and set it again after any `jest.resetAllMocks()`).
 
+## Groups (ODY-503)
+
+`lib/requests/groups.ts` loads the group fresh from Strapi (`authorizeGroup`, ids only, `revalidate: 0`) and checks the session user with `assertOwner`: "manage" = creator, admins, managers; "read" = those plus members; a System Admin passes both. A missing group is `forbidden`.
+
+- Writes (`updateGroup`, `deleteGroup`, `archiveGroup`, member changes, `enrollUsers`, due dates) need "manage". `createGroup` needs Faculty or System Admin and sets the creator from the session. Writes go to the loaded group's `documentId`.
+- `enrollUsers`, `assignDropletDueDate`, `assignPlaylistDueDate`, `getGroupDueDate` and `getGroupDueDates` take a `groupId` and load the group on the server; due dates take an item id, not an object.
+- `updateGroupMembers` only accepts the roles `members`, `managers` and `admins`: the role names a relation field.
+- Reads (`getGroupBySlugV2`, `getGroupByID`, `getGroupDueDates`) need "read" and return null or empty otherwise. `getGroupBySlug` needs "manage". `getUserGroups`, `getManagedGroups` and `getUserDueDates` use the session user. None takes filters, populate or fields (`getUserDueDates` still takes `sort` and `fields`, scoped to the caller's own rows).
+- Shapes: member changes, `createGroup`, `updateGroup`, `enrollUsers` and `deleteGroup` return `{ ok, error, data }`; due dates and `archiveGroup` return `{ success, error }`.
+
 ## Roles come from Strapi, and the dev persona override
 
 - `requireRole` reads roles from Strapi (via `getCachedUser`, cached up to 900s), not the JWT — a role revoked in Strapi takes effect without re-login.

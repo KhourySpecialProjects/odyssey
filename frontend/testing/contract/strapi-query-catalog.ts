@@ -761,16 +761,16 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getGalleryBySlug", (m) => m.getGalleryBySlug(SLUG)),
   ]),
   groups: defineModule<typeof import("@/lib/requests/groups")>([
-    call("getManagedGroups", (m) => m.getManagedGroups(1)),
-    call("getGroupBySlug", (m) => m.getGroupBySlug(SLUG, 1)),
+    call("getManagedGroups", (m) => m.getManagedGroups()),
+    call("getGroupBySlug", (m) => m.getGroupBySlug(SLUG)),
     call("getGroupByID", (m) => m.getGroupByID(1)),
-    call("getUserGroups", (m) => m.getUserGroups(1)),
+    call("getUserGroups", (m) => m.getUserGroups()),
     call("getGroupBySlugV2", (m) => m.getGroupBySlugV2(SLUG)),
-    call("getGroupDueDate", (m) => m.getGroupDueDate(DROPLET, GROUP)),
-    call("getGroupDueDates", (m) => m.getGroupDueDates(GROUP)),
-    call("getUserDueDates", (m) => m.getUserDueDates(1)),
+    call("getGroupDueDate", (m) => m.getGroupDueDate(DROPLET, 1)),
+    call("getGroupDueDates", (m) => m.getGroupDueDates(1)),
+    call("getUserDueDates", (m) => m.getUserDueDates()),
     call("createGroup", (m) =>
-      m.createGroup(1, {
+      m.createGroup({
         groupName: "Sentinel group",
         description: "d",
         semester: "Open Membership",
@@ -780,29 +780,28 @@ export const CAPTURED: Record<string, Call<never>[]> = {
         voyages: [1],
       }),
     ),
-    call("updateGroup", (m) =>
-      m.updateGroup(1, {
-        groupName: "Sentinel group",
-        description: "d",
-        semester: "Open Membership",
-        isArchived: false,
-        admins: [1],
-        managers: [1],
-        memberIds: [1],
-        droplets: [{ id: 1 }],
-        playlists: [{ id: 1 }],
-        voyages: [{ id: 1 }],
-      }),
+    call(
+      "updateGroup",
+      (m) =>
+        m.updateGroup(1, {
+          groupName: "Sentinel group",
+          description: "d",
+          semester: "Open Membership",
+          isArchived: false,
+          admins: [1],
+          managers: [1],
+          memberIds: [1],
+          droplets: [{ id: 1 }],
+          playlists: [{ id: 1 }],
+          voyages: [{ id: 1 }],
+        }),
+      routes([["GET", /^\/groups$/, list(ent(1))]]),
     ),
     call(
       "assignDropletDueDate",
-      (m) =>
-        m.assignDropletDueDate(
-          "2030-01-01",
-          { ...(GROUP as object), members: [{ id: 1 }, { id: 2 }] } as never,
-          DROPLET,
-        ),
+      (m) => m.assignDropletDueDate("2030-01-01", 1, 1),
       routes([
+        ["GET", /^\/groups$/, list(ent(1, { members: rel(ent(1), ent(2)) }))],
         [
           "GET",
           /^\/due-dates$/,
