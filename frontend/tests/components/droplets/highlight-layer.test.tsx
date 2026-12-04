@@ -352,6 +352,65 @@ describe("HighlightLayer", () => {
     });
   });
 
+  describe("touch", () => {
+    const touchSelect = async (container: HTMLElement) => {
+      press(container, { pointerType: "touch" });
+      select(container, ...SQL);
+      await tick(SELECTION_DELAY_MS);
+    };
+
+    it("leads with Highlight in the mode colour and never saves by itself", async () => {
+      setMode(true);
+      const container = layer();
+      await touchSelect(container);
+      await tick(MULTI_CLICK_DELAY_MS * 2);
+      expect(onHighlight).not.toHaveBeenCalled();
+      expect(screen.getAllByRole("button")[0]).toHaveTextContent("Highlight");
+      expect(screen.getAllByRole("button")[0]).toHaveStyle({
+        backgroundColor: GREEN,
+      });
+    });
+
+    it("saves on the tap, then shows Undo and announces it", async () => {
+      setMode(true);
+      const container = layer();
+      await touchSelect(container);
+      fireEvent.click(screen.getByRole("button", { name: "Highlight" }));
+      await tick(0);
+      expect(onHighlight).toHaveBeenCalledWith([
+        { draft: expect.objectContaining({ text: "SQL", color: GREEN }) },
+      ]);
+      expect(
+        screen.getByRole("button", { name: "Undo highlight" }),
+      ).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Highlight" })).toBeNull();
+      expect(screen.getByText("Highlighted in Green")).toBeInTheDocument();
+    });
+
+    it("merges on a tap across a highlight's edge", async () => {
+      setMode(true);
+      const container = layer({ highlights: [saved(7, 6, 9)] });
+      press(container, { pointerType: "touch" });
+      select(container, 8, 12);
+      await tick(SELECTION_DELAY_MS);
+      fireEvent.click(screen.getByRole("button", { name: "Highlight" }));
+      await tick(0);
+      expect(onHighlight).toHaveBeenCalledWith([
+        expect.objectContaining({ merge: { baseId: 7, removeIds: [] } }),
+      ]);
+    });
+
+    it("mode off keeps today's touch toolbar, and a mouse selection has no Highlight button", async () => {
+      const container = layer();
+      await touchSelect(container);
+      expect(screen.queryByRole("button", { name: "Highlight" })).toBeNull();
+
+      setMode(true);
+      await drag(container, [0, 5], true);
+      expect(screen.queryByRole("button", { name: "Highlight" })).toBeNull();
+    });
+  });
+
   it("mode off: a finished selection only opens the toolbar", async () => {
     const container = layer();
     await drag(container);

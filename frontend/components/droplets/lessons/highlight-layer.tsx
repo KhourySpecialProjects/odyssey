@@ -375,6 +375,15 @@ export function HighlightLayer({
       document.removeEventListener("keyup", keyUp);
     };
   }, [auto]);
+  // Touch selections have no end event (the handles send none), so with the
+  // mode on the toolbar leads with a Highlight button instead of auto-saving
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    if (!auto) return;
+    const track = (e: PointerEvent) => setTouch(e.pointerType === "touch");
+    document.addEventListener("pointerdown", track, true);
+    return () => document.removeEventListener("pointerdown", track, true);
+  }, [auto]);
   useSelectionChange(() => {
     const { held, quietUntil } = selecting.current;
     if (auto && (held || Date.now() < quietUntil)) return;
@@ -484,7 +493,7 @@ export function HighlightLayer({
    * Mode on, selection finished: save it in the mode's colour and open the
    * toolbar on it. Anything that would merge, or recolour, opens the normal toolbar.
    */
-  const autoHighlight = async () => {
+  const autoHighlight = async (tapped = false) => {
     const root = rootRef.current;
     const selection = window.getSelection();
     if (!root || !selection || selection.rangeCount === 0) return;
@@ -492,8 +501,16 @@ export function HighlightLayer({
     const next = toolbarFor(root, selection, selection.getRangeAt(0));
     if (next?.target.kind !== "selection") return setToolbar(next);
 
-    const drafts = next.target.segments.map((s) => draftFor(s, selectedColor));
+    let drafts = next.target.segments.map((s) => draftFor(s, selectedColor));
+    // A tap on "Highlight" is a clear ask: merge as Apply colour does
+    if (tapped) {
+      drafts = drafts.filter(
+        ({ merge, inside }) => merge || inside?.color !== selectedColor,
+      );
+      if (drafts.length === 0) return finishToolbar();
+    }
     if (
+      !tapped &&
       drafts.some(
         ({ merge, inside }) => merge || inside?.color === selectedColor,
       )
@@ -503,7 +520,9 @@ export function HighlightLayer({
     const picked = selection.toString();
     let saved: Awaited<ReturnType<typeof onHighlight>>;
     try {
-      saved = await onHighlight(drafts.map(({ draft }) => ({ draft })));
+      saved = await onHighlight(
+        drafts.map(({ draft, merge }) => ({ draft, merge })),
+      );
     } catch {
       return setToolbar(next);
     }
@@ -684,6 +703,12 @@ export function HighlightLayer({
             selectedColor={toolbarHighlight?.color ?? selectedColor}
             isOnHighlight={toolbar.target.kind === "highlight"}
             undo={toolbar.undo}
+            quickColor={
+              auto && touch && toolbar.target.kind === "selection"
+                ? selectedColor
+                : undefined
+            }
+            onQuickHighlight={() => void autoHighlight(true)}
             onApplyColor={handleApplyColor}
             onDelete={handleDelete}
             onNote={handleNote}
