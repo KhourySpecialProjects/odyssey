@@ -31,6 +31,8 @@ import {
   setRegionReader,
   trimmed,
 } from "@/lib/highlight-regions";
+import { cn } from "@/lib/utils";
+import { displayColor } from "@/lib/highlight-colors";
 import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { useNoteLinkStore } from "@/stores/note-link-store";
 import { SelectionToolbar } from "./selection-toolbar";
@@ -234,6 +236,7 @@ export function HighlightLayer({
   const rootRef = useRef<HTMLDivElement>(null);
   const selectedColor = useHighlightModeStore((s) => s.color);
   const setSelectedColor = useHighlightModeStore((s) => s.setColor);
+  const active = useHighlightModeStore((s) => s.on) && canHighlight;
   const [toolbar, setToolbar] = useState<ToolbarState | null>(null);
   useEffect(() => {
     void useHighlightModeStore.persist.rehydrate();
@@ -559,7 +562,15 @@ export function HighlightLayer({
         onClick={handleClick}
         onMouseOver={(e) => lightNote(e, true)}
         onMouseOut={(e) => lightNote(e, false)}
-        className={className}
+        className={cn(className, active && "mode-selection")}
+        data-highlight-mode={active ? selectedColor : undefined}
+        style={
+          active
+            ? ({
+                "--mode-selection": displayColor(selectedColor),
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         {children}
       </div>

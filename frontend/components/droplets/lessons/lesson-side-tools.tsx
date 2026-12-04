@@ -16,6 +16,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { LESSON_PANEL, LESSON_PANEL_ID } from "@/lib/lesson-panel";
+import { HIGHLIGHT_COLORS, displayColor } from "@/lib/highlight-colors";
+import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { cn } from "@/lib/utils";
 import {
   useLessonPanelStore,
@@ -43,6 +45,8 @@ export function LessonSideTools({
   const [mounted, setMounted] = useState(false);
   const openMentor = useLessonPanelStore((s) => s.openMentor);
   const requestClose = useLessonPanelStore((s) => s.requestCloseMentor);
+  const modeOn = useHighlightModeStore((s) => s.on);
+  const modeColor = useHighlightModeStore((s) => s.color);
 
   useEffect(() => {
     setMounted(true);
@@ -53,7 +57,11 @@ export function LessonSideTools({
   const mentorOpen = panel === "mentor";
   const notesOpen = panel === "notes";
   const controls = (open: boolean) => (open ? LESSON_PANEL_ID : undefined);
-  const notesLabel = notesOpen ? "Hide Notes Bar" : "View Notes Bar";
+  const modeName = HIGHLIGHT_COLORS.find((c) => c.color === modeColor)?.label;
+  const showMode = modeOn && canHighlight;
+  const notesLabel = `${notesOpen ? "Hide Notes Bar" : "View Notes Bar"}${
+    showMode ? `. Highlight mode on, ${modeName}` : ""
+  }`;
 
   return createPortal(
     <div
@@ -94,9 +102,18 @@ export function LessonSideTools({
           aria-label={notesLabel}
           aria-pressed={notesOpen}
           aria-controls={controls(notesOpen)}
+          className="relative"
           onClick={() => setExpanded(!notesOpen)}
         >
           <IconNotes className="h-5 w-5" aria-hidden="true" />
+          {showMode && (
+            <span
+              aria-hidden="true"
+              data-testid="highlight-mode-dot"
+              style={{ backgroundColor: displayColor(modeColor) }}
+              className="absolute -top-1 -right-1 h-3 w-3 rounded-full border"
+            />
+          )}
         </Button>
       )}
       {canHighlight && (
@@ -120,6 +137,11 @@ export function LessonSideTools({
               <li>
                 Press the <IconNotebook className="inline-block h-4 w-4" /> icon
                 to add a note to selected text.
+              </li>
+              <li>
+                Turn on Highlight mode in the Notes tab to highlight as soon as
+                you finish selecting. Hold Alt/Option to select without
+                highlighting.
               </li>
               <li>
                 Press the <IconTrash className="inline-block h-4 w-4" /> icon to
