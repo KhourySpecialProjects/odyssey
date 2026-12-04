@@ -2,6 +2,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NoteCard } from "@/components/droplets/lessons/note-taking/note-card";
 import { updateNoteContent } from "@/lib/requests/notes";
 import type { Note } from "@/types";
+import { showHighlight } from "@/lib/show-marks";
+import { useLessonPanelStore } from "@/stores/lesson-panel-store";
+import { useNoteLinkStore } from "@/stores/note-link-store";
+
+jest.mock("@/lib/show-marks", () => ({ showHighlight: jest.fn() }));
 
 jest.mock("@/lib/requests/notes", () => ({ updateNoteContent: jest.fn() }));
 
@@ -70,7 +75,7 @@ describe("NoteCard", () => {
       });
       render(<NoteCard {...props()} note={note} />);
 
-      expect(screen.getByText("the quote")).toHaveStyle({
+      expect(screen.getByText("the quote").closest("blockquote")).toHaveStyle({
         borderLeftColor: "#fef08a",
       });
     });
@@ -242,5 +247,80 @@ describe("NoteCard", () => {
     render(<NoteCard {...p} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete note" }));
     expect(p.onDelete).toHaveBeenCalledWith(4);
+  });
+});
+
+describe("NoteCard text link", () => {
+  const linked = () =>
+    makeNote({
+      highlight: { id: 9, text: "inner joins", color: "#fff300" },
+    } as Partial<Note>);
+  const root = document.createElement("div");
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useNoteLinkStore.setState({ lit: null });
+    root.className = "lesson-wrapper";
+    document.body.append(root);
+    window.matchMedia = (() => ({ matches: true })) as never;
+  });
+  afterEach(() => root.remove());
+
+  it("has no jump for a general note", () => {
+    render(<NoteCard {...props()} />);
+    expect(screen.queryByRole("button", { name: /Show in lesson/ })).toBeNull();
+  });
+
+  it("has no jump for a note whose text isn't drawn", () => {
+    render(<NoteCard {...props()} note={linked()} />);
+    expect(screen.queryByRole("button", { name: /Show in lesson/ })).toBeNull();
+  });
+
+  it.each([
+    [true, "notes"],
+    [false, null],
+  ])("on a wide screen (%s) the panel is %s after a jump", (wide, panel) => {
+    window.matchMedia = (() => ({ matches: wide })) as never;
+    useLessonPanelStore.setState({ panel: "notes" });
+    jest.mocked(showHighlight).mockImplementation(() => {
+      expect(useLessonPanelStore.getState().panel).toBe(panel);
+      return "shown";
+    });
+    render(<NoteCard {...props()} note={linked()} canJump />);
+    fireEvent.click(screen.getByRole("button", { name: /Show in lesson/ }));
+    expect(showHighlight).toHaveBeenCalled();
+  });
+
+  it("jumps to the text, and says so when it isn't on the page", () => {
+    jest.mocked(showHighlight).mockReturnValue("missing");
+    render(<NoteCard {...props()} note={linked()} canJump />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show in lesson: inner joins" }),
+    );
+
+    expect(showHighlight).toHaveBeenCalledWith(root, 9);
+    expect(
+      screen.getByText("Couldn't find that passage in the lesson."),
+    ).toBeInTheDocument();
+  });
+
+  it("hover and focus set lit, leaving clears it, and a lit card is styled", () => {
+    render(<NoteCard {...props()} note={linked()} canJump />);
+    const card = screen.getByTestId("note-card");
+
+    fireEvent.mouseEnter(card);
+    expect(useNoteLinkStore.getState().lit).toEqual({
+      highlightId: 9,
+      from: "note",
+    });
+    expect(card.className).toContain("border-[var(--rc-accent)]");
+    fireEvent.mouseLeave(card);
+    expect(useNoteLinkStore.getState().lit).toBeNull();
+
+    fireEvent.focus(screen.getByRole("button", { name: /Show in lesson/ }));
+    expect(useNoteLinkStore.getState().lit?.highlightId).toBe(9);
+    fireEvent.blur(screen.getByRole("button", { name: /Show in lesson/ }));
+    expect(useNoteLinkStore.getState().lit).toBeNull();
   });
 });
