@@ -47,6 +47,8 @@ interface LessonNoteActions {
   remove: (id: number) => void;
   undo: (id: number) => void;
   focusNote: (id: number) => void;
+  /** The id of the note linked to this highlight, or null */
+  noteIdForHighlight: (highlightId: number) => number | null;
   clearFocus: () => void;
   setPlacement: (placement: NotePlacement | null) => void;
   /** The one note being edited, or null */
@@ -209,6 +211,13 @@ export function LessonNotesProvider({
   );
 
   const focusNote = useCallback((id: number) => setFocusNoteId(id), []);
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const noteIdForHighlight = useCallback(
+    (highlightId: number) =>
+      notesRef.current.find((n) => n.highlight?.id === highlightId)?.id ?? null,
+    [],
+  );
   const clearFocus = useCallback(() => setFocusNoteId(null), []);
 
   const actions = useMemo(
@@ -219,6 +228,7 @@ export function LessonNotesProvider({
       remove,
       undo,
       focusNote,
+      noteIdForHighlight,
       clearFocus,
       setPlacement,
       setEditingId,
@@ -231,6 +241,7 @@ export function LessonNotesProvider({
       remove,
       undo,
       focusNote,
+      noteIdForHighlight,
       clearFocus,
       setNoteContent,
       announce,
