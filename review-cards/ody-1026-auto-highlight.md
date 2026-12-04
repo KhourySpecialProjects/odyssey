@@ -44,14 +44,16 @@ sequenceDiagram
 **Overlaps:** `highlight-layer.tsx` and `droplet-lesson-wrapper.tsx` are shared with the note-links squad; `lib/selection/use-selection-end.ts` is only exported from.
 **Suggested reviewers:** AwadBuisir10
 **Note:** Gets a separate audit before merge.
+**Audit:** fix before merge (Undo toolbar never opened after an auto-save in a real lesson; colour toolbar could open mid-save) → fixed in `45923d6c4`; fallbacks, Undo, mode-off, a11y and render cost clean.
 **Note:** `highlight-layer.test.tsx` is new in this stack (ODY-1025 added its first cases); `generic-block-renderer.test.tsx` is unchanged.
-**Reviews:** 2 of 3 · last verdict ship
-**Checks:** checks: prettier ✓ · eslint ✓ · frontend jest ✓ 10211 · backend jest ✓ 799 · frontend build ✓ · ckeditor ✓ · backend build ✓ · 9eb4187b
+**Reviews:** 1 of 3 · last verdict ship
+**Checks:** checks: prettier ✓ · eslint ✓ · frontend jest ✓ 10217 · backend jest ✓ 799 · frontend build ✓ · ckeditor ✓ · backend build ✓ · 45923d6c
+**Known follow-ups:** N1 (a selection ending outside the layer gets no toolbar in the mode), N3 (a partly failed multi-block save still announces success), N5 (a stale toolbar stays during a keyboard selection).
 
 ## How to test on dev
 
-1. Mode off: select text, pick a colour, Note, Explain, Remove, Move highlight here → all as before.
-2. Turn the mode on in the Notes tab, pick Green. Drag-select slowly, pausing mid-drag → nothing saves until release, then a green highlight and the toolbar.
+1. Turn the mode on, drag-select a word, release → the green highlight appears and the Undo toolbar opens on it (with Note, Explain, Undo highlight) without taking focus; Undo removes it. Then mode off: select text, pick a colour, Note, Explain, Remove, Move highlight here → all as before.
+2. Turn the mode on in the Notes tab, pick Green. Drag-select slowly, pausing mid-drag → nothing saves until release, then a green highlight and the toolbar. Press a new selection while a save is slow: it is left alone.
 3. Double-click a word, triple-click a paragraph → each highlights once. Shift+arrows → highlights on Shift release; Tab reaches the toolbar; a screen reader says "Highlighted in Green".
 4. Ctrl/Cmd+A → no highlight. Alt+drag → today's toolbar.
 5. Select across two blocks, inside a callout, a code block and over LaTeX → highlighted. Select exactly a saved highlight → recolour/remove toolbar, nothing saved. Select across a highlight's edge → today's toolbar.
