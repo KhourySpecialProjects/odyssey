@@ -18,7 +18,9 @@ import { NotesBar } from "@/components/droplets/lessons/note-taking/notes-bar";
 import { DropletStatus, DropletType, FocusArea, Lesson, Tag } from "@/types";
 
 jest.mock("@/lib/requests/notes");
-jest.mock("@/lib/requests/enrollment-server");
+jest.mock("@/lib/requests/enrollment-server", () => ({
+  getEnrollByID: jest.fn(),
+}));
 
 // Mock TipTap editor
 jest.mock("@tiptap/react", () => ({

@@ -27,6 +27,7 @@ import {
   StrapiEntryNotFoundError,
   type EntryRef,
 } from "@/lib/strapi-document-id";
+import { fetchAllPages } from "@/lib/strapi-pagination";
 
 const STRAPI_API_URL =
   process.env.NEXT_PUBLIC_STRAPI_API_URL || "http://localhost:1337";
@@ -288,20 +289,14 @@ export async function getVoyageNodeCompletions(
   });
 }
 
-/**
- * Recounts the user's completed nodes in a voyage and PUTs the new
- * completionPercentage on their voyage enrollment. Not exported and does no
- * auth: callers have already checked that `enrollment` is the user's.
- */
-export async function putCompletionPercentage(
+/** The user's completion percentage in a voyage, from the nodes recorded so far */
+async function countCompletionPercentage(
   allNodes: VoyageNode[],
   voyageId: number,
   userId: number,
-  enrollment: EntryRef,
-): Promise<Response> {
-  const completions = await fetchAPI<VoyageNodeCompletion[]>(
-    "/voyage-node-completions",
-    {
+): Promise<number> {
+  const completions =
+    (await fetchAPI<VoyageNodeCompletion[]>("/voyage-node-completions", {
       urlParams: {
         filters: {
           $and: [
@@ -313,8 +308,7 @@ export async function putCompletionPercentage(
         pagination: { pageSize: 250, page: 1 },
       },
       next: { revalidate: 0 },
-    },
-  );
+    })) ?? [];
 
   const completedNodeIds = new Set(
     completions
@@ -322,19 +316,46 @@ export async function putCompletionPercentage(
       .filter((id): id is number => id !== undefined),
   );
   const { computeCompletionPercentage } = await import("@/lib/voyage-progress");
-  const newPercentage = Math.round(
-    computeCompletionPercentage(allNodes, completedNodeIds),
-  );
+  return Math.round(computeCompletionPercentage(allNodes, completedNodeIds));
+}
 
-  return fetch(await strapiEntryUrl("voyage-enrollments", enrollment), {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
-      ...STRAPI_RESPONSE_FORMAT_HEADER,
-    },
-    body: JSON.stringify({ data: { completionPercentage: newPercentage } }),
-  });
+/** The most PUTs one recount makes while completions keep arriving */
+const MAX_PERCENTAGE_SAVES = 3;
+
+/**
+ * Recounts the user's completed nodes in a voyage and PUTs the new
+ * completionPercentage on their voyage enrollment. Two completions recorded
+ * at once can each count before the other saves, and the slower PUT would
+ * then leave the older count. So after each PUT it counts again and saves
+ * the newer value: the last save has counted every completion recorded
+ * before it. Does no auth: callers have already checked that `enrollment`
+ * is the user's.
+ */
+export async function putCompletionPercentage(
+  allNodes: VoyageNode[],
+  voyageId: number,
+  userId: number,
+  enrollment: EntryRef,
+): Promise<Response> {
+  let percentage = await countCompletionPercentage(allNodes, voyageId, userId);
+  const url = await strapiEntryUrl("voyage-enrollments", enrollment);
+
+  for (let save = 1; ; save++) {
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
+        ...STRAPI_RESPONSE_FORMAT_HEADER,
+      },
+      body: JSON.stringify({ data: { completionPercentage: percentage } }),
+    });
+    if (!response.ok || save === MAX_PERCENTAGE_SAVES) return response;
+
+    const latest = await countCompletionPercentage(allNodes, voyageId, userId);
+    if (latest === percentage) return response;
+    percentage = latest;
+  }
 }
 
 /** The droplets a node needs finished: its droplet, or its playlist's droplets. */
@@ -632,8 +653,10 @@ export async function checkPlaylistVoyageNode(
 
     if (dropletIds.length === 0) return;
 
-    // Check user has isComplete enrollment for every droplet
-    const completedEnrollments = await fetchAPI<{ id: number }[]>(
+    // Every droplet needs a completed enrollment. Count distinct droplets
+    // across all pages, not rows: a droplet with two enrollment rows must not
+    // stand in for another droplet that isn't finished.
+    const completedEnrollments = await fetchAllPages<Enrollment>(
       "/enrollments",
       {
         urlParams: {
@@ -645,13 +668,14 @@ export async function checkPlaylistVoyageNode(
             ],
           },
           fields: ["id"],
-          pagination: { pageSize: dropletIds.length, page: 1 },
+          populate: { droplet: { fields: ["id"] } },
         },
         next: { revalidate: 0 },
       },
     );
+    const finished = new Set(completedEnrollments.map((e) => e.droplet?.id));
 
-    if (completedEnrollments.length < dropletIds.length) return;
+    if (!dropletIds.every((id) => finished.has(id))) return;
 
     for (const node of voyageNodes) {
       const voyageId = node.voyage?.id;
@@ -771,16 +795,26 @@ export async function recordVoyageNodeCompletion(
     },
   );
 
-  if (existing.length > 0) {
-    return { ok: true, error: null, data: existing[0] };
-  }
-
   // The enrollment check above returned the enrollment entity, so its
   // documentId is used without a lookup.
   const enrollmentRef = {
     id: voyageEnrollmentId,
     documentId: enrollmentCheck[0].documentId,
   };
+
+  if (existing.length > 0) {
+    // Already recorded. This may be a retry after the percentage failed to
+    // save, so recount it instead of keeping the old percentage.
+    const saved = await savePercentageAfterCompletion(
+      voyageEnrollmentId,
+      enrollmentRef,
+      userId,
+    );
+    revalidateTag(CACHE_TAGS.voyageEnrollments(userId));
+    return saved
+      ? { ok: true, error: null, data: existing[0] }
+      : { ok: false, error: PERCENTAGE_NOT_SAVED, data: existing[0] };
+  }
 
   // Create the voyage-node-completion record. Relation values are
   // documentIds on Strapi v5.
@@ -844,7 +878,38 @@ export async function recordVoyageNodeCompletion(
     };
   }
 
-  // Recalculate completionPercentage:
+  const saved = await savePercentageAfterCompletion(
+    voyageEnrollmentId,
+    enrollmentRef,
+    userId,
+  );
+
+  // Per-user only: completions and completionPercentage belong to this
+  // user, and every read that returns them carries this user's tag.
+  revalidateTag(CACHE_TAGS.voyageEnrollments(userId));
+
+  return saved
+    ? { ok: true, error: null, data: flattenAttributes(completionData.data) }
+    : {
+        ok: false,
+        error: PERCENTAGE_NOT_SAVED,
+        data: flattenAttributes(completionData.data),
+      };
+}
+
+const PERCENTAGE_NOT_SAVED =
+  "Node marked complete but failed to update progress percentage.";
+
+/**
+ * Recounts a voyage enrollment's completionPercentage after a node is
+ * recorded. False only when saving it failed; an enrollment with no voyage
+ * has nothing to count. Does no auth: the caller checked the enrollment.
+ */
+async function savePercentageAfterCompletion(
+  voyageEnrollmentId: number,
+  enrollmentRef: EntryRef,
+  userId: number,
+): Promise<boolean> {
   // 1. Fetch the enrollment to get the voyage id
   const enrollments = await fetchAPI<VoyageEnrollment[]>(
     "/voyage-enrollments",
@@ -856,59 +921,39 @@ export async function recordVoyageNodeCompletion(
         pagination: { pageSize: 1, page: 1 },
       },
       next: {
-        tags: [CACHE_TAGS.voyageEnrollments(authorizedUser.id)],
+        tags: [CACHE_TAGS.voyageEnrollments(userId)],
         revalidate: 900,
       },
     },
   );
+  const voyageId = enrollments?.[0]?.voyage?.id;
+  if (!voyageId) return true;
 
-  const enrollment = enrollments[0];
-  if (enrollment?.voyage?.id) {
-    const voyageId = enrollment.voyage.id;
+  // 2. Fetch all voyage nodes for this voyage
+  const allNodes = await fetchAPI<VoyageNode[]>("/voyage-nodes", {
+    urlParams: {
+      filters: { voyage: { id: { $eq: voyageId } } },
+      fields: ["id", "branchType", "nodeType"],
+      populate: { droplet: { fields: ["id", "status"] } },
+      pagination: { pageSize: 250, page: 1 },
+    },
+    next: {
+      tags: [CACHE_TAGS.voyageEnrollments(userId)],
+      revalidate: 900,
+    },
+  });
 
-    // 2. Fetch all voyage nodes for this voyage
-    const allNodes = await fetchAPI<VoyageNode[]>("/voyage-nodes", {
-      urlParams: {
-        filters: { voyage: { id: { $eq: voyageId } } },
-        fields: ["id", "branchType", "nodeType"],
-        populate: { droplet: { fields: ["id", "status"] } },
-        pagination: { pageSize: 250, page: 1 },
-      },
-      next: {
-        tags: [CACHE_TAGS.voyageEnrollments(authorizedUser.id)],
-        revalidate: 900,
-      },
-    });
-
-    // 3-5. Recount completions (incl. the new one) and save the percentage
-    const putResponse = await putCompletionPercentage(
-      allNodes,
-      voyageId,
-      authorizedUser.id,
-      enrollmentRef,
-    );
-
-    if (!putResponse.ok) {
-      console.error(
-        "Failed to update voyage enrollment percentage:",
-        await putResponse.text().catch(() => "unknown"),
-      );
-      revalidateTag(CACHE_TAGS.voyageEnrollments(authorizedUser.id));
-      return {
-        ok: false,
-        error: "Node marked complete but failed to update progress percentage.",
-        data: flattenAttributes(completionData.data),
-      };
-    }
-  }
-
-  // Per-user only: completions and completionPercentage belong to this
-  // user, and every read that returns them carries this user's tag.
-  revalidateTag(CACHE_TAGS.voyageEnrollments(authorizedUser.id));
-
-  return {
-    ok: true,
-    error: null,
-    data: flattenAttributes(completionData.data),
-  };
+  // 3. Recount completions (incl. the new one) and save the percentage
+  const putResponse = await putCompletionPercentage(
+    allNodes,
+    voyageId,
+    userId,
+    enrollmentRef,
+  );
+  if (putResponse.ok) return true;
+  console.error(
+    "Failed to update voyage enrollment percentage:",
+    await putResponse.text().catch(() => "unknown"),
+  );
+  return false;
 }

@@ -209,7 +209,8 @@ describe("markVoyageNodeComplete documentIds", () => {
       .mockResolvedValueOnce([
         { id: 7, branchType: "required", nodeType: "playlist" },
       ] as never)
-      .mockResolvedValueOnce([{ id: 99, voyageNode: { id: 7 } }] as never);
+      .mockResolvedValueOnce([{ id: 99, voyageNode: { id: 7 } }] as never)
+      .mockResolvedValueOnce([{ id: 99, voyageNode: { id: 7 } }] as never); // recount
     fetchMock
       .mockResolvedValueOnce(okJson({ id: 99 }))
       .mockResolvedValueOnce(okJson({ id: 5 }));

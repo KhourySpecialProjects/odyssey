@@ -27,6 +27,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getCachedUser } from "@/lib/requests/cached";
 import { requireRole } from "@/lib/auth/require-role";
 import { mockGlobalFetch, makeFetchResponse } from "@/lib/testing/mock-helpers";
+import { computeCompletionPercentage } from "@/lib/voyage-progress";
 
 // ---------------------------------------------------------------------------
 // Module mocks
@@ -237,38 +238,98 @@ describe("markVoyageNodeComplete — enrollment not found", () => {
 // markVoyageNodeComplete — idempotent path (line 381)
 // ---------------------------------------------------------------------------
 
-describe("markVoyageNodeComplete — idempotent (already complete)", () => {
+describe("markVoyageNodeComplete — saving the percentage", () => {
+  let fetchMock: jest.MockedFunction<typeof fetch>;
+  const completion = {
+    id: 55,
+    completedAt: "2026-03-01T00:00:00.000Z",
+    voyageNode: { id: 7 },
+  };
+  const savedPercentages = () =>
+    fetchMock.mock.calls
+      .filter(([, init]) => init?.method === "PUT")
+      .map(
+        ([, init]) => JSON.parse(String(init?.body)).data.completionPercentage,
+      );
+
+  /** The ownership check, whether the node is recorded, and the voyage's nodes */
+  function arrange(alreadyRecorded: boolean) {
+    getMockedFetchAPI()
+      .mockResolvedValueOnce([{ id: 5, documentId: "enr5" }])
+      .mockResolvedValueOnce(alreadyRecorded ? [completion] : [])
+      .mockResolvedValueOnce([{ id: 5, voyage: { id: 10 } }])
+      .mockResolvedValueOnce([{ id: 7, branchType: "required" }]);
+  }
+
+  /** One count of the recorded nodes per percentage, in order */
+  function counts(...percentages: number[]) {
+    for (const percentage of percentages) {
+      getMockedFetchAPI().mockResolvedValueOnce([completion]);
+      jest.mocked(computeCompletionPercentage).mockReturnValueOnce(percentage);
+    }
+  }
+
   beforeEach(() => {
     jest.clearAllMocks();
-    mockGlobalFetch();
-  });
-
-  it("returns existing completion without creating a new one", async () => {
+    fetchMock = mockGlobalFetch();
+    jest.mocked(requireRole).mockResolvedValue({
+      ok: true,
+      user: { id: 42, email: "student@example.com", roles: [] },
+    });
     jest.mocked(getCurrentUser).mockResolvedValue(SESSION_USER);
     jest.mocked(getCachedUser).mockResolvedValue(AUTH_USER);
+  });
 
-    const existingCompletion = {
-      id: 55,
-      completedAt: "2026-03-01T00:00:00.000Z",
-      voyageNode: { id: 7 },
-    };
+  it.each([
+    ["saves", 200, true, [50, 50], null],
+    [
+      "fails",
+      500,
+      false,
+      [50],
+      "Node marked complete but failed to update progress percentage.",
+    ],
+  ])(
+    "a retry records no second completion and recounts the percentage (the save %s)",
+    async (_, status, ok, percentages, error) => {
+      arrange(true);
+      counts(...percentages);
+      fetchMock.mockResolvedValueOnce(makeFetchResponse({}, status));
 
-    // enrollmentCheck passes
-    getMockedFetchAPI().mockResolvedValueOnce([{ id: 5 }]);
-    // existing completion check — returns existing record
-    getMockedFetchAPI().mockResolvedValueOnce([existingCompletion]);
+      const result = await markVoyageNodeComplete(7, 5);
+
+      expect(result).toEqual({ ok, error, data: completion });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(savedPercentages()).toEqual([50]);
+      expect(revalidateTag).toHaveBeenCalledWith(
+        CACHE_TAGS.voyageEnrollments(42),
+      );
+    },
+  );
+
+  it.each([
+    [
+      "saves the newer count when another completion lands during the save",
+      [50, 100, 100],
+      [50, 100],
+    ],
+    [
+      "stops after three saves while the count keeps changing",
+      [25, 50, 75],
+      [25, 50, 75],
+    ],
+  ])("%s", async (_, percentages, saved) => {
+    arrange(false);
+    counts(...percentages);
+    fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: completion }));
+    for (const _save of saved) {
+      fetchMock.mockResolvedValueOnce(makeFetchResponse({}));
+    }
 
     const result = await markVoyageNodeComplete(7, 5);
 
-    expect(result).toEqual({
-      ok: true,
-      error: null,
-      data: existingCompletion,
-    });
-    // No POST should be made — fetch mock should not have been called
-    expect(global.fetch).not.toHaveBeenCalled();
-    // No revalidation for idempotent return
-    expect(revalidateTag).not.toHaveBeenCalled();
+    expect(result.ok).toBe(true);
+    expect(savedPercentages()).toEqual(saved);
   });
 });
 

@@ -553,6 +553,8 @@ describe("markVoyageNodeComplete", () => {
     // 5. GET existing completions (for counting)
     const mockExistingCompletions = [{ id: 99, voyageNode: { id: 7 } }];
     (fetchAPI as jest.Mock).mockResolvedValueOnce(mockExistingCompletions);
+    // 6. Recount after the PUT: nothing new, so no second PUT
+    (fetchAPI as jest.Mock).mockResolvedValueOnce(mockExistingCompletions);
 
     // Mock: PUT voyage-enrollment (update percentage)
     (global.fetch as jest.Mock).mockResolvedValueOnce({
