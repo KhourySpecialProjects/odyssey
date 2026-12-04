@@ -1,6 +1,6 @@
 "use client";
 
-import { Announcement, AuthorizedUser, Droplet } from "@/types";
+import { Announcement, AuthorizedUser } from "@/types";
 import { Button } from "../ui/button";
 import { giveKudos } from "@/lib/kudos";
 import { ThumbsUp } from "lucide-react";
@@ -9,11 +9,9 @@ import { toast } from "sonner";
 
 export function KudosButton({
   announcement,
-  droplet,
   authUser,
 }: {
   announcement: Announcement;
-  droplet: Droplet;
   authUser: AuthorizedUser;
 }) {
   const [isPending, startTransition] = useTransition();

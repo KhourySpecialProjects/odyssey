@@ -33,47 +33,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/lesson.ts#markLessonAsComplete": "ODY-504",
   "lib/requests/lesson.ts#revalidateLesson": "ODY-504",
 
-<<<<<<< HEAD
-  // ODY-505
-  "lib/requests/playlist.ts#archivePlaylist": "ODY-505",
-  "lib/requests/playlist.ts#createPlaylist": "ODY-505",
-  "lib/requests/playlist.ts#deletePlaylist": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylistById": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylistBySlug": "ODY-505",
-  "lib/requests/playlist.ts#getPlaylists": "ODY-505",
-  "lib/requests/playlist.ts#updatePlaylist": "ODY-505",
-  "lib/requests/voyage.ts#getArchivedVoyagesForAuthor": "ODY-505",
-  "lib/requests/voyage.ts#getVoyageBySlug": "ODY-505",
-  "lib/requests/voyage.ts#getVoyages": "ODY-505",
-  "lib/requests/voyage.ts#getVoyagesAdmin": "ODY-505",
-=======
-  // ODY-506
-  "lib/kudos.ts#giveKudos": "ODY-506",
-  "lib/requests/feed.ts#createDropletAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createFriendAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createGroupAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createKudosAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createPlaylistAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#createSystemAnnouncement": "ODY-506",
-  "lib/requests/feed.ts#fetchAnnouncements": "ODY-506",
-  "lib/requests/feed.ts#fetchUserAnnouncements": "ODY-506",
-  "lib/requests/feed.ts#getUnreadAnnouncementCount": "ODY-506",
-  "lib/requests/feed.ts#markAnnouncementRead": "ODY-506",
-  "lib/requests/feed.ts#markAnnouncementUnread": "ODY-506",
-  "lib/requests/friends.ts#acceptFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#BlockUser": "ODY-506",
-  "lib/requests/friends.ts#cancelFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#fetchFriends": "ODY-506",
-  "lib/requests/friends.ts#fetchFriendshipsById": "ODY-506",
-  "lib/requests/friends.ts#fetchFriendshipsByUserIds": "ODY-506",
-  "lib/requests/friends.ts#fetchSuggestionsById": "ODY-506",
-  "lib/requests/friends.ts#getSentRequestIds": "ODY-506",
-  "lib/requests/friends.ts#rejectFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#removeFriend": "ODY-506",
-  "lib/requests/friends.ts#sendFriendRequest": "ODY-506",
-  "lib/requests/friends.ts#unblockUser": "ODY-506",
->>>>>>> origin/develop
-
   // ODY-507
   "lib/requests/enrollment.ts#calculateDropletAverageRating": "ODY-507",
   "lib/requests/enrollment.ts#changeEnrollmentRating": "ODY-507",

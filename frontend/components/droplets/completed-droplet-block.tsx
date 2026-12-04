@@ -18,24 +18,17 @@ import type { EarnedBadge } from "@/lib/badges/earned";
 import { updateEnrollmentFirstTime } from "@/lib/requests/enrollment";
 import { createFriendAnnouncement } from "@/lib/requests/feed";
 import { uppercaseFirstChar } from "@/lib/utils";
-import type {
-  AuthorizedUser,
-  Droplet,
-  Enrollment,
-  Recommendation,
-} from "@/types";
+import type { Droplet, Enrollment, Recommendation } from "@/types";
 
 const MORE_FOR_YOU = 2;
 
 export function CompletedDropletBlock({
   droplet,
   enrollment,
-  authUser,
   badge,
 }: {
   droplet: Droplet;
   enrollment: Enrollment;
-  authUser: AuthorizedUser;
   /** The droplet's badge, when the student earned one (ODY-990). */
   badge?: EarnedBadge | null;
 }) {

@@ -7,7 +7,7 @@ import type { OnboardingTopic } from "@/lib/onboarding-topics";
 import { createWelcomeAnnouncements } from "@/lib/requests/feed";
 import { getMyRecommendations } from "@/lib/requests/recommendations";
 import type { OnboardingAnswers } from "@/lib/validations/onboarding";
-import type { AuthorizedUser, Recommendation } from "@/types";
+import type { Recommendation } from "@/types";
 import { OnboardingQuiz } from "./onboarding-quiz";
 import { ResultsStep } from "./results-step";
 
@@ -16,12 +16,11 @@ interface Props {
   show: boolean;
   topics?: OnboardingTopic[];
   initial?: Partial<OnboardingAnswers>;
-  user: AuthorizedUser;
 }
 
 type Phase = "quiz" | "saving" | "results" | "done";
 
-export function OnboardingQuizHost({ show, topics, initial, user }: Props) {
+export function OnboardingQuizHost({ show, topics, initial }: Props) {
   // Phase state survives the save's RSC refresh, which flips `show` to false.
   const [phase, setPhase] = useState<Phase>("quiz");
   const [picks, setPicks] = useState<Recommendation[]>([]);

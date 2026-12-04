@@ -28,17 +28,11 @@ const initial = {
   lastName: "Zeng",
   timeZone: "America/Chicago" as const,
 };
-const user = { id: 1, email: "j@x.edu" } as never;
 const next = () =>
   screen.getByRole("button", { name: /^(continue|see my recommendations)/i });
 
 const host = (show = true) => (
-  <OnboardingQuizHost
-    show={show}
-    topics={topics as never}
-    initial={initial}
-    user={user}
-  />
+  <OnboardingQuizHost show={show} topics={topics as never} initial={initial} />
 );
 
 async function finishQuiz() {
