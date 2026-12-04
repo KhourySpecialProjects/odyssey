@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useDropletUpdate } from "./hooks/useDropletUpdate";
 import { UserPickerButton } from "@/components/ui/user-multi-select";
-import { AuthorizedUser } from "@/types";
 import { useUserCards } from "@/hooks/use-user-cards";
 import { AuthorCard } from "@/components/droplets/author-block";
 

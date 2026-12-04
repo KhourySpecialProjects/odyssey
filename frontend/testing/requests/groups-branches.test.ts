@@ -22,29 +22,7 @@ jest.mock("@/lib/utils", () => ({
   ...jest.requireActual("@/lib/utils"),
   fetchAPI: jest.fn(),
 }));
-<<<<<<< HEAD
-
-jest.mock("next/cache", () => ({
-  revalidateTag: jest.fn(),
-}));
-
-jest.mock("@/lib/auth/session", () => ({
-  getCurrentUser: jest.fn(),
-}));
-
-jest.mock("@/lib/requests/authorized-user-server", () => ({
-  getAuthorizedUserByEmail: jest.fn(),
-  getAuthorizedUsersByEmails: jest.fn(),
-  createAuthorizedUser: jest.fn(),
-}));
-
-jest.mock("@/lib/requests/authorized-user-roles", () => ({
-  getAuthorizedUserRoleIdByTitle: jest.fn(),
-}));
-
-=======
 jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
->>>>>>> origin/develop
 jest.mock("@/lib/requests/enrollment", () => ({
   createEnrollmentDirect: jest.fn(),
 }));
@@ -183,40 +161,7 @@ describe("deleteGroup and archiveGroup", () => {
     mockedFetchAPI.mockResolvedValueOnce([group()]);
     fetchMock.mockResolvedValueOnce(makeFetchResponse({}, 500));
 
-<<<<<<< HEAD
-describe("groups-branches — archiveGroup: response not ok (line 1079)", () => {
-  let fetchMock: jest.MockedFunction<typeof fetch>;
-
-  beforeEach(() => {
-    fetchMock = mockGlobalFetch();
-  });
-
-  it("returns failure when PUT archive response is not ok", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user-server",
-    );
-
-    getCurrentUser.mockResolvedValue({ email: "user@test.com" });
-    getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
-
-    const group = makeGroup({ id: 5 });
-
-    fetchMock.mockResolvedValueOnce({
-      ok: false,
-      status: 403,
-      json: async () => ({ error: "forbidden" }),
-      text: async () => "forbidden",
-      headers: new Headers(),
-    } as Response);
-
-    const result = await archiveGroup(group, true);
-
-    expect(result.success).toBe(false);
-    expect(result).toHaveProperty("error");
-=======
     expect(await archiveGroup(group(), true)).toMatchObject({ success: false });
->>>>>>> origin/develop
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 });

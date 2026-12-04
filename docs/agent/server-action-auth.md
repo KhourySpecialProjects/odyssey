@@ -89,7 +89,6 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `getLessonLockStatus` returns `review: { inReview, isReviewer } | null`, and `acquireLessonLock` refuses a frozen caller, so `useEditingLock` never takes the lock for an author during review.
 - Tests mock `@/lib/auth/review-freeze` to `{ ok: true }` in files that don't care about auth (and set it again after any `jest.resetAllMocks()`).
 
-<<<<<<< HEAD
 ## User directory and admin analytics (ODY-509)
 
 - `lib/requests/authorized-user-server.ts` is `import "server-only"` and not a `"use server"` file, so nothing in it is an endpoint. It holds `getAuthorizedUserByEmail` (also what `requireRole` calls through `getCachedUser`, so it can't be gated), `getAuthorizedUsersByEmails`, `fetchAuthorizedUsers` (the full directory, for admin Server Components), `countAuthorizedUsers`, `fetchIsAuthorizedUser` (sign-in in `lib/auth/options.ts`) and the creator lists. Import from there, never from `authorized-user.ts`, in server code.
@@ -97,7 +96,7 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - Client pickers use `searchAuthorizedUsers` (any session, 20 rows, fixed fields) and `fetchUserCards(ids)` (any session, max 200 ids) through `hooks/use-user-cards.ts`. They never load the whole directory.
 - `resolveEmailsToUserIds` stays open to System Admin, Faculty and Content Creator: the group management page (`/g/management`, same three roles) calls it from the bulk-add dialog, and it creates User-role accounts. It now also needs at most 200 well-formed emails.
 - `getAdminDashboardStats` and `getRetentionData` are System Admin only and throw on a refused caller. `getDropletAnalytics(dropletId)` lets in a System Admin or an author (`assertOwner`), reads the lessons from Strapi, and validates the id as a positive integer. `fetchLessonScrollDepth` refuses non-integer ids, since it pastes them into HogQL.
-=======
+
 ## Groups (ODY-503)
 
 `lib/requests/groups.ts` loads the group fresh from Strapi (`authorizeGroup`, ids only, `revalidate: 0`) and checks the session user with `assertOwner`: "manage" = creator, admins, managers; "read" = those plus members; a System Admin passes both. A missing group is `forbidden`.
@@ -107,7 +106,6 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `updateGroupMembers` only accepts the roles `members`, `managers` and `admins`: the role names a relation field.
 - Reads (`getGroupBySlugV2`, `getGroupByID`, `getGroupDueDates`) need "read" and return null or empty otherwise. `getGroupBySlug` needs "manage". `getUserGroups`, `getManagedGroups` and `getUserDueDates` use the session user. None takes filters, populate or fields (`getUserDueDates` still takes `sort` and `fields`, scoped to the caller's own rows).
 - Shapes: member changes, `createGroup`, `updateGroup`, `enrollUsers` and `deleteGroup` return `{ ok, error, data }`; due dates and `archiveGroup` return `{ success, error }`.
->>>>>>> origin/develop
 
 ## Roles come from Strapi, and the dev persona override
 

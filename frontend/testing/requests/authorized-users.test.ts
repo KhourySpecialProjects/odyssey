@@ -6,11 +6,8 @@ import {
   fetchIsAuthorizedUser,
   fetchContentCreators,
   fetchWebsiteCreators,
-<<<<<<< HEAD
 } from "@/lib/requests/authorized-user-server";
 import {
-=======
->>>>>>> origin/develop
   createAuthorizedUser,
   createBatchAuthorizedUsers,
   updateUserInfo,

@@ -13,12 +13,6 @@ import {
 import { requireRole } from "@/lib/auth/require-role";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
-<<<<<<< HEAD
-import { makeEmptyResponse } from "@/lib/testing/mock-helpers";
-import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
-=======
->>>>>>> origin/develop
 import {
   authFixtures,
   describeServerActionAuth,
@@ -48,11 +42,6 @@ const mockedRequireRole = jest.mocked(requireRole);
 const mockedAuthors = jest.mocked(getPlaylistAuthors);
 const mockedRevalidateTag = jest.mocked(revalidateTag);
 
-<<<<<<< HEAD
-jest.mock("@/lib/requests/authorized-user-server", () => ({
-  getAuthorizedUserByEmail: jest.fn(),
-}));
-=======
 /** A playlist whose only author is authorized user 7. */
 const ownedBySeven = { id: 10, documentId: "pl10", authorIds: [7] };
 const input = {
@@ -61,7 +50,6 @@ const input = {
   isPublic: true,
   droplets: [{ id: 1 }, { id: 2 }],
 };
->>>>>>> origin/develop
 
 let fetchMock: jest.MockedFunction<typeof fetch>;
 

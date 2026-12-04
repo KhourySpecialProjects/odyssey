@@ -528,15 +528,12 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("fetchContentCreators", (m) => m.fetchContentCreators()),
     call("fetchWebsiteCreators", (m) => m.fetchWebsiteCreators()),
     call("fetchIsAuthorizedUser", (m) => m.fetchIsAuthorizedUser(EMAIL)),
-<<<<<<< HEAD
   ]),
   "authorized-user": defineModule<
     typeof import("@/lib/requests/authorized-user")
   >([
     call("searchAuthorizedUsers", (m) => m.searchAuthorizedUsers(SLUG)),
     call("fetchUserCards", (m) => m.fetchUserCards([1])),
-=======
->>>>>>> origin/develop
     call("resolveEmailsToUserIds", (m) => m.resolveEmailsToUserIds([EMAIL])),
     call(
       "updateUserInfo",

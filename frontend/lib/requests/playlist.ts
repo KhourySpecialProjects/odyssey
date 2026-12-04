@@ -3,14 +3,9 @@
 import { Playlist } from "@/types";
 import { STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
-<<<<<<< HEAD
-import { getCurrentUser } from "../auth/session";
-import { getAuthorizedUserByEmail } from "./authorized-user-server";
-=======
 import { requireRole } from "@/lib/auth/require-role";
 import { assertOwner, withAuth } from "@/lib/auth/guards";
 import { getPlaylistAuthors, getPlaylists } from "./playlist-reads";
->>>>>>> origin/develop
 import { CACHE_TAGS } from "../cache-tags";
 import {
   resolveDocumentId,
