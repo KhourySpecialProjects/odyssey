@@ -197,18 +197,21 @@ describe("HighlightLayer", () => {
       expect(onHighlight).toHaveBeenCalledTimes(1);
     });
 
-    it("saves when Shift is released after Shift+arrow", async () => {
-      const container = layer();
-      fireEvent.keyDown(document, { key: "ArrowRight", shiftKey: true });
-      select(container, ...SQL);
-      await tick(SELECTION_DELAY_MS * 2);
-      expect(onHighlight).not.toHaveBeenCalled();
-      expect(toolbar()).not.toBeInTheDocument();
+    it.each(["ArrowRight", "End"])(
+      "saves when Shift is released after Shift+%s",
+      async (key) => {
+        const container = layer();
+        fireEvent.keyDown(document, { key, shiftKey: true });
+        select(container, ...SQL);
+        await tick(SELECTION_DELAY_MS * 2);
+        expect(onHighlight).not.toHaveBeenCalled();
+        expect(toolbar()).not.toBeInTheDocument();
 
-      fireEvent.keyUp(document, { key: "Shift" });
-      await tick(0);
-      expect(onHighlight).toHaveBeenCalledTimes(1);
-    });
+        fireEvent.keyUp(document, { key: "Shift" });
+        await tick(0);
+        expect(onHighlight).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it("ignores Ctrl+A and saves nothing, leaving today's toolbar", async () => {
       const container = layer();
@@ -231,6 +234,18 @@ describe("HighlightLayer", () => {
       expect(
         screen.queryByRole("button", { name: "Undo highlight" }),
       ).toBeNull();
+    });
+
+    it("a click on a fallback toolbar's Explain doesn't save the selection", async () => {
+      const container = layer();
+      await drag(container, SQL, true);
+      const explain = screen.getByRole("button", {
+        name: "Explain with Mentor",
+      });
+      fireEvent.pointerDown(explain, { pointerType: "mouse" });
+      release();
+      await tick(MULTI_CLICK_DELAY_MS);
+      expect(onHighlight).not.toHaveBeenCalled();
     });
 
     it("opens the toolbar for a selection made without the pointer or keys (screen reader)", async () => {
@@ -313,6 +328,15 @@ describe("HighlightLayer", () => {
         expect.any(Number),
         expect.objectContaining({ id: 100 }),
       );
+    });
+
+    it("falls back to the toolbar when the save throws", async () => {
+      onHighlight.mockRejectedValue(new Error("offline"));
+      const container = layer();
+      await drag(container);
+      expect(
+        screen.getByRole("button", { name: "Highlight Green" }),
+      ).toBeVisible();
     });
 
     it("falls back to the toolbar when the save fails", async () => {
