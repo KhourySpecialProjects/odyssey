@@ -439,7 +439,8 @@ export function LessonRenderer({
     setExpanded(true);
     if (authUser && enrollmentId) {
       // One note per highlight: open the existing one instead of a second
-      const existing = noteIdForHighlight(highlight.id);
+      const existing =
+        highlight.id === undefined ? null : noteIdForHighlight(highlight.id);
       if (existing !== null) {
         setEditingId(existing);
         focusNote(existing);
