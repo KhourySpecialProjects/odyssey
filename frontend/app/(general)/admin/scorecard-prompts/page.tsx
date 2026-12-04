@@ -35,7 +35,7 @@ export default async function Page() {
           the next run.
         </p>
         {savedBy && (
-          <p className="mt-2 text-sm text-[#475569] dark:text-slate-400">
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             Last saved {savedBy.name ? `by ${savedBy.name} ` : ""}on{" "}
             {new Date(savedBy.at).toLocaleDateString("en-US", {
               dateStyle: "medium",
