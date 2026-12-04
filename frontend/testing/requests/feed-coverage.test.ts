@@ -2,13 +2,11 @@
  * Coverage gap tests for lib/requests/feed.ts
  *
  * Targets uncovered lines 463-580:
- *   463-531  fetchAnnouncementById — happy path + error path
  *   533-582  fetchUserAnnouncements — happy path + error path + pagination
  *   markAnnouncementRead / markAnnouncementUnread — cache invalidation scope
  */
 
 import {
-  fetchAnnouncementById,
   fetchUserAnnouncements,
   markAnnouncementRead,
   markAnnouncementUnread,
@@ -73,6 +71,7 @@ beforeEach(() => {
 });
 
 // ---------------------------------------------------------------------------
+<<<<<<< HEAD
 // fetchAnnouncementById (lines 463-531)
 // ---------------------------------------------------------------------------
 
@@ -196,6 +195,8 @@ describe("fetchAnnouncementById", () => {
 });
 
 // ---------------------------------------------------------------------------
+=======
+>>>>>>> origin/develop
 // fetchUserAnnouncements (lines 533-582)
 // ---------------------------------------------------------------------------
 

@@ -143,7 +143,7 @@ describe("DropletDueDateBlock", () => {
       );
 
       await waitFor(() => {
-        expect(getGroupDueDate).toHaveBeenCalledWith(mockDroplet, mockGroup);
+        expect(getGroupDueDate).toHaveBeenCalledWith(mockDroplet, mockGroup.id);
       });
     });
 
@@ -353,8 +353,8 @@ describe("DropletDueDateBlock", () => {
       await waitFor(() => {
         expect(assignDropletDueDate).toHaveBeenCalledWith(
           expect.any(String),
-          mockGroup,
-          mockDroplet,
+          mockGroup.id,
+          mockDroplet.id,
         );
       });
     });
@@ -488,8 +488,8 @@ describe("DropletDueDateBlock", () => {
       await waitFor(() => {
         expect(assignDropletDueDate).toHaveBeenCalledWith(
           null,
-          mockGroup,
-          mockDroplet,
+          mockGroup.id,
+          mockDroplet.id,
         );
       });
     });

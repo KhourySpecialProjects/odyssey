@@ -238,31 +238,6 @@ const REVIEW_WRITE_ROUTES = routes([
   ["GET", /^\/lessons$/, list(ent(6, { name: "Lesson 6" }))],
 ]);
 
-// A comment of feedback sent to the sentinel user, who wrote the droplet (ODY-807)
-const ADDRESSED_ROUTES = routes([
-  [
-    "GET",
-    /^\/review-comments$/,
-    list(
-      ent(7, {
-        review: {
-          data: ent(5, {
-            state: "sent",
-            round: 1,
-            droplet: {
-              data: ent(1, {
-                inReview: false,
-                reviewRound: 1,
-                authorized_users: { data: [ent(1)] },
-              }),
-            },
-          }),
-        },
-      }),
-    ),
-  ],
-]);
-
 // A comment of sent feedback on a droplet the sentinel user wrote (ODY-881)
 const REPLY_ROUTES = routes([
   ["GET", /^\/review-comments$/, list(), /\$or/],
@@ -380,6 +355,10 @@ const MY_REVIEW_ROUTES = routes([
   ["GET", /^\/review-comments$/, list(REVIEW_COMMENT_ROW)],
 ]);
 
+const PLAYLIST_OWNED_ROUTES = routes([
+  ["GET", /^\/playlists$/, list(ent(1, { authors: [ent(1, {})] }))],
+]);
+
 const AI_RUN_ROUTES = routes([
   ["GET", /^\/droplets$/, list(ent(1, { inReview: true, reviewRound: 1 }))],
   ["GET", /^\/reviews$/, list(REVIEW_ROW)],
@@ -484,6 +463,7 @@ export const MODULE_PATHS: Record<string, string> = {
   notes: "@/lib/requests/notes",
   "playlist-enrollment": "@/lib/requests/playlist-enrollment",
   playlist: "@/lib/requests/playlist",
+  "playlist-reads": "@/lib/requests/playlist-reads",
   posthog: "@/lib/requests/posthog",
   recommendations: "@/lib/requests/recommendations",
   reviews: "@/lib/requests/reviews",
@@ -550,7 +530,6 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("fetchContentCreators", (m) => m.fetchContentCreators()),
     call("fetchWebsiteCreators", (m) => m.fetchWebsiteCreators()),
     call("fetchIsAuthorizedUser", (m) => m.fetchIsAuthorizedUser(EMAIL)),
-    call("fetchContentEditors", (m) => m.fetchContentEditors()),
     call("resolveEmailsToUserIds", (m) => m.resolveEmailsToUserIds([EMAIL])),
     call(
       "updateUserInfo",
@@ -744,7 +723,6 @@ export const CAPTURED: Record<string, Call<never>[]> = {
   feed: defineModule<typeof import("@/lib/requests/feed")>([
     call("fetchAnnouncements", (m) => m.fetchAnnouncements(1, ["Student"])),
     call("getUnreadAnnouncementCount", (m) => m.getUnreadAnnouncementCount()),
-    call("fetchAnnouncementById", (m) => m.fetchAnnouncementById(1)),
     call("fetchUserAnnouncements", (m) => m.fetchUserAnnouncements(1, 1)),
     call("createFriendAnnouncement", (m) =>
       m.createFriendAnnouncement(DROPLET),
@@ -759,16 +737,16 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getGalleryBySlug", (m) => m.getGalleryBySlug(SLUG)),
   ]),
   groups: defineModule<typeof import("@/lib/requests/groups")>([
-    call("getManagedGroups", (m) => m.getManagedGroups(1)),
-    call("getGroupBySlug", (m) => m.getGroupBySlug(SLUG, 1)),
+    call("getManagedGroups", (m) => m.getManagedGroups()),
+    call("getGroupBySlug", (m) => m.getGroupBySlug(SLUG)),
     call("getGroupByID", (m) => m.getGroupByID(1)),
-    call("getUserGroups", (m) => m.getUserGroups(1)),
+    call("getUserGroups", (m) => m.getUserGroups()),
     call("getGroupBySlugV2", (m) => m.getGroupBySlugV2(SLUG)),
-    call("getGroupDueDate", (m) => m.getGroupDueDate(DROPLET, GROUP)),
-    call("getGroupDueDates", (m) => m.getGroupDueDates(GROUP)),
-    call("getUserDueDates", (m) => m.getUserDueDates(1)),
+    call("getGroupDueDate", (m) => m.getGroupDueDate(DROPLET, 1)),
+    call("getGroupDueDates", (m) => m.getGroupDueDates(1)),
+    call("getUserDueDates", (m) => m.getUserDueDates()),
     call("createGroup", (m) =>
-      m.createGroup(1, {
+      m.createGroup({
         groupName: "Sentinel group",
         description: "d",
         semester: "Open Membership",
@@ -778,29 +756,28 @@ export const CAPTURED: Record<string, Call<never>[]> = {
         voyages: [1],
       }),
     ),
-    call("updateGroup", (m) =>
-      m.updateGroup(1, {
-        groupName: "Sentinel group",
-        description: "d",
-        semester: "Open Membership",
-        isArchived: false,
-        admins: [1],
-        managers: [1],
-        memberIds: [1],
-        droplets: [{ id: 1 }],
-        playlists: [{ id: 1 }],
-        voyages: [{ id: 1 }],
-      }),
+    call(
+      "updateGroup",
+      (m) =>
+        m.updateGroup(1, {
+          groupName: "Sentinel group",
+          description: "d",
+          semester: "Open Membership",
+          isArchived: false,
+          admins: [1],
+          managers: [1],
+          memberIds: [1],
+          droplets: [{ id: 1 }],
+          playlists: [{ id: 1 }],
+          voyages: [{ id: 1 }],
+        }),
+      routes([["GET", /^\/groups$/, list(ent(1))]]),
     ),
     call(
       "assignDropletDueDate",
-      (m) =>
-        m.assignDropletDueDate(
-          "2030-01-01",
-          { ...(GROUP as object), members: [{ id: 1 }, { id: 2 }] } as never,
-          DROPLET,
-        ),
+      (m) => m.assignDropletDueDate("2030-01-01", 1, 1),
       routes([
+        ["GET", /^\/groups$/, list(ent(1, { members: rel(ent(1), ent(2)) }))],
         [
           "GET",
           /^\/due-dates$/,
@@ -895,18 +872,27 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       ),
     ),
   ]),
-  playlist: defineModule<typeof import("@/lib/requests/playlist")>([
+  "playlist-reads": defineModule<
+    typeof import("@/lib/requests/playlist-reads")
+  >([
     call("getPlaylists", (m) => m.getPlaylists()),
     call("getPlaylistBySlug", (m) => m.getPlaylistBySlug(SLUG)),
     call("getPlaylistById", (m) => m.getPlaylistById(1)),
-    call("updatePlaylist", (m) =>
-      m.updatePlaylist(1, {
-        name: "Sentinel playlist",
-        description: "d",
-        isPublic: true,
-        droplets: [{ id: 1 }],
-        slug: SLUG,
-      }),
+    call("getPlaylistAuthors", (m) => m.getPlaylistAuthors(1)),
+  ]),
+  playlist: defineModule<typeof import("@/lib/requests/playlist")>([
+    call("getPickablePlaylists", (m) => m.getPickablePlaylists()),
+    call(
+      "updatePlaylist",
+      (m) =>
+        m.updatePlaylist(1, {
+          name: "Sentinel playlist",
+          description: "d",
+          isPublic: true,
+          droplets: [{ id: 1 }],
+          slug: SLUG,
+        }),
+      PLAYLIST_OWNED_ROUTES,
     ),
     call("createPlaylist", (m) =>
       m.createPlaylist({
@@ -914,8 +900,6 @@ export const CAPTURED: Record<string, Call<never>[]> = {
         isPublic: true,
         description: "d",
         droplets: [{ id: 1 }],
-        author: { id: 1 },
-        userId: 1,
       }),
     ),
   ]),
@@ -997,7 +981,6 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       (m) => m.resolveComment(7, true),
       REVIEW_WRITE_ROUTES,
     ),
-    call("markAddressed", (m) => m.markAddressed(7, true), ADDRESSED_ROUTES),
     call(
       "replyToComment",
       (m) => m.replyToComment(7, "Sentinel reply"),
@@ -1030,9 +1013,7 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getVoyages", (m) => m.getVoyages()),
     call("getVoyagesAdmin", (m) => m.getVoyagesAdmin()),
     call("getVoyageBySlug", (m) => m.getVoyageBySlug(SLUG)),
-    call("getArchivedVoyagesForAuthor", (m) =>
-      m.getArchivedVoyagesForAuthor(1),
-    ),
+    call("getArchivedVoyagesForAuthor", (m) => m.getArchivedVoyagesForAuthor()),
     call("createVoyageWithNodes", (m) =>
       m.createVoyageWithNodes({
         name: "Sentinel voyage",
@@ -1211,7 +1192,6 @@ export const SKIPPED: Record<string, Record<string, string>> = {
   },
   lesson: {
     markLessonAsComplete: WRITE,
-    completeLesson: "dead endpoint (plan R5); no such content type",
     deleteLesson: WRITE,
     revalidateLesson: "cache revalidation only, no Strapi call",
   },

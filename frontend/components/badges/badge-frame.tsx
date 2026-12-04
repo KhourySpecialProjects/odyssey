@@ -1,4 +1,4 @@
-/** Our own trusted markup: the rosette seal, its black medal face and the ribbon tail behind it. */
+/** Our own trusted markup: the rosette seal, its baby-blue medal face and the ribbon tail behind it. */
 export const BADGE_VIEWBOX = "34 18 712 882";
 
 const CX = 390;
@@ -60,7 +60,7 @@ export function BadgeFrame() {
         cx={CX}
         cy={CY}
         r="287"
-        fill="#000"
+        fill="#AED8EA"
         stroke="#9cc4d6"
         strokeWidth="1.5"
       />

@@ -36,6 +36,8 @@ import { writeReminderState } from "@/lib/reminders";
 const NEXT_PUBLIC_STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
+const REVIEW_TYPES = ["review_feedback", "review_published"];
+
 export type FeedPage = {
   data: Announcement[];
   pagination: {
@@ -70,7 +72,7 @@ function friendIdsOf(
 async function buildVisibilityFilters(
   userId: number,
   email: string,
-): Promise<any[]> {
+): Promise<Record<string, unknown>[]> {
   // Fetch group IDs, playlist IDs, enrolled droplet IDs, and friend IDs in
   // parallel. Friends come from the social graph the activity layout already
   // reads (request-deduped there; a Data Cache hit from a Server Action).
@@ -124,7 +126,7 @@ async function buildVisibilityFilters(
       ),
     ]);
 
-  const orFilters: any[] = [];
+  const orFilters: Record<string, unknown>[] = [];
 
   if (groupIds.length > 0) {
     orFilters.push({
@@ -165,7 +167,7 @@ async function buildVisibilityFilters(
 
   // Review outcomes reach only the recipient
   orFilters.push({
-    type: { $in: ["review_feedback", "review_published"] },
+    type: { $in: REVIEW_TYPES },
     authorized_user: { id: { $eq: userId } },
   });
 
@@ -197,7 +199,10 @@ async function buildFeedQuery(
         ...(archived
           ? [{ reads: { authorized_user: { id: { $eq: userId } } } }]
           : []),
-        ...(types?.length ? [{ type: { $in: types } }] : []),
+        // Review outcomes have no pill, so any pill selection keeps them
+        ...(types?.length
+          ? [{ type: { $in: [...types, ...REVIEW_TYPES] } }]
+          : []),
       ],
     },
     ...(archived ? {} : { unreadBy: userId }),
@@ -850,6 +855,7 @@ export async function getUnreadAnnouncementCount(
   }
 }
 
+<<<<<<< HEAD
 /** One announcement, only when it is in the signed-in user's feed. */
 export async function fetchAnnouncementById(id: number) {
   const gate = await requireRole([]);
@@ -933,6 +939,8 @@ export async function fetchAnnouncementById(id: number) {
   }
 }
 
+=======
+>>>>>>> origin/develop
 export async function fetchUserAnnouncements(
   userId: number,
   page?: number,

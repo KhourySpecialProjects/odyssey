@@ -44,6 +44,14 @@ describe('access-request afterCreate', () => {
     expect(sends[0].text).toContain(data.email);
   });
 
+  it('sends nothing when no webhook is set', async () => {
+    delete process.env.SLACK_WEBHOOK_URL;
+
+    await strapi.documents(ACCESS_REQUEST_UID).create({ data: accessRequestData() });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('sends nothing on update or delete', async () => {
     const created = await strapi
       .documents(ACCESS_REQUEST_UID)

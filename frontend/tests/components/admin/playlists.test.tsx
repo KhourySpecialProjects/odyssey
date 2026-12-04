@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { Playlists } from "@/components/admin/playlists/playlists";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 
-jest.mock("@/lib/requests/playlist", () => ({
+jest.mock("@/lib/requests/playlist-reads", () => ({
   getPlaylists: jest.fn(),
 }));
 

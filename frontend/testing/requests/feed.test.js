@@ -522,7 +522,8 @@ describe("Feed tests", () => {
       const url = countQuery();
       expect(url).toContain("[$and][1][type][$in][0]=droplet");
       expect(url).toContain("[$and][1][type][$in][6]=reminder");
-      expect(url).not.toContain("[$and][1][type][$in][7]");
+      expect(url).toContain("[$and][1][type][$in][8]=review_published");
+      expect(url).not.toContain("[$and][1][type][$in][9]");
     });
 
     // Minimal Strapi filter matcher over qs-parsed filters (values are strings)
@@ -586,12 +587,44 @@ describe("Feed tests", () => {
       expect(matches(row, countFilters())).toBe(true);
     });
 
-    it("counts the given filter selection", async () => {
+    it.each(
+      [
+        ["the default pills", null],
+        ["only some pills", ["kudos", "friend"]],
+      ].flatMap(([n, pills]) =>
+        ["review_feedback", "review_published"].map((type) => [n, pills, type]),
+      ),
+    )("%s on: a %s row reaches its recipient only", async (_n, pills, type) => {
+      const {
+        toFeedRoles,
+        FILTER_VALUES,
+      } = require("../../components/feed/feed-filter-params");
+      const roles = pills ?? toFeedRoles(FILTER_VALUES);
+      setupCount();
+      await getUnreadAnnouncementCount(roles);
+      await fetchAnnouncements(1, roles);
+      const feedFilters = require("qs").parse(
+        global.fetch.mock.calls[0][0].split("?")[1],
+        { depth: 20 },
+      ).filters;
+      for (const [id, expected] of [
+        [5, true],
+        [77, false],
+      ]) {
+        const row = { type, authorized_user: { id } };
+        expect(matches(row, feedFilters)).toBe(expected);
+        expect(matches(row, countFilters())).toBe(expected);
+      }
+    });
+
+    it("counts the given filter selection, plus review outcomes", async () => {
       setupCount();
       await getUnreadAnnouncementCount(["kudos", 4]);
-      const url = countQuery();
-      expect(url).toContain("[$and][1][type][$in][0]=kudos");
-      expect(url).not.toContain("[$and][1][type][$in][1]");
+      expect(countFilters().$and[1].type.$in).toEqual([
+        "kudos",
+        "review_feedback",
+        "review_published",
+      ]);
     });
 
     it("is 0 with no types selected, without querying", async () => {
