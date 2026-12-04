@@ -57,3 +57,11 @@ it("shows the layout's fresh count, not a stale store value", () => {
   render(<FeedLeftNav userId={7} unreadCount={7} />);
   expect(feedLink()).toHaveTextContent("7");
 });
+
+it("links to the Badges tab", () => {
+  render(<FeedLeftNav userId={7} unreadCount={0} />);
+  expect(screen.getByRole("link", { name: "Badges" })).toHaveAttribute(
+    "href",
+    "/activity/badges",
+  );
+});
