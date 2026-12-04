@@ -9,7 +9,7 @@ import {
 
 import { requireRole } from "@/lib/auth/require-role";
 import { ENROLLMENT_POPULATES } from "./enrollment-populates";
-import { hasDroplet } from "../enrollment-completion";
+import { hasDroplet, isEnrollmentComplete } from "../enrollment-completion";
 import { assertOwner } from "@/lib/auth/guards";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
 import { revalidateTag } from "next/cache";
@@ -354,8 +354,10 @@ export async function updateViewedLessons(
     const gate = await requireRole([]);
     if (!gate.ok) return { success: false, error: gate.error };
 
-    const [authorizedUser, enrollment] = await Promise.all([
-      // timeZone dates the streak day (ODY-918)
+    // The caller's id comes from requireRole; this read only adds timeZone,
+    // which dates the streak day (ODY-918). A missing row leaves it unset.
+    const authorizedUser = gate.user;
+    const [streakUser, enrollment] = await Promise.all([
       getAuthorizedUserByEmail(gate.user.email, {
         fields: ["id", "email", "timeZone"],
       }),
@@ -423,7 +425,7 @@ export async function updateViewedLessons(
       // Streak (ODY-918) and reminder clear (ODY-932) never throw, so the lesson always saves
       await Promise.all([
         recordStreakDay(
-          { id: authorizedUser.id, timeZone: authorizedUser.timeZone },
+          { id: authorizedUser.id, timeZone: streakUser?.timeZone },
           lessonId,
         ),
         dropletId != null &&
@@ -614,7 +616,7 @@ export async function getCompletedDropletsForUser(
     });
     return enrollments
       .filter(hasDroplet)
-      .filter((e) => e.viewedLessons.length === e.droplet.lessons?.length)
+      .filter(isEnrollmentComplete)
       .map((e) => e.droplet);
   } catch (error) {
     console.error("Error in getCompletedDropletsForUser:", error);

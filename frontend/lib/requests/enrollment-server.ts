@@ -233,8 +233,8 @@ export async function getEnrollmentByUserAndDroplet(
  */
 export async function getEnrollByID<T extends Partial<Enrollment> = Enrollment>(
   enrollID: string,
-  { sort, filters, populate = "*", fields = ["*"] }: StrapiRequestParams = {},
-): Promise<T> {
+  { sort, filters, populate, fields = ["*"] }: StrapiRequestParams = {},
+): Promise<T | undefined> {
   const path = `/enrollments`;
   const urlParams = {
     sort,

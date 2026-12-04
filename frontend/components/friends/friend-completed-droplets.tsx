@@ -16,8 +16,10 @@ export function FriendCompletedDroplets({
 
   useEffect(() => {
     async function fetchCompletedDroplets() {
+      // null (private profile or a failed read) shows the empty state, not
+      // a stuck "Loading..." or the previous friend's list.
       const completed = await getCompletedDropletsForUser(friend.id);
-      if (completed) setCompletedDroplets(completed);
+      setCompletedDroplets(completed ?? []);
     }
 
     fetchCompletedDroplets();

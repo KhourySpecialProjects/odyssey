@@ -66,6 +66,17 @@ describe("FriendCompletedDroplets", () => {
     expect(screen.getByText("Test Droplet")).toBeInTheDocument();
   });
 
+  it("shows the empty state, not loading, when the list is withheld", async () => {
+    (getCompletedDropletsForUser as jest.Mock).mockResolvedValueOnce(null);
+
+    render(<FriendCompletedDroplets friend={mockFriend} />);
+
+    expect(
+      await screen.findByText("No completed droplets yet."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+  });
+
   it("shows no completed droplets message when none available", async () => {
     render(<FriendCompletedDroplets friend={mockFriend} />);
 

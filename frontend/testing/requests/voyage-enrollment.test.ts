@@ -267,12 +267,12 @@ describe("enrollInVoyageDirect", () => {
   });
 
   it("revalidates only the enrolled member's per-user tag", async () => {
+    // getVoyageEnrollment returns null (not enrolled), then the draft check
+    (fetchAPI as jest.Mock).mockResolvedValueOnce([]);
     (fetchAPI as jest.Mock).mockResolvedValueOnce({
       id: 10,
       status: "published",
     });
-    // getVoyageEnrollment returns null (not enrolled)
-    (fetchAPI as jest.Mock).mockResolvedValueOnce([]);
     const createdEnrollment = { id: 6, completionPercentage: 0 };
     (global.fetch as jest.Mock).mockResolvedValueOnce({
       ok: true,
@@ -290,15 +290,14 @@ describe("enrollInVoyageDirect", () => {
     );
   });
 
-  it("does not revalidate when already enrolled", async () => {
-    (fetchAPI as jest.Mock).mockResolvedValueOnce({
-      id: 10,
-      status: "published",
-    });
+  it("is a no-op when already enrolled, even in a voyage unpublished since", async () => {
     (fetchAPI as jest.Mock).mockResolvedValueOnce([{ id: 6 }]);
 
-    await enrollInVoyageDirect(77, 10);
+    const result = await enrollInVoyageDirect(77, 10);
 
+    expect(result).toEqual({ ok: true, error: null, data: { id: 6 } });
+    // The voyage's status is never read, so a draft can't turn this into a failure.
+    expect(fetchAPI).toHaveBeenCalledTimes(1);
     expect(global.fetch).not.toHaveBeenCalled();
     expect(revalidateTag).not.toHaveBeenCalled();
   });
@@ -313,6 +312,7 @@ describe("enrollInVoyageDirect draft check", () => {
     ["a draft voyage", { id: 10, status: "draft" }, "forbidden"],
     ["a missing voyage", null, "not_found"],
   ])("refuses %s and writes nothing", async (_name, voyage, error) => {
+    (fetchAPI as jest.Mock).mockResolvedValueOnce([]); // not enrolled yet
     (fetchAPI as jest.Mock).mockResolvedValueOnce(voyage);
 
     const result = await enrollInVoyageDirect(77, 10);

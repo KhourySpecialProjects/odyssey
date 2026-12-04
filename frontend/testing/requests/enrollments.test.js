@@ -1278,6 +1278,24 @@ describe("Enrollment Tests", () => {
       );
     });
 
+    it("saves the view and lights the streak in no time zone when the extra read finds no row", async () => {
+      // The first read is requireRole's (this file's mock), the second the timeZone read
+      getAuthorizedUserByEmail
+        .mockResolvedValueOnce({ id: 1 })
+        .mockResolvedValueOnce(undefined);
+      fetchAPI.mockResolvedValueOnce([enrollment()]);
+      global.fetch.mockResolvedValueOnce(stored([1, 2, 3]));
+
+      const result = await updateViewedLessons("123", 3, [1, 2, 3, 4]);
+
+      expect(result).toEqual({ success: true, alreadyViewed: false });
+      expect(recordStreakDay).toHaveBeenCalledWith(
+        { id: 1, timeZone: undefined },
+        3,
+      );
+      expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.enrollments(1));
+    });
+
     it("clears the droplet's reminder on a first view, and still succeeds if nothing was cleared", async () => {
       fetchAPI.mockResolvedValueOnce([enrollment()]);
       global.fetch.mockResolvedValueOnce(stored([1, 2, 3]));

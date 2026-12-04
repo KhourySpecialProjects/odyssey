@@ -168,25 +168,29 @@ export async function enrollInVoyageDirect(
   voyageId: number,
 ) {
   try {
+    // Already enrolled stays a no-op, even if the voyage was unpublished since.
+    const existing = await getVoyageEnrollment(authorizedUserId, voyageId);
+    if (existing) {
+      return { ok: true, error: null, data: existing };
+    }
+
     // Draft guard (same as enrollInVoyage): only published voyages. The
     // caller (group enrollment) has already checked who may enroll whom.
-    const voyage = await fetchAPI<{ id: number; status: string } | null>(
-      `/voyages/${await resolveDocumentId("voyages", voyageId)}`,
-      { urlParams: { fields: ["id", "status"] }, cache: "no-store" },
-    ).catch((error) => {
-      if (error instanceof StrapiEntryNotFoundError) return null;
-      throw error;
-    });
+    let voyage: { id: number; status: string } | null;
+    try {
+      voyage = await fetchAPI<{ id: number; status: string } | null>(
+        `/voyages/${await resolveDocumentId("voyages", voyageId)}`,
+        { urlParams: { fields: ["id", "status"] }, cache: "no-store" },
+      );
+    } catch (error) {
+      if (!(error instanceof StrapiEntryNotFoundError)) throw error;
+      voyage = null;
+    }
     if (!voyage) {
       return { ok: false, error: "not_found", data: null };
     }
     if (voyage.status !== "published") {
       return { ok: false, error: "forbidden", data: null };
-    }
-
-    const existing = await getVoyageEnrollment(authorizedUserId, voyageId);
-    if (existing) {
-      return { ok: true, error: null, data: existing };
     }
 
     // Relation values are documentIds on Strapi v5

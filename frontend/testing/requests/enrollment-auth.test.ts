@@ -21,6 +21,7 @@ import {
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
 import { requireRole } from "@/lib/auth/require-role";
 import { revalidateTag } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { fetchAPI } from "@/lib/utils";
 import {
   authFixtures,
@@ -198,7 +199,13 @@ describeServerActionAuth("createEnrollmentFromEmail", {
       mockedByUserAndDroplet.mockResolvedValue(null);
       fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 5 } }));
     },
-    expect: (result) => expect(result?.ok).not.toBe(false),
+    // Success returns nothing; a failed write returns an error.
+    expect: (result) => {
+      expect(result?.error).toBeUndefined();
+      expect(mockedRevalidateTag).toHaveBeenCalledWith(
+        CACHE_TAGS.enrollments(OWNER),
+      );
+    },
   },
   expectDenied: expectCode,
 });
@@ -217,7 +224,13 @@ describeServerActionAuth("deleteEnrollment", {
       );
       fetchMock.mockResolvedValue(makeEmptyResponse(204));
     },
-    expect: (result) => expect(result?.ok).not.toBe(false),
+    // Success returns nothing; a failed write returns an error.
+    expect: (result) => {
+      expect(result?.error).toBeUndefined();
+      expect(mockedRevalidateTag).toHaveBeenCalledWith(
+        CACHE_TAGS.enrollments(OWNER),
+      );
+    },
   },
   expectDenied: expectCode,
 });
@@ -320,6 +333,19 @@ describe("getCompletedDropletsForUser", () => {
       viewedLessons: [{ id: 1 }],
     },
     { id: 3, droplet: null, viewedLessons: [] },
+    // Same count, but lesson 2 was never viewed
+    {
+      id: 4,
+      droplet: { id: 4, lessons: [{ id: 1 }, { id: 2 }] },
+      viewedLessons: [{ id: 1 }, { id: 3 }],
+    },
+    { id: 5, droplet: { id: 5, lessons: [] }, viewedLessons: [] },
+    {
+      id: 6,
+      isComplete: true,
+      droplet: { id: 6, lessons: [{ id: 1 }, { id: 2 }] },
+      viewedLessons: [{ id: 1 }],
+    },
   ];
 
   beforeEach(() => {
@@ -358,14 +384,14 @@ describe("getCompletedDropletsForUser", () => {
     ],
     ["a System Admin", authFixtures.admin(1), 5, [{ isPublic: false }]],
   ])(
-    "returns only fully viewed droplets for %s",
+    "returns only finished droplets for %s",
     async (_n, caller, id, target) => {
       mockedRequireRole.mockResolvedValue(caller);
       jest.mocked(fetchAPI).mockResolvedValue(target as never);
 
       const result = await getCompletedDropletsForUser(id);
 
-      expect(result?.map((d) => d.id)).toEqual([1]);
+      expect(result?.map((d) => d.id)).toEqual([1, 6]);
       expect(getEnrollmentsByAuthorizedUser).toHaveBeenCalledWith(id, {
         populate: expect.any(Object),
       });

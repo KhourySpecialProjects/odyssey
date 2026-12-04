@@ -207,7 +207,9 @@ describe("Playlist Enrollment Tests", () => {
     it("successfully enrolls and revalidates tags", async () => {
       global.fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ data: { id: 7 } }),
+        json: async () => ({
+          data: { id: 7, attributes: { email: "member@x.edu" } },
+        }),
       });
 
       const result = await enrollInPlaylist(55, 7);
@@ -229,6 +231,10 @@ describe("Playlist Enrollment Tests", () => {
       expect(revalidateTag).toHaveBeenCalledWith("playlists");
       expect(revalidateTag).toHaveBeenCalledWith("enrollments-7");
       expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.userDashboard(7));
+      // The member's next toggle reads this cached record to pick connect or disconnect.
+      expect(revalidateTag).toHaveBeenCalledWith(
+        CACHE_TAGS.user("member@x.edu"),
+      );
       expect(revalidateTag).not.toHaveBeenCalledWith(
         CACHE_TAGS.allUserDashboards,
       );

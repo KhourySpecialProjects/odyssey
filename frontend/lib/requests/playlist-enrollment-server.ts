@@ -8,7 +8,7 @@ import "server-only";
 
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "../cache-tags";
-import { STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
+import { flattenAttributes, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 import { resolveDocumentId, strapiEntryUrl } from "../strapi-document-id";
 
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
@@ -16,7 +16,7 @@ const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 export async function enrollInPlaylist(playlistId: number, userId: number) {
   try {
     const response = await fetch(
-      await strapiEntryUrl("authorized-users", userId),
+      await strapiEntryUrl("authorized-users", userId, "fields[0]=email"),
       {
         method: "PUT",
         headers: {
@@ -43,6 +43,12 @@ export async function enrollInPlaylist(playlistId: number, userId: number) {
     revalidateTag(CACHE_TAGS.playlists);
     revalidateTag(CACHE_TAGS.enrollments(userId));
     revalidateTag(CACHE_TAGS.userDashboard(userId));
+    // The member's cached record lists their playlists, and
+    // togglePlaylistEnrollment reads it to pick connect or disconnect.
+    const updated = flattenAttributes((await response.json())?.data) as {
+      email?: string;
+    } | null;
+    if (updated?.email) revalidateTag(CACHE_TAGS.user(updated.email));
     return { success: true };
   } catch (error) {
     console.error("Error updating playlists:", error);
