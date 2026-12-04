@@ -16,6 +16,7 @@ import {
 } from "@/types";
 import { LessonNotesProvider } from "./note-taking/lesson-notes";
 import { NewNoteButton } from "./note-taking/new-note-button";
+import { HighlightModeControl } from "./highlight-mode-control";
 import { cn } from "@/lib/utils";
 import { notesPanelStartsOpen } from "@/lib/notes-panel-preference";
 import { Loader2 } from "lucide-react";
@@ -204,7 +205,12 @@ export function DropletLessonWrapper({
               hasMentor={available}
               subtitle={`Reading: ${lesson.name}`}
               quiet={openedQuietly}
-              toolbar={<NewNoteButton />}
+              toolbar={
+                <>
+                  <NewNoteButton />
+                  {!author && <HighlightModeControl />}
+                </>
+              }
             >
               <NotesBar userId={userId} />
             </LessonSidePanel>
