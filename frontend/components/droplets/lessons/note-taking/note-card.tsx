@@ -7,10 +7,9 @@ import { IconTrash } from "@tabler/icons-react";
 import { Note } from "@/types";
 import { updateNoteContent } from "@/lib/requests/notes";
 import { displayColor } from "@/lib/highlight-colors";
-import { stripHtmlTags } from "@/lib/utils";
+import { cn, stripHtmlTags } from "@/lib/utils";
 import { useAutosave } from "@/hooks/use-autosave";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { showHighlight } from "@/lib/show-marks";
 import { useNoteLinkStore } from "@/stores/note-link-store";
 import { usePanelControls } from "../side-panel/use-panel-controls";
@@ -42,6 +41,7 @@ export function NoteCard({
   onDelete,
   onSaved,
   onSaveFailed,
+  canJump = false,
 }: {
   note: Note;
   authorizedUserId: number;
@@ -52,6 +52,8 @@ export function NoteCard({
   /** Called with the saved text, so the list updates without a refetch */
   onSaved: (noteId: number, content: string) => void;
   onSaveFailed: () => void;
+  /** The note's highlight is drawn in the lesson, so its quote can jump there */
+  canJump?: boolean;
 }) {
   const save = useCallback(
     async (html: string) => {
@@ -134,7 +136,7 @@ export function NoteCard({
             backgroundColor: `color-mix(in srgb, ${color} 20%, transparent)`,
           }}
         >
-          {highlightId !== undefined ? (
+          {canJump && highlightId !== undefined ? (
             <button
               type="button"
               aria-label={`Show in lesson: ${quote}`}

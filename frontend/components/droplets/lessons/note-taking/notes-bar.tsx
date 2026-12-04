@@ -97,7 +97,7 @@ export function NotesBar({ userId }: { userId: number }) {
     clearFocus();
   }, [focusNoteId, notes, clearFocus]);
 
-  const renderNote = (note: Note) => (
+  const renderNote = (note: Note, canJump = false) => (
     <li key={note.id} data-note-id={note.id}>
       {pendingIds.includes(note.id) ? (
         <DeletedNoteRow onUndo={() => handleUndo(note.id)} />
@@ -111,6 +111,7 @@ export function NotesBar({ userId }: { userId: number }) {
           onDelete={remove}
           onSaved={setNoteContent}
           onSaveFailed={() => announce("Couldn't save note")}
+          canJump={canJump}
         />
       )}
     </li>
@@ -138,7 +139,7 @@ export function NotesBar({ userId }: { userId: number }) {
           )}
           {ordered.linked.length > 0 && (
             <Section title="In this lesson">
-              {ordered.linked.map(renderNote)}
+              {ordered.linked.map((note) => renderNote(note, true))}
             </Section>
           )}
           {ordered.detached.length > 0 && (

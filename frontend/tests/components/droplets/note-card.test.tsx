@@ -3,6 +3,7 @@ import { NoteCard } from "@/components/droplets/lessons/note-taking/note-card";
 import { updateNoteContent } from "@/lib/requests/notes";
 import type { Note } from "@/types";
 import { showHighlight } from "@/lib/show-marks";
+import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import { useNoteLinkStore } from "@/stores/note-link-store";
 
 jest.mock("@/lib/show-marks", () => ({ showHighlight: jest.fn() }));
@@ -270,9 +271,29 @@ describe("NoteCard text link", () => {
     expect(screen.queryByRole("button", { name: /Show in lesson/ })).toBeNull();
   });
 
+  it("has no jump for a note whose text isn't drawn", () => {
+    render(<NoteCard {...props()} note={linked()} />);
+    expect(screen.queryByRole("button", { name: /Show in lesson/ })).toBeNull();
+  });
+
+  it.each([
+    [true, "notes"],
+    [false, null],
+  ])("on a wide screen (%s) the panel is %s after a jump", (wide, panel) => {
+    window.matchMedia = (() => ({ matches: wide })) as never;
+    useLessonPanelStore.setState({ panel: "notes" });
+    jest.mocked(showHighlight).mockImplementation(() => {
+      expect(useLessonPanelStore.getState().panel).toBe(panel);
+      return "shown";
+    });
+    render(<NoteCard {...props()} note={linked()} canJump />);
+    fireEvent.click(screen.getByRole("button", { name: /Show in lesson/ }));
+    expect(showHighlight).toHaveBeenCalled();
+  });
+
   it("jumps to the text, and says so when it isn't on the page", () => {
     jest.mocked(showHighlight).mockReturnValue("missing");
-    render(<NoteCard {...props()} note={linked()} />);
+    render(<NoteCard {...props()} note={linked()} canJump />);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Show in lesson: inner joins" }),
@@ -285,7 +306,7 @@ describe("NoteCard text link", () => {
   });
 
   it("hover and focus set lit, leaving clears it, and a lit card is styled", () => {
-    render(<NoteCard {...props()} note={linked()} />);
+    render(<NoteCard {...props()} note={linked()} canJump />);
     const card = screen.getByTestId("note-card");
 
     fireEvent.mouseEnter(card);
