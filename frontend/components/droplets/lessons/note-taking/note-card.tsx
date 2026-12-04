@@ -10,6 +10,10 @@ import { displayColor } from "@/lib/highlight-colors";
 import { stripHtmlTags } from "@/lib/utils";
 import { useAutosave } from "@/hooks/use-autosave";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { showHighlight } from "@/lib/show-marks";
+import { useNoteLinkStore } from "@/stores/note-link-store";
+import { usePanelControls } from "../side-panel/use-panel-controls";
 
 // Tiptap is only needed once a note is opened for editing
 const NoteEditor = dynamic(
@@ -79,6 +83,28 @@ export function NoteCard({
   const color = note.highlight ? displayColor(note.highlight.color) : undefined;
   const isEmpty = !stripHtmlTags(text).trim();
 
+  const highlightId = note.highlight?.id;
+  const lit = useNoteLinkStore(
+    (s) => highlightId !== undefined && s.lit?.highlightId === highlightId,
+  );
+  const [missing, setMissing] = useState(false);
+  const { setExpanded } = usePanelControls();
+  const light = (on: boolean) => {
+    if (highlightId === undefined) return;
+    const { lit: now, setLit } = useNoteLinkStore.getState();
+    if (on) setLit({ highlightId, from: "note" });
+    else if (now?.highlightId === highlightId && now.from === "note")
+      setLit(null);
+  };
+
+  const showInLesson = () => {
+    if (highlightId === undefined) return;
+    // A phone's full-screen panel hides the lesson, so it closes first
+    if (!window.matchMedia?.("(min-width: 640px)").matches) setExpanded(false);
+    const root = document.querySelector(".lesson-wrapper");
+    setMissing(!root || showHighlight(root, highlightId) === "missing");
+  };
+
   const leaveEditing = () => {
     flush();
     onStopEditing();
@@ -87,17 +113,45 @@ export function NoteCard({
   return (
     <article
       data-testid="note-card"
-      className="bg-surface text-fg flex flex-col gap-3 rounded-lg border p-3"
+      className={cn(
+        "bg-surface text-fg flex flex-col gap-3 rounded-lg border p-3",
+        lit && "border-[var(--rc-accent)] ring-1 ring-[var(--rc-accent)]",
+      )}
+      onMouseEnter={() => light(true)}
+      onMouseLeave={(e) => {
+        if (!e.currentTarget.contains(document.activeElement)) light(false);
+      }}
+      onFocus={() => light(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) light(false);
+      }}
     >
       {quote && (
         <blockquote
-          className="text-fg line-clamp-3 border-l-4 py-1 pl-3 text-sm"
+          className="text-fg border-l-4 py-1 pl-3 text-sm"
           style={{
             borderLeftColor: color,
             backgroundColor: `color-mix(in srgb, ${color} 20%, transparent)`,
           }}
         >
-          {quote}
+          {highlightId !== undefined ? (
+            <button
+              type="button"
+              aria-label={`Show in lesson: ${quote}`}
+              className="line-clamp-3 w-full cursor-pointer text-left"
+              onClick={showInLesson}
+            >
+              {quote}
+            </button>
+          ) : (
+            <span className="line-clamp-3">{quote}</span>
+          )}
+          <p
+            aria-live="polite"
+            className={cn("text-muted text-xs", missing && "mt-1")}
+          >
+            {missing && "Couldn't find that passage in the lesson."}
+          </p>
         </blockquote>
       )}
 

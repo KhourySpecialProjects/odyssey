@@ -15,6 +15,8 @@ import {
   Highlight,
 } from "@/types";
 import { LessonNotesProvider } from "./note-taking/lesson-notes";
+import { NoteTextLinks } from "./note-taking/note-text-links";
+import { useNoteLinkStore } from "@/stores/note-link-store";
 import { NewNoteButton } from "./note-taking/new-note-button";
 import { cn } from "@/lib/utils";
 import { notesPanelStartsOpen } from "@/lib/notes-panel-preference";
@@ -94,6 +96,7 @@ export function DropletLessonWrapper({
   useEffect(() => {
     const { claim, reset } = useLessonPanelStore.getState();
     claim(lesson.id);
+    useNoteLinkStore.getState().setLit(null);
     return reset;
   }, [lesson.id]);
 
@@ -162,6 +165,7 @@ export function DropletLessonWrapper({
       initialNotes={initialNotes}
     >
       <div className="lesson-wrapper relative z-30 h-full w-full overflow-x-hidden">
+        <NoteTextLinks />
         <div
           className={cn(
             "flex w-full flex-col px-40 pt-6 transition-[padding] duration-300",

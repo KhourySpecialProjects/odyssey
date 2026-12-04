@@ -18,6 +18,7 @@ import { blockNoteIdToNumber } from "@/lib/blocknote/convert-blocks";
 import { getEnrollByID } from "@/lib/requests/enrollment";
 import { toast } from "sonner";
 import { AuthorizedUser, Highlight, Lesson } from "@/types";
+import { useNoteLinkStore } from "@/stores/note-link-store";
 
 jest.mock("@/lib/requests/highlights", () => ({
   createHighlight: jest.fn(),
@@ -274,6 +275,23 @@ describe("LessonRenderer (viewer)", () => {
         regions: expect.any(Array),
       }),
     );
+  });
+
+  it.each([
+    ["has a note", [7], { highlightId: 7, from: "text" }],
+    ["has no note", [], null],
+  ])("hovering a highlight that %s sets lit accordingly", (_, ids, lit) => {
+    useNoteLinkStore.setState({ lit: null, linkedIds: new Set(ids) });
+    const { container } = render(<LessonRenderer {...props} />);
+    const [first, middle] = pieces(container, 7);
+
+    fireEvent.mouseOver(first);
+    expect(useNoteLinkStore.getState().lit).toEqual(lit);
+    // Moving between pieces of one highlight doesn't flicker
+    fireEvent.mouseOut(first, { relatedTarget: middle });
+    expect(useNoteLinkStore.getState().lit).toEqual(lit);
+    fireEvent.mouseOut(middle, { relatedTarget: document.body });
+    expect(useNoteLinkStore.getState().lit).toBeNull();
   });
 
   it("keeps the selection and the block's text when the mouse moves over another block", async () => {

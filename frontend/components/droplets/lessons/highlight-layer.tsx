@@ -32,6 +32,7 @@ import {
   trimmed,
 } from "@/lib/highlight-regions";
 import { useHighlightModeStore } from "@/stores/highlight-mode-store";
+import { useNoteLinkStore } from "@/stores/note-link-store";
 import { SelectionToolbar } from "./selection-toolbar";
 import {
   anchorIn,
@@ -130,6 +131,25 @@ function highlightToolbar(
     piece,
   };
 }
+
+/** The id of the highlight a hover event is on, if any */
+const pieceId = (target: EventTarget | null) => {
+  const piece =
+    target instanceof Element
+      ? target.closest<HTMLElement>(`.${HIGHLIGHT_CLASS}`)
+      : null;
+  return piece ? Number(piece.dataset.highlightId) : undefined;
+};
+
+/** Hovering a highlight a note links to lights that note's card */
+const lightNote = (e: React.MouseEvent, entering: boolean) => {
+  const id = pieceId(e.target);
+  if (id === undefined || id === pieceId(e.relatedTarget)) return;
+  const { linkedIds, lit, setLit } = useNoteLinkStore.getState();
+  if (entering) {
+    if (linkedIds.has(id)) setLit({ highlightId: id, from: "text" });
+  } else if (lit?.from === "text" && lit.highlightId === id) setLit(null);
+};
 
 const HighlightsContext = createContext<PlacedHighlight[]>([]);
 
@@ -534,7 +554,13 @@ export function HighlightLayer({
 
   return (
     <HighlightsContext.Provider value={highlights}>
-      <div ref={rootRef} onClick={handleClick} className={className}>
+      <div
+        ref={rootRef}
+        onClick={handleClick}
+        onMouseOver={(e) => lightNote(e, true)}
+        onMouseOut={(e) => lightNote(e, false)}
+        className={className}
+      >
         {children}
       </div>
       {/* At the end of the block, right after its text, so Tab reaches it
