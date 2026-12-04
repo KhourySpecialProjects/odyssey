@@ -11,6 +11,8 @@ interface SelectionToolbarProps {
   anchor: PopoverAnchor;
   selectedColor: HighlightColor;
   isOnHighlight: boolean;
+  /** Remove reads "Undo highlight": shown right after highlight mode saved it */
+  undo?: boolean;
   onApplyColor: (color: HighlightColor) => void;
   onDelete: () => void;
   onNote: () => void;
@@ -35,6 +37,7 @@ export function SelectionToolbar({
   anchor,
   selectedColor,
   isOnHighlight,
+  undo,
   onApplyColor,
   onDelete,
   onNote,
@@ -175,8 +178,8 @@ export function SelectionToolbar({
           {isOnHighlight && (
             <button
               {...rovingProps(deleteIndex)}
-              title="Remove highlight"
-              aria-label="Remove highlight"
+              title={undo ? "Undo highlight" : "Remove highlight"}
+              aria-label={undo ? "Undo highlight" : "Remove highlight"}
               onClick={onDelete}
               className="rounded p-0.5 text-red-400 hover:bg-red-50 hover:text-red-600"
             >
