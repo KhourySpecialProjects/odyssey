@@ -25,9 +25,9 @@ export function HighlightModeControl() {
     const next =
       (index + step + HIGHLIGHT_COLORS.length) % HIGHLIGHT_COLORS.length;
     setColor(HIGHLIGHT_COLORS[next].color);
-    group.current
-      ?.querySelectorAll<HTMLElement>('[role="radio"]')
-      [next]?.focus();
+    const radios =
+      group.current?.querySelectorAll<HTMLElement>('[role="radio"]');
+    radios?.[next]?.focus();
   };
 
   return (
