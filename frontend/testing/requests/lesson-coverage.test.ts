@@ -62,51 +62,6 @@ jest.mock("@/lib/requests/authorized-user", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
-<<<<<<< HEAD
-describe("lesson-coverage — completeLesson error paths", () => {
-  let fetchMock: jest.MockedFunction<typeof fetch>;
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    fetchMock = mockGlobalFetch();
-  });
-
-  it("returns { success: false } when response is not ok (line 117)", async () => {
-    jest.requireMock("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
-
-    fetchMock.mockResolvedValueOnce(
-      makeFetchErrorResponse({ error: "bad request" }, 400),
-    );
-
-    const result = await completeLesson(1, [1, 2]);
-
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
-    expect(revalidateTag).not.toHaveBeenCalled();
-  });
-
-  it("returns { success: false } when the caller is signed out", async () => {
-    const { requireRole } = jest.requireMock("@/lib/auth/require-role");
-    requireRole.mockResolvedValueOnce({
-      ok: false,
-      error: "unauthenticated",
-    });
-
-    const result = await completeLesson(5, [1]);
-    expect(result).toEqual({ success: false, error: "unauthenticated" });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("returns { success: false } when the activity is not the caller's", async () => {
-    jest.requireMock("@/lib/utils").fetchAPI.mockResolvedValue([]);
-
-    const result = await completeLesson(5, [1]);
-    expect(result).toEqual({ success: false, error: "forbidden" });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-=======
->>>>>>> origin/develop
 describe("lesson-coverage — deleteLesson error paths", () => {
   let fetchMock: jest.MockedFunction<typeof fetch>;
 

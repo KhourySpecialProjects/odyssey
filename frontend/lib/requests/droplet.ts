@@ -753,15 +753,11 @@ type CreateDropletInput = Pick<
   "name" | "focusArea" | "type" | "tagIds" | "learningObjectives" | "difficulty"
 >;
 
-<<<<<<< HEAD
-export async function createDroplet(data: z.infer<typeof CreateDropletSchema>) {
+export async function createDroplet(data: CreateDropletInput) {
   const gate = await requireRole(CONTENT_CREATING_ROLES);
   if (!gate.ok) return { ok: false, error: gate.error, data: null };
   // The creator is always the caller, never a client-supplied id.
   const author = gate.user;
-=======
-export async function createDroplet(data: CreateDropletInput) {
->>>>>>> origin/develop
   try {
     const dataToSend = {
       name: data.name,

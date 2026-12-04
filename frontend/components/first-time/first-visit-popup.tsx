@@ -23,7 +23,6 @@ import {
   createEnrollment,
   getEnrollmentsByAuthorizedUser,
 } from "@/lib/requests/enrollment";
-import { Droplet } from "@/types";
 
 export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
   const [isOpen, setIsOpen] = useState(false);

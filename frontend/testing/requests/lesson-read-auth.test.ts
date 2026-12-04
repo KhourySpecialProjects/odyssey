@@ -1,6 +1,5 @@
 // Auth tests for the ODY-504 lesson, dataset and lesson-lock actions.
 import {
-  completeLesson,
   getLessonBySlug,
   markLessonAsComplete,
   revalidateLesson,
@@ -106,31 +105,6 @@ describe("lesson-read-auth", () => {
     expect(params.filters.$and).toContainEqual({
       authorizedUser: { id: { $eq: 7 } },
     });
-  });
-
-  describeServerActionAuth("completeLesson", {
-    requireRole: mockedRequireRole,
-    invoke: () => completeLesson(5, [1, 2]),
-    mutations: () => [fetchMock, mockedRevalidateTag],
-    denial: {
-      kind: "owner",
-      nonOwner: caller(),
-      arrange: () => {
-        fetchMock = mockGlobalFetch();
-        mockedFetchAPI.mockResolvedValue([]);
-      },
-    },
-    authorized: {
-      as: caller(),
-      arrange: () => {
-        fetchMock = mockGlobalFetch();
-        fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 5 } }));
-        mockedFetchAPI.mockResolvedValue([{ id: 5 }]);
-      },
-      expect: (result) => expect(result).toEqual({ success: true }),
-    },
-    expectDenied: (result, code) =>
-      expect(result).toEqual({ success: false, error: code }),
   });
 
   describeServerActionAuth("revalidateLesson", {

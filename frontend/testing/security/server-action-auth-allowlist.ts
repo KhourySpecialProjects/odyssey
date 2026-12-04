@@ -1,14 +1,11 @@
 /** Intentionally unauthenticated. Each entry needs a reason a reviewer can check. */
 export const PUBLIC_ACTIONS: Record<string, string> = {
-<<<<<<< HEAD
   "lib/requests/galleries.ts#getGalleryBySlug":
     "The logged-out /features page shows a gallery. A fixed query by slug: the caller picks no fields or populate, and galleries are marketing content with no drafts.",
   "lib/requests/droplet.ts#getRandomFunFactDroplet":
     "Logged-out Explore pages show a fun fact. A fixed query that takes no arguments and returns only published, visible droplets (id, name, slug, funFact).",
-=======
   "lib/requests/voyage.ts#getVoyages":
     "Takes no arguments and runs one fixed query: published, non-archived voyages only, the same list the public explore page shows (ODY-505).",
->>>>>>> origin/develop
 };
 
 /** Known unguarded exports, owned by an ODY-501 sub-issue. This list may only shrink. */
@@ -19,18 +16,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/droplet.ts#getDropletById": "ODY-504",
   "lib/requests/droplet.ts#getDropletBySlug": "ODY-504",
   "lib/requests/droplet.ts#getDroplets": "ODY-504",
-<<<<<<< HEAD
-=======
-  "lib/requests/droplet.ts#getFavoritedDropletIds": "ODY-504",
-  "lib/requests/droplet.ts#getInReviewDroplets": "ODY-504",
-  "lib/requests/droplet.ts#getRandomFunFactDroplet": "ODY-504",
-  "lib/requests/droplet.ts#updateDropletAverageRating": "ODY-504",
-  "lib/requests/galleries.ts#getGalleryBySlug": "ODY-504",
-  "lib/requests/lesson-lock.ts#getCurrentAuthorizedUserId": "ODY-504",
-  "lib/requests/lesson.ts#getLessonBySlug": "ODY-504",
-  "lib/requests/lesson.ts#markLessonAsComplete": "ODY-504",
-  "lib/requests/lesson.ts#revalidateLesson": "ODY-504",
->>>>>>> origin/develop
 
   // ODY-506
   "lib/kudos.ts#giveKudos": "ODY-506",

@@ -192,63 +192,6 @@ export async function markLessonAsComplete(
   }
 }
 
-<<<<<<< HEAD
-export async function completeLesson(activityId: number, lessonIds: number[]) {
-  const gate = await requireRole([]);
-  if (!gate.ok) return { success: false, error: gate.error };
-  const authorizedUser = gate.user;
-  try {
-    // The activity must be the caller's own.
-    const owned = await fetchAPI<{ id: number }[]>(
-      "/authorized-user-activities",
-      {
-        urlParams: {
-          filters: {
-            $and: [
-              { id: { $eq: activityId } },
-              { authorizedUser: { id: { $eq: authorizedUser.id } } },
-            ],
-          },
-          fields: ["id"],
-          pagination: { pageSize: 1, page: 1 },
-        },
-        cache: "no-store",
-      },
-    );
-    if (!owned?.[0]) return { success: false, error: "forbidden" };
-
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL +
-        `/api/authorized-user-activities/${activityId}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        body: JSON.stringify({
-          data: {
-            lessons: lessonIds,
-          },
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to complete lesson");
-    }
-
-    revalidateTag(CACHE_TAGS.enrollments(authorizedUser.id));
-    return { success: true };
-  } catch (error) {
-    console.error("Error completing lesson:", error);
-    return { success: false, error };
-  }
-}
-
-=======
->>>>>>> origin/develop
 export async function deleteLesson(id: number, revalidate: boolean = true) {
   return withAuth([], async (user) => {
     const check = await checkLessonWrite(user, id);
