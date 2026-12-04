@@ -38,7 +38,9 @@ import { SelectionToolbar } from "./selection-toolbar";
 import {
   anchorIn,
   MULTI_CLICK_DELAY_MS,
+  SELECT_KEYS,
   SELECTION_DELAY_MS,
+  isEditable,
   useSelectionChange,
   useSelectionEnd,
   type PopoverAnchor,
@@ -331,7 +333,7 @@ export function HighlightLayer({
   // With the mode on, pointer and keyboard selections are handled when they
   // finish (below), so the toolbar waits while one is in progress or settling
   const auto = active && !onMoveHighlight;
-  const selecting = useRef({ held: false, quietUntil: 0 });
+  const selecting = useRef({ held: false, quietUntil: 0, onToolbar: false });
   useEffect(() => {
     if (!auto) return;
     const state = selecting.current;
@@ -341,14 +343,20 @@ export function HighlightLayer({
       state.quietUntil = Date.now() + settle;
     };
     const down = (e: PointerEvent) => {
-      if (e.pointerType !== "touch" && e.button === 0) state.held = true;
+      // A click on the toolbar is not a selection
+      state.onToolbar = !!(e.target as Element).closest?.('[role="toolbar"]');
+      if (e.pointerType !== "touch" && e.button === 0 && !state.onToolbar)
+        state.held = true;
     };
     const up = (e: PointerEvent) => {
       if (state.held && e.pointerType !== "touch")
         release(MULTI_CLICK_DELAY_MS + SELECTION_DELAY_MS);
     };
     const keyDown = (e: KeyboardEvent) => {
-      if (e.shiftKey && e.key.startsWith("Arrow")) state.held = true;
+      if (e.shiftKey && SELECT_KEYS.has(e.key) && !isEditable(e.target)) {
+        state.held = true;
+        state.onToolbar = false;
+      }
     };
     const keyUp = (e: KeyboardEvent) => {
       if (e.key === "Shift" && state.held) release(SELECTION_DELAY_MS);
@@ -492,14 +500,24 @@ export function HighlightLayer({
     )
       return setToolbar(next);
 
-    const saved = await onHighlight(drafts.map(({ draft }) => ({ draft })));
+    const picked = selection.toString();
+    let saved: Awaited<ReturnType<typeof onHighlight>>;
+    try {
+      saved = await onHighlight(drafts.map(({ draft }) => ({ draft })));
+    } catch {
+      return setToolbar(next);
+    }
     const highlightIds = saved.flatMap((h) =>
       h?.id !== undefined ? [h.id] : [],
     );
     if (highlightIds.length === 0) return setToolbar(next);
 
-    const name = HIGHLIGHT_COLORS.find((c) => c.color === selectedColor)?.label;
+    const name =
+      HIGHLIGHT_COLORS.find((c) => c.color === selectedColor)?.label ??
+      "this colour";
     setAnnouncement(({ n }) => ({ n: n + 1, text: `Highlighted in ${name}` }));
+    // The reader already started another selection while it saved: leave it be
+    if (window.getSelection()?.toString() !== picked) return;
     window.getSelection()?.removeAllRanges();
     setToolbar({
       ...next,
@@ -509,7 +527,11 @@ export function HighlightLayer({
   };
   useSelectionEnd(
     rootRef,
-    ({ altKey }) => (altKey ? readSelection() : void autoHighlight()),
+    ({ altKey }) => {
+      if (selecting.current.onToolbar) return;
+      if (altKey) readSelection();
+      else void autoHighlight();
+    },
     auto,
   );
 
