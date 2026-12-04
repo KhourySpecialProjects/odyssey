@@ -89,7 +89,6 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `getLessonLockStatus` returns `review: { inReview, isReviewer } | null`, and `acquireLessonLock` refuses a frozen caller, so `useEditingLock` never takes the lock for an author during review.
 - Tests mock `@/lib/auth/review-freeze` to `{ ok: true }` in files that don't care about auth (and set it again after any `jest.resetAllMocks()`).
 
-<<<<<<< HEAD
 ## Uploads, deletes and requests (ODY-510, `lib/actions.ts`)
 
 - Image and file storage lives in `lib/storage/image-store.ts` (server-only, no auth). The sign-in photo sync calls it directly, since no session exists yet. `uploadImage` and `deleteImage` wrap it.
@@ -97,7 +96,7 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `uploadDataset(formData)` needs `dropletId` in the form and `deleteDataset(url, dropletId)` takes it; both check `checkDropletContentWrite`. `deleteDataset` also refuses a file that a dataset of another droplet points at.
 - `saveNotebookContent`: authoring roles only, and `existingUrl` must be a `notebooks/<uuid>.ipynb` key. No code calls it and nothing ties a notebook to a droplet or enrollment, so ownership can't be checked yet.
 - Access and creation request deletes and `fetchCreationRequests` are System Admin only. `createCreationRequest` and `fetchCreationRequestByUser()` use the session user (no id argument). `createAccessRequest` and `createBugReport` are public (zod-validated, rate-limited per caller address; a signed-in bug reporter is limited by email and the roles `requireRole` loaded).
-=======
+
 ## Groups (ODY-503)
 
 `lib/requests/groups.ts` loads the group fresh from Strapi (`authorizeGroup`, ids only, `revalidate: 0`) and checks the session user with `assertOwner`: "manage" = creator, admins, managers; "read" = those plus members; a System Admin passes both. A missing group is `forbidden`.
@@ -107,7 +106,6 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `updateGroupMembers` only accepts the roles `members`, `managers` and `admins`: the role names a relation field.
 - Reads (`getGroupBySlugV2`, `getGroupByID`, `getGroupDueDates`) need "read" and return null or empty otherwise. `getGroupBySlug` needs "manage". `getUserGroups`, `getManagedGroups` and `getUserDueDates` use the session user. None takes filters, populate or fields (`getUserDueDates` still takes `sort` and `fields`, scoped to the caller's own rows).
 - Shapes: member changes, `createGroup`, `updateGroup`, `enrollUsers` and `deleteGroup` return `{ ok, error, data }`; due dates and `archiveGroup` return `{ success, error }`.
->>>>>>> origin/develop
 
 ## Roles come from Strapi, and the dev persona override
 
