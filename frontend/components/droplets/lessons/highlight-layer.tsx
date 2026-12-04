@@ -32,12 +32,17 @@ import {
   trimmed,
 } from "@/lib/highlight-regions";
 import { cn } from "@/lib/utils";
-import { displayColor } from "@/lib/highlight-colors";
+import { HIGHLIGHT_COLORS, displayColor } from "@/lib/highlight-colors";
 import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { SelectionToolbar } from "./selection-toolbar";
 import {
   anchorIn,
+  MULTI_CLICK_DELAY_MS,
+  SELECT_KEYS,
+  SELECTION_DELAY_MS,
+  isEditable,
   useSelectionChange,
+  useSelectionEnd,
   type PopoverAnchor,
 } from "@/lib/selection";
 
@@ -72,7 +77,7 @@ interface HighlightLayerProps {
    */
   onHighlight: (
     requests: HighlightRequest[],
-    options?: { withNote?: boolean },
+    options?: { withNote?: boolean; silent?: boolean },
   ) => Promise<(Highlight | null)[]>;
   onRecolorHighlight: (highlightIds: number[], color: HighlightColor) => void;
   onDeleteHighlight: (highlightIds: number[]) => void;
@@ -110,6 +115,8 @@ interface ToolbarState {
   notePos: number;
   /** The highlight piece clicked to open it: with no selection, it follows this */
   piece?: HTMLElement;
+  /** Set for the toolbar shown after auto-highlighting: Remove reads "Undo highlight" */
+  undo?: boolean;
 }
 
 /** The toolbar for a saved highlight, shown at `piece`, one of its drawn pieces */
@@ -231,45 +238,24 @@ export function HighlightLayer({
     return highlightsRef.current.filter((h) => ids.includes(h.blockId));
   };
 
-  // The toolbar follows the selection however it was made
-  const readSelection = () => {
-    const root = rootRef.current;
-    const selection = window.getSelection();
-    if (!root) return;
-
-    const range =
-      selection && selection.rangeCount > 0 && !selection.isCollapsed
-        ? selection.getRangeAt(0)
-        : null;
-    if (!range) {
-      // A toolbar opened by clicking a highlight has no selection to begin
-      // with, and one in use from the keyboard has already read its own
-      const toolbarFocused = !!root
-        .querySelector('[role="toolbar"]')
-        ?.contains(document.activeElement);
-      setToolbar((current) =>
-        current?.target.kind === "selection" && !toolbarFocused
-          ? null
-          : current,
-      );
-      return;
-    }
-
+  /** The toolbar for the selected range: new text, or a saved highlight it exactly matches */
+  const toolbarFor = (
+    root: HTMLElement,
+    selection: Selection,
+    range: Range,
+  ): ToolbarState | null => {
     const segments = segmentsOf(root, range);
     const first = segments[0];
     const last = segments[segments.length - 1];
     const home = last && homeOf(root, last.region);
-    if (!home) {
-      setToolbar(null);
-      return;
-    }
+    if (!home) return null;
     // A selection within one block: its text as the reader sees it, with its
     // line breaks
     if (
       first.region.contains(range.startContainer) &&
       first.region.contains(range.endContainer)
     ) {
-      let text = selection!.toString();
+      let text = selection.toString();
       const latexParent = range.startContainer.parentElement?.closest(
         ".katex-inline, .katex-block",
       );
@@ -302,7 +288,7 @@ export function HighlightLayer({
         });
     const sameIds = same.flatMap((h) => (h ? [h.id] : []));
 
-    setToolbar({
+    return {
       target:
         sameIds.length === segments.length
           ? { kind: "highlight", highlightIds: sameIds }
@@ -315,9 +301,103 @@ export function HighlightLayer({
       notePos:
         partIn(first.region, range).getBoundingClientRect().top -
         first.region.getBoundingClientRect().top,
-    });
+    };
   };
-  useSelectionChange(readSelection, canHighlight);
+
+  // The toolbar follows the selection however it was made
+  const readSelection = () => {
+    const root = rootRef.current;
+    const selection = window.getSelection();
+    if (!root) return;
+
+    const range =
+      selection && selection.rangeCount > 0 && !selection.isCollapsed
+        ? selection.getRangeAt(0)
+        : null;
+    if (!range) {
+      // A toolbar opened by clicking a highlight has no selection to begin
+      // with, and one in use from the keyboard has already read its own
+      const toolbarFocused = !!root
+        .querySelector('[role="toolbar"]')
+        ?.contains(document.activeElement);
+      setToolbar((current) =>
+        current?.target.kind === "selection" && !toolbarFocused
+          ? null
+          : current,
+      );
+      return;
+    }
+    setToolbar(toolbarFor(root, selection!, range));
+  };
+
+  // With the mode on, pointer and keyboard selections are handled when they
+  // finish (below), so the toolbar waits while one is in progress or settling
+  const auto = active && !onMoveHighlight;
+  // `presses` counts new presses and Shift+select keys: it changes if the
+  // reader starts another selection while a save is pending
+  const selecting = useRef({
+    held: false,
+    quietUntil: 0,
+    onToolbar: false,
+    presses: 0,
+    saving: 0,
+  });
+  useEffect(() => {
+    const state = selecting.current;
+    return () => void state.presses++;
+  }, []);
+  useEffect(() => {
+    if (!auto) return;
+    const state = selecting.current;
+    const root = rootRef.current;
+    const release = (settle: number) => {
+      state.held = false;
+      state.quietUntil = Date.now() + settle;
+    };
+    const down = (e: PointerEvent) => {
+      state.presses++;
+      // A click on the toolbar is not a selection
+      state.onToolbar = !!(e.target as Element).closest?.('[role="toolbar"]');
+      if (e.pointerType !== "touch" && e.button === 0 && !state.onToolbar)
+        state.held = true;
+    };
+    const up = (e: PointerEvent) => {
+      if (state.held && e.pointerType !== "touch")
+        release(MULTI_CLICK_DELAY_MS + SELECTION_DELAY_MS);
+    };
+    const keyDown = (e: KeyboardEvent) => {
+      if (e.shiftKey && SELECT_KEYS.has(e.key) && !isEditable(e.target)) {
+        state.held = true;
+        state.presses++;
+        state.onToolbar = false;
+      }
+    };
+    // No keyup arrives if the window loses focus while Shift is down
+    const blur = () => void (state.held = false);
+    const keyUp = (e: KeyboardEvent) => {
+      if (e.key === "Shift" && state.held) release(SELECTION_DELAY_MS);
+    };
+    root?.addEventListener("pointerdown", down);
+    document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", up);
+    document.addEventListener("keydown", keyDown);
+    document.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", blur);
+    return () => {
+      state.held = false;
+      root?.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+      document.removeEventListener("keydown", keyDown);
+      document.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", blur);
+    };
+  }, [auto]);
+  useSelectionChange(() => {
+    const { held, quietUntil, saving } = selecting.current;
+    if (auto && (held || saving > 0 || Date.now() < quietUntil)) return;
+    readSelection();
+  }, canHighlight);
 
   // A panel opening beside the lesson narrows it, and the toolbar stays open
   // after Explain (see handleExplain): it follows the selected text, or the
@@ -415,6 +495,90 @@ export function HighlightLayer({
       inside,
     };
   };
+
+  const [announcement, setAnnouncement] = useState({ n: 0, text: "" });
+
+  /**
+   * Mode on, selection finished: save it in the mode's colour and open the
+   * toolbar on it. Anything that would merge, or recolour, opens the normal toolbar.
+   */
+  const autoHighlight = async () => {
+    const root = rootRef.current;
+    const selection = window.getSelection();
+    if (!root || !selection || selection.rangeCount === 0) return;
+    if (selection.isCollapsed) return;
+    const next = toolbarFor(root, selection, selection.getRangeAt(0));
+    if (next?.target.kind !== "selection") return setToolbar(next);
+
+    const drafts = next.target.segments.map((s) => draftFor(s, selectedColor));
+    if (
+      drafts.some(
+        ({ merge, inside }) => merge || inside?.color === selectedColor,
+      )
+    )
+      return setToolbar(next);
+
+    const state = selecting.current;
+    const pressesBefore = state.presses;
+    let saved: Awaited<ReturnType<typeof onHighlight>>;
+    state.saving++;
+    try {
+      saved = await onHighlight(
+        drafts.map(({ draft }) => ({ draft })),
+        { silent: true },
+      );
+    } catch {
+      return setToolbar(next);
+    } finally {
+      state.saving--;
+    }
+    const highlightIds = saved.flatMap((h) =>
+      h?.id !== undefined ? [h.id] : [],
+    );
+    if (highlightIds.length === 0) return setToolbar(next);
+
+    const name =
+      HIGHLIGHT_COLORS.find((c) => c.color === selectedColor)?.label ??
+      "this colour";
+    setAnnouncement(({ n }) => ({ n: n + 1, text: `Highlighted in ${name}` }));
+    // The reader already started another selection while it saved: leave it be
+    if (state.presses !== pressesBefore) return;
+    window.getSelection()?.removeAllRanges();
+    setToolbar({
+      ...next,
+      target: { kind: "highlight", highlightIds },
+      undo: true,
+    });
+  };
+  // The saved text was redrawn, so the Undo toolbar is anchored to its drawn piece
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!toolbar?.undo || toolbar.piece || toolbar.target.kind !== "highlight")
+      return;
+    const { highlightIds } = toolbar.target;
+    const id = highlightIds[highlightIds.length - 1];
+    const piece = root?.querySelector<HTMLElement>(
+      `.${HIGHLIGHT_CLASS}[data-highlight-id="${id}"]`,
+    );
+    const region = piece?.closest<HTMLElement>(`[${REGION_ATTR}]`);
+    if (!root || !piece || !region) return;
+    const home = homeOf(root, region) ?? toolbar.home;
+    setToolbar({
+      ...toolbar,
+      home,
+      anchor: highlightToolbar(piece, region, home, id).anchor,
+      piece,
+    });
+  }, [toolbar, highlights]);
+  useSelectionEnd(
+    rootRef,
+    ({ altKey }) => {
+      if (selecting.current.onToolbar) return;
+      if (altKey) readSelection();
+      else void autoHighlight();
+    },
+    auto,
+  );
 
   const handleApplyColor = (color: HighlightColor) => {
     setSelectedColor(color);
@@ -552,6 +716,9 @@ export function HighlightLayer({
       >
         {children}
       </div>
+      <div aria-live="polite" className="sr-only">
+        <span key={announcement.n}>{announcement.text}</span>
+      </div>
       {/* At the end of the block, right after its text, so Tab reaches it
           next and it scrolls with the text */}
       {canHighlight &&
@@ -561,6 +728,7 @@ export function HighlightLayer({
             anchor={toolbar.anchor}
             selectedColor={toolbarHighlight?.color ?? selectedColor}
             isOnHighlight={toolbar.target.kind === "highlight"}
+            undo={toolbar.undo}
             onApplyColor={handleApplyColor}
             onDelete={handleDelete}
             onNote={handleNote}
