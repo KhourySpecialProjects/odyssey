@@ -227,7 +227,7 @@ describe("MentorPanel", () => {
     expect(mockCreate).toHaveBeenCalledWith({
       positionY: 120,
       content:
-        "<p><strong>What?</strong></p><p>A join &lt;b&gt;x&lt;/b&gt;.</p>",
+        '<p data-note-source="mentor"><strong>What?</strong></p><p>A join &lt;b&gt;x&lt;/b&gt;.</p>',
     });
     expect(toast.success).toHaveBeenCalledWith(
       "Saved to your notes",

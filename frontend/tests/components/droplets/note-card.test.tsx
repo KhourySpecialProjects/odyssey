@@ -237,6 +237,16 @@ describe("NoteCard", () => {
     });
   });
 
+  it("shows a From Mentor label only for notes saved from Mentor", () => {
+    const html = '<p data-note-source="mentor"><strong>Q</strong></p><p>A</p>';
+    const view = render(
+      <NoteCard {...props()} note={makeNote({ content: html })} />,
+    );
+    expect(screen.getByText("From Mentor")).toBeInTheDocument();
+    view.rerender(<NoteCard {...props()} note={makeNote()} />);
+    expect(screen.queryByText("From Mentor")).not.toBeInTheDocument();
+  });
+
   it("deletes through onDelete", () => {
     const p = props();
     render(<NoteCard {...p} />);

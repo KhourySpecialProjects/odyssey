@@ -41,7 +41,7 @@ const ESCAPES: Record<string, string> = {
 };
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-/** A note's HTML: the question in bold, then the answer as paragraphs. */
+/** A note's HTML: the question in bold (tagged as from Mentor), then the answer. */
 export function answerNoteHtml(question: string, answer: string): string {
   const paragraphs = displayAnswer(answer, { streaming: false })
     .trim()
@@ -49,7 +49,7 @@ export function answerNoteHtml(question: string, answer: string): string {
     .filter(Boolean)
     .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`);
   return [
-    `<p><strong>${escapeHtml(question)}</strong></p>`,
+    `<p data-note-source="mentor"><strong>${escapeHtml(question)}</strong></p>`,
     ...paragraphs,
   ].join("");
 }

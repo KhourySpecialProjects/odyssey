@@ -74,19 +74,19 @@ describe("answerNoteHtml", () => {
       "the question in bold, then paragraphs without refs",
       "What is a join?",
       "A join combines rows [p1].\n\nIt needs a key [p2, p3].",
-      "<p><strong>What is a join?</strong></p><p>A join combines rows.</p><p>It needs a key.</p>",
+      '<p data-note-source="mentor"><strong>What is a join?</strong></p><p>A join combines rows.</p><p>It needs a key.</p>',
     ],
     [
       "escaped question and answer",
       `Is a < b & "c"?`,
       "Use <script>x</script> and 'quotes'",
-      "<p><strong>Is a &lt; b &amp; &quot;c&quot;?</strong></p><p>Use &lt;script&gt;x&lt;/script&gt; and &#39;quotes&#39;</p>",
+      '<p data-note-source="mentor"><strong>Is a &lt; b &amp; &quot;c&quot;?</strong></p><p>Use &lt;script&gt;x&lt;/script&gt; and &#39;quotes&#39;</p>',
     ],
     [
       "linked phrases as plain words",
       "Summarize this lesson",
       "A [base case][p2] stops it [p3].",
-      "<p><strong>Summarize this lesson</strong></p><p>A base case stops it.</p>",
+      '<p data-note-source="mentor"><strong>Summarize this lesson</strong></p><p>A base case stops it.</p>',
     ],
   ])("%s", (_name, question, answer, html) => {
     expect(answerNoteHtml(question, answer)).toBe(html);
