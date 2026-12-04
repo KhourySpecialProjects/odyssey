@@ -469,6 +469,7 @@ export function LessonRenderer({
         mentorAvailable={mentorAvailable}
         hasNotes={!!enrollmentId}
         canHighlight={!!(enrollmentId || author)}
+        highlightMode={!!enrollmentId && !author}
       />
       {lessonPosition && (
         <p className="text-muted mb-3 text-sm font-medium">

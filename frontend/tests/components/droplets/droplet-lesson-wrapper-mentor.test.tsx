@@ -86,6 +86,8 @@ function renderLesson() {
   );
 }
 
+afterEach(() => act(() => useHighlightModeStore.setState({ on: false })));
+
 beforeEach(async () => {
   // A previous test's closing focus timer would otherwise steal this one's focus
   await new Promise((r) => setTimeout(r, 10));
@@ -135,7 +137,6 @@ describe("DropletLessonWrapper with the real Mentor panel", () => {
 
     await userEvent.click(tab(/Notes/));
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
-    act(() => useHighlightModeStore.setState({ on: false }));
   });
 
   it("the arrow keys in the tab list reach a working Mentor tab", async () => {

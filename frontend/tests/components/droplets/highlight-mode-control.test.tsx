@@ -39,6 +39,7 @@ describe("HighlightModeControl", () => {
 
     await userEvent.keyboard("{ArrowRight}");
     expect(screen.getByRole("radio", { name: "Pink" })).toHaveFocus();
+    expect(mode().color).toBe("#f9a8d4");
     await userEvent.keyboard("{ArrowLeft}");
     expect(mode().color).toBe("#93c5fd");
   });

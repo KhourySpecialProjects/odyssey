@@ -197,7 +197,11 @@ describe("LessonSideTools", () => {
 
     it("shows a dot and names the mode on the Notes button while it's on", () => {
       setMode(true);
-      renderTools({ hasNotes: true, canHighlight: true });
+      renderTools({
+        hasNotes: true,
+        canHighlight: true,
+        highlightMode: true,
+      });
       const notes = screen.getByRole("button", { name: /Notes Bar/ });
       expect(notes).toHaveAccessibleName(/Highlight mode on, Green/);
       expect(screen.getByTestId("highlight-mode-dot")).toHaveStyle({
@@ -207,10 +211,10 @@ describe("LessonSideTools", () => {
 
     it.each([
       ["off", false, true],
-      ["on but highlighting not allowed", true, false],
-    ])("has no dot when %s", (_n, on, canHighlight) => {
+      ["on but an author or not enrolled", true, false],
+    ])("has no dot when %s", (_n, on, highlightMode) => {
       setMode(on);
-      renderTools({ hasNotes: true, canHighlight });
+      renderTools({ hasNotes: true, canHighlight: true, highlightMode });
       expect(screen.queryByTestId("highlight-mode-dot")).toBeNull();
       expect(
         screen.getByRole("button", { name: /Notes Bar/ }),
