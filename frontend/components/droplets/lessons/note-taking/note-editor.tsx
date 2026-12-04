@@ -19,6 +19,7 @@ const NoteSource = Extension.create({
         attributes: {
           noteSource: {
             default: null,
+            keepOnSplit: false,
             parseHTML: (el) => el.getAttribute("data-note-source"),
             renderHTML: (attrs) =>
               attrs.noteSource ? { "data-note-source": attrs.noteSource } : {},

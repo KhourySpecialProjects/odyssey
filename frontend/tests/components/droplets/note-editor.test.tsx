@@ -26,7 +26,7 @@ describe("NoteEditor", () => {
       editor!.commands.insertContentAt(1, "x");
     });
     expect(onChange).toHaveBeenCalled();
-    const html = onChange.mock.calls.at(-1)[0] as string;
+    const html = onChange.mock.lastCall?.[0] as string;
     expect(html).toContain('<p data-note-source="mentor"><strong>xQ');
     expect(html.match(/data-note-source/g)).toHaveLength(1);
   });
