@@ -22,6 +22,13 @@ import { readJsonOrNull } from "@/lib/strapi-response";
 import { SetGroupArchivedForMeSchema } from "@/lib/validations/group";
 import { fetchAllPages } from "@/lib/strapi-pagination";
 
+// Minimal shape of a due-date row, as read by the pagination helpers below.
+type ExistingDueDate = {
+  id: number;
+  documentId: string;
+  authorized_user?: { id: number } | null;
+};
+
 const STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
@@ -604,7 +611,7 @@ export async function updateGroup(
   if (!access.ok) return { ok: false, error: access.error, data: null };
   const path = `/groups/${access.group.documentId}`;
 
-  const dataToSend: any = {};
+  const dataToSend: Record<string, unknown> = {};
 
   if (data.groupName) dataToSend.groupName = data.groupName;
   if (data.description) dataToSend.description = data.description;
@@ -703,7 +710,7 @@ export async function enrollUsers(
     }
 
     // Need to collect existing enrollments if uniqueDropletIds is not empty
-    let existingSet = new Set<string>();
+    const existingSet = new Set<string>();
 
     if (uniqueDropletIds.length > 0) {
       const pageSize = 250;
@@ -711,7 +718,9 @@ export async function enrollUsers(
 
       while (true) {
         // 1 query: get all existing enrollments for these members + these droplets
-        const existingEnrollments = await fetchAPI<any[]>("/enrollments", {
+        const existingEnrollments = await fetchAPI<
+          { authorizedUser?: { id: number }; droplet?: { id: number } | null }[]
+        >("/enrollments", {
           urlParams: {
             filters: {
               authorizedUser: { id: { $in: memberIds } },
@@ -855,10 +864,10 @@ export async function assignDropletDueDate(
     // Paginate to handle groups larger than Strapi's maxLimit
     const pageSize = 100;
     let page = 1;
-    let allExistingDueDates: any[] = [];
+    let allExistingDueDates: ExistingDueDate[] = [];
 
     while (true) {
-      const dueDatePage = await fetchAPI<any[]>("/due-dates", {
+      const dueDatePage = await fetchAPI<ExistingDueDate[]>("/due-dates", {
         urlParams: {
           filters: {
             authorized_user: { id: { $in: memberIds } },
@@ -878,10 +887,13 @@ export async function assignDropletDueDate(
     }
 
     const existingMap = new Map(
-      allExistingDueDates.map((dd) => [
-        dd.authorized_user?.id,
-        { id: dd.id, documentId: dd.documentId },
-      ]),
+      allExistingDueDates.map(
+        (dd) =>
+          [
+            dd.authorized_user?.id,
+            { id: dd.id, documentId: dd.documentId },
+          ] as const,
+      ),
     );
 
     const dueDatePromises = group.members.map(async (member) => {
@@ -1001,10 +1013,10 @@ export async function assignPlaylistDueDate(
     // Paginate to handle groups larger than Strapi's maxLimit
     const pageSize = 100;
     let page = 1;
-    let allExistingDueDates: any[] = [];
+    let allExistingDueDates: ExistingDueDate[] = [];
 
     while (true) {
-      const dueDatePage = await fetchAPI<any[]>("/due-dates", {
+      const dueDatePage = await fetchAPI<ExistingDueDate[]>("/due-dates", {
         urlParams: {
           filters: {
             authorized_user: { id: { $in: memberIds } },
@@ -1024,10 +1036,13 @@ export async function assignPlaylistDueDate(
     }
 
     const existingMap = new Map(
-      allExistingDueDates.map((dd) => [
-        dd.authorized_user?.id,
-        { id: dd.id, documentId: dd.documentId },
-      ]),
+      allExistingDueDates.map(
+        (dd) =>
+          [
+            dd.authorized_user?.id,
+            { id: dd.id, documentId: dd.documentId },
+          ] as const,
+      ),
     );
 
     const dueDatePromises = group.members.map(async (member) => {
