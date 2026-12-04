@@ -29,7 +29,11 @@ jest.mock("@/lib/requests/enrollment");
 // The real editor needs Tiptap and layout
 jest.mock("next/dynamic", () => () => {
   const Lazy = ({ onChange }: { onChange: (html: string) => void }) => (
-    <button data-testid="note-editor" onClick={() => onChange("<p>typed</p>")}>
+    <button
+      data-testid="note-editor"
+      contentEditable
+      suppressContentEditableWarning
+      onClick={() => onChange("<p>typed</p>")}>
       type
     </button>
   );
@@ -224,6 +228,48 @@ describe("NotesBar", () => {
           ),
         ).toBeInTheDocument(),
       );
+    });
+
+    it("opens the note it is asked to focus, scrolls to it, types in it and clears", async () => {
+      const scroll = jest.fn();
+      Element.prototype.scrollIntoView = scroll;
+      function Ask() {
+        const { focusNote, setEditingId } = useLessonNoteActions();
+        return (
+          <button
+            onClick={() => {
+              setEditingId(2);
+              focusNote(2);
+            }}
+          >
+            ask
+          </button>
+        );
+      }
+      render(
+        <LessonNotesProvider
+          userId={1}
+          lesson={mockLesson}
+          enrollmentId="123"
+          initialNotes={mockInitNotes}
+        >
+          <Ask />
+          <NotesBar {...defaultProps} />
+        </LessonNotesProvider>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "ask" }));
+
+      const editor = await screen.findByTestId("note-editor");
+      expect(editor.closest("[data-note-id]")).toHaveAttribute(
+        "data-note-id",
+        "2",
+      );
+      expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+      await waitFor(() => expect(editor).toHaveFocus());
+      // Cleared: a second ask for the same note scrolls again
+      fireEvent.click(screen.getByRole("button", { name: "ask" }));
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
     });
 
     it("keeps one note in edit mode at a time", () => {

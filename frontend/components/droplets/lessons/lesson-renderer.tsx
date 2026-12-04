@@ -116,7 +116,13 @@ export function LessonRenderer({
   // create/delete (the wrapper is keyed by lesson, so this resets per lesson).
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
   const panel = useOwnedPanel(lesson.id);
-  const { create: createLessonNote, setPlacement } = useLessonNoteActions();
+  const {
+    create: createLessonNote,
+    setPlacement,
+    focusNote,
+    setEditingId,
+    noteIdForHighlight,
+  } = useLessonNoteActions();
   const mentorAvailable = useLessonPanelStore((s) => s.mentorAvailable);
   const explain = useLessonPanelStore((s) => s.explain);
   // A new highlight is shown under a temporary (negative) id until it's saved
@@ -432,8 +438,17 @@ export function LessonRenderer({
   const handleCreateNote = async (notePos: number, highlight: Highlight) => {
     setExpanded(true);
     if (authUser && enrollmentId) {
+      // One note per highlight: open the existing one instead of a second
+      const existing = noteIdForHighlight(highlight.id);
+      if (existing !== null) {
+        setEditingId(existing);
+        focusNote(existing);
+        return;
+      }
       const id = await createLessonNote({ positionY: notePos, highlight });
       if (id !== null) {
+        setEditingId(id);
+        focusNote(id);
         setHighlights((prev) =>
           prev.map((h) => (h.id === highlight.id ? { ...h, note: {} } : h)),
         );

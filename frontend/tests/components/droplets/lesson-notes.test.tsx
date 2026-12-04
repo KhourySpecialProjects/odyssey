@@ -59,13 +59,13 @@ function Consumer() {
   );
 }
 
-const renderProvider = () =>
+const renderProvider = (initialNotes: Note[] = initial) =>
   render(
     <LessonNotesProvider
       userId={7}
       lesson={lesson}
       enrollmentId="5"
-      initialNotes={initial}
+      initialNotes={initialNotes}
     >
       <Consumer />
       <ActionsOnly />
@@ -206,6 +206,13 @@ describe("LessonNotesProvider", () => {
     );
   });
 
+  it("finds the note linked to a highlight", () => {
+    const linked = { ...note(3), highlight: { id: 50 } } as Note;
+    renderProvider([note(1), linked]);
+    expect(actionsApi.noteIdForHighlight(50)).toBe(3);
+    expect(actionsApi.noteIdForHighlight(51)).toBeNull();
+  });
+
   it("keeps actions-only consumers out of state re-renders", async () => {
     renderProvider();
     const base = { ...renders };
@@ -214,6 +221,8 @@ describe("LessonNotesProvider", () => {
     act(() => actionsApi.setEditingId(1));
     act(() => actionsApi.setNoteContent(1, "x"));
     act(() => actionsApi.announce("hi"));
+    act(() => actionsApi.focusNote(1));
+    expect(actionsApi.noteIdForHighlight(5)).toBeNull();
     click("remove");
     click("undo");
     expect(renders.actions).toBe(base.actions);
