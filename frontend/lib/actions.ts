@@ -198,7 +198,7 @@ export async function deleteDataset(fileUrl: string, dropletId: number) {
 }
 
 export async function createAuthorizedUserWithState(
-  _prevState: any,
+  _prevState: unknown,
   formData: FormData,
 ) {
   // Sign-in only here; createAuthorizedUser applies the role rule itself.
@@ -215,9 +215,39 @@ export async function createAuthorizedUserWithState(
  * unused file behind.
  */
 export async function deleteImage(fileName: string) {
+<<<<<<< HEAD
   const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
   if (!gate.ok) return { ok: false, error: gate.error };
   return removeImage(fileName);
+=======
+  try {
+    if (isLocal) {
+      const resolved = path.resolve(LOCAL_UPLOADS_DIR, fileName);
+      if (!resolved.startsWith(LOCAL_UPLOADS_DIR + path.sep)) {
+        return { ok: false, error: "Invalid file path" };
+      }
+      await unlink(resolved);
+      return { ok: true, error: null };
+    }
+
+    const bucketName = process.env.AWS_S3_BUCKET_NAME!;
+    const rootPath = process.env.AWS_S3_BUCKET_ROOT!;
+
+    const uploadParams = {
+      Bucket: bucketName,
+      Key: `${rootPath}/${fileName}`,
+    };
+
+    const response = await s3.send(new DeleteObjectCommand(uploadParams));
+
+    if (response["$metadata"].httpStatusCode != 204) {
+      return { ok: false, error: "Failed to delete image" };
+    }
+    return { ok: true, error: null };
+  } catch {
+    return { ok: false, error: "Failed to delete image" };
+  }
+>>>>>>> origin/develop
 }
 
 export async function setTimeZone(zone: string) {
@@ -690,7 +720,7 @@ export async function approveCreationRequest(
 
     const userData = await userResponse.json();
     const currentRoles = userData.data.attributes.roles?.data || [];
-    const currentRoleIds = currentRoles.map((role: any) => role.id);
+    const currentRoleIds = currentRoles.map((role: { id: number }) => role.id);
 
     // Find the Content Creator role ID
     const rolesResponse = await fetch(

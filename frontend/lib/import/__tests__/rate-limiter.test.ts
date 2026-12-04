@@ -1,9 +1,4 @@
-import {
-  checkRateLimit,
-  getRoleTier,
-  RATE_LIMITS,
-  type AIAction,
-} from "../rate-limiter";
+import { getRoleTier, RATE_LIMITS, type AIAction } from "../rate-limiter";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 
 const realDateNow = Date.now;
@@ -279,5 +274,20 @@ describe("student tier (ODY-884)", () => {
     const blocked = check("student@test.com", roles, "mentor");
     expect(blocked.allowed).toBe(false);
     expect(blocked.retryAfterMs).toBeGreaterThan(0);
+  });
+});
+
+describe("badge tier (ODY-989)", () => {
+  it.each([
+    ["Content Creator", [AuthorizedUserRoleTitle.ContentCreator], 5],
+    ["Faculty", [AuthorizedUserRoleTitle.Faculty], 10],
+  ])("allows %s %i calls an hour, then refuses", async (_n, roles, max) => {
+    jest.resetModules();
+    const { checkRateLimit: check } = await import("../rate-limiter");
+    setNow(1000);
+    for (let i = 0; i < max; i++) {
+      expect(check("badge@test.com", roles, "badge").allowed).toBe(true);
+    }
+    expect(check("badge@test.com", roles, "badge").allowed).toBe(false);
   });
 });

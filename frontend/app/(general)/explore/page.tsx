@@ -16,7 +16,7 @@ import { ContentTypeSelector } from "@/components/explore/content-type-selector"
 import { PlaylistsGrid } from "@/components/explore/playlists-grid";
 import { VoyagesGrid } from "@/components/explore/voyages-grid";
 import { getDroplets } from "@/lib/requests/droplet";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getVoyages } from "@/lib/requests/voyage";
 import { ExploreSearchProvider } from "@/components/explore/explore-search-provider";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
