@@ -22,7 +22,7 @@ import { DateTime } from "luxon";
 import {
   archiveDroplet,
   favoriteDroplet,
-  getDropletBySlug,
+  getDropletForExport,
   setDropletHidden,
 } from "@/lib/requests/droplet";
 import { IconDownload, IconHeart, IconHeartFilled } from "@tabler/icons-react";
@@ -142,7 +142,7 @@ export function DropletTile({
     try {
       const result = creatorArchive
         ? await setDropletHidden(droplet.id, !isArchived)
-        : await archiveDroplet(droplet, isArchived ? false : true);
+        : await archiveDroplet(droplet.id, isArchived ? false : true);
       if (result.success) {
         toast.success(
           isArchived
@@ -165,7 +165,7 @@ export function DropletTile({
     const newFavoriteState = !isFavorited;
 
     try {
-      const result = await favoriteDroplet(droplet, newFavoriteState);
+      const result = await favoriteDroplet(droplet.id, newFavoriteState);
 
       if (result.success) {
         setIsFavorited((prev) => !prev);
@@ -186,39 +186,7 @@ export function DropletTile({
   }
 
   async function exportDropletMarkdown() {
-    const fullDroplet = await getDropletBySlug(droplet.slug, {
-      populate: {
-        authorized_users: { fields: ["firstName", "lastName"] },
-        learningObjectives: { fields: ["objective"] },
-        nextSteps: { fields: ["label", "url"] },
-        prerequisites: { fields: ["name"] },
-        postrequisites: { fields: ["name"] },
-        tags: { fields: ["name"] },
-        lessons: {
-          fields: ["*"],
-          populate: {
-            blocks: {
-              on: {
-                "droplets.generic": { fields: ["content"] },
-                "droplets.expandable": { fields: ["title", "content"] },
-                "droplets.callout": {
-                  fields: ["content", "type", "color", "iconEnabled"],
-                },
-                "droplets.video": { fields: ["url"] },
-                "droplets.quiz": {
-                  populate: {
-                    questions: { populate: { answerOptions: true } },
-                  },
-                },
-                "droplets.open-ended-quiz": {
-                  populate: { questions: true },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
+    const fullDroplet = await getDropletForExport(droplet.slug);
     if (!fullDroplet) throw new Error("Droplet not found");
 
     const contentMeta = `# ${fullDroplet.name}

@@ -20,8 +20,6 @@ import { updateUserInfo } from "@/lib/requests/authorized-user";
 import { setTimeZone } from "@/lib/actions";
 import { TIME_ZONES } from "@/lib/time-zones";
 import { createEnrollment } from "@/lib/requests/enrollment";
-import { getDropletById } from "@/lib/requests/droplet";
-import { Droplet } from "@/types";
 
 export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -77,9 +75,8 @@ export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
           "Hey there — welcome to Odyssey! This is where you'll see updates to your droplets, playlists, and groups.",
           user,
         );
-        const introDroplet = await getDropletById<Droplet>(43);
         // createEnrollment does nothing when the user is already enrolled.
-        await createEnrollment(introDroplet, []);
+        await createEnrollment({ id: 43 }, []);
         setIsOpen(false);
         router.push("/d/introduction-to-odyssey");
       }

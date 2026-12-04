@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AddDropletDialog } from "@/components/group/add-droplet-dialog";
-import { getDroplets } from "@/lib/requests/droplet";
+import { getAddableDroplets } from "@/lib/requests/droplet";
 import { makeDroplet, makeTag } from "@/lib/testing/mock-helpers";
 
 jest.mock("@/lib/requests/droplet", () => ({
-  getDroplets: jest.fn(),
+  getAddableDroplets: jest.fn(),
 }));
 
-const mockedGetDroplets = jest.mocked(getDroplets);
+const mockedGetDroplets = jest.mocked(getAddableDroplets);
 
 describe("AddDropletDialog", () => {
   const mockDroplets = [

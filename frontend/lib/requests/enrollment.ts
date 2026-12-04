@@ -13,7 +13,7 @@ import { hasDroplet, isEnrollmentComplete } from "../enrollment-completion";
 import { assertOwner } from "@/lib/auth/guards";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
 import { revalidateTag } from "next/cache";
-import { updateDropletAverageRating } from "@/lib/requests/droplet";
+import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
 import { Droplet } from "@/types";
 import {
   calculateDropletAverageRating,

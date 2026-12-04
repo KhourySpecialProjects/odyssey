@@ -10,7 +10,7 @@
  *   - Haiku API 429 / 529 errors: mapped to user-friendly messages
  *   - Haiku API failure (non-status error): generic catch returns error
  *   - Rate limit exceeded: checkRateLimit returns { allowed: false }
- *   - Unauthenticated: getCurrentUser returns undefined
+ *   - Unauthenticated: requireRole returns unauthenticated
  *   - Missing API key: process.env.ANTHROPIC_API_KEY not set
  *   - Input validation filtering: invalid ops are stripped, valid ops returned
  *   - Two-column break operations
@@ -23,7 +23,8 @@ import {
   checkRateLimit,
   formatRateLimitError,
 } from "@/lib/import/rate-limiter";
-import { getCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/require-role";
+import { authFixtures } from "@/testing/helpers/server-action-auth";
 import type { User } from "@/types";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 
@@ -71,8 +72,8 @@ jest.mock("@/lib/import/rate-limiter", () => ({
   formatRateLimitError: jest.fn(),
 }));
 
-jest.mock("@/lib/auth/session", () => ({
-  getCurrentUser: jest.fn(),
+jest.mock("@/lib/auth/require-role", () => ({
+  requireRole: jest.fn(),
 }));
 
 // ─── typed accessors (no `as` casts) ─────────────────────────────────────────
@@ -106,7 +107,7 @@ function getMockAPIErrorClass(): new (
 
 const mockedCheckRateLimit = jest.mocked(checkRateLimit);
 const mockedFormatRateLimitError = jest.mocked(formatRateLimitError);
-const mockedGetCurrentUser = jest.mocked(getCurrentUser);
+const mockedRequireRole = jest.mocked(requireRole);
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
@@ -157,11 +158,13 @@ describe("autoFormatSlides", () => {
     };
 
     // Default: authenticated user with no rate limit
-    mockedGetCurrentUser.mockResolvedValue({
-      email: "user@example.com",
-      roles: [],
-      isActive: true,
-    } as User);
+    mockedRequireRole.mockResolvedValue(
+      authFixtures.as({
+        id: 1,
+        email: "user@example.com",
+        roles: [AuthorizedUserRoleTitle.ContentCreator],
+      }),
+    );
     mockedCheckRateLimit.mockReturnValue({ allowed: true });
     mockedFormatRateLimitError.mockReturnValue(
       "Rate limit reached. Try again in 60 minutes.",
@@ -437,7 +440,7 @@ describe("autoFormatSlides", () => {
   // ── auth / rate-limit guards ─────────────────────────────────────────────────
 
   it("returns error when user is not signed in", async () => {
-    mockedGetCurrentUser.mockResolvedValue(undefined);
+    mockedRequireRole.mockResolvedValue(authFixtures.loggedOut());
 
     const result = await autoFormatSlides(BLOCK_SUMMARIES);
 
@@ -447,18 +450,13 @@ describe("autoFormatSlides", () => {
     }
   });
 
-  it("returns error when user has no email", async () => {
-    mockedGetCurrentUser.mockResolvedValue({
-      roles: [],
-      isActive: true,
-    } as User); // no email
+  it("returns error when the caller's role can't use auto-format", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.wrongRole());
 
     const result = await autoFormatSlides(BLOCK_SUMMARIES);
 
-    expect("error" in result).toBe(true);
-    if ("error" in result) {
-      expect(result.error).toBe("You must be signed in to use auto-format.");
-    }
+    expect(result).toEqual({ error: "Your role can't use auto-format." });
+    expect(getMockedAnthropicConstructor()).not.toHaveBeenCalled();
   });
 
   it("returns rate limit error when checkRateLimit returns { allowed: false }", async () => {
@@ -481,11 +479,13 @@ describe("autoFormatSlides", () => {
   });
 
   it("passes user email and roles to checkRateLimit", async () => {
-    mockedGetCurrentUser.mockResolvedValue({
-      email: "faculty@example.com",
-      roles: [AuthorizedUserRoleTitle.Faculty],
-      isActive: true,
-    } as User);
+    mockedRequireRole.mockResolvedValue(
+      authFixtures.as({
+        id: 2,
+        email: "faculty@example.com",
+        roles: [AuthorizedUserRoleTitle.Faculty],
+      }),
+    );
     getMockedAnthropicConstructor().mockImplementation(() => ({
       messages: {
         create: jest.fn().mockResolvedValue(makeSdkResponse("[]")),

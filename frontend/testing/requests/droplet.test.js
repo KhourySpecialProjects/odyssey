@@ -11,7 +11,6 @@ import {
   getDraftDroplets,
   getInReviewDroplets,
   getRandomFunFactDroplet,
-  updateDropletAverageRating,
   updateDropletFunFact,
   updateDroplet,
   archiveDroplet,
@@ -19,11 +18,14 @@ import {
   favoriteDroplet,
   getFavoritedDropletIds,
 } from "@/lib/requests/droplet";
+import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
 import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment-server";
 import { revalidateTag } from "next/cache";
 import { fetchAPI } from "@/lib/utils";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { makeEmptyResponse } from "@/lib/testing/mock-helpers";
+
+jest.mock("server-only", () => ({}));
 
 jest.mock("@/lib/requests/lesson", () => ({
   addLesson: jest.fn(),
@@ -34,6 +36,7 @@ jest.mock("@/lib/auth/require-role", () => ({
 }));
 
 jest.mock("@/lib/auth/review-freeze", () => ({
+  loadDropletForWrite: jest.fn(),
   checkDropletUpdate: jest.fn(),
   checkDropletContentWrite: jest.fn(),
   checkDropletDelete: jest.fn(),
@@ -51,6 +54,15 @@ function allowReviewFreeze() {
     .requireMock("@/lib/auth/require-role")
     .requireRole.mockResolvedValue(ADMIN_GATE);
   const freeze = jest.requireMock("@/lib/auth/review-freeze");
+  freeze.loadDropletForWrite.mockResolvedValue({
+    id: 10,
+    documentId: "doc10",
+    name: "Original Droplet",
+    inReview: false,
+    status: "published",
+    originalDropletId: null,
+    ownerIds: [],
+  });
   freeze.checkDropletUpdate.mockResolvedValue({ ok: true });
   freeze.checkDropletContentWrite.mockResolvedValue({ ok: true });
   freeze.checkDropletDelete.mockResolvedValue({
@@ -61,6 +73,19 @@ function allowReviewFreeze() {
   freeze.checkPublishDraft.mockResolvedValue({ ok: true });
 }
 allowReviewFreeze();
+
+/** Signs in as this user, a System Admin (these tests are about the request logic). */
+function signInAs(id) {
+  jest.requireMock("@/lib/auth/require-role").requireRole.mockResolvedValue({
+    ok: true,
+    user: { ...ADMIN_GATE.user, id, documentId: `doc${id}` },
+  });
+}
+function signedOut() {
+  jest
+    .requireMock("@/lib/auth/require-role")
+    .requireRole.mockResolvedValue({ ok: false, error: "unauthenticated" });
+}
 jest.mock("next/cache", () => ({
   revalidatePath: jest.fn(),
   revalidateTag: jest.fn(),
@@ -96,6 +121,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  allowReviewFreeze();
   getCurrentUser.mockResolvedValue({ email: "test@example.com" });
   getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
 });
@@ -674,10 +700,8 @@ describe("Droplet API Functions", () => {
 
       const mockDroplet = { id: 1, slug: "test-droplet" };
 
-      const result = await archiveDroplet(mockDroplet, true);
+      const result = await archiveDroplet(mockDroplet.id, true);
 
-      expect(getCurrentUser).toHaveBeenCalled();
-      expect(getAuthorizedUserByEmail).toHaveBeenCalledWith("test@example.com");
       expect(getEnrollmentByUserAndDroplet).toHaveBeenCalledWith(1, 1);
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringMatching("/api/enrollments/enrollment-1"),
@@ -694,13 +718,11 @@ describe("Droplet API Functions", () => {
       expect(revalidateTag).toHaveBeenCalledWith("enrollments-1");
     });
 
-    it("handles missing user email", async () => {
-      getCurrentUser.mockResolvedValue(null);
+    it("refuses a signed-out caller", async () => {
+      signedOut();
 
-      const mockDroplet = { id: 1, slug: "test-droplet" };
-
-      const result = await archiveDroplet(mockDroplet, true);
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
+      const result = await archiveDroplet(1, true);
+      expect(result).toEqual({ success: false, error: "unauthenticated" });
       expect(revalidateTag).not.toHaveBeenCalled();
     });
   });
@@ -757,13 +779,6 @@ describe("Droplet API Functions", () => {
 
       const result = await createDroplet(dropletData);
 
-      expect(getCurrentUser).toHaveBeenCalled();
-      expect(getAuthorizedUserByEmail).toHaveBeenCalledWith(
-        "test@example.com",
-        {
-          populate: {},
-        },
-      );
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringMatching(/\/api\/droplets$/),
         expect.objectContaining({
@@ -843,8 +858,8 @@ describe("Droplet API Functions", () => {
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 
-    it("handles missing user email", async () => {
-      getCurrentUser.mockResolvedValue(null);
+    it("refuses a signed-out caller", async () => {
+      signedOut();
 
       const dropletData = {
         name: "Test Droplet",
@@ -858,28 +873,7 @@ describe("Droplet API Functions", () => {
 
       expect(result).toEqual({
         ok: false,
-        error: "Database Error: Failed to create droplet.",
-        data: null,
-      });
-      expect(revalidateTag).not.toHaveBeenCalled();
-    });
-
-    it("handles missing author", async () => {
-      getAuthorizedUserByEmail.mockResolvedValue(null);
-
-      const dropletData = {
-        name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
-        tagIds: [1, 2],
-        learningObjectives: ["Objective 1"],
-      };
-
-      const result = await createDroplet(dropletData);
-
-      expect(result).toEqual({
-        ok: false,
-        error: "Database Error: Failed to create droplet.",
+        error: "unauthenticated",
         data: null,
       });
       expect(revalidateTag).not.toHaveBeenCalled();
@@ -951,7 +945,7 @@ describe("Droplet API Functions", () => {
         { id: 1, dropletsFavorited: [{ id: 10 }, { id: 20 }] },
       ]);
 
-      const ids = await getFavoritedDropletIds(1);
+      const ids = await getFavoritedDropletIds();
 
       expect(ids).toEqual([10, 20]);
       expect(fetchAPI).toHaveBeenCalledWith(
@@ -968,12 +962,12 @@ describe("Droplet API Functions", () => {
 
     it("returns an empty list when the user has no favorites", async () => {
       fetchAPI.mockResolvedValueOnce([{ id: 1 }]);
-      expect(await getFavoritedDropletIds(1)).toEqual([]);
+      expect(await getFavoritedDropletIds()).toEqual([]);
     });
 
     it("returns an empty list when the user is not found", async () => {
       fetchAPI.mockResolvedValueOnce([]);
-      expect(await getFavoritedDropletIds(1)).toEqual([]);
+      expect(await getFavoritedDropletIds()).toEqual([]);
     });
   });
 
@@ -1005,10 +999,7 @@ describe("Droplet API Functions", () => {
         json: () => Promise.resolve({ data: { id: 1 } }),
       });
 
-      const result = await favoriteDroplet(
-        { id: 1, slug: "test-droplet" },
-        true,
-      );
+      const result = await favoriteDroplet(1, true);
 
       expect(result).toEqual({ success: true });
       // Favorites are per-user; the global droplets cache stays warm.
@@ -1023,10 +1014,7 @@ describe("Droplet API Functions", () => {
         ok: false,
       });
 
-      const result = await favoriteDroplet(
-        { id: 1, slug: "test-droplet" },
-        true,
-      );
+      const result = await favoriteDroplet(1, true);
 
       expect(result).toEqual({ success: false, error: expect.any(Error) });
       expect(revalidateTag).not.toHaveBeenCalled();
@@ -1040,8 +1028,7 @@ describe("duplicateDroplet", () => {
     const { fetchAPI } = require("@/lib/utils");
     fetchAPI.mockReset();
     jest.clearAllMocks();
-    getCurrentUser.mockResolvedValue({ email: "test@test.com" });
-    getAuthorizedUserByEmail.mockResolvedValue({ id: 5 });
+    signInAs(5);
   });
 
   it("successfully duplicates a droplet", async () => {
@@ -1184,12 +1171,12 @@ describe("duplicateDroplet", () => {
   });
 
   it("fails when user not authenticated", async () => {
-    getCurrentUser.mockResolvedValue(null);
+    signedOut();
 
     const result = await duplicateDroplet(10);
 
     expect(result.ok).toBe(false);
-    expect(result.isExisting).toBe(false);
+    expect(result.error).toBe("unauthenticated");
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 

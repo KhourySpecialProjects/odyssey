@@ -10,8 +10,5 @@
  * entries below. See docs/agent/server-action-auth.md.
  */
 export const CLIENT_QUERY_ACTIONS: Record<string, `ODY-${number}`> = {
-  "lib/requests/droplet.ts#getDropletById": "ODY-511",
-  "lib/requests/droplet.ts#getDropletBySlug": "ODY-511",
-  "lib/requests/droplet.ts#getDroplets": "ODY-511",
   "lib/requests/notes.ts#getNotesByAuthorizedUserAndLesson": "ODY-511",
 };

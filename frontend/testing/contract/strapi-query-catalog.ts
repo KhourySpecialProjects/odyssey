@@ -208,6 +208,8 @@ const FREEZE_LOOKUPS: Route[] = [
 
 const DUPLICATE_DROPLET = routes([
   ME_ROUTE,
+  // The write-rights check reads inReview; the draft lookup below does not.
+  ["GET", /^\/droplets$/, list(FREEZE_DROPLET), /inReview/],
   ["GET", /^\/droplets$/, list(), /originalDropletId/],
   ["GET", /^\/droplets$/, list(dropletEnt(1))],
 ]);
@@ -443,6 +445,7 @@ export const MODULE_PATHS: Record<string, string> = {
   dataset: "@/lib/requests/dataset",
   "droplet-analytics": "@/lib/requests/droplet-analytics",
   "droplet-badge": "@/lib/requests/droplet-badge",
+  "droplet-rating": "@/lib/requests/droplet-rating",
   droplet: "@/lib/requests/droplet",
   enrollment: "@/lib/requests/enrollment",
   feed: "@/lib/requests/feed",
@@ -614,7 +617,10 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getDraftDroplets", (m) => m.getDraftDroplets()),
     call("getInReviewDroplets", (m) => m.getInReviewDroplets()),
     call("getRandomFunFactDroplet", (m) => m.getRandomFunFactDroplet()),
-    call("getFavoritedDropletIds", (m) => m.getFavoritedDropletIds(1)),
+    call("getFavoritedDropletIds", (m) => m.getFavoritedDropletIds()),
+    call("getAddableDroplets", (m) => m.getAddableDroplets()),
+    call("findDropletByName", (m) => m.findDropletByName("Sentinel droplet")),
+    call("getDropletForExport", (m) => m.getDropletForExport(SLUG)),
     call(
       "updateDroplet",
       (m) =>
@@ -672,7 +678,7 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("duplicateDroplet", (m) => m.duplicateDroplet(1), DUPLICATE_DROPLET),
     call(
       "favoriteDroplet",
-      (m) => m.favoriteDroplet(DROPLET, true),
+      (m) => m.favoriteDroplet(1, true),
       routes([
         ME_ROUTE,
         [
@@ -1115,6 +1121,7 @@ export const SKIPPED: Record<string, Record<string, string>> = {
     deleteMentorChat: WRITE,
     deleteAllMentorChats: WRITE,
   },
+  "droplet-rating": { updateDropletAverageRating: WRITE },
   "droplet-badge": {
     getPickedBadges:
       "custom route GET /droplet-badges/picked, not a v4 entry (ODY-987)",
@@ -1144,7 +1151,6 @@ export const SKIPPED: Record<string, Record<string, string>> = {
   },
   dataset: { createDataset: WRITE, deleteDataset: WRITE },
   droplet: {
-    updateDropletAverageRating: WRITE,
     updateDropletFunFact: WRITE,
     deepDeleteDroplet: "custom deep-delete route (ODY-211)",
     togglePresentationEnabled: WRITE,
