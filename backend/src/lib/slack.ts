@@ -3,8 +3,9 @@
  *
  * Sends a structured Block Kit message to the configured SLACK_WEBHOOK_URL.
  * Set SLACK_WEBHOOK_URL in backend/.env (or the ECS task environment) to
- * enable notifications; if the variable is absent the function is a no-op so
- * the app never fails due to a missing webhook.
+ * enable notifications. The webhook alone decides: wherever it is set the
+ * message is sent, whatever NODE_ENV is. If the variable is absent the
+ * function is a no-op so the app never fails due to a missing webhook.
  */
 
 /**
@@ -34,8 +35,6 @@ export interface SlackPayload {
  * Aborts after 5 s to avoid hanging lifecycle hooks.
  */
 export async function sendSlackNotification(payload: SlackPayload): Promise<void> {
-  if (process.env.NODE_ENV !== 'production') return;
-
   const webhookUrl = process.env.SLACK_WEBHOOK_URL;
 
   if (!webhookUrl) {

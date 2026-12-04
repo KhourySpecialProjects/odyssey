@@ -25,7 +25,7 @@ const {
   getPlaylistById,
   getPlaylistBySlug,
   getPlaylists,
-} = require("../../lib/requests/playlist");
+} = require("../../lib/requests/playlist-reads");
 const { getTags, getTagBySlug } = require("../../lib/requests/tag");
 const { getCurrentUser } = require("../../lib/auth/session");
 const {

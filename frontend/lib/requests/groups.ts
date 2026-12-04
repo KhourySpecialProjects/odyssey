@@ -3,15 +3,15 @@
 import { Group } from "@/types";
 import { StrapiRequestParams } from "@/types/strapi";
 import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
-import { getAuthorizedUserByEmail } from "./authorized-user";
 import type { Droplet, DueDate, Playlist } from "@/types";
 import { revalidateTag } from "next/cache";
 import { enrollInPlaylist } from "./playlist-enrollment-server";
-import { getCurrentUser } from "../auth/session";
 import { createEnrollmentDirect } from "./enrollment-server";
 import { enrollInVoyageDirect } from "./voyage-enrollment-server";
 import { CACHE_TAGS } from "../cache-tags";
 import { requireRole } from "@/lib/auth/require-role";
+import { withAuth, assertOwner, type AuthUser } from "@/lib/auth/guards";
+import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import {
   resolveDocumentId,
   resolveDocumentIds,
@@ -25,241 +25,215 @@ import { fetchAllPages } from "@/lib/strapi-pagination";
 const STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
-/**
- * Gets all groups where the authorized user has a management role (creator, admin, or manager).
- * @param authorizedUserId The ID of the authorized user
- * @param options Strapi query modifiers
- * @returns Array of groups the user can manage
- */
-export async function getManagedGroups(
-  authorizedUserId: number,
-  {
-    sort = ["groupName:asc"],
-    filters = {},
-    pagination = { pageSize: 25, page: 1 },
-    populate = {
-      members: {
-        fields: ["id", "email"],
-      },
-      admins: {
-        fields: ["id", "email"],
-      },
-      managers: {
-        fields: ["id", "email"],
-      },
-      creator: {
-        fields: ["id", "email"],
-      },
-    },
-    fields = ["id", "groupName", "slug", "semester", "isArchived"],
-  }: StrapiRequestParams = {},
-): Promise<Group[]> {
-  const path = `/groups`;
-  const urlParams = {
-    sort,
-    filters: {
-      ...filters,
-      $or: [
-        { creator: { id: { $eq: authorizedUserId } } },
-        { admins: { id: { $eq: authorizedUserId } } },
-        { managers: { id: { $eq: authorizedUserId } } },
-      ],
-    },
-    populate,
-    fields,
-    pagination,
-  };
+type GroupRole = "members" | "managers" | "admins";
+const GROUP_ROLES: readonly GroupRole[] = ["members", "managers", "admins"];
 
-  return await fetchAPI<Group[]>(path, {
-    urlParams,
+/** Roles that may create a group. */
+const GROUP_CREATOR_ROLES = [
+  AuthorizedUserRoleTitle.Faculty,
+  AuthorizedUserRoleTitle.SysAdmin,
+];
+
+/** Ids only: enough to decide who the caller is in a group. */
+const GROUP_ACCESS_POPULATE = {
+  creator: { fields: ["id"] },
+  admins: { fields: ["id"] },
+  managers: { fields: ["id"] },
+  members: { fields: ["id"] },
+};
+
+type GroupAccessResult =
+  | { ok: true; group: Group }
+  | { ok: false; error: "forbidden" };
+
+/**
+ * Loads a group fresh from Strapi (never cached, never from the client) and
+ * checks the caller against its people. "manage" lets in the creator, admins
+ * and managers; "read" also lets in members. A System Admin passes either.
+ * A group that doesn't exist is "forbidden", so a caller can't probe ids.
+ */
+async function authorizeGroup(
+  user: AuthUser,
+  groupId: number,
+  level: "manage" | "read",
+  extraPopulate: Record<string, unknown> = {},
+): Promise<GroupAccessResult> {
+  const groups = await fetchAPI<Group[]>("/groups", {
+    urlParams: {
+      filters: { id: { $eq: groupId } },
+      fields: ["id", "documentId"],
+      populate: { ...GROUP_ACCESS_POPULATE, ...extraPopulate },
+      pagination: { pageSize: 1, page: 1 },
+    },
+    next: { tags: [CACHE_TAGS.allGroups], revalidate: 0 },
+  });
+  const group = groups?.[0];
+  if (!group) return { ok: false, error: "forbidden" };
+  return authorizeLoadedGroup(user, group, level);
+}
+
+/** The same check, for a group a read already loaded with the access ids. */
+function authorizeLoadedGroup(
+  user: AuthUser,
+  group: Group,
+  level: "manage" | "read",
+): GroupAccessResult {
+  const ids = [
+    group.creator?.id,
+    ...(group.admins ?? []).map((u) => u.id),
+    ...(group.managers ?? []).map((u) => u.id),
+    ...(level === "read" ? (group.members ?? []).map((u) => u.id) : []),
+  ];
+  const owner = assertOwner(ids, user);
+  return owner.ok ? { ok: true, group } : { ok: false, error: owner.error };
+}
+
+const PEOPLE_EMAIL = { fields: ["id", "email"] };
+
+/**
+ * Groups the signed-in user manages (creator, admin or manager). The caller
+ * comes from the session; a signed-out caller gets an empty list.
+ */
+export async function getManagedGroups(): Promise<Group[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const me = gate.user.id;
+
+  return await fetchAPI<Group[]>("/groups", {
+    urlParams: {
+      sort: ["groupName:asc"],
+      filters: {
+        $or: [
+          { creator: { id: { $eq: me } } },
+          { admins: { id: { $eq: me } } },
+          { managers: { id: { $eq: me } } },
+        ],
+      },
+      populate: {
+        members: PEOPLE_EMAIL,
+        admins: PEOPLE_EMAIL,
+        managers: PEOPLE_EMAIL,
+        creator: PEOPLE_EMAIL,
+      },
+      fields: ["id", "groupName", "slug", "semester", "isArchived"],
+      pagination: { pageSize: 25, page: 1 },
+    },
     next: { tags: [CACHE_TAGS.allGroups], revalidate: 900 },
   });
 }
 
 /**
- * Gets a specific group by its slug, including full member details if the user has permission.
- * @param slug The unique slug of the desired group
- * @param authorizedUserId The ID of the authorized user requesting access
- * @param options Strapi query modifiers
- * @returns The group if found and user has access, null otherwise
+ * A group by slug with its people's emails, for its creator, admins and
+ * managers (or a System Admin). Anyone else gets null.
  */
-export async function getGroupBySlug(
-  slug: string,
-  authorizedUserId: number,
-  {
-    populate = {
-      members: {
-        fields: ["id", "email"],
-      },
-      admins: {
-        fields: ["id", "email"],
-      },
-      managers: {
-        fields: ["id", "email"],
-      },
-      creator: {
-        fields: ["id", "email"],
-      },
-    },
-  }: StrapiRequestParams = {},
-): Promise<Group | null> {
-  const path = `/groups`;
-  const urlParams = {
-    filters: {
-      slug: { $eq: slug },
-      $or: [
-        { creator: { id: { $eq: authorizedUserId } } },
-        { admins: { id: { $eq: authorizedUserId } } },
-        { managers: { id: { $eq: authorizedUserId } } },
-      ],
-    },
-    populate,
-    pagination: {
-      pageSize: 1,
-      page: 1,
-    },
-  };
+export async function getGroupBySlug(slug: string): Promise<Group | null> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return null;
 
-  return await fetchAPI<Group[]>(path, {
-    urlParams,
+  const groups = await fetchAPI<Group[]>("/groups", {
+    urlParams: {
+      filters: { slug: { $eq: slug } },
+      populate: {
+        members: PEOPLE_EMAIL,
+        admins: PEOPLE_EMAIL,
+        managers: PEOPLE_EMAIL,
+        creator: PEOPLE_EMAIL,
+      },
+      pagination: { pageSize: 1, page: 1 },
+    },
     next: { tags: [CACHE_TAGS.allGroups], revalidate: 900 },
-  }).then((groups) => groups[0] || null);
+  });
+  const group = groups[0];
+  if (!group) return null;
+  const access = authorizeLoadedGroup(gate.user, group, "manage");
+  return access.ok ? group : null;
 }
 
 /**
- * Gets a specific group by its slug, including full member details if the user has permission.
- * @param id The ID of the authorized user requesting access
- * @param options Strapi query modifiers
- * @returns The group if found and user has access, null otherwise
+ * A group by numeric id for its people (members included) and System Admins.
+ * Anyone else gets null.
  */
-export async function getGroupByID(
-  id: number,
-  {
-    populate = {
-      members: {
-        populate: {
-          playlists: {
-            fields: ["id", "name"],
-          },
-        },
-        fields: ["id", "email"],
-      },
-      admins: {
-        fields: ["id", "email"],
-      },
-      managers: {
-        fields: ["id", "email"],
-      },
-      creator: {
-        fields: ["id", "email"],
-      },
-      droplets: {
-        fields: ["id"],
-      },
-      playlists: {
-        populate: {
-          droplets: {
-            fields: ["id", "name", "slug", "type", "focusArea", "difficulty"],
-          },
-        },
-        fields: ["id", "name", "slug"],
-      },
-      voyages: {
-        fields: ["id", "name", "slug"],
-      },
-    },
-  }: StrapiRequestParams = {},
-): Promise<Group> {
-  const path = `/groups`;
-  const urlParams = {
-    filters: {
-      id: { $eq: id },
-    },
-    populate,
-    pagination: {
-      pageSize: 1,
-      page: 1,
-    },
-  };
+export async function getGroupByID(id: number): Promise<Group | null> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return null;
 
-  return await fetchAPI<Group[]>(path, {
-    urlParams,
+  const groups = await fetchAPI<Group[]>("/groups", {
+    urlParams: {
+      filters: { id: { $eq: id } },
+      populate: {
+        members: {
+          populate: { playlists: { fields: ["id", "name"] } },
+          fields: ["id", "email"],
+        },
+        admins: PEOPLE_EMAIL,
+        managers: PEOPLE_EMAIL,
+        creator: PEOPLE_EMAIL,
+        droplets: { fields: ["id"] },
+        playlists: {
+          populate: {
+            droplets: {
+              fields: ["id", "name", "slug", "type", "focusArea", "difficulty"],
+            },
+          },
+          fields: ["id", "name", "slug"],
+        },
+        voyages: { fields: ["id", "name", "slug"] },
+      },
+      pagination: { pageSize: 1, page: 1 },
+    },
     next: { tags: [CACHE_TAGS.allGroups], revalidate: 900 },
-  }).then((groups) => groups[0]);
+  });
+  const group = groups[0];
+  if (!group) return null;
+  const access = authorizeLoadedGroup(gate.user, group, "read");
+  return access.ok ? group : null;
 }
 
 /**
- * Gets all groups where the authorized user is a member (including groups they manage).
- * @param authorizedUserId The ID of the authorized user
- * @param options Strapi query modifiers
- * @returns Array of groups the user belongs to
+ * Every group the signed-in user belongs to (creator, admin, manager or
+ * member). The caller comes from the session; signed out gets an empty list.
  */
-export async function getUserGroups(
-  authorizedUserId: number,
-  {
-    sort = ["groupName:asc"],
-    filters = {},
-    pagination,
-    populate = {
-      members: {
-        fields: ["id", "email"],
-      },
-      admins: {
-        fields: ["id", "email"],
-      },
-      managers: {
-        fields: ["id", "email"],
-      },
-      creator: {
-        fields: ["id", "email", "firstName", "lastName"],
-      },
-      users_archived: {
-        fields: ["id"],
-      },
-    },
-    fields = ["id", "groupName", "slug", "semester", "isArchived"],
-  }: StrapiRequestParams = {},
-): Promise<Group[]> {
-  const path = `/groups`;
+export async function getUserGroups(): Promise<Group[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const me = gate.user.id;
+
   const baseParams = {
-    sort,
+    sort: ["groupName:asc"],
     filters: {
-      ...filters,
       $or: [
-        { creator: { id: { $eq: authorizedUserId } } },
-        { admins: { id: { $eq: authorizedUserId } } },
-        { managers: { id: { $eq: authorizedUserId } } },
-        { members: { id: { $eq: authorizedUserId } } },
+        { creator: { id: { $eq: me } } },
+        { admins: { id: { $eq: me } } },
+        { managers: { id: { $eq: me } } },
+        { members: { id: { $eq: me } } },
       ],
     },
-    populate,
-    fields,
+    populate: {
+      members: PEOPLE_EMAIL,
+      admins: PEOPLE_EMAIL,
+      managers: PEOPLE_EMAIL,
+      creator: { fields: ["id", "email", "firstName", "lastName"] },
+      users_archived: { fields: ["id"] },
+    },
+    fields: ["id", "groupName", "slug", "semester", "isArchived"],
   };
 
   // Every page carries the per-user tag so refreshUserGroups can invalidate
   // the whole paginated list for this user, not just one page of it.
   const cacheOptions = {
-    tags: [CACHE_TAGS.allGroups, CACHE_TAGS.userGroups(authorizedUserId)],
+    tags: [CACHE_TAGS.allGroups, CACHE_TAGS.userGroups(me)],
     revalidate: 900,
   };
 
-  // An explicitly requested page is returned as-is.
-  if (pagination) {
-    return await fetchAPI<Group[]>(path, {
-      urlParams: { ...baseParams, pagination },
-      next: cacheOptions,
-    });
-  }
-
-  // Otherwise walk every page. The result covers all four roles at once and
-  // callers split it by role afterwards, so a single page would silently drop
-  // groups from whichever roles sort last.
+  // The result covers all four roles at once and callers split it by role
+  // afterwards, so a single page would silently drop groups from whichever
+  // roles sort last. Walk every page.
   const pageSize = 100;
   let page = 1;
   let allGroups: Group[] = [];
 
   while (true) {
-    const groupPage = await fetchAPI<Group[]>(path, {
+    const groupPage = await fetchAPI<Group[]>("/groups", {
       urlParams: { ...baseParams, pagination: { pageSize, page } },
       next: cacheOptions,
     });
@@ -287,21 +261,31 @@ export async function refreshUserGroups(): Promise<
   return { ok: true };
 }
 
+type MemberUpdates = {
+  connect?: { role: GroupRole; userIds: number[] };
+  disconnect?: { role: GroupRole; userIds: number[] };
+};
+
+type GroupWriteResult<T = Group> =
+  | { ok: true; error: null; data: T }
+  | { ok: false; error: string; data: null };
+
 /**
- * Updates the members of a group. Requires management permissions.
- * @param groupId The ID of the group to update
- * @param updates The member updates to apply
- * @returns The updated group
+ * Writes member changes to a group the caller was already authorized for.
+ * No auth of its own: only the exports below call it, after their own gate.
+ * `group` was loaded by `authorizeGroup`, so its documentId is the server's.
  */
-export async function updateGroupMembers(
-  groupId: number,
-  updates: {
-    connect?: { role: "members" | "managers" | "admins"; userIds: number[] };
-    disconnect?: { role: "members" | "managers" | "admins"; userIds: number[] };
-  },
-): Promise<Group> {
-  const path = `/groups/${await resolveDocumentId("groups", groupId)}`;
-  const { connect, disconnect } = updates;
+async function applyMemberUpdates(
+  group: Group,
+  { connect, disconnect }: MemberUpdates,
+): Promise<GroupWriteResult> {
+  // The role names a relation field on the group, so only the three people
+  // fields are allowed through (never e.g. `creator`).
+  for (const change of [connect, disconnect]) {
+    if (change && !GROUP_ROLES.includes(change.role)) {
+      return { ok: false, error: "Invalid role", data: null };
+    }
+  }
 
   // Build the data object based on provided updates. Relation values are
   // documentIds on Strapi v5.
@@ -316,6 +300,7 @@ export async function updateGroupMembers(
 
   if (disconnect) {
     data[disconnect.role] = {
+      ...data[disconnect.role],
       disconnect: await resolveDocumentIds(
         "authorized-users",
         disconnect.userIds,
@@ -323,7 +308,7 @@ export async function updateGroupMembers(
     };
   }
 
-  const result = await fetchAPI<Group>(path, {
+  const result = await fetchAPI<Group>(`/groups/${group.documentId}`, {
     options: {
       method: "PUT",
       body: JSON.stringify({ data }),
@@ -332,72 +317,89 @@ export async function updateGroupMembers(
   revalidateTag(CACHE_TAGS.allGroups);
   revalidateTag(CACHE_TAGS.allDueDates);
   revalidateTag(CACHE_TAGS.allUserDashboards);
-  return result;
+  return { ok: true, error: null, data: result };
 }
 
 /**
- * Helper function to add members to a group
+ * Updates the members of a group. Only the group's creator, admins and
+ * managers (or a System Admin) can.
  */
+export async function updateGroupMembers(
+  groupId: number,
+  updates: MemberUpdates,
+) {
+  return withAuth([], async (user) => {
+    const access = await authorizeGroup(user, groupId, "manage");
+    if (!access.ok) return { ok: false, error: access.error, data: null };
+    return applyMemberUpdates(access.group, updates);
+  });
+}
+
+/** Adds members to a group. Same rule as `updateGroupMembers`. */
 export async function addGroupMembers(
   groupId: number,
   userIds: number[],
-  role: "members" | "managers" | "admins" = "members",
-): Promise<Group> {
-  return updateGroupMembers(groupId, {
-    connect: { role, userIds },
+  role: GroupRole = "members",
+) {
+  return withAuth([], async (user) => {
+    const access = await authorizeGroup(user, groupId, "manage");
+    if (!access.ok) return { ok: false, error: access.error, data: null };
+    return applyMemberUpdates(access.group, { connect: { role, userIds } });
   });
 }
 
-/**
- * Helper function to remove members from a group
- */
+/** Removes members from a group. Same rule as `updateGroupMembers`. */
 export async function removeGroupMembers(
   groupId: number,
   userIds: number[],
-  role: "members" | "managers" | "admins" = "members",
-): Promise<Group> {
-  return updateGroupMembers(groupId, {
-    disconnect: { role, userIds },
+  role: GroupRole = "members",
+) {
+  return withAuth([], async (user) => {
+    const access = await authorizeGroup(user, groupId, "manage");
+    if (!access.ok) return { ok: false, error: access.error, data: null };
+    return applyMemberUpdates(access.group, {
+      disconnect: { role, userIds },
+    });
   });
 }
 
-/**
- * Changes a user's role within a group
- */
+/** Moves a user between roles in a group. Same rule as `updateGroupMembers`. */
 export async function changeGroupMemberRole(
   groupId: number,
   userId: number,
-  fromRole: "members" | "managers" | "admins",
-  toRole: "members" | "managers" | "admins",
-): Promise<Group> {
-  return updateGroupMembers(groupId, {
-    disconnect: { role: fromRole, userIds: [userId] },
-    connect: { role: toRole, userIds: [userId] },
+  fromRole: GroupRole,
+  toRole: GroupRole,
+) {
+  return withAuth([], async (user) => {
+    const access = await authorizeGroup(user, groupId, "manage");
+    if (!access.ok) return { ok: false, error: access.error, data: null };
+    return applyMemberUpdates(access.group, {
+      disconnect: { role: fromRole, userIds: [userId] },
+      connect: { role: toRole, userIds: [userId] },
+    });
   });
 }
 
 /**
- * Creates a new group with the specified creator and optional initial members.
- * @param authorizedUserId The ID of the user creating the group (becomes creator)
- * @param data The group data
- * @returns The created group
+ * Creates a group. Faculty and System Admins only; the creator is always the
+ * signed-in user.
  */
-export async function createGroup(
-  authorizedUserId: number,
-  data: {
-    groupName: string;
-    description?: string;
-    semester?: string;
-    initialMembers?: {
-      admins?: number[];
-      managers?: number[];
-      memberIds?: number[];
-    };
-    droplets?: number[];
-    playlists?: number[];
-    voyages?: number[];
-  },
-): Promise<Group> {
+export async function createGroup(data: {
+  groupName: string;
+  description?: string;
+  semester?: string;
+  initialMembers?: {
+    admins?: number[];
+    managers?: number[];
+    memberIds?: number[];
+  };
+  droplets?: number[];
+  playlists?: number[];
+  voyages?: number[];
+}): Promise<GroupWriteResult> {
+  const gate = await requireRole(GROUP_CREATOR_ROLES);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+  const user = gate.user;
   const path = `/groups`;
   const {
     groupName,
@@ -418,7 +420,7 @@ export async function createGroup(
     playlistDocIds,
     voyageDocIds,
   ] = await Promise.all([
-    resolveDocumentId("authorized-users", authorizedUserId),
+    resolveDocumentId("authorized-users", user),
     initialMembers?.admins &&
       resolveDocumentIds("authorized-users", initialMembers.admins),
     initialMembers?.managers &&
@@ -453,87 +455,90 @@ export async function createGroup(
   revalidateTag(CACHE_TAGS.allGroups);
   revalidateTag(CACHE_TAGS.allUserDashboards);
 
-  return result;
+  return { ok: true, error: null, data: result };
 }
 
-export async function getGroupBySlugV2(
-  slug: string,
-  {
-    populate = {
-      members: {
-        fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
-      },
-      admins: {
-        fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
-      },
-      managers: {
-        fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
-      },
-      creator: {
-        fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
-      },
-      droplets: {
-        fields: [
-          "id",
-          "name",
-          "slug",
-          "status",
-          "focusArea",
-          "difficulty",
-          "type",
-          "averageRating",
-          "description",
-        ],
-        populate: {
-          lessons: {
-            fields: ["id", "name", "slug", "type"],
-          },
+/**
+ * The group page's data: people, droplets, playlists and voyages. Only the
+ * group's people (members included) and System Admins get it; anyone else,
+ * signed out included, gets null.
+ */
+export async function getGroupBySlugV2(slug: string): Promise<Group | null> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return null;
+
+  const populate = {
+    members: {
+      fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
+    },
+    admins: {
+      fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
+    },
+    managers: {
+      fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
+    },
+    creator: {
+      fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
+    },
+    droplets: {
+      fields: [
+        "id",
+        "name",
+        "slug",
+        "status",
+        "focusArea",
+        "difficulty",
+        "type",
+        "averageRating",
+        "description",
+      ],
+      populate: {
+        lessons: {
+          fields: ["id", "name", "slug", "type"],
         },
-        sort: "name:asc",
       },
-      playlists: {
-        fields: ["id", "name", "slug", "isPublic"],
-        populate: {
-          droplets: {
-            fields: ["id", "name", "slug", "type"],
-          },
+      sort: "name:asc",
+    },
+    playlists: {
+      fields: ["id", "name", "slug", "isPublic"],
+      populate: {
+        droplets: {
+          fields: ["id", "name", "slug", "type"],
         },
-        sort: "name:asc",
       },
-      voyages: {
-        fields: ["id", "name", "slug", "status"],
-        sort: "name:asc",
-        populate: {
-          voyage_nodes: {
-            fields: [
-              "id",
-              "label",
-              "orderIndex",
-              "isMainPath",
-              "branchType",
-              "nodeType",
-            ],
-            populate: {
-              playlist: {
-                fields: ["id", "name", "slug"],
-                populate: { droplets: { fields: ["id", "name", "slug"] } },
-              },
+      sort: "name:asc",
+    },
+    voyages: {
+      fields: ["id", "name", "slug", "status"],
+      sort: "name:asc",
+      populate: {
+        voyage_nodes: {
+          fields: [
+            "id",
+            "label",
+            "orderIndex",
+            "isMainPath",
+            "branchType",
+            "nodeType",
+          ],
+          populate: {
+            playlist: {
+              fields: ["id", "name", "slug"],
+              populate: { droplets: { fields: ["id", "name", "slug"] } },
             },
-            sort: "orderIndex:asc",
           },
+          sort: "orderIndex:asc",
         },
       },
     },
-    fields = ["*", "dropletDueDates"],
-  }: StrapiRequestParams = {},
-): Promise<Group | null> {
+  };
   const path = `/groups`;
   const urlParams = {
     filters: {
       slug: { $eq: slug },
     },
     populate,
-    fields,
+    fields: ["*", "dropletDueDates"],
   };
 
   const groups = await fetchAPI<Group[]>(path, {
@@ -541,9 +546,16 @@ export async function getGroupBySlugV2(
     next: { tags: [CACHE_TAGS.allGroups], revalidate: 900 },
   });
 
-  return groups[0] || null;
+  const group = groups[0];
+  if (!group) return null;
+  const access = authorizeLoadedGroup(gate.user, group, "read");
+  return access.ok ? group : null;
 }
 
+/**
+ * Edits a group. Only its creator, admins and managers (or a System Admin)
+ * can. Writes to the group the check loaded, never to a client documentId.
+ */
 export async function updateGroup(
   groupId: number,
   data: {
@@ -585,8 +597,12 @@ export async function updateGroup(
       slug?: string;
     }>;
   },
-): Promise<Group> {
-  const path = `/groups/${await resolveDocumentId("groups", groupId)}`;
+): Promise<GroupWriteResult> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+  const access = await authorizeGroup(gate.user, groupId, "manage");
+  if (!access.ok) return { ok: false, error: access.error, data: null };
+  const path = `/groups/${access.group.documentId}`;
 
   const dataToSend: any = {};
 
@@ -653,10 +669,26 @@ export async function updateGroup(
   revalidateTag(CACHE_TAGS.allDueDates);
   revalidateTag(CACHE_TAGS.allUserDashboards);
 
-  return result;
+  return { ok: true, error: null, data: result };
 }
 
-export async function enrollUsers(group: Group) {
+/**
+ * Enrolls a group's members in everything the group assigns. Only the group's
+ * creator, admins and managers (or a System Admin) can. The group is loaded
+ * here from `groupId`, so a caller can't choose who gets enrolled in what.
+ */
+export async function enrollUsers(
+  groupId: number,
+): Promise<GroupWriteResult<null>> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+  const access = await authorizeGroup(gate.user, groupId, "manage", {
+    droplets: { fields: ["id"] },
+    playlists: { fields: ["id"], populate: { droplets: { fields: ["id"] } } },
+    voyages: { fields: ["id"] },
+  });
+  if (!access.ok) return { ok: false, error: access.error, data: null };
+  const group = access.group;
   try {
     const allDropletIds = [
       ...(group.droplets?.map((d) => d.id) || []),
@@ -667,7 +699,7 @@ export async function enrollUsers(group: Group) {
     const memberIds = group.members?.map((m) => m.id) || [];
 
     if (memberIds.length === 0) {
-      return;
+      return { ok: true, error: null, data: null };
     }
 
     // Need to collect existing enrollments if uniqueDropletIds is not empty
@@ -771,6 +803,7 @@ export async function enrollUsers(group: Group) {
         `enrollUsers completed with ${failures.length} failures out of ${allTasks.length} tasks`,
       );
     }
+    return { ok: true, error: null, data: null };
   } catch (error) {
     console.error("Error enrolling users:", error);
     throw error;
@@ -779,14 +812,14 @@ export async function enrollUsers(group: Group) {
 
 //NEW REQUESTS FOR DUE DATE COLLECTION TYPE
 
-// Due-date relations are written as documentIds on Strapi v5. The member,
-// group and item come from the caller of an exported Server Action, so only
-// their numeric ids are used - never a client-supplied documentId.
+// Due-date relations are written as documentIds on Strapi v5. The group and
+// its members come from the server (`authorizeGroup`); the item's id comes
+// from the caller, so only its numeric id is used - never a documentId.
 async function resolveDueDateRelations(
   member: { id: number },
   group: Group,
   kind: "droplet" | "playlist",
-  item: Droplet | Playlist,
+  item: { id: number },
 ) {
   const [authorized_user, itemDocId, groupDocId] = await Promise.all([
     resolveDocumentId("authorized-users", member.id),
@@ -796,11 +829,22 @@ async function resolveDueDateRelations(
   return { authorized_user, [kind]: itemDocId, group: groupDocId };
 }
 
+/**
+ * Sets or clears a droplet's due date for every member of a group. Only the
+ * group's creator, admins and managers (or a System Admin) can. The group and
+ * its members are loaded here from `groupId`.
+ */
 export async function assignDropletDueDate(
   date: string | null,
-  group: Group,
-  droplet: Droplet,
+  groupId: number,
+  dropletId: number,
 ) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  const access = await authorizeGroup(gate.user, groupId, "manage");
+  if (!access.ok) return { success: false, error: access.error };
+  const group = access.group;
+
   try {
     if (!group.members || group.members.length === 0) {
       return { success: false, error: "No members found in the group" };
@@ -818,7 +862,7 @@ export async function assignDropletDueDate(
         urlParams: {
           filters: {
             authorized_user: { id: { $in: memberIds } },
-            droplet: { id: { $eq: droplet.id } },
+            droplet: { id: { $eq: dropletId } },
             group: { id: { $eq: group.id } },
           },
           fields: ["id", "documentId", "dueDate"],
@@ -871,12 +915,9 @@ export async function assignDropletDueDate(
       } else {
         let relations: Awaited<ReturnType<typeof resolveDueDateRelations>>;
         try {
-          relations = await resolveDueDateRelations(
-            member,
-            group,
-            "droplet",
-            droplet,
-          );
+          relations = await resolveDueDateRelations(member, group, "droplet", {
+            id: dropletId,
+          });
         } catch (error) {
           if (!(error instanceof StrapiEntryNotFoundError)) throw error;
           console.error(`Failed to add due date for user ${member.id}:`, error);
@@ -934,11 +975,22 @@ export async function assignDropletDueDate(
   }
 }
 
+/**
+ * Sets or clears a playlist's due date for every member of a group. Only the
+ * group's creator, admins and managers (or a System Admin) can. The group and
+ * its members are loaded here from `groupId`.
+ */
 export async function assignPlaylistDueDate(
   date: string | null,
-  group: Group,
-  playlist: Playlist,
+  groupId: number,
+  playlistId: number,
 ) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  const access = await authorizeGroup(gate.user, groupId, "manage");
+  if (!access.ok) return { success: false, error: access.error };
+  const group = access.group;
+
   try {
     if (!group.members || group.members.length === 0) {
       return { success: false, error: "No members found in the group" };
@@ -956,7 +1008,7 @@ export async function assignPlaylistDueDate(
         urlParams: {
           filters: {
             authorized_user: { id: { $in: memberIds } },
-            playlist: { id: { $eq: playlist.id } },
+            playlist: { id: { $eq: playlistId } },
             group: { id: { $eq: group.id } },
           },
           fields: ["id", "documentId", "dueDate"],
@@ -1009,12 +1061,9 @@ export async function assignPlaylistDueDate(
       } else {
         let relations: Awaited<ReturnType<typeof resolveDueDateRelations>>;
         try {
-          relations = await resolveDueDateRelations(
-            member,
-            group,
-            "playlist",
-            playlist,
-          );
+          relations = await resolveDueDateRelations(member, group, "playlist", {
+            id: playlistId,
+          });
         } catch (error) {
           if (!(error instanceof StrapiEntryNotFoundError)) throw error;
           console.error(`Failed to add due date for user ${member.id}:`, error);
@@ -1072,14 +1121,22 @@ export async function assignPlaylistDueDate(
   }
 }
 
-//gets AuthorizedUser's enrollment in Droplet
-export async function getGroupDueDate(item: Droplet | Playlist, group: Group) {
+/** The group's due date for one droplet or playlist. Group people only. */
+export async function getGroupDueDate(
+  item: Droplet | Playlist,
+  groupId: number,
+) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  const access = await authorizeGroup(gate.user, groupId, "read");
+  if (!access.ok) return { success: false, error: access.error };
+
   try {
     const dueDates = await fetchAPI<DueDate[]>(`/due-dates`, {
       urlParams: {
         filters: {
           group: {
-            id: { $eq: group.id },
+            id: { $eq: groupId },
           },
           ...("type" in item
             ? {
@@ -1128,42 +1185,44 @@ const DUE_DATE_ITEM_POPULATE = {
  * quickly, and older rows used to push the upcoming ones off the page. The
  * group page only shows upcoming dates and the day-after "Late!" badge.
  */
-export async function getGroupDueDates(
-  group: Group,
-  {
-    sort = ["dueDate:asc"],
-    fields,
-  }: Pick<StrapiRequestParams, "sort" | "fields"> = {},
-): Promise<DueDate[]> {
+export async function getGroupDueDates(groupId: number): Promise<DueDate[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const access = await authorizeGroup(gate.user, groupId, "read");
+  if (!access.ok) return [];
+
   return fetchAllPages<DueDate>("/due-dates", {
     urlParams: {
-      sort,
+      sort: ["dueDate:asc"],
       filters: {
         $and: [
-          { group: { id: { $eq: group.id } } },
+          { group: { id: { $eq: groupId } } },
           { dueDate: { $gte: recentDueDateCutoff() } },
         ],
       },
       populate: DUE_DATE_ITEM_POPULATE,
-      fields: [...(fields || []), "dueDate"],
+      fields: ["dueDate"],
     },
     next: { tags: [CACHE_TAGS.allDueDates], revalidate: 900 },
   });
 }
 
-/** All of a user's due dates, oldest first, from every page (ODY-626). */
-export async function getUserDueDates(
-  authorizedUserId: number,
-  {
-    sort = ["dueDate:asc"],
-    fields,
-  }: Pick<StrapiRequestParams, "sort" | "fields"> = {},
-): Promise<DueDate[]> {
+/**
+ * All of the signed-in user's due dates, oldest first, from every page
+ * (ODY-626). The user comes from the session; signed out gets none.
+ */
+export async function getUserDueDates({
+  sort = ["dueDate:asc"],
+  fields,
+}: Pick<StrapiRequestParams, "sort" | "fields"> = {}): Promise<DueDate[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+
   return fetchAllPages<DueDate>("/due-dates", {
     urlParams: {
       sort,
       filters: {
-        $and: [{ authorized_user: { id: { $eq: authorizedUserId } } }],
+        $and: [{ authorized_user: { id: { $eq: gate.user.id } } }],
       },
       populate: DUE_DATE_ITEM_POPULATE,
       fields: [...(fields || []), "dueDate"],
@@ -1172,83 +1231,58 @@ export async function getUserDueDates(
   });
 }
 
+/**
+ * Deletes a group. Only its creator, admins and managers (or a System Admin)
+ * can. Deletes the group the check loaded, never a client documentId.
+ */
 export async function deleteGroup(id: number) {
-  try {
-    const group = await getGroupByID(id);
-
-    let url: string;
+  return withAuth([], async (user) => {
     try {
-      url = await strapiEntryUrl("groups", {
-        id,
-        documentId: group?.documentId,
+      const access = await authorizeGroup(user, id, "manage");
+      if (!access.ok) return { ok: false, error: access.error, data: null };
+
+      const url = await strapiEntryUrl("groups", access.group);
+
+      const response = await fetch(url, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
+          ...STRAPI_RESPONSE_FORMAT_HEADER,
+        },
       });
-    } catch (error) {
-      if (error instanceof StrapiEntryNotFoundError) {
+
+      const body = await readJsonOrNull(response);
+
+      if (!response.ok) {
         return { ok: false, error: "Failed to delete group.", data: null };
       }
-      throw error;
+
+      revalidateTag(CACHE_TAGS.authors);
+      revalidateTag(CACHE_TAGS.allGroups);
+      revalidateTag(CACHE_TAGS.allDueDates);
+      revalidateTag(CACHE_TAGS.allUserDashboards);
+      return { ok: true, error: null, data: body?.data ?? null };
+    } catch (err) {
+      console.error(err);
+      return {
+        ok: false,
+        error: "Database Error: Failed to Delete Group.",
+        data: null,
+      };
     }
-
-    const response = await fetch(url, {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-        ...STRAPI_RESPONSE_FORMAT_HEADER,
-      },
-    });
-
-    const body = await readJsonOrNull(response);
-
-    if (!response.ok) {
-      return { ok: false, error: "Failed to delete group.", data: null };
-    }
-
-    revalidateTag(CACHE_TAGS.authors);
-    revalidateTag(CACHE_TAGS.allGroups);
-    revalidateTag(CACHE_TAGS.allDueDates);
-    revalidateTag(CACHE_TAGS.allUserDashboards);
-    return { ok: true, error: null, data: body?.data ?? null };
-  } catch (err) {
-    console.error(err);
-    return { error: "Database Error: Failed to Delete Group." };
-  }
+  });
 }
 
 export async function archiveGroup(group: Group, archiveState: boolean) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-
-    const [authorizedUser, fullGroup] = await Promise.all([
-      getAuthorizedUserByEmail(user.email),
-      // `group` comes from the caller, so look it up by its numeric id only.
-      fetchAPI<Group>(
-        `/groups/${await resolveDocumentId("groups", group.id)}`,
-        {
-          urlParams: {
-            populate: {
-              creator: { fields: ["id"] },
-              admins: { fields: ["id"] },
-              managers: { fields: ["id"] },
-            },
-          },
-          next: { tags: [CACHE_TAGS.allGroups], revalidate: 0 },
-        },
-      ),
-    ]);
-
-    const canArchive =
-      fullGroup.creator?.id === authorizedUser.id ||
-      fullGroup.admins?.some((a) => a.id === authorizedUser.id) ||
-      fullGroup.managers?.some((m) => m.id === authorizedUser.id);
-    if (!canArchive) {
-      return {
-        success: false,
-        error:
-          "Only group creators, admins, or managers can archive this group",
-      };
-    }
+    // `group` comes from the caller, so look it up by its numeric id only.
+    const access = await authorizeGroup(gate.user, group.id, "manage");
+    if (!access.ok) return { success: false, error: access.error };
+    const fullGroup = access.group;
 
     const data: { isArchived: boolean; users_archived?: { set: string[] } } = {
       isArchived: archiveState,
@@ -1282,7 +1316,7 @@ export async function archiveGroup(group: Group, archiveState: boolean) {
     return { success: true };
   } catch (error) {
     console.error("Error archiving group:", error);
-    return { success: false, error };
+    return { success: false, error: "Failed to archive group" };
   }
 }
 

@@ -27,7 +27,7 @@ export function PlaylistDueDateBlock({
 
   useEffect(() => {
     const getDueDates = async () => {
-      const response = await getGroupDueDate(currentPlaylist, existingGroup);
+      const response = await getGroupDueDate(currentPlaylist, existingGroup.id);
       if (response && "dueDate" in response) {
         setDueDate(
           response.dueDate ? DateTime.fromISO(response.dueDate) : null,
@@ -47,8 +47,8 @@ export function PlaylistDueDateBlock({
     const handleSaveDate = async () => {
       await assignPlaylistDueDate(
         dueDate ? dueDate.toISO() : DateTime.local().toISO(),
-        existingGroup,
-        currentPlaylist,
+        existingGroup.id,
+        currentPlaylist.id,
       );
     };
     handleSaveDate();
@@ -58,7 +58,7 @@ export function PlaylistDueDateBlock({
     setRemovePopupVisible(false);
     setIsRemoveClicked(true);
     const handleRemoveDate = async () => {
-      await assignPlaylistDueDate(null, existingGroup, currentPlaylist);
+      await assignPlaylistDueDate(null, existingGroup.id, currentPlaylist.id);
       setDueDate(null);
     };
     handleRemoveDate();
