@@ -33,6 +33,18 @@ const { revalidateTag } = require("next/cache");
 
 const mockGroups = require("../mocks/groupsMock");
 
+jest.mock("../../lib/auth/require-role", () => ({
+  requireRole: jest.fn(async () => ({
+    ok: true,
+    user: { id: 1, email: "a@example.invalid", roles: ["System Admin"] },
+  })),
+}));
+
+// Read rights are covered in the droplet and lesson auth tests.
+jest.mock("../../lib/auth/droplet-read", () => ({
+  checkLessonRead: jest.fn(async () => ({ ok: true })),
+}));
+
 jest.mock("../../lib/utils", () => ({
   fetchAPI: jest.fn(),
   flattenAttributes: jest.fn((data) => {
@@ -453,13 +465,11 @@ describe("Droplet tests", () => {
 
 describe("getLessonBySlug", () => {
   it("should return the lesson corresponding to the given slug", async () => {
-    const mockLesson = [
-      {
-        id: 1,
-        name: "Lesson 1",
-        slug: "lesson-1",
-      },
-    ];
+    const mockLesson = {
+      id: 1,
+      name: "Lesson 1",
+      slug: "lesson-1",
+    };
 
     fetchAPI.mockResolvedValue([mockLesson]);
 

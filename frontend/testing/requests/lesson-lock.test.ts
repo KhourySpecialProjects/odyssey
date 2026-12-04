@@ -74,7 +74,9 @@ describe("Lesson Lock API Functions", () => {
     });
 
     it("returns null when not authenticated", async () => {
-      mockedGetCurrentUser.mockResolvedValueOnce(undefined);
+      jest
+        .mocked(requireRole)
+        .mockResolvedValueOnce({ ok: false, error: "unauthenticated" });
 
       const id = await getCurrentAuthorizedUserId();
       expect(id).toBeNull();

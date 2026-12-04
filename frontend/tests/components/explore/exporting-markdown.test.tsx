@@ -1,12 +1,12 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { DropletTile } from "@/components/droplets/droplet-tile";
 import { Block, Droplet } from "@/types";
-import { getDropletBySlug } from "@/lib/requests/droplet";
+import { getDropletForExport } from "@/lib/requests/droplet";
 import { toast } from "sonner";
 
 jest.mock("@/lib/requests/droplet", () => ({
   ...jest.requireActual("@/lib/requests/droplet"),
-  getDropletBySlug: jest.fn(),
+  getDropletForExport: jest.fn(),
   archiveDroplet: jest.fn(),
   favoriteDroplet: jest.fn(),
 }));
@@ -174,7 +174,7 @@ describe("Export Droplet to Markdown", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (getDropletBySlug as jest.Mock).mockResolvedValue(mockDroplet);
+    (getDropletForExport as jest.Mock).mockResolvedValue(mockDroplet);
   });
 
   describe("Button Visibility", () => {
@@ -427,7 +427,7 @@ describe("Export Droplet to Markdown", () => {
   describe("Edge Cases", () => {
     it("handles droplet with no tags", async () => {
       const dropletNoTags = { ...mockDroplet, tags: undefined };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoTags);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoTags);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoTags} isAdmin={true} />);
@@ -439,7 +439,7 @@ describe("Export Droplet to Markdown", () => {
 
     it("handles droplet with no authors", async () => {
       const dropletNoAuthors = { ...mockDroplet, authorized_users: undefined };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoAuthors);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoAuthors);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoAuthors} isAdmin={true} />);
@@ -451,7 +451,7 @@ describe("Export Droplet to Markdown", () => {
 
     it("handles droplet with no lessons", async () => {
       const dropletNoLessons = { ...mockDroplet, lessons: undefined };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoLessons);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoLessons);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoLessons} isAdmin={true} />);
@@ -463,7 +463,7 @@ describe("Export Droplet to Markdown", () => {
 
     it("handles droplet with empty learning objectives", async () => {
       const dropletNoObjectives = { ...mockDroplet, learningObjectives: [] };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoObjectives);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoObjectives);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoObjectives} isAdmin={true} />);
@@ -475,7 +475,7 @@ describe("Export Droplet to Markdown", () => {
 
     it("handles droplet with no prerequisites", async () => {
       const dropletNoPrereqs = { ...mockDroplet, prerequisites: undefined };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoPrereqs);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoPrereqs);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoPrereqs} isAdmin={true} />);
@@ -487,7 +487,7 @@ describe("Export Droplet to Markdown", () => {
 
     it("handles droplet with no postrequisites", async () => {
       const dropletNoPostreqs = { ...mockDroplet, postrequisites: undefined };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoPostreqs);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoPostreqs);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoPostreqs} isAdmin={true} />);
@@ -499,7 +499,7 @@ describe("Export Droplet to Markdown", () => {
 
     it("handles droplet with no next steps", async () => {
       const dropletNoNextSteps = { ...mockDroplet, nextSteps: undefined };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoNextSteps);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoNextSteps);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoNextSteps} isAdmin={true} />);
@@ -525,7 +525,7 @@ describe("Export Droplet to Markdown", () => {
           },
         ],
       };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletEmptyBlocks);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletEmptyBlocks);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletEmptyBlocks} isAdmin={true} />);
@@ -540,7 +540,7 @@ describe("Export Droplet to Markdown", () => {
         ...mockDroplet,
         name: 'Test & <Special> "Characters"',
       };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletSpecialName);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletSpecialName);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletSpecialName} isAdmin={true} />);
@@ -555,7 +555,7 @@ describe("Export Droplet to Markdown", () => {
         ...mockDroplet,
         description: "A".repeat(10000),
       };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(longDroplet);
+      (getDropletForExport as jest.Mock).mockResolvedValue(longDroplet);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={longDroplet} isAdmin={true} />);
@@ -606,7 +606,7 @@ describe("Export Droplet to Markdown", () => {
           },
         ],
       };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletMultiQuiz);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletMultiQuiz);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletMultiQuiz} isAdmin={true} />);
@@ -651,7 +651,9 @@ describe("Export Droplet to Markdown", () => {
           },
         ],
       };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletMultiOpenQuiz);
+      (getDropletForExport as jest.Mock).mockResolvedValue(
+        dropletMultiOpenQuiz,
+      );
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletMultiOpenQuiz} isAdmin={true} />);
@@ -698,7 +700,9 @@ describe("Export Droplet to Markdown", () => {
           },
         ],
       };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletMultiParagraph);
+      (getDropletForExport as jest.Mock).mockResolvedValue(
+        dropletMultiParagraph,
+      );
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletMultiParagraph} isAdmin={true} />);
@@ -732,7 +736,7 @@ describe("Export Droplet to Markdown", () => {
           },
         ],
       };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletEmptyCallout);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletEmptyCallout);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletEmptyCallout} isAdmin={true} />);
@@ -793,7 +797,7 @@ describe("Export Droplet to Markdown", () => {
           },
         ],
       } as any;
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletWithTable);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletWithTable);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletWithTable} isAdmin={true} />);
@@ -811,7 +815,7 @@ describe("Export Droplet to Markdown", () => {
   describe("Export failures", () => {
     it("shows an error toast when the droplet can't be fetched", async () => {
       jest.spyOn(console, "error").mockImplementation(() => {});
-      (getDropletBySlug as jest.Mock).mockRejectedValue(new Error("boom"));
+      (getDropletForExport as jest.Mock).mockRejectedValue(new Error("boom"));
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={mockDroplet} isAdmin={true} />);
@@ -827,7 +831,7 @@ describe("Export Droplet to Markdown", () => {
 
     it("shows an error toast when the droplet is not found", async () => {
       jest.spyOn(console, "error").mockImplementation(() => {});
-      (getDropletBySlug as jest.Mock).mockResolvedValue(undefined);
+      (getDropletForExport as jest.Mock).mockResolvedValue(undefined);
 
       render(<DropletTile droplet={mockDroplet} isAdmin={true} />);
       fireEvent.click(screen.getByRole("button", { name: /export markdown/i }));
@@ -841,7 +845,7 @@ describe("Export Droplet to Markdown", () => {
   describe("Droplets created before difficulty was required", () => {
     it("exports a droplet with no difficulty", async () => {
       const dropletNoDifficulty = { ...mockDroplet, difficulty: null };
-      (getDropletBySlug as jest.Mock).mockResolvedValue(dropletNoDifficulty);
+      (getDropletForExport as jest.Mock).mockResolvedValue(dropletNoDifficulty);
       const blobSpy = jest.spyOn(global, "Blob");
 
       render(<DropletTile droplet={dropletNoDifficulty} isAdmin={true} />);

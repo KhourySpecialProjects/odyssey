@@ -10,8 +10,6 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { LessonSchema } from "../validations/lesson";
 import { CACHE_TAGS } from "@/lib/cache-tags";
-import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
 import { LESSON_BLOCKS_POPULATE } from "@/lib/requests/lesson-populates";
 import qs from "qs";
 import {
@@ -22,6 +20,9 @@ import {
 } from "@/lib/strapi-document-id";
 import { isValidId } from "@/lib/auth/valid-id";
 import { withAuth } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/require-role";
+import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
+import { checkLessonRead } from "@/lib/auth/droplet-read";
 import {
   checkDropletContentWrite,
   checkLessonWrite,
@@ -45,12 +46,16 @@ export async function getLessonBySlug<T extends Partial<Lesson> = Lesson>(
   { sort, filters, fields = ["*"] }: StrapiRequestParams = {},
   { fresh = false }: { fresh?: boolean } = {},
 ): Promise<T> {
+  // Lessons of a draft droplet are read only by its authors and reviewers.
+  const gate = await requireRole([]);
+  if (!gate.ok) return undefined as unknown as T;
   const path = `/lessons`;
   const urlParams = {
     sort,
     filters: { ...filters, slug },
     populate: LESSON_BLOCKS_POPULATE,
-    fields,
+    // The read check below needs the id, whatever the caller asked for.
+    fields: fields.includes("*") ? fields : [...fields, "id"],
     pagination: {
       pageSize: 1,
       page: 1,
@@ -61,12 +66,15 @@ export async function getLessonBySlug<T extends Partial<Lesson> = Lesson>(
   // droplet data, so droplet-level mutations (ratings, metadata autosave)
   // must not flush every lesson page. Every mutation that changes lesson
   // data revalidates `lesson` (see cache-tags.ts).
-  return await fetchAPI<T[]>(path, {
+  const lesson = await fetchAPI<T[]>(path, {
     urlParams,
     ...(fresh
       ? { cache: "no-store" as const }
       : { next: { tags: [CACHE_TAGS.lesson], revalidate: 900 } }),
   }).then((lessons) => lessons[0]);
+  if (!lesson) return lesson;
+  const read = await checkLessonRead(gate.user, (lesson as Lesson).id);
+  return read.ok ? lesson : (undefined as unknown as T);
 }
 
 /**
@@ -123,10 +131,28 @@ export async function markLessonAsComplete(
   completedLessonIds: number[],
   lessonId: number,
 ) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return false;
+  const authorizedUser = gate.user;
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("User not authenticated");
-    const authorizedUser = await getAuthorizedUserByEmail(user.email);
+    // The enrollment must be the caller's own. Read it fresh by id: the
+    // client's enrollment id is only a target to check, never trusted.
+    const owned = await fetchAPI<{ id: number }[]>("/enrollments", {
+      urlParams: {
+        filters: {
+          $and: [
+            /^\d+$/.test(enrollmentId)
+              ? { id: { $eq: Number(enrollmentId) } }
+              : { documentId: { $eq: enrollmentId } },
+            { authorizedUser: { id: { $eq: authorizedUser.id } } },
+          ],
+        },
+        fields: ["id"],
+        pagination: { pageSize: 1, page: 1 },
+      },
+      cache: "no-store",
+    });
+    if (!owned?.[0]) return false;
 
     // A missing enrollment or lesson throws StrapiEntryNotFoundError here,
     // which the catch below turns into `false`, like the old 404 did.
@@ -257,6 +283,10 @@ async function applyLessonUpdate(
 }
 
 export async function revalidateLesson() {
+  // Only an editor reaches the callers (the lesson blocks in the draft
+  // editor), so a visitor can't flush the lesson cache.
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) return;
   revalidateTag(CACHE_TAGS.lesson);
 }
 
