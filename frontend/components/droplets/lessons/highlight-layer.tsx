@@ -77,7 +77,7 @@ interface HighlightLayerProps {
    */
   onHighlight: (
     requests: HighlightRequest[],
-    options?: { withNote?: boolean },
+    options?: { withNote?: boolean; silent?: boolean },
   ) => Promise<(Highlight | null)[]>;
   onRecolorHighlight: (highlightIds: number[], color: HighlightColor) => void;
   onDeleteHighlight: (highlightIds: number[]) => void;
@@ -333,7 +333,19 @@ export function HighlightLayer({
   // With the mode on, pointer and keyboard selections are handled when they
   // finish (below), so the toolbar waits while one is in progress or settling
   const auto = active && !onMoveHighlight;
-  const selecting = useRef({ held: false, quietUntil: 0, onToolbar: false });
+  // `presses` counts new presses and Shift+select keys: it changes if the
+  // reader starts another selection while a save is pending
+  const selecting = useRef({
+    held: false,
+    quietUntil: 0,
+    onToolbar: false,
+    presses: 0,
+    saving: 0,
+  });
+  useEffect(() => {
+    const state = selecting.current;
+    return () => void state.presses++;
+  }, []);
   useEffect(() => {
     if (!auto) return;
     const state = selecting.current;
@@ -343,6 +355,7 @@ export function HighlightLayer({
       state.quietUntil = Date.now() + settle;
     };
     const down = (e: PointerEvent) => {
+      state.presses++;
       // A click on the toolbar is not a selection
       state.onToolbar = !!(e.target as Element).closest?.('[role="toolbar"]');
       if (e.pointerType !== "touch" && e.button === 0 && !state.onToolbar)
@@ -355,9 +368,12 @@ export function HighlightLayer({
     const keyDown = (e: KeyboardEvent) => {
       if (e.shiftKey && SELECT_KEYS.has(e.key) && !isEditable(e.target)) {
         state.held = true;
+        state.presses++;
         state.onToolbar = false;
       }
     };
+    // No keyup arrives if the window loses focus while Shift is down
+    const blur = () => void (state.held = false);
     const keyUp = (e: KeyboardEvent) => {
       if (e.key === "Shift" && state.held) release(SELECTION_DELAY_MS);
     };
@@ -366,6 +382,7 @@ export function HighlightLayer({
     document.addEventListener("pointercancel", up);
     document.addEventListener("keydown", keyDown);
     document.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", blur);
     return () => {
       state.held = false;
       root?.removeEventListener("pointerdown", down);
@@ -373,6 +390,7 @@ export function HighlightLayer({
       document.removeEventListener("pointercancel", up);
       document.removeEventListener("keydown", keyDown);
       document.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", blur);
     };
   }, [auto]);
   // Touch selections have no end event (the handles send none), so with the
@@ -385,8 +403,8 @@ export function HighlightLayer({
     return () => document.removeEventListener("pointerdown", track, true);
   }, [auto]);
   useSelectionChange(() => {
-    const { held, quietUntil } = selecting.current;
-    if (auto && (held || Date.now() < quietUntil)) return;
+    const { held, quietUntil, saving } = selecting.current;
+    if (auto && (held || saving > 0 || Date.now() < quietUntil)) return;
     readSelection();
   }, canHighlight);
 
@@ -517,14 +535,19 @@ export function HighlightLayer({
     )
       return setToolbar(next);
 
-    const picked = selection.toString();
+    const state = selecting.current;
+    const pressesBefore = state.presses;
     let saved: Awaited<ReturnType<typeof onHighlight>>;
+    state.saving++;
     try {
       saved = await onHighlight(
         drafts.map(({ draft, merge }) => ({ draft, merge })),
+        { silent: true },
       );
     } catch {
       return setToolbar(next);
+    } finally {
+      state.saving--;
     }
     const highlightIds = saved.flatMap((h) =>
       h?.id !== undefined ? [h.id] : [],
@@ -536,7 +559,7 @@ export function HighlightLayer({
       "this colour";
     setAnnouncement(({ n }) => ({ n: n + 1, text: `Highlighted in ${name}` }));
     // The reader already started another selection while it saved: leave it be
-    if (window.getSelection()?.toString() !== picked) return;
+    if (state.presses !== pressesBefore) return;
     window.getSelection()?.removeAllRanges();
     setToolbar({
       ...next,
@@ -544,6 +567,26 @@ export function HighlightLayer({
       undo: true,
     });
   };
+  // The saved text was redrawn, so the Undo toolbar is anchored to its drawn piece
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!toolbar?.undo || toolbar.piece || toolbar.target.kind !== "highlight")
+      return;
+    const { highlightIds } = toolbar.target;
+    const id = highlightIds[highlightIds.length - 1];
+    const piece = root?.querySelector<HTMLElement>(
+      `.${HIGHLIGHT_CLASS}[data-highlight-id="${id}"]`,
+    );
+    const region = piece?.closest<HTMLElement>(`[${REGION_ATTR}]`);
+    if (!root || !piece || !region) return;
+    const home = homeOf(root, region) ?? toolbar.home;
+    setToolbar({
+      ...toolbar,
+      home,
+      anchor: highlightToolbar(piece, region, home, id).anchor,
+      piece,
+    });
+  }, [toolbar, highlights]);
   useSelectionEnd(
     rootRef,
     ({ altKey }) => {
