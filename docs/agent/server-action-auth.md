@@ -61,6 +61,12 @@ Every exported function in a `"use server"` file is a public POST endpoint. Anyo
 
 `"unauthenticated"` or `"forbidden"` from the gate, plus `"in_review"` (`REVIEW_FROZEN_ERROR` in `lib/review-roles.ts`) when the droplet is frozen for the caller. The lesson editor, `useDropletUpdate` and the fun fact generator read `"in_review"` to show the freeze message; nothing else reads the error text. The review checks can also return `"Not Found"` and `"Could not verify edit access."` (a failed lookup fails closed).
 
+## Enrollment actions (ODY-507)
+
+- `lib/requests/enrollment.ts`, `voyage-enrollment.ts` and `playlist-enrollment.ts` hold only guarded actions. Every write is the session user's: no user id comes from the client, and a write on an existing enrollment loads it and checks `assertOwner(enrollment.authorizedUser.id, gate.user, { bypassRoles: [] })` (no admin bypass).
+- `enrollment-server.ts`, `voyage-enrollment-server.ts` and `playlist-enrollment-server.ts` are `import "server-only"`, not `"use server"`. They hold the reads that take a user id or Strapi query options, the `*Direct` enrollment helpers (`createEnrollmentDirect`, `enrollInVoyageDirect`, `enrollInPlaylist`, used by group enrollment) and shared write helpers. They do no auth: check before calling, and never import them from a client component.
+- A client that needs another user's data gets a narrow guarded action with a fixed query (`getCompletedDropletsForUser`).
+
 ## Overview scan
 
 `runOverviewScan` and `getLatestOverviewScan` (ODY-794) let in an author or a System Admin, Faculty or Content Editor, and ignore the review freeze, since a scan never writes the droplet. A refused caller costs one fresh ownership read and no rate-limit slot.
@@ -88,6 +94,14 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `applyDropletUpdate` in `droplet.ts` is not exported and does no auth. Only call it from code that has already checked (`togglePresentationEnabled`, `setDropletHidden`, `updateDroplet`).
 - `getLessonLockStatus` returns `review: { inReview, isReviewer } | null`, and `acquireLessonLock` refuses a frozen caller, so `useEditingLock` never takes the lock for an author during review.
 - Tests mock `@/lib/auth/review-freeze` to `{ ok: true }` in files that don't care about auth (and set it again after any `jest.resetAllMocks()`).
+
+## Uploads, deletes and requests (ODY-510, `lib/actions.ts`)
+
+- Image and file storage lives in `lib/storage/image-store.ts` (server-only, no auth). The sign-in photo sync calls it directly, since no session exists yet. `uploadImage` and `deleteImage` wrap it.
+- `uploadImage`: `purpose=avatar` lets any signed-in user upload an image file. Otherwise an authoring role (System Admin, Content Creator, Content Editor, Faculty), plus write rights on `dropletId` when the form sends one (`create-lessons` does; the editor blocks have no droplet in scope). `deleteImage` is System Admin only: a file name carries no droplet, so ownership can't be checked (authors' editor clean-up just leaves an unused file).
+- `uploadDataset(formData)` needs `dropletId` in the form and `deleteDataset(url, dropletId)` takes it; both check `checkDropletContentWrite`. `deleteDataset` also refuses a file that a dataset of another droplet points at.
+- `saveNotebookContent`: authoring roles only, and `existingUrl` must be a `notebooks/<uuid>.ipynb` key. No code calls it and nothing ties a notebook to a droplet or enrollment, so ownership can't be checked yet.
+- Access and creation request deletes and `fetchCreationRequests` are System Admin only. `createCreationRequest` and `fetchCreationRequestByUser()` use the session user (no id argument). `createAccessRequest` and `createBugReport` are public (zod-validated, rate-limited per caller address; a signed-in bug reporter is limited by email and the roles `requireRole` loaded).
 
 ## Groups (ODY-503)
 
@@ -152,5 +166,4 @@ A Server Action's ID is only shipped to the browser when a `"use client"` module
 
 - `withAuth` doesn't catch handler errors — a Strapi failure inside the handler rejects the whole action (e.g. `togglePresentationEnabled`, `claimNodeForUser`).
 - Ownership data can be stale: `getDropletById` (used by `togglePresentationEnabled`/`setDropletHidden`) caches for up to 900s; the voyage/node lookups (`archiveVoyage`, `claimNodeForUser`, `unclaimVoyageDropletNode`) always refetch.
-- `approveCreationRequest` ignores the `{ ok: false }` `claimNodeForUser` can return (ODY-510).
-- Rate-limit tiers still read session roles directly, not `requireRole` (ODY-504/510).
+- Rate-limit tiers in other actions may still read session roles directly, not `requireRole` (ODY-504). `createBugReport` now uses the roles from its gate (ODY-510).

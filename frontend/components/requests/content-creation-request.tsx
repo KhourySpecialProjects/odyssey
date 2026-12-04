@@ -55,7 +55,6 @@ export function ContentCreatorRequestForm({
       const result = await createCreationRequest({
         motivation,
         dropletIdea: ideas,
-        user: user.id,
         ...(hasVoyageContext ? { voyageNodeId } : {}),
       });
 

@@ -1,13 +1,24 @@
 // Auth tests for claimNodeForUser/claimVoyageDropletNode/unclaimVoyageDropletNode (ODY-502 Task 5).
 import {
+  markVoyageNodeComplete,
+  unenrollFromVoyage,
   claimNodeForUser,
   claimVoyageDropletNode,
   unclaimVoyageDropletNode,
 } from "@/lib/requests/voyage-enrollment";
 import { requireRole } from "@/lib/auth/require-role";
+import { getCachedUser } from "@/lib/requests/cached";
 import { fetchAPI } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
+
+/** The roles that may claim a node (ODY-507: also when claiming for yourself). */
+const CLAIM_ROLES = [
+  AuthorizedUserRoleTitle.ContentCreator,
+  AuthorizedUserRoleTitle.ContentEditor,
+  AuthorizedUserRoleTitle.Faculty,
+  AuthorizedUserRoleTitle.SysAdmin,
+];
 import {
   authFixtures,
   describeServerActionAuth,
@@ -76,6 +87,7 @@ describeServerActionAuth("claimNodeForUser", {
   denial: {
     kind: "owner",
     nonOwner: authFixtures.as({ id: 99 }),
+    roles: CLAIM_ROLES,
   },
   authorized: {
     as: authFixtures.as({ id: 7 }),
@@ -91,6 +103,15 @@ describeServerActionAuth("claimNodeForUser", {
 });
 
 describe("claimNodeForUser: extra cases", () => {
+  it("refuses a plain learner claiming a node for themselves", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.wrongRole());
+
+    const result = await claimNodeForUser(1, 7);
+
+    expect(result).toEqual({ ok: false, error: "forbidden", data: null });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("allows a SysAdmin to claim a node for another user", async () => {
     mockedRequireRole.mockResolvedValue(authFixtures.admin(1));
     mockedFetchAPI.mockResolvedValue(unclaimedNode());
@@ -107,12 +128,7 @@ describeServerActionAuth("claimVoyageDropletNode", {
   mutations: () => [fetchMock, mockedRevalidateTag],
   denial: {
     kind: "role",
-    roles: [
-      AuthorizedUserRoleTitle.ContentCreator,
-      AuthorizedUserRoleTitle.ContentEditor,
-      AuthorizedUserRoleTitle.Faculty,
-      AuthorizedUserRoleTitle.SysAdmin,
-    ],
+    roles: CLAIM_ROLES,
   },
   authorized: {
     as: authFixtures.as({ id: 7 }),
@@ -121,8 +137,8 @@ describeServerActionAuth("claimVoyageDropletNode", {
     },
     expect: (result) => {
       expect(result.ok).toBe(true);
-      // The nested claimNodeForUser call re-gates with withAuth([]).
-      expect(mockedRequireRole).toHaveBeenNthCalledWith(2, []);
+      // The nested claimNodeForUser call re-gates with the same roles.
+      expect(mockedRequireRole).toHaveBeenNthCalledWith(2, CLAIM_ROLES);
     },
   },
   expectDenied: (result, code) =>
@@ -186,4 +202,67 @@ describe("unclaimVoyageDropletNode: extra cases", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mockedRevalidateTag).not.toHaveBeenCalled();
   });
+});
+
+// Voyage progress is the session user's own (ODY-507): no user id is accepted,
+// and the enrollment is looked up for the caller, so another user's enrollment
+// id finds nothing.
+describeServerActionAuth("markVoyageNodeComplete", {
+  requireRole: mockedRequireRole,
+  invoke: () => markVoyageNodeComplete(1, 5),
+  mutations: () => [fetchMock, mockedRevalidateTag],
+  denial: { kind: "role", roles: [] },
+  authorized: {
+    as: authFixtures.as({ id: 7 }),
+    arrange: () => {
+      jest.mocked(getCachedUser).mockResolvedValue({ id: 7 } as never);
+      mockedFetchAPI
+        .mockResolvedValueOnce([{ id: 5, documentId: "doc5" }] as never) // owned enrollment
+        .mockResolvedValue([] as never); // no earlier completion, nothing else
+    },
+    expect: (result) => expect(result.ok).toBe(true),
+  },
+  expectDenied: (result, code) =>
+    expect(result).toEqual({ ok: false, error: code, data: null }),
+});
+
+describe("markVoyageNodeComplete: someone else's enrollment", () => {
+  it("finds nothing for the caller and records nothing", async () => {
+    mockedRequireRole.mockResolvedValue(authFixtures.as({ id: 99 }));
+    jest.mocked(getCachedUser).mockResolvedValue({ id: 99 } as never);
+    mockedFetchAPI.mockResolvedValue([] as never); // not user 99's enrollment
+
+    const result = await markVoyageNodeComplete(1, 5);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Enrollment not found or unauthorized",
+      data: null,
+    });
+    // The lookup is filtered to the caller's own id.
+    expect(JSON.stringify(mockedFetchAPI.mock.calls[0][1])).toContain(
+      '"authorizedUser":{"id":{"$eq":99}}',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describeServerActionAuth("unenrollFromVoyage", {
+  requireRole: mockedRequireRole,
+  invoke: () => unenrollFromVoyage(10),
+  mutations: () => [fetchMock, mockedRevalidateTag],
+  denial: { kind: "role", roles: [] },
+  authorized: {
+    as: authFixtures.as({ id: 7 }),
+    arrange: () => {
+      jest.mocked(getCachedUser).mockResolvedValue({ id: 7 } as never);
+      mockedFetchAPI.mockResolvedValue([
+        { id: 6, documentId: "doc6" },
+      ] as never);
+      fetchMock.mockResolvedValue(makeFetchResponse({ data: { id: 6 } }));
+    },
+    expect: (result) => expect(result.ok).toBe(true),
+  },
+  expectDenied: (result, code) =>
+    expect(result).toEqual({ ok: false, error: code, data: null }),
 });

@@ -35,7 +35,7 @@ import {
 } from "@/lib/requests/cached";
 import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { getUserGroups, getUserDueDates } from "@/lib/requests/groups";
 import { getLessonBySlug } from "@/lib/requests/lesson";
 import { getDropletBySlug, getDroplets } from "@/lib/requests/droplet";
@@ -43,7 +43,7 @@ import { SLIDE_BREAK_MARKER } from "@/lib/blocknote/slide-break";
 import {
   getVoyageEnrollment,
   getVoyageEnrollmentsByUser,
-} from "@/lib/requests/voyage-enrollment";
+} from "@/lib/requests/voyage-enrollment-server";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
 
@@ -58,7 +58,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn().mockResolvedValue(undefined),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentsByAuthorizedUser: jest.fn(),
 }));
 
@@ -76,7 +76,7 @@ jest.mock("@/lib/requests/droplet", () => ({
   getDroplets: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/voyage-enrollment", () => ({
+jest.mock("@/lib/requests/voyage-enrollment-server", () => ({
   getVoyageEnrollment: jest.fn(),
   getVoyageEnrollmentsByUser: jest.fn(),
 }));

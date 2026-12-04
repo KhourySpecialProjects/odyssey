@@ -10,6 +10,5 @@
  * entries below. See docs/agent/server-action-auth.md.
  */
 export const CLIENT_QUERY_ACTIONS: Record<string, `ODY-${number}`> = {
-  "lib/requests/enrollment.ts#getEnrollmentsByAuthorizedUser": "ODY-511",
   "lib/requests/notes.ts#getNotesByAuthorizedUserAndLesson": "ODY-511",
 };
