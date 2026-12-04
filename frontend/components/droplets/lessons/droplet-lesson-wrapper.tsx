@@ -90,7 +90,6 @@ export function DropletLessonWrapper({
   const mentorKept = useOwnedMentorKept(lesson.id);
   const openedQuietly = useLessonPanelStore((s) => s.openedQuietly);
   const { setExpanded, onClose, onClosed, onPanelChange } = usePanelControls();
-  const expanded = panel === "notes";
   // Claim the store for this lesson; leaving or changing lesson clears it
   useEffect(() => {
     const { claim, reset } = useLessonPanelStore.getState();
@@ -178,7 +177,6 @@ export function DropletLessonWrapper({
             author={author}
             authUser={authUser}
             initialHighlights={initialHighlights}
-            expanded={expanded}
             setExpanded={setExpanded}
           />
           <DropletFooter

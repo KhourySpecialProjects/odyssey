@@ -48,8 +48,8 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-jest.mock("@/components/droplets/lessons/highlight-dropdown", () => ({
-  HighlightDropdown: () => null,
+jest.mock("@/components/droplets/lessons/lesson-side-tools", () => ({
+  LessonSideTools: () => null,
 }));
 jest.mock("@/components/droplets/lessons/highlight-hint-banner", () => ({
   HighlightHintBanner: () => null,
@@ -184,7 +184,6 @@ describe("LessonRenderer (viewer)", () => {
     completedLessonIds: [],
     authUser: { id: 1 } as AuthorizedUser,
     initialHighlights: [serverHighlight],
-    expanded: false,
     setExpanded: jest.fn(),
   };
 

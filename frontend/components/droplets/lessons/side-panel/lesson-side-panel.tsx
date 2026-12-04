@@ -10,7 +10,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { IconNotebook } from "@tabler/icons-react";
 import { Sparkles, X } from "lucide-react";
-import { LESSON_PANEL } from "@/lib/lesson-panel";
+import { LESSON_PANEL, LESSON_PANEL_ID } from "@/lib/lesson-panel";
 import { useFooterClearance } from "@/hooks/use-footer-clearance";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Tabs } from "@/components/ui/tabs";
@@ -165,6 +165,7 @@ export function LessonSidePanel(p: Props) {
       <Dialog.Portal container={wide ? wrapper : undefined}>
         <Dialog.Content
           ref={setContentRef}
+          id={LESSON_PANEL_ID}
           data-testid="notes-panel"
           className={`${LESSON_PANEL.sheet} sliding-notes-bar bg-surface text-fg ph-no-capture flex flex-col border-l`}
           onOpenAutoFocus={(e) => {
