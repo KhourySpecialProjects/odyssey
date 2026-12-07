@@ -47,8 +47,15 @@ function AnswerContent({ id, html }: { id: string; html: string }) {
   const { formItemId } = useFormField();
   return (
     <div
-      className="flex-1 cursor-pointer"
-      onClick={() => document.getElementById(formItemId)?.click()}
+      className="flex-1 cursor-pointer select-none"
+      onClick={(event) => {
+        // Links and controls inside the answer keep their own click
+        const interactive = (event.target as Element).closest(
+          "a, button, input, select, textarea",
+        );
+        if (interactive && event.currentTarget.contains(interactive)) return;
+        document.getElementById(formItemId)?.click();
+      }}
     >
       <RenderedContent
         id={id}

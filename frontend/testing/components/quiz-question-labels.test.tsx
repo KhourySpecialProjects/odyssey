@@ -18,6 +18,11 @@ const question = (correct: number): QuizQuestion => ({
       content: "<p>Beta</p><pre><code>let x = 1;</code></pre>",
       isCorrect: correct >= 2,
     },
+    {
+      id: 13,
+      content: '<p>Gamma <a href="#docs">docs</a></p>',
+      isCorrect: false,
+    },
   ],
 });
 
@@ -51,5 +56,11 @@ describe.each([
     await waitFor(() =>
       expect(screen.getByRole(role, { name: "Alpha" })).toBeChecked(),
     );
+  });
+
+  it("leaves the answer alone when a link in it is clicked", async () => {
+    renderQuestion(correct);
+    await userEvent.click(await screen.findByRole("link", { name: "docs" }));
+    expect(screen.getByRole(role, { name: /^Gamma/ })).not.toBeChecked();
   });
 });
