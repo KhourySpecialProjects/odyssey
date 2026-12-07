@@ -30,7 +30,7 @@ const eslintConfig = [
   {
     rules: {
       "react/react-in-jsx-scope": "off",
-      "react-hooks/rules-of-hooks": "warn",
+      "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
       "react/no-unescaped-entities": "warn",
       "@typescript-eslint/no-explicit-any": "error",
