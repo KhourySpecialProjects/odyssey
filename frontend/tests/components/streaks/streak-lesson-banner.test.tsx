@@ -6,8 +6,9 @@ import {
   StreakLessonBanner,
 } from "@/components/streaks/streak-lesson-banner";
 import { getMyStreak } from "@/lib/requests/streaks";
+import { addDays } from "@/lib/streaks";
 import { useStreakStore } from "@/stores/streak-store";
-import { makeStreak } from "@/testing/mocks/streakMock";
+import { makeStreak, STREAK_TODAY } from "@/testing/mocks/streakMock";
 
 jest.mock("sonner", () => ({
   toast: { custom: jest.fn(), dismiss: jest.fn() },
@@ -32,6 +33,7 @@ afterEach(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   useStreakStore.setState({ streak: null });
+  localStorage.clear();
 });
 
 describe("StreakLessonBanner", () => {
@@ -148,6 +150,49 @@ describe("StreakLessonBanner", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText(/Three Coins/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["before today is lit", false, /Finish this lesson/],
+    ["once today is lit", true, /Three Coins/],
+  ])(
+    "a card closed %s stays closed on the next lesson, until the learner's next day",
+    (_, litToday, text) => {
+      const streak = makeStreak({ current: litToday ? 3 : 2, litToday });
+      const lesson = render(<StreakLessonBanner lessonCompleted={false} />);
+      setStreak(streak);
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      lesson.unmount();
+
+      render(<StreakLessonBanner lessonCompleted={false} />);
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+
+      setStreak({ ...streak, today: addDays(STREAK_TODAY, 1) });
+      expect(screen.getByText(text)).toBeInTheDocument();
+    },
+  );
+
+  it("shows the card when the saved closes can't be read", () => {
+    localStorage.setItem("streak-banner-closed", "not json");
+    render(<StreakLessonBanner lessonCompleted={false} />);
+    setStreak(makeStreak({ current: 2 }));
+
+    expect(screen.getByText(/Finish this lesson/)).toBeInTheDocument();
+  });
+
+  it("still closes the card on this lesson when storage is blocked", () => {
+    const setItem = jest
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    render(<StreakLessonBanner lessonCompleted={false} />);
+    setStreak(makeStreak({ current: 2 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByText(/Finish this lesson/)).not.toBeInTheDocument();
+    setItem.mockRestore();
   });
 });
 
