@@ -69,7 +69,7 @@ function blockLinkActivation(e: {
 
 type ConfirmDialog = "archive-all" | "unarchive-all" | null;
 
-function GroupArchiveControls({
+export function GroupArchiveControls({
   group,
   archiveState,
 }: {
@@ -116,7 +116,7 @@ function GroupArchiveControls({
   const archiveForMe = () =>
     runAction(
       () => setGroupArchivedForMe(group.id, true),
-      `${group.groupName} archived. Find it in the Archived tab.`,
+      `${group.groupName} archived. Find it under Show archived.`,
     );
 
   const unarchiveForMe = () =>
@@ -219,7 +219,7 @@ function GroupArchiveControls({
               <AlertDialogTitle>Archive for all members?</AlertDialogTitle>
               <AlertDialogDescription>
                 This hides {group.groupName} for every member. Any group admin
-                can undo this from the Archived tab.
+                can undo this from the archived list.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
