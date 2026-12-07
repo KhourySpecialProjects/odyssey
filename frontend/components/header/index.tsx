@@ -102,8 +102,8 @@ export function Header({
         hidden && "max-md:-translate-y-full",
       )}
     >
-      {/* Figma: 64px tall, on the 1200px content column */}
-      <div className="max-w-container mx-auto box-content flex h-16 items-center gap-3 px-4 lg:px-6">
+      {/* Figma: 64px tall. Full width, so the logo sits at the left edge */}
+      <div className="flex h-16 items-center gap-3 px-4 lg:px-6">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
             <Button
