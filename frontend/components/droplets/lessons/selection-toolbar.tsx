@@ -11,6 +11,11 @@ interface SelectionToolbarProps {
   anchor: PopoverAnchor;
   selectedColor: HighlightColor;
   isOnHighlight: boolean;
+  /** Remove reads "Undo highlight": shown right after highlight mode saved it */
+  undo?: boolean;
+  /** Set on touch with highlight mode on: a large "Highlight" button in this colour comes first */
+  quickColor?: HighlightColor;
+  onQuickHighlight?: () => void;
   onApplyColor: (color: HighlightColor) => void;
   onDelete: () => void;
   onNote: () => void;
@@ -35,6 +40,9 @@ export function SelectionToolbar({
   anchor,
   selectedColor,
   isOnHighlight,
+  undo,
+  quickColor,
+  onQuickHighlight,
   onApplyColor,
   onDelete,
   onNote,
@@ -48,8 +56,9 @@ export function SelectionToolbar({
   // Only one button is in the tab order; the arrow keys move between them
   const [focusIndex, setFocusIndex] = useState(0);
 
-  // The colours, Note, then Explain and Remove when shown
-  const noteIndex = HIGHLIGHT_COLORS.length;
+  // Highlight on touch, the colours, Note, then Explain and Remove when shown
+  const quick = quickColor && onQuickHighlight && !onMoveHere ? 1 : 0;
+  const noteIndex = quick + HIGHLIGHT_COLORS.length;
   const deleteIndex = noteIndex + (onExplain ? 2 : 1);
   const buttonCount = onMoveHere ? 1 : deleteIndex + (isOnHighlight ? 1 : 0);
   const activeIndex = Math.min(focusIndex, buttonCount - 1);
@@ -134,10 +143,20 @@ export function SelectionToolbar({
         </button>
       ) : (
         <>
+          {quick === 1 && quickColor && (
+            <button
+              {...rovingProps(0)}
+              onClick={onQuickHighlight}
+              style={{ backgroundColor: displayColor(quickColor) }}
+              className="min-h-9 rounded-md px-4 text-sm font-semibold text-slate-900"
+            >
+              Highlight
+            </button>
+          )}
           {HIGHLIGHT_COLORS.map(({ color, label }, i) => (
             <button
               key={color}
-              {...rovingProps(i)}
+              {...rovingProps(quick + i)}
               title={`Highlight ${label}`}
               aria-label={`Highlight ${label}`}
               aria-pressed={selectedColor === color}
@@ -175,8 +194,8 @@ export function SelectionToolbar({
           {isOnHighlight && (
             <button
               {...rovingProps(deleteIndex)}
-              title="Remove highlight"
-              aria-label="Remove highlight"
+              title={undo ? "Undo highlight" : "Remove highlight"}
+              aria-label={undo ? "Undo highlight" : "Remove highlight"}
               onClick={onDelete}
               className="rounded p-0.5 text-red-400 hover:bg-red-50 hover:text-red-600"
             >

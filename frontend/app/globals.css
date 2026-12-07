@@ -217,6 +217,13 @@
   color: white;
 }
 
+/* Highlight mode previews a selection in the mode's colour. */
+.mode-selection::selection,
+.mode-selection *::selection {
+  background: var(--mode-selection);
+  color: inherit;
+}
+
 /* Fix invisible text in the last selected table cell during cell selection.
    ProseMirror places the native browser selection in the head cell, and
    macOS defaults ::selection color to white (HighlightText). The .selectedCell

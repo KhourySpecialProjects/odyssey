@@ -6,7 +6,7 @@ import { readSelection } from "./read";
 /** A finished selection inside the container, and whether Alt/Option was held */
 export type SelectionEnd = { range: Range; text: string; altKey: boolean };
 
-const SELECT_KEYS = new Set([
+export const SELECT_KEYS = new Set([
   "ArrowLeft",
   "ArrowRight",
   "ArrowUp",
@@ -18,7 +18,7 @@ const SELECT_KEYS = new Set([
 /** Wait after release so a double- or triple-click fires once, with the last selection */
 export const MULTI_CLICK_DELAY_MS = 300;
 
-const isEditable = (target: EventTarget | null) =>
+export const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(target.tagName));
 
