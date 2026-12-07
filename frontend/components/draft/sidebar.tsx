@@ -75,6 +75,10 @@ import { ScoreWithAiButton } from "@/components/draft/review/score-with-ai-butto
 import { isResolved } from "@/lib/review-comments";
 import { useLessonOrder } from "./metadata/hooks/useLessonOrder";
 import { Button } from "../ui/button";
+import { DropletBadge } from "@/components/badges/droplet-badge";
+import { badgeTitle } from "@/lib/badges/ribbon";
+import { useBadgeGate } from "@/hooks/use-badge-gate";
+import type { BadgeInfo } from "@/types/droplet-badge";
 import { createDropletAnnouncement } from "@/lib/requests/feed";
 import { togglePresentationEnabled } from "@/lib/requests/droplet";
 import { revalidateLesson } from "@/lib/requests/lesson";
@@ -91,6 +95,7 @@ export function Sidebar({
   onRestartTour,
   hideReviewActions = false,
   lessonDots,
+  badge,
 }: {
   user: User;
   /** The caller is an author of this droplet (any role). */
@@ -115,12 +120,20 @@ export function Sidebar({
   expanded: boolean;
   setExpanded: (v: boolean) => void;
   onRestartTour: () => void;
-  /** The Scorecard panel has Publish and Send feedback, so only Preview stays here.
+  /** The Scorecard panel has Approve & publish and Request changes, so only Preview stays here.
    *  It also has its own Pre-publish checks link, so the sidebar's link hides too. */
   hideReviewActions?: boolean;
   /** Lowest score per lesson, for the dot beside its title */
   lessonDots?: Record<number, "ok" | "needs_work">;
+  /** The badge feature: off, or on with the live droplet's picked badge (if any) */
+  badge?: BadgeInfo;
 }) {
+  const router = useRouter();
+  const badgeGate = useBadgeGate(
+    droplet,
+    badge && { enabled: badge.enabled, hasBadge: !!badge.picked },
+    () => router.refresh(),
+  );
   const [headerHeight, setHeaderHeight] = useState(69);
   const sidebarRef = useRef<HTMLElement>(null);
   const [mounted, setMounted] = useState(false);
@@ -194,6 +207,7 @@ export function Sidebar({
 
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only setup: collapses the sidebar at mount and on resize; setExpanded is a state setter from the parent
   }, []);
 
   useEffect(() => {
@@ -226,7 +240,7 @@ export function Sidebar({
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await createDropletAnnouncement(droplet.name, droplet.id);
+      await createDropletAnnouncement(droplet.id);
       router.push(`/my-content`);
     } catch (error) {
       console.error("Failed to make playlist announcement: ", error);
@@ -387,7 +401,6 @@ export function Sidebar({
     ]);
   };
 
-  const router = useRouter();
   const previewHref =
     pathname.startsWith(`/draft/d/${droplet.slug}/`) && !onScanPage
       ? `/d/${droplet.slug}/${pathname.replace(`/draft/d/${droplet.slug}/`, "").split("/")[0]}`
@@ -458,8 +471,7 @@ export function Sidebar({
   if (!user) return <UnauthorizedRoute />;
 
   const isDraft = droplet.status !== "published";
-  // In review, only a reviewer who isn't an author publishes (with the review)
-  // or sends feedback; authors can withdraw. Outside review, Admin and Faculty
+  // In review, reviewers decide in the Scorecard (ReviewDecision); authors can withdraw. Outside review, Admin and Faculty
   // authors publish directly, and other authors submit.
   const canPublish =
     isDraft && !droplet.inReview && isReviewerFor(user.roles, false, isAuthor);
@@ -489,12 +501,6 @@ export function Sidebar({
       droplet.originalDropletId
         ? { actionType: "publishDraft", buttonText: publishLabel }
         : { actionType: "publish", buttonText: publishLabel },
-    );
-  }
-  if (canReview && !hideReviewActions) {
-    actionButtons.push(
-      { actionType: "publishWithReview", buttonText: publishLabel },
-      { actionType: "sendFeedback", buttonText: "Send feedback" },
     );
   }
   if (canWithdrawReview) {
@@ -693,11 +699,6 @@ export function Sidebar({
               <p className="mt-6 px-4 pb-3 text-2xl leading-7 font-extrabold">
                 {droplet.name}
               </p>
-              {isDraft && droplet.inReview && (
-                <p className="-mt-3 px-4 pb-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-                  In review
-                </p>
-              )}
 
               <Link
                 id="tour-overview"
@@ -810,6 +811,33 @@ export function Sidebar({
             id="tour-bottom-actions"
             className="border-t border-slate-200 p-3 dark:border-slate-700"
           >
+            {badge && (badge.picked || (badge.enabled && isAuthor)) && (
+              <section aria-labelledby="badge-heading" className="mb-3 px-1">
+                <h3
+                  id="badge-heading"
+                  className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-400"
+                >
+                  Badge
+                </h3>
+                {badge.picked ? (
+                  <DropletBadge
+                    title={badgeTitle(droplet.name, badge.picked.title)}
+                    emblemSvg={badge.picked.emblemSvg}
+                    size="md"
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={!!droplet.inReview}
+                    onClick={badgeGate.open}
+                  >
+                    Pick a badge
+                  </Button>
+                )}
+              </section>
+            )}
             <div className="mb-3 flex items-center justify-between px-1">
               <TooltipProvider>
                 <Tooltip>
@@ -885,6 +913,12 @@ export function Sidebar({
                       typeof ContentActionButton
                     >[0]["droplet"]
                   }
+                  badge={
+                    badge && {
+                      enabled: badge.enabled,
+                      hasBadge: !!badge.picked,
+                    }
+                  }
                   actionType={actionType}
                   buttonText={buttonText}
                 />
@@ -909,6 +943,7 @@ export function Sidebar({
           </div>
         </div>
       </aside>
+      {badgeGate.dialog}
     </>
   );
 }

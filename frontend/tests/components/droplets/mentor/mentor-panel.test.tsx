@@ -3,9 +3,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import posthog from "posthog-js";
-import { MentorPanel } from "@/components/droplets/lessons/mentor/mentor-panel";
+import { MentorHarness } from "./mentor-harness";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
-import { createNote } from "@/lib/requests/notes";
 import { saveMentorFeedback } from "@/lib/requests/mentor-feedback";
 import { showCitation } from "@/lib/mentor/locate";
 import {
@@ -32,11 +31,15 @@ jest.mock("@/lib/requests/mentor-chats", () => ({
   getMentorChat: jest.fn(),
   deleteMentorChat: jest.fn(),
 }));
-jest.mock("@/lib/requests/notes", () => ({ createNote: jest.fn() }));
+const mockCreate = jest.fn();
+jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
+  useLessonNoteActions: () => ({ create: mockCreate }),
+  useLessonNotes: () => ({ notes: [], pendingIds: [] }),
+}));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
 }));
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollByID: jest.fn().mockResolvedValue({ id: 5 }),
 }));
 jest.mock("@/lib/mentor/locate", () => ({
@@ -47,7 +50,6 @@ jest.mock("@/lib/mentor/locate", () => ({
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 const lesson = { id: 9, name: "Joins" } as Lesson;
-const onNoteSaved = jest.fn();
 const fetchMock = jest.fn();
 const KEY = "mentor-notice-v3";
 
@@ -55,13 +57,7 @@ const renderPanel = (enrollmentId = "5") =>
   render(
     <>
       <button id="ask-mentor-button">Ask Mentor</button>
-      <MentorPanel
-        dropletId={3}
-        lesson={lesson}
-        enrollmentId={enrollmentId}
-        userId={7}
-        onNoteSaved={onNoteSaved}
-      />
+      <MentorHarness lesson={lesson} enrollmentId={enrollmentId} />
     </>,
   );
 const open = () => {
@@ -190,8 +186,28 @@ describe("MentorPanel", () => {
     expect(composer()).toBeDisabled();
   });
 
-  it("saves the answer as an HTML note, then refreshes notes", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+  it.each([
+    ["a wide screen", true, "150px"],
+    ["a phone", false, ""],
+  ])("lifts the sheet over the site footer on %s", (_name, wide, bottom) => {
+    jest.mocked(useMediaQuery).mockReturnValue(wide);
+    Object.defineProperty(window, "innerHeight", {
+      value: 800,
+      configurable: true,
+    });
+    const footer = document.createElement("footer");
+    footer.id = "site-footer";
+    footer.getBoundingClientRect = () => ({ top: 650 }) as DOMRect;
+    document.body.append(footer);
+    renderPanel();
+    act(open);
+
+    expect(screen.getByRole("dialog").style.bottom).toBe(bottom);
+    footer.remove();
+  });
+
+  it("saves the answer as an HTML note through the notes provider", async () => {
+    mockCreate.mockResolvedValue(42);
     answer([
       mentorText("A join <b>x</b>."),
       mentorDone({ citations: [mentorCitation()] }),
@@ -207,15 +223,12 @@ describe("MentorPanel", () => {
       await screen.findByRole("button", { name: /save to notes/i }),
     );
 
-    await waitFor(() => expect(onNoteSaved).toHaveBeenCalled());
-    expect(createNote).toHaveBeenCalledWith(
-      lesson,
-      { id: "5" },
-      120,
-      7,
-      undefined,
-      "<p><strong>What?</strong></p><p>A join &lt;b&gt;x&lt;/b&gt;.</p>",
-    );
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockCreate).toHaveBeenCalledWith({
+      positionY: 120,
+      content:
+        '<p data-note-source="mentor"><strong>What?</strong></p><p>A join &lt;b&gt;x&lt;/b&gt;.</p>',
+    });
     expect(toast.success).toHaveBeenCalledWith(
       "Saved to your notes",
       expect.objectContaining({
@@ -226,7 +239,7 @@ describe("MentorPanel", () => {
 
   it("offers no View notes action on a phone, where the toast is behind the modal", async () => {
     jest.mocked(useMediaQuery).mockReturnValue(false);
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -243,7 +256,7 @@ describe("MentorPanel", () => {
   });
 
   it("toasts when the note can't be saved", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: false });
+    mockCreate.mockResolvedValue(null);
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -254,11 +267,11 @@ describe("MentorPanel", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Couldn't save to your notes"),
     );
-    expect(onNoteSaved).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("the View notes action swaps to Notes and keeps the conversation", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -277,11 +290,11 @@ describe("MentorPanel", () => {
       mentorKept: true,
     });
     expect(screen.queryByText("What?")).toBeNull();
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
     expect(await screen.findByText("What?")).toBeInTheDocument();
   });
 
-  it("a swap to Notes doesn't pull focus to Ask Mentor, and reopening clears the announcement", async () => {
+  it("a tab switch never moves focus, and returning to Mentor clears the announcement", async () => {
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -291,12 +304,13 @@ describe("MentorPanel", () => {
       ),
     );
 
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
+    act(() => useLessonPanelStore.getState().selectTab("notes"));
     await new Promise((r) => setTimeout(r, 10));
     expect(screen.getByText("Ask Mentor")).not.toHaveFocus();
 
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
-    await waitFor(() => expect(composer()).toHaveFocus());
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
+    await screen.findByRole("textbox", { name: /ask about/i });
+    expect(composer()).not.toHaveFocus();
     expect(document.querySelector("[aria-live=polite]")).toHaveTextContent(
       /^$/,
     );
@@ -311,8 +325,9 @@ describe("MentorPanel", () => {
     await userEvent.type(composer(), "Hi{Enter}");
     await screen.findByRole("alert");
 
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    // Closed without ending the conversation, then reopened by Ask Mentor
+    act(() => useLessonPanelStore.getState().setPanel(null));
+    act(() => useLessonPanelStore.getState().openMentor());
 
     await waitFor(() =>
       expect(
@@ -369,7 +384,7 @@ describe("MentorPanel", () => {
       panel: null,
       mentorKept: true,
     });
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
     expect(await screen.findByText("A join.")).toBeInTheDocument();
   });
 
@@ -547,12 +562,7 @@ describe("MentorPanel", () => {
       explain("LEFT JOIN");
       render(
         <StrictMode>
-          <MentorPanel
-            dropletId={3}
-            lesson={lesson}
-            userId={7}
-            onNoteSaved={onNoteSaved}
-          />
+          <MentorHarness lesson={lesson} />
         </StrictMode>,
       );
 
@@ -574,7 +584,7 @@ describe("MentorPanel", () => {
       renderPanel();
       await screen.findByRole("button", { name: "Got it" });
       if (swap) {
-        act(() => useLessonPanelStore.getState().setPanel("notes"));
+        act(() => useLessonPanelStore.getState().selectTab("notes"));
         act(() => useLessonPanelStore.getState().openMentor());
       }
       await userEvent.click(screen.getByRole("button", { name: "Got it" }));
@@ -605,7 +615,7 @@ describe("MentorPanel", () => {
 
 describe("MentorPanel analytics and privacy (ODY-890)", () => {
   it("sends only ids and enums to PostHog, never question, answer or lesson text", async () => {
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
     jest.mocked(showCitation).mockResolvedValue(true);
     answer([
       mentorText("SENTINEL-A-91bc [p1]"),
@@ -622,7 +632,7 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /save to notes/i }),
     );
-    await waitFor(() => expect(onNoteSaved).toHaveBeenCalled());
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     await userEvent.click(screen.getByRole("button", { name: "Good answer" }));
     await waitFor(() =>
       expect(posthog.capture).toHaveBeenCalledWith(
@@ -696,13 +706,13 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
 
     await userEvent.type(composer(), "re-render");
     expect(opened()).toBe(1);
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
+    act(() => useLessonPanelStore.getState().selectTab("notes"));
     act(open);
 
     await waitFor(() => expect(opened()).toBe(2));
   });
 
-  it("keeps a rating and its tick when the sheet closes and reopens", async () => {
+  it("keeps a rating and its tick when you switch to Notes and back", async () => {
     renderPanel();
     act(open);
     await userEvent.type(composer(), "What?{Enter}");
@@ -711,11 +721,13 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     );
     await userEvent.click(await screen.findByLabelText(/Share this question/));
     await waitFor(() => expect(saveMentorFeedback).toHaveBeenCalledTimes(2));
-    act(() => useLessonPanelStore.getState().setPanel("notes"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    act(() => useLessonPanelStore.getState().selectTab("notes"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Good answer" })).toBeNull(),
+    );
     jest.mocked(saveMentorFeedback).mockClear();
     jest.mocked(posthog.capture).mockClear();
-    act(() => useLessonPanelStore.getState().setPanel("mentor"));
+    act(() => useLessonPanelStore.getState().selectTab("mentor"));
 
     const thumb = await screen.findByRole("button", { name: "Good answer" });
     expect(thumb).toHaveAttribute("aria-pressed", "true");
@@ -728,7 +740,7 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
     );
   });
 
-  describe("a save that is pending when the sheet closes and reopens", () => {
+  describe("a save that is pending when you switch to Notes and back", () => {
     type Saved = Awaited<ReturnType<typeof saveMentorFeedback>>;
     const rateThenReopen = async () => {
       let finish!: (v: Saved) => void;
@@ -741,9 +753,13 @@ describe("MentorPanel analytics and privacy (ODY-890)", () => {
       await userEvent.click(
         await screen.findByRole("button", { name: "Good answer" }),
       );
-      act(() => useLessonPanelStore.getState().setPanel("notes"));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      act(() => useLessonPanelStore.getState().setPanel("mentor"));
+      act(() => useLessonPanelStore.getState().selectTab("notes"));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("button", { name: "Good answer" }),
+        ).toBeNull(),
+      );
+      act(() => useLessonPanelStore.getState().selectTab("mentor"));
       return {
         finish,
         thumb: await screen.findByRole("button", { name: "Good answer" }),

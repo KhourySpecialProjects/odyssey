@@ -32,14 +32,14 @@ describe("ContentCreatorBlock", () => {
     expect(screen.getByText("John Doe")).toBeInTheDocument();
   });
 
-  it("renders email when name is not provided", () => {
+  it("renders a generic label when name is not provided", () => {
     const creatorWithoutName = {
       ...mockContentCreator,
       firstName: "",
       lastName: "",
     };
     render(<ContentCreatorBlock contentCreator={creatorWithoutName} />);
-    expect(screen.getByText("user@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Contributor")).toBeInTheDocument();
   });
 
   it("toggles content visibility when clicked", () => {

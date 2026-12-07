@@ -10,7 +10,7 @@ import { errorName } from "@/lib/mentor/chat-history";
 import { listMentorChats } from "@/lib/requests/mentor-chats";
 
 const RECENT = 3;
-const MENTOR_CHATS_HREF = "/activity/mentor-chats";
+const MENTOR_CHATS_HREF = "/home/mentor-chats";
 const linkCls =
   "rounded font-medium text-[#287697] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287697] dark:text-[#4AABCF]";
 

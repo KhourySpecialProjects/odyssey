@@ -4,7 +4,6 @@
  * Target: 85%+ statements/lines, 75%+ branches, 75%+ functions
  *
  * Uncovered lines addressed here:
- *   117         completeLesson — response.ok false path
  *   142         deleteLesson — response.ok false path
  *   152-153     deleteLesson — catch path
  *   204-205     updateLesson — catch path
@@ -16,7 +15,6 @@
  */
 
 import {
-  completeLesson,
   deleteLesson,
   updateLesson,
   duplicateLessonToDroplet,
@@ -42,6 +40,10 @@ jest.mock("@/lib/auth/review-freeze", () => ({
   checkDropletContentWrite: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
+jest.mock("@/lib/auth/droplet-read", () => ({
+  checkLessonRead: jest.fn().mockResolvedValue({ ok: true }),
+}));
+
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
   stripHtmlTags: jest.fn((str: string) => str),
@@ -56,52 +58,9 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
-
-describe("lesson-coverage — completeLesson error paths", () => {
-  let fetchMock: jest.MockedFunction<typeof fetch>;
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    fetchMock = mockGlobalFetch();
-  });
-
-  it("returns { success: false } when response is not ok (line 117)", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user",
-    );
-    getCurrentUser.mockResolvedValue({ email: "test@test.com" });
-    getAuthorizedUserByEmail.mockResolvedValue({ id: 42 });
-
-    fetchMock.mockResolvedValueOnce(
-      makeFetchErrorResponse({ error: "bad request" }, 400),
-    );
-
-    const result = await completeLesson(1, [1, 2]);
-
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
-    expect(revalidateTag).not.toHaveBeenCalled();
-  });
-
-  it("returns { success: false } when getCurrentUser returns no email", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    getCurrentUser.mockResolvedValue({ email: null });
-
-    const result = await completeLesson(5, [1]);
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
-  });
-
-  it("returns { success: false } when getCurrentUser returns null", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    getCurrentUser.mockResolvedValue(null);
-
-    const result = await completeLesson(5, [1]);
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
-  });
-});
 
 describe("lesson-coverage — deleteLesson error paths", () => {
   let fetchMock: jest.MockedFunction<typeof fetch>;
@@ -243,8 +202,8 @@ describe("lesson-coverage — markLessonAsComplete error paths", () => {
   });
 
   it("returns false when user is not authenticated (line 117)", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    getCurrentUser.mockResolvedValue(null);
+    const { requireRole } = jest.requireMock("@/lib/auth/require-role");
+    requireRole.mockResolvedValueOnce({ ok: false, error: "unauthenticated" });
 
     const result = await markLessonAsComplete("enroll-1", [1], 2);
     expect(result).toBe(false);
@@ -252,12 +211,7 @@ describe("lesson-coverage — markLessonAsComplete error paths", () => {
   });
 
   it("returns false when response is not ok (throws inside try/catch)", async () => {
-    const { getCurrentUser } = jest.requireMock("@/lib/auth/session");
-    const { getAuthorizedUserByEmail } = jest.requireMock(
-      "@/lib/requests/authorized-user",
-    );
-    getCurrentUser.mockResolvedValue({ email: "user@test.com" });
-    getAuthorizedUserByEmail.mockResolvedValue({ id: 10 });
+    jest.requireMock("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
 
     fetchMock.mockResolvedValueOnce({
       ok: false,

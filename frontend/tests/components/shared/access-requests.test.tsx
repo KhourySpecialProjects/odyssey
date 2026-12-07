@@ -1,13 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { AccessRequests } from "@/components/shared/access-manager/access-requests/access-requests";
 import { fetchAccessRequests } from "@/lib/requests/data";
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user-server";
 
 jest.mock("@/lib/requests/data", () => ({
   fetchAccessRequests: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   fetchAuthorizedUsers: jest.fn(),
 }));
 

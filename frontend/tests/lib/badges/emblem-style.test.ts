@@ -5,9 +5,10 @@ describe("EMBLEM_STYLE_GUIDE", () => {
     ['viewBox="0 0 100 100"'],
     ["12 KB"],
     ["No text"],
-    ["different key idea"],
+    ["same overall subject"],
+    ["not one lesson"],
     ["line icon"],
-    ["#FFFFFF"],
+    ["#204F66"],
     ["xmlns"],
     ["<foreignObject>"],
   ])("mentions %s", (phrase) => {

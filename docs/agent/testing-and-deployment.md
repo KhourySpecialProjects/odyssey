@@ -22,7 +22,7 @@ npm --prefix backend test -- tests/lifecycles/droplet  # One file
 
 A Jest `globalSetup` (`backend/tests/global-setup.js`) compiles the TypeScript app into `dist/` once per run. Then each test file boots a real Strapi v5 instance on a throwaway SQLite database (`backend/.tmp/test-*.db`, removed in teardown), using `better-sqlite3`. Needs no Postgres, S3 or `.env`. `better-sqlite3` is pinned to 12.9.0 until Dependabot #1373 (13.x) lands; 12.9.0 supports Node 20-25.
 
-- `backend/tests/helpers/strapi.js` sets the test env in code (dummy secrets, `DATABASE_CLIENT=sqlite`, `SLACK_WEBHOOK_URL`), runs `compileStrapi` + `createStrapi().load()`, mounts the server and tears it down.
+- `backend/tests/helpers/strapi.js` sets the test env in code (dummy secrets, `DATABASE_CLIENT=sqlite`, an empty `SLACK_WEBHOOK_URL`; `useSlackSpy` sets it per test), runs `compileStrapi` + `createStrapi().load()`, mounts the server and tears it down.
 - `backend/config/env/test/plugins.ts` turns the documentation plugin off (so the boot doesn't rewrite tracked docs JSON) and uses the local upload provider.
 - `backend/tests/helpers/api-token.js` makes a full-access API token for REST tests with supertest.
 - `backend/tests/helpers/admin-auth.js` (`createSuperAdminToken`) creates a super-admin and logs in through `POST /admin/login`, for admin and content-manager routes (`tests/admin/`). TS source under `src/` can't be required from Jest; require the compiled `dist/src/...` that `setupStrapi` builds.

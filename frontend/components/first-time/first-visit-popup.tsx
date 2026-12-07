@@ -15,16 +15,11 @@ import { AuthorizedUser } from "@/types";
 import { Input } from "../ui/input";
 import { useRouter } from "next/navigation";
 import { Logo } from "../header/logo";
-import { createSystemAnnouncement } from "@/lib/requests/feed";
+import { createWelcomeAnnouncements } from "@/lib/requests/feed";
 import { updateUserInfo } from "@/lib/requests/authorized-user";
 import { setTimeZone } from "@/lib/actions";
 import { TIME_ZONES } from "@/lib/time-zones";
-import {
-  createEnrollment,
-  getEnrollmentsByAuthorizedUser,
-} from "@/lib/requests/enrollment";
-import { getDropletById } from "@/lib/requests/droplet";
-import { Droplet } from "@/types";
+import { createEnrollment } from "@/lib/requests/enrollment";
 
 export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -71,23 +66,10 @@ export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
           bio: bio,
         });
         await setTimeZone(timeZone);
-        // createSystemAnnouncement checks server-side for existing announcements
-        await createSystemAnnouncement(
-          "Want to see what your friends are up to? Their activity will appear here on your feed — just head to your profile to follow them!",
-          user,
-        );
-        await createSystemAnnouncement(
-          "Hey there — welcome to Odyssey! This is where you'll see updates to your droplets, playlists, and groups.",
-          user,
-        );
-        const introDroplet = await getDropletById<Droplet>(43);
-        const enrollData = await getEnrollmentsByAuthorizedUser(user.id);
-        if (
-          enrollData &&
-          !enrollData.some((enroll) => enroll.droplet?.id === 43)
-        ) {
-          await createEnrollment(introDroplet, []);
-        }
+        // Server-side: fixed text, only for you, skipped if already posted
+        await createWelcomeAnnouncements();
+        // createEnrollment does nothing when the user is already enrolled.
+        await createEnrollment({ id: 43 }, []);
         setIsOpen(false);
         router.push("/d/introduction-to-odyssey");
       }

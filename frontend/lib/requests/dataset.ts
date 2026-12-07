@@ -9,6 +9,7 @@ import { datasetSchema, DatasetInput } from "../validations/dataset";
 import { z } from "zod";
 import { requireRole } from "../auth/require-role";
 import { withAuth } from "../auth/guards";
+import { checkDropletRead } from "../auth/droplet-read";
 import {
   checkDatasetWrite,
   checkDropletContentWrite,
@@ -30,6 +31,11 @@ const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 export async function getDatasetsByDropletId(
   dropletId: number,
 ): Promise<Dataset[]> {
+  // Datasets of a draft droplet are visible only to its authors and reviewers.
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const read = await checkDropletRead(gate.user, dropletId);
+  if (!read.ok) return [];
   return fetchAllPages<Dataset>(
     "/datasets",
     {

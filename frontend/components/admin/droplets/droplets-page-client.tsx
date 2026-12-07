@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Droplet } from "@/types";
+import { Droplet, DropletStatus } from "@/types";
 import { updateDroplet } from "@/lib/requests/droplet";
 import { toast } from "sonner";
 import { useAdminTableFilters } from "@/hooks/use-admin-table-filters";
@@ -98,7 +98,27 @@ const SORT_GROUPS = [
       { value: "title-desc", label: "Z\u2013A" },
     ],
   },
+  {
+    header: "Date created",
+    options: [
+      { value: "created-desc", label: "Created: newest" },
+      { value: "created-asc", label: "Created: oldest" },
+    ],
+  },
+  {
+    header: "Last updated",
+    options: [
+      { value: "updated-desc", label: "Updated: newest" },
+      { value: "updated-asc", label: "Updated: oldest" },
+    ],
+  },
 ] as const;
+
+const FILTER_STATUS_OPTIONS = [
+  { value: "draft", label: "Draft" },
+  { value: "edit", label: "Edit" },
+  { value: "published", label: "Published" },
+] as const satisfies readonly { value: DropletStatus; label: string }[];
 
 const FILTER_TYPE_OPTIONS = [
   { value: "knowledge", label: "Knowledge" },
@@ -113,6 +133,11 @@ const FILTER_FOCUS_AREA_OPTIONS = [
 
 const TYPE_VALUES = new Set(["knowledge", "skill"]);
 const FOCUS_AREA_VALUES = new Set(["personal", "technical", "professional"]);
+const STATUS_VALUES = new Set<string>(
+  FILTER_STATUS_OPTIONS.map((o) => o.value),
+);
+
+const timeOf = (iso?: string) => (iso ? new Date(iso).getTime() : 0);
 
 // ——— TagsCell ———
 function TagsCell({ tags }: { tags: { id: number; name: string }[] }) {
@@ -301,53 +326,71 @@ function DropletMobileCard({ droplet }: { droplet: Droplet }) {
   const typeColors = getTagColors(droplet.type);
   const visibleTags = droplet.tags?.slice(0, 3) ?? [];
   const extraCount = (droplet.tags?.length ?? 0) - 3;
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
 
   return (
-    <Link
-      href={`/draft/d/${droplet.slug}`}
-      prefetch={false}
-      className="block w-full rounded-xl border border-[#e2e8f0] bg-white p-3 text-left transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800/50"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-sm font-semibold text-[#101828] dark:text-white">
-          {droplet.name}
-        </p>
-        <span className="shrink-0 text-slate-400">&#8250;</span>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1">
-        <Badge
-          variant="outline"
-          className={cn(
-            "rounded-full border-0 px-2 py-0.5 text-xs font-medium",
-            typeColors.bg,
-            typeColors.text,
+    <div className="relative">
+      {analyticsOpen && (
+        <DropletAnalyticsModal
+          droplet={droplet}
+          open={analyticsOpen}
+          onOpenChange={setAnalyticsOpen}
+        />
+      )}
+      <Link
+        href={`/draft/d/${droplet.slug}`}
+        prefetch={false}
+        className="block w-full rounded-xl border border-[#e2e8f0] bg-white p-3 pr-14 text-left transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800/50"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-sm font-semibold text-[#101828] dark:text-white">
+            {droplet.name}
+          </p>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1">
+          <Badge
+            variant="outline"
+            className={cn(
+              "rounded-full border-0 px-2 py-0.5 text-xs font-medium",
+              typeColors.bg,
+              typeColors.text,
+            )}
+          >
+            {uppercaseFirstChar(droplet.type)}
+          </Badge>
+          {visibleTags.map((tag) => {
+            const colors = getTagColors(tag.name);
+            return (
+              <Badge
+                key={tag.id}
+                variant="outline"
+                className={cn(
+                  "rounded-full border-0 px-2 py-0.5 text-xs font-medium",
+                  colors.bg,
+                  colors.text,
+                )}
+              >
+                {tag.name}
+              </Badge>
+            );
+          })}
+          {extraCount > 0 && (
+            <span className="px-1 text-xs text-slate-400">
+              +{extraCount} more
+            </span>
           )}
-        >
-          {uppercaseFirstChar(droplet.type)}
-        </Badge>
-        {visibleTags.map((tag) => {
-          const colors = getTagColors(tag.name);
-          return (
-            <Badge
-              key={tag.id}
-              variant="outline"
-              className={cn(
-                "rounded-full border-0 px-2 py-0.5 text-xs font-medium",
-                colors.bg,
-                colors.text,
-              )}
-            >
-              {tag.name}
-            </Badge>
-          );
-        })}
-        {extraCount > 0 && (
-          <span className="px-1 text-xs text-slate-400">
-            +{extraCount} more
-          </span>
-        )}
-      </div>
-    </Link>
+        </div>
+      </Link>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label="analytics"
+        className="absolute top-2 right-2 h-8 w-8 p-0"
+        onClick={() => setAnalyticsOpen(true)}
+      >
+        <IconChartBar className="h-4 w-4 text-sky-600" />
+      </Button>
+    </div>
   );
 }
 
@@ -379,17 +422,28 @@ export function DropletsPageClient({ droplets }: { droplets: Droplet[] }) {
         sorted.sort((a, b) => a.name.localeCompare(b.name));
       } else if (sort === "title-desc") {
         sorted.sort((a, b) => b.name.localeCompare(a.name));
+      } else if (sort === "created-desc") {
+        sorted.sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt));
+      } else if (sort === "created-asc") {
+        sorted.sort((a, b) => timeOf(a.createdAt) - timeOf(b.createdAt));
+      } else if (sort === "updated-desc") {
+        sorted.sort((a, b) => timeOf(b.updatedAt) - timeOf(a.updatedAt));
+      } else if (sort === "updated-asc") {
+        sorted.sort((a, b) => timeOf(a.updatedAt) - timeOf(b.updatedAt));
       }
       return sorted;
     },
     filterFn: (d, filters) => {
       const activeTypes = filters.filter((f) => TYPE_VALUES.has(f));
       const activeFocus = filters.filter((f) => FOCUS_AREA_VALUES.has(f));
+      const activeStatuses = filters.filter((f) => STATUS_VALUES.has(f));
+      const statusMatch =
+        activeStatuses.length === 0 || activeStatuses.includes(d.status);
       const typeMatch =
         activeTypes.length === 0 || activeTypes.includes(d.type);
       const focusMatch =
         activeFocus.length === 0 || activeFocus.includes(d.focusArea);
-      return typeMatch && focusMatch;
+      return typeMatch && focusMatch && statusMatch;
     },
   });
 
@@ -430,6 +484,14 @@ export function DropletsPageClient({ droplets }: { droplets: Droplet[] }) {
             </p>
             <FilterCheckboxGroup
               options={FILTER_FOCUS_AREA_OPTIONS}
+              selected={draftFilterTypes}
+              onToggle={toggleDraftFilterType}
+            />
+            <p className="mt-3 mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              Status
+            </p>
+            <FilterCheckboxGroup
+              options={FILTER_STATUS_OPTIONS}
               selected={draftFilterTypes}
               onToggle={toggleDraftFilterType}
             />

@@ -39,3 +39,6 @@ export type BadgeError = "invalid" | "not_found" | "conflict" | "failed";
 export type BadgeResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: BadgeError };
+
+/** What the draft page knows about badges: the feature flag and the live droplet's badge. */
+export type BadgeInfo = { enabled: boolean; picked: PickedBadge | null };

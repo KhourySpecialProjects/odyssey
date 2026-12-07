@@ -1,7 +1,14 @@
 "use server";
-import { flattenAttributes, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
+import {
+  fetchAPI,
+  flattenAttributes,
+  STRAPI_RESPONSE_FORMAT_HEADER,
+} from "@/lib/utils";
 import { AuthorizedUser, Friendship } from "@/types";
 import { revalidateTag } from "next/cache";
+import { requireRole } from "@/lib/auth/require-role";
+import { assertOwner, type AuthUser } from "@/lib/auth/guards";
+import { canViewProfile } from "@/lib/auth/profile-access";
 import { CACHE_TAGS } from "../cache-tags";
 import qs from "qs";
 import {
@@ -13,9 +20,34 @@ import {
 const NEXT_PUBLIC_STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
+type Denied = { success: false; error: "unauthenticated" | "forbidden" };
+
+/**
+ * Friend and block actions act for the caller only. `userId` is the id the
+ * client says it acts for; it must be the caller's own. No role bypasses it:
+ * not even a System Admin edits someone else's friends or block list.
+ */
+function notSelf(user: AuthUser, userId: number): Denied | null {
+  const self = assertOwner(userId, user, { bypassRoles: [] });
+  return self.ok ? null : toDenied(self.error);
+}
+
+function toDenied(error: Denied["error"]): Denied {
+  return { success: false, error };
+}
+
+/**
+ * Your own friends, or those of a profile you may see (a public profile, or
+ * any profile for a System Admin). The blocked lists used to hide friends come
+ * from Strapi, not from the caller's argument.
+ */
 export async function fetchFriends(
-  authorizedUser: AuthorizedUser,
+  authorizedUser: Pick<AuthorizedUser, "id">,
 ): Promise<AuthorizedUser[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const target = await canViewProfile(gate.user, authorizedUser.id);
+  if (!target) return [];
   try {
     let page = 1;
     const pageSize = 250;
@@ -87,12 +119,10 @@ export async function fetchFriends(
       friendship.authorized_users.filter(
         (friend) =>
           friend.id !== authorizedUser.id &&
-          !authorizedUser.was_blocked.some(
+          !target.was_blocked.some(
             (blockedUser) => blockedUser.id === friend.id,
           ) &&
-          !authorizedUser.blocked.some(
-            (blockedUser) => blockedUser.id === friend.id,
-          ),
+          !target.blocked.some((blockedUser) => blockedUser.id === friend.id),
       ),
     );
     return Array.from(
@@ -107,8 +137,10 @@ export async function fetchFriends(
 }
 
 export async function getSentRequestIds(
-  requester: AuthorizedUser,
+  requester: Pick<AuthorizedUser, "id">,
 ): Promise<number[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok || notSelf(gate.user, requester.id)) return [];
   try {
     let page = 1;
     const pageSize = 250;
@@ -161,7 +193,25 @@ export async function getSentRequestIds(
 }
 
 export async function acceptFriendRequest(userId: number, requestId: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return toDenied(gate.error);
+  const denied = notSelf(gate.user, userId);
+  if (denied) return denied;
   try {
+    // Only a request someone sent to the caller can be accepted.
+    const pending = await fetchAPI<{ id: number }[]>("/authorized-users", {
+      urlParams: {
+        filters: {
+          id: { $eq: gate.user.id },
+          received_requests: { id: { $eq: requestId } },
+        },
+        fields: ["id"],
+        pagination: { pageSize: 1, page: 1 },
+      },
+      cache: "no-store",
+    });
+    if (pending.length === 0) return toDenied("forbidden");
+
     // Relation values are documentIds; a missing user throws and lands in the
     // catch below like any other failed step.
     const [requestDocumentId, userDocumentId] = await resolveDocumentIds(
@@ -224,9 +274,14 @@ export async function acceptFriendRequest(userId: number, requestId: number) {
 }
 
 export async function sendFriendRequest(
-  requester: AuthorizedUser,
-  requestee: AuthorizedUser,
+  requester: Pick<AuthorizedUser, "id">,
+  requestee: Pick<AuthorizedUser, "id">,
 ) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return toDenied(gate.error);
+  const denied = notSelf(gate.user, requester.id);
+  if (denied) return denied;
+  if (requestee.id === gate.user.id) return toDenied("forbidden");
   try {
     // Both users come from the caller, so address them by numeric id only.
     const sentToResponse = await fetch(
@@ -294,6 +349,10 @@ export async function sendFriendRequest(
 }
 
 export async function rejectFriendRequest(userId: number, requestId: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return toDenied(gate.error);
+  const denied = notSelf(gate.user, userId);
+  if (denied) return denied;
   try {
     const deleteResponse = await fetch(
       await strapiEntryUrl("authorized-users", userId),
@@ -333,6 +392,10 @@ export async function rejectFriendRequest(userId: number, requestId: number) {
 }
 
 export async function cancelFriendRequest(userId: number, requestId: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return toDenied(gate.error);
+  const denied = notSelf(gate.user, userId);
+  if (denied) return denied;
   try {
     const deleteResponse = await fetch(
       await strapiEntryUrl("authorized-users", userId),
@@ -371,6 +434,10 @@ export async function cancelFriendRequest(userId: number, requestId: number) {
 }
 
 export async function unblockUser(userId: number, requestId: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return toDenied(gate.error);
+  const denied = notSelf(gate.user, userId);
+  if (denied) return denied;
   try {
     const deleteResponse = await fetch(
       await strapiEntryUrl("authorized-users", userId),
@@ -409,6 +476,11 @@ export async function unblockUser(userId: number, requestId: number) {
 }
 
 export async function BlockUser(userId: number, requestId: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return toDenied(gate.error);
+  const denied = notSelf(gate.user, userId);
+  if (denied) return denied;
+  if (requestId === gate.user.id) return toDenied("forbidden");
   try {
     const deleteResponse = await fetch(
       await strapiEntryUrl("authorized-users", userId),
@@ -445,6 +517,10 @@ export async function BlockUser(userId: number, requestId: number) {
 }
 
 export async function removeFriend(userId: number, friendId: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return toDenied(gate.error);
+  const denied = notSelf(gate.user, userId);
+  if (denied) return denied;
   const token = process.env.STRAPI_ACCESS_TOKEN;
   try {
     const query = qs.stringify({
@@ -513,9 +589,7 @@ export async function removeFriend(userId: number, friendId: number) {
   }
 }
 
-export async function fetchFriendshipsById(
-  userId: number,
-): Promise<Friendship[]> {
+async function fetchFriendshipsById(userId: number): Promise<Friendship[]> {
   try {
     // Same query and cache tag as before, but every page, not the first 250 (ODY-720).
     return await fetchFriendshipsByUserIds([userId]);
@@ -529,7 +603,7 @@ export async function fetchFriendshipsById(
  * Batch-fetches all friendships where any of the given user IDs is a member.
  * Paginates automatically for large friend networks.
  */
-export async function fetchFriendshipsByUserIds(
+async function fetchFriendshipsByUserIds(
   userIds: number[],
 ): Promise<Friendship[]> {
   if (userIds.length === 0) return [];
@@ -598,6 +672,8 @@ export async function fetchFriendshipsByUserIds(
 export async function fetchSuggestionsById(
   userId: number,
 ): Promise<AuthorizedUser[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok || notSelf(gate.user, userId)) return [];
   try {
     const userFriendships = await fetchFriendshipsById(userId);
 

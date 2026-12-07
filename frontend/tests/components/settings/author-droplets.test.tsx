@@ -2,13 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { AuthorDroplets } from "@/components/settings/author-droplets";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { DropletStatus, DropletType, FocusArea, TimeZone } from "@/types";
-import { calculateDropletAverageRating } from "@/lib/requests/enrollment";
+import { calculateDropletAverageRating } from "@/lib/requests/enrollment-server";
 
 jest.mock("@/lib/requests/data", () => ({
   fetchDropletsByAuthor: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   calculateDropletAverageRating: jest.fn(),
 }));
 

@@ -17,6 +17,8 @@ interface BlockNoteEditorProps {
   anchorsFoundIn?: AnchorsDoc;
   /** The live content, at most once a frame after each change (ODY-807) */
   onContent?: (content: Block[], doc: AnchorsDoc) => void;
+  /** Reader's look for a reviewer's Read mode */
+  readerLook?: boolean;
 }
 
 const BlockNoteEditorClient = dynamic(
@@ -41,6 +43,7 @@ export function BlockNoteEditor({
   anchors,
   anchorsFoundIn,
   onContent,
+  readerLook,
 }: BlockNoteEditorProps) {
   return (
     <BlockNoteEditorClient
@@ -50,6 +53,7 @@ export function BlockNoteEditor({
       anchors={anchors}
       anchorsFoundIn={anchorsFoundIn}
       onContent={onContent}
+      readerLook={readerLook}
     />
   );
 }

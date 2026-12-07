@@ -17,20 +17,22 @@ export function QuizBlock({
   userId?: number;
 }) {
   return (
-    <div className="-mx-6 my-12 rounded-md border border-slate-200 bg-slate-50 px-6 py-12 dark:border-slate-500 dark:bg-slate-800">
-      <div className="text-center">
-        <h2 className="text-3xl font-black">Let&rsquo;s Check In!</h2>
-        <p className="mt-1 text-slate-500 dark:text-slate-300">
-          Test your knowledge and see what you just learned.
-        </p>
-      </div>
+    <section
+      data-check-in
+      tabIndex={-1}
+      aria-label="Check-in"
+      className="focus-visible:outline-focus bg-subtle -mx-6 my-12 scroll-mt-24 rounded-lg border px-6 py-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      <p className="text-muted text-center">
+        Test your knowledge and see what you just learned.
+      </p>
       <div>
         {data.questions.map((question) => {
           return (
             <div
               key={question.id}
               id="quiz-question"
-              className="mx-auto mt-8 w-full max-w-2xl divide-slate-200 rounded-md border border-slate-200 bg-white p-6 dark:border-slate-500 dark:bg-slate-900"
+              className="bg-surface mx-auto mt-8 w-full max-w-2xl rounded-lg border p-6"
             >
               <QuizQuestionBlock
                 question={question}
@@ -44,6 +46,6 @@ export function QuizBlock({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

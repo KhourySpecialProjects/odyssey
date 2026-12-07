@@ -1,6 +1,6 @@
 "use client";
 
-import { AuthorizedUser } from "@/types";
+import type { PublicCreator } from "@/lib/requests/authorized-user-server";
 import Link from "next/link";
 import { LinkIcon } from "lucide-react";
 import { IconBrandGithub, IconBrandLinkedin } from "@tabler/icons-react";
@@ -9,7 +9,7 @@ import { useState } from "react";
 export function ContentCreatorBlock({
   contentCreator,
 }: {
-  contentCreator: AuthorizedUser;
+  contentCreator: PublicCreator;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -24,7 +24,7 @@ export function ContentCreatorBlock({
             <p className="truncate text-center text-xl font-bold text-slate-900 dark:text-slate-300">
               {contentCreator.firstName && contentCreator.lastName
                 ? contentCreator.firstName + " " + contentCreator.lastName
-                : contentCreator.email}
+                : "Contributor"}
             </p>
           </div>
         </div>
@@ -37,6 +37,7 @@ export function ContentCreatorBlock({
           <div>
             {contentCreator.profilePhoto && (
               <div className="flex items-center justify-center pt-4">
+                {/* eslint-disable-next-line @next/next/no-img-element -- creator profile photo URL from CMS with unknown dimensions */}
                 <img
                   src={contentCreator.profilePhoto}
                   alt={`${contentCreator.firstName}'s profile`}

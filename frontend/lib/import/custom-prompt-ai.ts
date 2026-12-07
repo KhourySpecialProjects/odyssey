@@ -1,7 +1,8 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
-import { getCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/require-role";
+import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
 import { checkRateLimit, formatRateLimitError } from "./rate-limiter";
 
 /**
@@ -15,18 +16,22 @@ export async function customPromptAI(
   userPrompt: string,
 ): Promise<{ result: string; error?: string }> {
   // Auth check
-  const user = await getCurrentUser();
-  if (!user?.email) {
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) {
     return {
       result: selectedText,
-      error: "You must be signed in to use AI editing.",
+      error:
+        gate.error === "unauthenticated"
+          ? "You must be signed in to use AI editing."
+          : "Your role can't use AI editing.",
     };
   }
+  const user = gate.user;
 
   // Rate limit check
   const { allowed, retryAfterMs } = checkRateLimit(
     user.email,
-    user.roles ?? [],
+    user.roles,
     "custom-prompt",
   );
   if (!allowed) {

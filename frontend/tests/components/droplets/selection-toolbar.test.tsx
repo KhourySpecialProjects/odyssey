@@ -62,6 +62,63 @@ describe("SelectionToolbar (ODY-889)", () => {
     },
   );
 
+  it.each([
+    ["Enter", "{Enter}"],
+    ["Space", " "],
+  ])("%s applies the focused colour", async (_key, key) => {
+    const onApplyColor = jest.fn();
+    renderToolbar({ onApplyColor });
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard(key);
+    expect(onApplyColor).toHaveBeenCalledTimes(1);
+    expect(onApplyColor).toHaveBeenCalledWith(HIGHLIGHT_COLORS[1].color);
+  });
+
+  it.each(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"])(
+    "%s moves the one tab stop with focus, and swatches are labelled",
+    async (key) => {
+      renderToolbar();
+      await userEvent.tab();
+      await userEvent.keyboard(`{${key}}`);
+      const buttons = screen.getAllByRole("button");
+      expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([
+        document.activeElement,
+      ]);
+      expect(
+        buttons
+          .slice(0, COLOURS.length)
+          .map((b) => b.getAttribute("aria-label")),
+      ).toEqual(COLOURS);
+    },
+  );
+
+  it("Escape closes the toolbar and returns focus to the lesson text", async () => {
+    const onClose = jest.fn();
+    const text = <p tabIndex={0}>Lesson text</p>;
+    const { rerender } = render(text);
+    screen.getByText("Lesson text").focus();
+    rerender(
+      <>
+        {text}
+        <SelectionToolbar
+          anchor={{ top: 100, bottom: 120, centerX: 50 }}
+          selectedColor={HIGHLIGHT_COLORS[0].color}
+          isOnHighlight={false}
+          onApplyColor={jest.fn()}
+          onDelete={jest.fn()}
+          onNote={jest.fn()}
+          onClose={onClose}
+        />
+      </>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: COLOURS[0] })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.getByText("Lesson text")).toHaveFocus();
+  });
+
   it("Explain asks Mentor without clearing the selected text", async () => {
     renderToolbar({ onExplain });
     const explain = screen.getByRole("button", { name: "Explain with Mentor" });
@@ -70,5 +127,46 @@ describe("SelectionToolbar (ODY-889)", () => {
     expect(fireEvent.mouseDown(explain)).toBe(false);
     await userEvent.click(explain);
     expect(onExplain).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [false, "Remove highlight"],
+    [true, "Undo highlight"],
+  ])("with undo=%s the delete button reads %s", async (undo, name) => {
+    const onDelete = jest.fn();
+    renderToolbar({ isOnHighlight: true, undo, onDelete });
+    await userEvent.click(screen.getByRole("button", { name }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("with quickColor, a large Highlight button comes first in the roving order", async () => {
+    const onQuickHighlight = jest.fn();
+    renderToolbar({ quickColor: "#86efac", onQuickHighlight, onExplain });
+    expect(labels()).toEqual([
+      null,
+      ...COLOURS,
+      "Add note",
+      "Explain with Mentor",
+    ]);
+    const quick = screen.getByRole("button", { name: "Highlight" });
+    expect(screen.getAllByRole("button")[0]).toBe(quick);
+    expect(quick).toHaveStyle({ backgroundColor: "#86efac" });
+
+    await userEvent.tab();
+    expect(quick).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: COLOURS[0] })).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(
+      screen.getByRole("button", { name: "Explain with Mentor" }),
+    ).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard("{Enter}");
+    expect(onQuickHighlight).toHaveBeenCalledTimes(1);
+  });
+
+  it("without quickColor there is no Highlight button", () => {
+    renderToolbar();
+    expect(screen.queryByRole("button", { name: "Highlight" })).toBeNull();
   });
 });

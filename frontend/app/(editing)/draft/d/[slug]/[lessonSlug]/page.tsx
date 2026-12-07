@@ -3,10 +3,12 @@ import { getLessonBySlug } from "@/lib/requests/lesson";
 import { type Lesson } from "@/types";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { REVIEW_VIEW_PARAM } from "@/lib/review-progress";
 import { getCachedDraftDropletBySlug } from "@/lib/requests/cached";
 
 type Props = {
   params: Promise<Params>;
+  searchParams: Promise<{ [REVIEW_VIEW_PARAM]?: string }>;
 };
 
 type Params = {
@@ -27,8 +29,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function Lesson({ params }: Props) {
+export default async function Lesson({ params, searchParams }: Props) {
   const p = await params;
+  const view = (await searchParams)[REVIEW_VIEW_PARAM];
 
   // Fetch lesson and droplet in parallel (both are independent). The droplet
   // query is request-deduplicated with the draft layout's.
@@ -65,6 +68,7 @@ export default async function Lesson({ params }: Props) {
         dropletSlug={p.slug}
         dropletId={droplet?.id}
         datasets={droplet?.datasets ?? []}
+        initialReviewMode={view === "read" ? "read" : "comment"}
       />
     </div>
   );

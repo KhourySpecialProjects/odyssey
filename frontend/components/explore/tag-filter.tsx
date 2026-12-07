@@ -1,26 +1,12 @@
 import { getTags } from "@/lib/requests/tag";
-import { Filter } from "./filter";
+import type { FacetDefinition } from "@/lib/explore-filters";
 
-export async function TagFilter() {
-  const tags = await getTags({ populate: { droplets: { fields: "id" } } }).then(
-    (tags) => {
-      return tags.map((tag) => {
-        return {
-          label: tag.name,
-          value: tag.slug,
-          count: tag.droplets.filter(
-            (droplet) => !droplet.isHidden && droplet.status === "published",
-          ).length,
-        };
-      });
-    },
-  );
-  return (
-    <Filter
-      name="tags"
-      label="Tags"
-      options={tags}
-      data-testid="tag-filter-label"
-    />
-  );
+/** The Tags facet's options. Counts come from `withFacetCounts`, like every facet. */
+export async function getTagFacet(): Promise<FacetDefinition> {
+  const tags = await getTags();
+  return {
+    name: "tags",
+    label: "Tags",
+    options: tags.map((tag) => ({ label: tag.name, value: tag.slug })),
+  };
 }

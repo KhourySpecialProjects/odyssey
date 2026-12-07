@@ -108,13 +108,13 @@ DATABASE_USERNAME=<user>
 DATABASE_PASSWORD=<password>
 DATABASE_SSL=false
 
-#Notifications (prod only, leave empty locally)
+#Notifications (sends wherever this is set, leave empty locally)
 SLACK_WEBHOOK_URL=
 ```
 
-> **`SLACK_WEBHOOK_URL`**: the live webhook only fires against prod. Leave
-> this empty for local and dev. The backend skips the notification call
-> when it's unset. The real value lives in **AWS Secrets Manager** (ask a
+> **`SLACK_WEBHOOK_URL`**: the webhook alone decides: messages send
+> wherever it is set, whatever `NODE_ENV` is. Leave this empty locally. The
+> backend skips the notification call when it's unset. The real value lives in **AWS Secrets Manager** (ask a
 > team member if you actually need to test the notification path from a
 > non-prod environment).
 

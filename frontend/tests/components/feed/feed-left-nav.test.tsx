@@ -5,11 +5,11 @@ import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 import { useStreakStore } from "@/stores/streak-store";
 import { makeStreak } from "@/testing/mocks/streakMock";
 
-let mockPath = "/activity";
+let mockPath = "/home";
 jest.mock("next/navigation", () => ({ usePathname: () => mockPath }));
 
 beforeEach(() => {
-  mockPath = "/activity";
+  mockPath = "/home";
   localStorage.clear();
   useFeedUnreadStore.setState({
     serverCount: null,
@@ -56,4 +56,12 @@ it("shows the layout's fresh count, not a stale store value", () => {
   useFeedUnreadStore.setState({ serverCount: 4 });
   render(<FeedLeftNav userId={7} unreadCount={7} />);
   expect(feedLink()).toHaveTextContent("7");
+});
+
+it("links to the Badges tab", () => {
+  render(<FeedLeftNav userId={7} unreadCount={0} />);
+  expect(screen.getByRole("link", { name: "Badges" })).toHaveAttribute(
+    "href",
+    "/home/badges",
+  );
 });

@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  applyInlineMathStyle,
+  parseLatexShortcut,
+} from "@/lib/blocknote/latex-shortcut";
+import { cn } from "@/lib/utils";
 import React, {
   createContext,
   useContext,
@@ -23,6 +28,7 @@ import {
   type DrawnAnchor,
 } from "@/lib/anchors/editor";
 import { blockNoteSchema } from "@/lib/blocknote/schema";
+import { renameLegacyInlineStyles } from "@/lib/blocknote/legacy-styles";
 import {
   isAutolinkFalsePositive,
   isSafeLinkHref,
@@ -199,6 +205,8 @@ interface BlockNoteEditorClientProps {
    * a frame after each change, whether or not it's saved yet (ODY-807)
    */
   onContent?: (content: Block[], doc: AnchorsDoc) => void;
+  /** Reader's look for Read mode: no box, larger text, no break rows (`.bn-default-styles` sets its own size) */
+  readerLook?: boolean;
 }
 
 const NO_ANCHORS: DrawnAnchor[] = [];
@@ -210,14 +218,15 @@ export function BlockNoteEditorClient({
   anchors = NO_ANCHORS,
   anchorsFoundIn,
   onContent,
+  readerLook = false,
 }: BlockNoteEditorClientProps) {
   const { resolvedTheme } = useTheme();
   const [isReady, setIsReady] = useState(false);
   const anchorsRef = useRef(anchors);
   anchorsRef.current = anchors;
 
-  const safeInitialContent = initialContent?.filter((b) =>
-    knownBlockTypes.has(b.type as string),
+  const safeInitialContent = renameLegacyInlineStyles(
+    initialContent?.filter((b) => knownBlockTypes.has(b.type as string)),
   );
 
   const editor = useCreateBlockNote({
@@ -474,6 +483,7 @@ export function BlockNoteEditorClient({
         const content = editor.document;
 
         let patternApplied = false;
+        const cursorBlockId = editor.getTextCursorPosition().block.id;
 
         for (let blockIdx = 0; blockIdx < content.length; blockIdx++) {
           const block = content[blockIdx];
@@ -555,49 +565,39 @@ export function BlockNoteEditorClient({
             }
           }
 
-          // Check for $...$ pattern (inline LaTeX) using already-extracted plain text
+          // Whole block typed as $$...$$ becomes a LaTeX block; $...$ gets the
+          // inline math style by the published rules, so "$5 and $10" stays text.
           if (!plain) continue;
-          const inlineLatexMatch = plain.match(/\$([^$]+)\$/);
-          if (inlineLatexMatch && inlineLatexMatch.index !== undefined) {
-            const latexContent = inlineLatexMatch[1].trim();
-            if (latexContent) {
-              const textBefore = plain
-                .substring(0, inlineLatexMatch.index)
-                .trim();
-              const textAfter = plain
-                .substring(inlineLatexMatch.index + inlineLatexMatch[0].length)
-                .trim();
-
-              const blocksToInsert: unknown[] = [];
-              if (textBefore) {
-                blocksToInsert.push({
-                  type: "paragraph",
-                  content: textBefore,
-                } as unknown as Parameters<typeof editor.replaceBlocks>[1][0]);
-              }
-              blocksToInsert.push({
-                type: "latex",
-                props: {
-                  content: latexContent,
-                  displayMode: false,
-                },
-              } as unknown as Parameters<typeof editor.replaceBlocks>[1][0]);
-              if (textAfter) {
-                blocksToInsert.push({
-                  type: "paragraph",
-                  content: textAfter,
-                } as unknown as Parameters<typeof editor.replaceBlocks>[1][0]);
-              }
-
-              if (blocksToInsert.length > 0) {
-                processingPattern = true;
-                await editor.replaceBlocks(
-                  [block],
-                  blocksToInsert as Parameters<typeof editor.replaceBlocks>[1],
-                );
-                processingPattern = false;
-              }
-            }
+          const latexContent = parseLatexShortcut(plain);
+          if (latexContent) {
+            processingPattern = true;
+            await editor.replaceBlocks(
+              [block],
+              [
+                {
+                  type: "latex",
+                  props: { content: latexContent, displayMode: true },
+                } as unknown as Parameters<typeof editor.replaceBlocks>[1][0],
+              ],
+            );
+            processingPattern = false;
+            continue;
+          }
+          const styled = applyInlineMathStyle(
+            block.content as unknown as { type: string }[],
+            block.id === cursorBlockId,
+          );
+          if (styled) {
+            processingPattern = true;
+            editor.updateBlock(block, {
+              content: styled,
+            } as unknown as Parameters<typeof editor.updateBlock>[1]);
+            processingPattern = false;
+            // Save the styled document now; the edit may not fire another cycle
+            const updated = editor.document;
+            setDocumentBlocks(updated as unknown as CustomBlockNoteBlock[]);
+            onChange(updated as unknown as Block[]);
+            return;
           }
         }
 
@@ -630,6 +630,7 @@ export function BlockNoteEditorClient({
         unsubscribe();
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- editable is read only to skip work; re-subscribing the editor on every editable toggle is not wanted
   }, [editor, onChange, isReady]);
 
   // Listen for auto-format operations from the sidebar
@@ -740,7 +741,14 @@ export function BlockNoteEditorClient({
 
   return (
     <SlideOverflowContext.Provider value={overflowingBreaks}>
-      <div className="blocknote-no-link w-full rounded-lg border border-[#D0D5DD] dark:border-slate-600">
+      <div
+        className={cn(
+          "blocknote-no-link w-full",
+          readerLook
+            ? "[&_.bn-default-styles]:text-lg [&_[data-content-type=column-break]]:hidden [&_[data-content-type=slide-break]]:hidden"
+            : "rounded-lg border border-[#D0D5DD] dark:border-slate-600",
+        )}
+      >
         <BlockNoteView
           editor={editor}
           editable={editable}

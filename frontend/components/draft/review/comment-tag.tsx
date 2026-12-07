@@ -84,39 +84,13 @@ export function stackTags<T extends { top: number; markTop: number }>(
  */
 export const TagFloorContext = createContext<(() => number) | null>(null);
 
-/** The outline round a whole block or section, as the prototype draws it */
-export function CommentOutline({
-  box,
-  target,
-}: {
-  box: { top: number; left: number; width: number; height: number };
-  /** The one a comment is being written for */
-  target: boolean;
-}) {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute z-[5] rounded-md bg-[var(--rc-wash)]"
-      style={{
-        top: box.top,
-        left: box.left,
-        width: box.width,
-        height: box.height,
-        boxShadow: "0 0 0 6px var(--rc-wash)",
-        outline: `${target ? 3 : 2}px solid var(--rc-accent)`,
-        outlineOffset: 6,
-      }}
-    />
-  );
-}
+export { MarkOutline as CommentOutline } from "@/components/ui/mark-outline";
 
 interface CommentTagProps {
   /** Its number, or null once resolved */
   number: number | null;
   pending: boolean;
   resolved: boolean;
-  /** The creator marked it addressed (ODY-807) */
-  addressed?: boolean;
   /** Replies by others not opened yet (ODY-881): a dot; `label` should say so too */
   unseen?: boolean;
   /** Its mark is hovered, or its card is open */
@@ -143,7 +117,6 @@ export function CommentTag({
   number,
   pending,
   resolved,
-  addressed = false,
   unseen = false,
   lit,
   expanded,
@@ -201,12 +174,6 @@ export function CommentTag({
       >
         {number ?? <IconCheck className="h-3 w-3" aria-hidden />}
       </span>
-      {addressed && !resolved && (
-        <IconCheck
-          className="-ml-1 h-3 w-3 shrink-0 text-[var(--rc-accent-text)]"
-          aria-hidden
-        />
-      )}
       <span
         className={cn(
           "min-w-0 truncate leading-none",

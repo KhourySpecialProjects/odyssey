@@ -37,7 +37,7 @@ export async function PlaylistsGrid({
   if (userId) {
     const [enrollments, userDueDates] = await Promise.all([
       getCachedEnrollmentsWithLessonIds(userId),
-      getUserDueDates(userId),
+      getUserDueDates(),
     ]);
     completedLessonIds = enrollments.flatMap(
       (enrollment) =>
@@ -68,12 +68,7 @@ export async function PlaylistsGrid({
   if (!playlistsWithCompletion || playlistsWithCompletion.length === 0) {
     return (
       <EmptyState
-        icon={
-          <IconLayoutList
-            className="h-7 w-7 text-[#475569] dark:text-slate-400"
-            stroke={1.5}
-          />
-        }
+        icon={<IconLayoutList className="text-muted h-7 w-7" stroke={1.5} />}
         title="No playlists available"
         message="There are no public playlists available at this time."
       />

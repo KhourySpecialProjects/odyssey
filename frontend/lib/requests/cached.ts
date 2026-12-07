@@ -1,7 +1,7 @@
 import { cache } from "react";
-import { getAuthorizedUserByEmail } from "./authorized-user";
+import { getAuthorizedUserByEmail } from "./authorized-user-server";
 import { getDropletBySlug, getDroplets } from "./droplet";
-import { getEnrollmentsByAuthorizedUser } from "./enrollment";
+import { getEnrollmentsByAuthorizedUser } from "./enrollment-server";
 import { getLessonBySlug } from "./lesson";
 import { ENROLLMENT_POPULATES } from "./enrollment-populates";
 import { getUserGroups, getUserDueDates } from "./groups";
@@ -12,7 +12,7 @@ import { SLIDE_BREAK_MARKER } from "../blocknote/slide-break";
 import {
   getVoyageEnrollment,
   getVoyageEnrollmentsByUser,
-} from "./voyage-enrollment";
+} from "./voyage-enrollment-server";
 
 export const getCachedUser = cache((email: string) =>
   getAuthorizedUserByEmail(email, USER_POPULATES.profile, CACHE_TAGS.users),
@@ -83,12 +83,14 @@ export const getCachedUserDashboardFull = cache(async (email: string) => {
   ]);
 });
 
-export const getCachedUserGroups = cache((authorizedUserId: number) =>
-  getUserGroups(authorizedUserId),
+// The id only keys the per-request cache. `getUserGroups` and
+// `getUserDueDates` read the signed-in user from the session, never from it.
+export const getCachedUserGroups = cache((_authorizedUserId: number) =>
+  getUserGroups(),
 );
 
-export const getCachedUserDueDates = cache((authorizedUserId: number) =>
-  getUserDueDates(authorizedUserId),
+export const getCachedUserDueDates = cache((_authorizedUserId: number) =>
+  getUserDueDates(),
 );
 
 export const getCachedLessonBySlug = cache((slug: string) =>
@@ -114,6 +116,8 @@ export const getCachedDraftDropletBySlug = cache((slug: string) =>
       "isHidden",
       "status",
       "inReview",
+      "reviewRound",
+      "submittedAt",
       "funFact",
       "originalDropletId",
       "presentationEnabled",
@@ -121,6 +125,7 @@ export const getCachedDraftDropletBySlug = cache((slug: string) =>
     populate: {
       // Layout access check and the Authors editor only compare ids.
       authorized_users: { fields: ["id"] },
+      submittedBy: { fields: ["id", "firstName", "lastName"] },
       learningObjectives: { fields: ["id", "objective"] },
       // Sidebar lesson list. Block data only feeds its slide-break check, so
       // v1 blocks are narrowed to slide-break markers; v2 JSON can't be.

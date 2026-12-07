@@ -1,4 +1,4 @@
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user-server";
 import { UsersPageClient } from "./users-page-client";
 
 export async function UsersPage() {

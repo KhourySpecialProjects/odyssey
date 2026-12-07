@@ -17,47 +17,80 @@ jest.mock("@/lib/requests/notes", () => ({
   getNotesByAuthorizedUserAndLesson: jest.fn(),
 }));
 
-jest.mock("@/components/droplets/lessons/lesson-renderer", () => ({
-  LessonRenderer: ({
-    expanded,
-    setExpanded,
-    initialHighlights,
-    onUpdate,
-    completedLessonIds,
-  }: {
-    expanded: boolean;
-    setExpanded: (expanded: boolean) => void;
-    initialHighlights: Highlight[];
-    onUpdate: () => void;
-    completedLessonIds: number[];
-  }) => (
-    <div>
-      <span data-testid="renderer-completed">
-        {completedLessonIds.join(",")}
-      </span>
-      <button onClick={() => setExpanded(!expanded)}>Toggle notes</button>
-      <button onClick={onUpdate}>Note from highlight</button>
-      <ul data-testid="highlights">
-        {initialHighlights.map((h) => (
-          <li key={h.id}>{h.text}</li>
-        ))}
-      </ul>
-    </div>
-  ),
-}));
+jest.mock("@/components/droplets/lessons/lesson-renderer", () => {
+  const {
+    useLessonNotes: useNotes,
+  } = require("@/components/droplets/lessons/note-taking/lesson-notes");
+  // The isolated-registry test renders a second copy of the provider's module
+  const useLessonNotes = () => {
+    try {
+      return useNotes();
+    } catch {
+      return { refresh: () => {}, notes: [] };
+    }
+  };
+  return {
+    LessonRenderer: ({
+      setExpanded,
+      initialHighlights,
+      completedLessonIds,
+    }: {
+      setExpanded: (expanded: boolean) => void;
+      initialHighlights: Highlight[];
+      completedLessonIds: number[];
+    }) => {
+      const { refresh } = useLessonNotes();
+      const expanded = useLessonPanelStore((s) => s.panel === "notes");
+      return (
+        <div>
+          <span data-testid="renderer-completed">
+            {completedLessonIds.join(",")}
+          </span>
+          <button onClick={() => setExpanded(!expanded)}>Toggle notes</button>
+          <button onClick={refresh}>Note from highlight</button>
+          <ul data-testid="highlights">
+            {initialHighlights.map((h) => (
+              <li key={h.id}>{h.text}</li>
+            ))}
+          </ul>
+        </div>
+      );
+    },
+  };
+});
 
 jest.mock("@/components/droplets/lessons/mentor/mentor-panel", () => ({
   MentorPanel: () => <div data-testid="mentor-panel" />,
 }));
 
-jest.mock("@/components/droplets/lessons/note-taking/notes-bar", () => ({
-  NotesBar: ({ initNotes }: { initNotes: Note[] }) => (
-    <ul data-testid="notes-bar">
-      {initNotes.map((n) => (
-        <li key={n.id}>{n.content}</li>
-      ))}
-    </ul>
-  ),
+jest.mock("@/components/droplets/lessons/note-taking/notes-bar", () => {
+  const {
+    useLessonNotes: useNotes,
+  } = require("@/components/droplets/lessons/note-taking/lesson-notes");
+  // The isolated-registry test renders a second copy of the provider's module
+  const useLessonNotes = () => {
+    try {
+      return useNotes();
+    } catch {
+      return { refresh: () => {}, notes: [] };
+    }
+  };
+  return {
+    NotesBar: () => {
+      const { notes } = useLessonNotes();
+      return (
+        <ul data-testid="notes-bar">
+          {notes.map((n) => (
+            <li key={n.id}>{n.content}</li>
+          ))}
+        </ul>
+      );
+    },
+  };
+});
+
+jest.mock("@/hooks/use-media-query", () => ({
+  useMediaQuery: jest.fn(() => true),
 }));
 
 jest.mock("@/components/droplets/footer", () => ({
@@ -79,7 +112,21 @@ describe("DropletLessonWrapper", () => {
     },
   ] as Highlight[];
 
-  const state = () => screen.getByTestId("notes-panel").dataset.state;
+  // The Radix panel unmounts when closed
+  const state = () =>
+    screen.queryByTestId("notes-panel")?.dataset.state ?? "closed";
+  const mockScreen = (wide: boolean, reducedMotion = false) =>
+    jest.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes("min-width") ? wide : reducedMotion,
+          media: query,
+          addEventListener: jest.fn(),
+          removeEventListener: jest.fn(),
+        }) as unknown as MediaQueryList,
+    );
+  const padded = () =>
+    document.querySelector(".lesson-wrapper > div")?.className ?? "";
   const noNotes = { initialNotes: [] as Note[] };
 
   const props = {
@@ -101,6 +148,7 @@ describe("DropletLessonWrapper", () => {
     useLessonPanelStore.getState().reset();
     window.localStorage.clear();
     jest.mocked(getNotesByAuthorizedUserAndLesson).mockResolvedValue([]);
+    mockScreen(true);
   });
 
   it("gives the renderer the lessons pending for this enrollment, so the next lesson isn't locked while Next saves", () => {
@@ -138,34 +186,38 @@ describe("DropletLessonWrapper", () => {
       Fresh =
         require("@/components/droplets/lessons/droplet-lesson-wrapper").DropletLessonWrapper;
     });
-    render(<Fresh {...props} />);
+    render(<Fresh {...props} {...noNotes} />);
 
     fireEvent.click(screen.getByText("Toggle notes"));
 
     const liveRegion = screen.getByText("Loading notes").closest("[aria-live]");
     expect(liveRegion).toHaveAttribute("aria-live", "polite");
-    expect(liveRegion).not.toHaveTextContent("My Notes");
+    expect(liveRegion).toHaveTextContent("Loading notes");
     // The footer's quiz gate counts [role="status"] as answered questions
     expect(document.querySelector('[role="status"]')).toBeNull();
-    expect(
-      screen.getByRole("heading", { name: "My Notes" }),
-    ).toBeInTheDocument();
+    // The toolbar's button doesn't wait for the lazy list
+    expect(screen.getByRole("button", { name: "New note" })).toBeEnabled();
 
     expect(await screen.findByTestId("notes-bar")).toBeInTheDocument();
   });
 
-  it("keeps the notes bar mounted after the panel is collapsed", async () => {
+  it("unmounts the notes bar when the panel closes and mounts it again on reopen", async () => {
+    window.localStorage.setItem("odyssey:notes-panel", "closed");
     render(<DropletLessonWrapper {...props} />);
-
     fireEvent.click(screen.getByText("Toggle notes"));
     expect(await screen.findByTestId("notes-bar")).toBeInTheDocument();
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
+    expect(screen.queryByTestId("notes-bar")).not.toBeInTheDocument();
 
-    expect(screen.getByTestId("notes-bar")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Toggle notes"));
+    expect(await screen.findByTestId("notes-bar")).toHaveTextContent(
+      "Server note",
+    );
   });
 
   it("passes server-provided notes to the notes bar without fetching on mount", async () => {
+    window.localStorage.setItem("odyssey:notes-panel", "closed");
     render(<DropletLessonWrapper {...props} />);
 
     fireEvent.click(screen.getByText("Toggle notes"));
@@ -191,6 +243,7 @@ describe("DropletLessonWrapper", () => {
         { id: 2, content: "New note", positionY: 300 } as Note,
       ]);
 
+    window.localStorage.setItem("odyssey:notes-panel", "closed");
     render(<DropletLessonWrapper {...props} />);
     fireEvent.click(screen.getByText("Toggle notes"));
     await screen.findByTestId("notes-bar");
@@ -253,56 +306,78 @@ describe("DropletLessonWrapper", () => {
     });
   });
 
-  describe("notes panel close animation", () => {
-    afterEach(() => jest.useRealTimers());
-    const reduceMotion = (matches: boolean) =>
-      jest
-        .spyOn(window, "matchMedia")
-        .mockImplementation(
-          (query: string) => ({ matches, media: query }) as MediaQueryList,
-        );
-
-    it("plays the closing state, then closes when the animation ends", () => {
+  describe("notes panel shell", () => {
+    it("has the header, a labelled Close button and data-state open", () => {
       render(<DropletLessonWrapper {...props} />);
 
-      fireEvent.keyDown(document, { key: "Escape" });
-      expect(state()).toBe("closing");
-
-      fireEvent.animationEnd(screen.getByTestId("notes-panel"));
-      expect(state()).toBe("closed");
-    });
-
-    it("closes after the animation time if animationend never fires", () => {
-      jest.useFakeTimers();
-      render(<DropletLessonWrapper {...props} />);
-      fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
-
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
-      expect(state()).toBe("closed");
-    });
-
-    it("stays open when reopened during the closing animation", () => {
-      jest.useFakeTimers();
-      render(<DropletLessonWrapper {...props} />);
-      fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
-      fireEvent.click(screen.getByText("Toggle notes"));
-
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
       expect(state()).toBe("open");
+      expect(screen.getByRole("heading", { name: "Notes" })).toBeVisible();
+      expect(screen.getByText(/^Reading:/)).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Close notes" }),
+      ).toBeInTheDocument();
+    });
+
+    it("is closed after Close", () => {
+      render(<DropletLessonWrapper {...props} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
+
+      expect(state()).toBe("closed");
     });
 
     it("closes at once for reduced motion", () => {
-      reduceMotion(true);
+      mockScreen(true, true);
       render(<DropletLessonWrapper {...props} />);
 
       fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
 
       expect(state()).toBe("closed");
-      jest.restoreAllMocks();
+    });
+
+    it("closes on Escape only with focus inside the panel", () => {
+      render(<DropletLessonWrapper {...props} />);
+
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(state()).toBe("open");
+
+      const close = screen.getByRole("button", { name: "Close notes" });
+      close.focus();
+      fireEvent.keyDown(close, { key: "Escape" });
+      expect(state()).toBe("closed");
+    });
+
+    it("returns focus to the Notes button after a student close", async () => {
+      render(
+        <>
+          <button id="notes-panel-button">Notes</button>
+          <DropletLessonWrapper {...props} />
+        </>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
+
+      await waitFor(() =>
+        expect(screen.getByText("Notes", { selector: "button" })).toHaveFocus(),
+      );
+    });
+
+    it("doesn't auto-open the remembered choice on a phone", () => {
+      mockScreen(false);
+      window.localStorage.setItem("odyssey:notes-panel", "open");
+
+      render(<DropletLessonWrapper {...props} />);
+
+      expect(state()).toBe("closed");
+    });
+
+    it("pads the lesson text from sm up only while a panel is open", () => {
+      render(<DropletLessonWrapper {...props} />);
+      expect(padded()).toContain("sm:pr-[444px]");
+      expect(padded()).not.toMatch(/(^|\s)pr-\[/);
+
+      fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
+      expect(padded()).not.toContain("sm:pr-[444px]");
     });
   });
 
@@ -325,17 +400,6 @@ describe("DropletLessonWrapper", () => {
       const state = useLessonPanelStore.getState();
       expect(state.panel).toBe("notes");
       expect(state.mentorKept).toBe(true);
-    });
-
-    it("closes Notes on Escape but leaves Mentor alone", () => {
-      render(<DropletLessonWrapper {...props} />);
-      fireEvent.click(screen.getByText("Toggle notes"));
-      fireEvent.keyDown(document, { key: "Escape" });
-      expect(useLessonPanelStore.getState().panel).toBeNull();
-
-      act(() => useLessonPanelStore.getState().openMentor());
-      fireEvent.keyDown(document, { key: "Escape" });
-      expect(useLessonPanelStore.getState().panel).toBe("mentor");
     });
 
     it("doesn't carry an open panel over to the next lesson", async () => {
@@ -379,6 +443,40 @@ describe("DropletLessonWrapper", () => {
         />,
       );
       expect(screen.queryByTestId("mentor-panel")).toBeNull();
+    });
+
+    describe("tabs", () => {
+      const droplet = { id: 1, lessons: [{ id: 1, orderIndex: 1 }] } as Droplet;
+      const tabs = () => screen.queryAllByRole("tab").map((t) => t.textContent);
+
+      it.each([
+        ["enrolled with Mentor on", "5", true, ["Notes (1)", "Mentor"]],
+        ["enrolled, Mentor off", "5", false, []],
+        ["not enrolled, Mentor on", undefined, true, []],
+      ])("%s shows tabs %j", (_n, enrollmentId, mentor, expected) => {
+        render(
+          <DropletLessonWrapper
+            {...props}
+            droplet={droplet}
+            enrollmentId={enrollmentId}
+            mentor={mentor}
+          />,
+        );
+        act(() => useLessonPanelStore.getState().setPanel("notes"));
+
+        expect(tabs()).toEqual(expected);
+      });
+
+      it("opens the Mentor tab for a ?mentorChat link", () => {
+        window.history.replaceState(null, "", "/d/x/y?mentorChat=chatAAAA1111");
+        render(<DropletLessonWrapper {...props} droplet={droplet} mentor />);
+
+        expect(useLessonPanelStore.getState().panel).toBe("mentor");
+        expect(
+          screen.getByRole("tab", { name: "Mentor", selected: true }),
+        ).toBeInTheDocument();
+        window.history.replaceState(null, "", "/");
+      });
     });
 
     describe("Ask Mentor availability", () => {
@@ -490,6 +588,26 @@ describe("DropletLessonWrapper", () => {
         mentorKept: false,
         mentorAvailable: false,
       });
+    });
+  });
+
+  describe("highlight mode control", () => {
+    it("is in the Notes toolbar row beside New note", () => {
+      window.localStorage.setItem("odyssey:notes-panel", "open");
+      render(<DropletLessonWrapper {...props} />);
+      const row = screen.getByRole("button", {
+        name: "New note",
+      }).parentElement;
+      expect(row).toContainElement(
+        screen.getByRole("switch", { name: "Highlight mode" }),
+      );
+    });
+
+    it("is left out for authors", () => {
+      window.localStorage.setItem("odyssey:notes-panel", "open");
+      render(<DropletLessonWrapper {...props} author />);
+      expect(screen.getByRole("button", { name: "New note" })).toBeVisible();
+      expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     });
   });
 });

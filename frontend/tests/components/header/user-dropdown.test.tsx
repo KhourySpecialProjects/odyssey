@@ -1,17 +1,22 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { UserDropdown } from "@/components/header/user-dropdown";
 import { TimeZone } from "@/types";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
-import { signOut } from "next-auth/react";
 
 jest.mock("next-auth/react", () => ({
   signOut: jest.fn(),
 }));
 
 jest.mock("next/link", () => {
-  return ({ children, href }: { children: React.ReactNode; href: string }) => {
-    return <a href={href}>{children}</a>;
-  };
+  const { forwardRef } = jest.requireActual("react");
+  // Passes Radix's asChild props (role="menuitem", handlers) through
+  return forwardRef(
+    (
+      props: React.AnchorHTMLAttributes<HTMLAnchorElement>,
+      ref: React.Ref<HTMLAnchorElement>,
+    ) => <a ref={ref} {...props} />,
+  );
 });
 
 describe("UserDropdown", () => {
@@ -50,12 +55,13 @@ describe("UserDropdown", () => {
   });
 
   describe("Rendering", () => {
-    it("renders user information", () => {
+    it("shows a 32px initials avatar, without a greeting (Figma Top bar)", () => {
       render(
         <UserDropdown user={mockUser} authorizedUser={mockAuthorizedUser} />,
       );
 
-      expect(screen.getByText(/hi/i)).toBeInTheDocument();
+      expect(screen.getByText("TU").parentElement).toHaveClass("h-8", "w-8");
+      expect(screen.queryByText(/hi,/i)).not.toBeInTheDocument();
     });
 
     it("renders dropdown trigger", () => {
@@ -88,250 +94,98 @@ describe("UserDropdown", () => {
       expect(chevron).toBeInTheDocument();
     });
 
-    it("applies correct styling to trigger", () => {
-      const { container } = render(
+    it("opens from the keyboard, because the trigger is a real button (ODY-1001)", async () => {
+      const user = userEvent.setup();
+      render(
         <UserDropdown user={mockUser} authorizedUser={mockAuthorizedUser} />,
       );
 
-      const trigger = container.querySelector(".group");
-      expect(trigger).toHaveClass("cursor-pointer");
-      expect(trigger).toHaveClass("rounded-lg");
+      screen.getByRole("button", { name: /account menu/i }).focus();
+      await user.keyboard("{Enter}");
+
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+    });
+  });
+
+  describe("Menu items (ODY-1001)", () => {
+    const openMenu = async (props = {}) => {
+      const user = userEvent.setup();
+      render(
+        <UserDropdown
+          user={mockUser}
+          authorizedUser={mockAuthorizedUser}
+          {...props}
+        />,
+      );
+      screen.getByRole("button", { name: /account menu/i }).focus();
+      await user.keyboard("{Enter}");
+      return user;
+    };
+
+    it("links Profile, Friends and Settings", async () => {
+      await openMenu();
+
+      expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveAttribute(
+        "href",
+        "/prof/test",
+      );
+      expect(screen.getByRole("menuitem", { name: "Friends" })).toHaveAttribute(
+        "href",
+        "/settings/friends",
+      );
+      expect(
+        screen.getByRole("menuitem", { name: "Settings" }),
+      ).toHaveAttribute("href", "/settings");
+    });
+
+    it("opens the keyboard shortcuts", async () => {
+      const onOpenShortcuts = jest.fn();
+      const user = await openMenu({ onOpenShortcuts });
+
+      await user.click(
+        screen.getByRole("menuitem", { name: "Keyboard shortcuts" }),
+      );
+
+      expect(onOpenShortcuts).toHaveBeenCalledTimes(1);
     });
   });
 
   describe("User Display", () => {
-    it("displays firstName from authorizedUser when available", () => {
-      render(
-        <UserDropdown user={mockUser} authorizedUser={mockAuthorizedUser} />,
-      );
+    it.each([
+      ["the name's initials", mockUser, "TU"],
+      ["at most two", { ...mockUser, name: "Ada Byron King" }, "AB"],
+    ])("shows %s", (_label, user, initials) => {
+      render(<UserDropdown user={user} authorizedUser={null} />);
 
-      expect(screen.getByText(/John/)).toBeInTheDocument();
+      expect(screen.getByText(initials)).toBeInTheDocument();
     });
 
-    it("displays user.name when authorizedUser.firstName is not available", () => {
-      const userWithoutFirstName = {
-        ...mockAuthorizedUser,
-        firstName: undefined,
-      };
-
-      render(
-        <UserDropdown
-          user={mockUser}
-          authorizedUser={userWithoutFirstName as any}
-        />,
-      );
-
-      expect(screen.getByText(/Test User/)).toBeInTheDocument();
-    });
-
-    it("displays user.email when neither firstName nor name is available", () => {
-      const userWithoutName = {
-        ...mockUser,
-        name: undefined,
-      };
-
-      render(
-        <UserDropdown user={userWithoutName as any} authorizedUser={null} />,
-      );
-
-      expect(screen.getByText(/test@northeastern.edu/)).toBeInTheDocument();
-    });
-
-    it("displays user initials when name is available", () => {
-      render(
-        <UserDropdown user={mockUser} authorizedUser={mockAuthorizedUser} />,
-      );
-
-      expect(screen.getByText("TU")).toBeInTheDocument();
-    });
-
-    it("displays User2Icon when name is not available", () => {
-      const userWithoutName = {
-        ...mockUser,
-        name: undefined,
-      };
-
+    it("shows an icon when there's no name", () => {
       const { container } = render(
-        <UserDropdown user={userWithoutName as any} authorizedUser={null} />,
+        <UserDropdown
+          user={{ ...mockUser, name: undefined }}
+          authorizedUser={null}
+        />,
       );
 
-      // Should render User2Icon in avatar fallback
-      const avatarFallback = container.querySelector("span span");
-      expect(avatarFallback).toBeInTheDocument();
+      expect(
+        container.querySelector("svg.lucide-user-round"),
+      ).toBeInTheDocument();
     });
 
-    it("renders avatar with profile photo URL", () => {
-      render(
-        <UserDropdown user={mockUser} authorizedUser={mockAuthorizedUser} />,
-      );
-
-      // Avatar component should be rendered
-      expect(screen.getByText("TU")).toBeInTheDocument();
-    });
-
-    it("renders avatar when user.image is provided", () => {
-      const userWithImage = {
-        ...mockUser,
-        image: "https://example.com/user-image.jpg",
-      };
-
-      render(
-        <UserDropdown user={userWithImage as any} authorizedUser={null} />,
-      );
-
-      // Avatar component should be rendered with fallback initials
-      expect(screen.getByText("TU")).toBeInTheDocument();
-    });
-  });
-
-  describe("Edge Cases", () => {
-    it("handles null authorizedUser", () => {
-      render(<UserDropdown user={mockUser} authorizedUser={null} />);
-
-      expect(screen.getByText(/Test User/)).toBeInTheDocument();
-    });
-
-    it("handles user without name", () => {
-      const userWithoutName = {
-        ...mockUser,
-        name: undefined,
-      };
-
-      render(
-        <UserDropdown user={userWithoutName as any} authorizedUser={null} />,
-      );
-
-      expect(screen.getByText(/test@northeastern.edu/)).toBeInTheDocument();
-    });
-
-    it("handles user with multiple roles", () => {
-      const userWithMultipleRoles = {
-        ...mockUser,
-        roles: [
-          AuthorizedUserRoleTitle.Faculty,
-          AuthorizedUserRoleTitle.User,
-          AuthorizedUserRoleTitle.SysAdmin,
-        ],
-      };
-
+    it("names the user, with their NUID, inside the open menu", async () => {
+      const user = userEvent.setup();
       render(
         <UserDropdown
-          user={userWithMultipleRoles}
+          user={{ ...mockUser, nuid: "001234567" }}
           authorizedUser={mockAuthorizedUser}
         />,
       );
+      await user.click(screen.getByRole("button", { name: /account menu/i }));
 
-      // Component should render without errors
-      expect(screen.getByText(/John/)).toBeInTheDocument();
-    });
-
-    it("handles very long user names", () => {
-      const userWithLongName = {
-        ...mockUser,
-        name: "This Is A Very Long User Name That Might Cause Layout Issues",
-      };
-
-      render(
-        <UserDropdown
-          user={userWithLongName}
-          authorizedUser={mockAuthorizedUser}
-        />,
-      );
-
-      // Long name appears in the greeting, but authorizedUser firstName is shown
-      expect(screen.getByText(/John/)).toBeInTheDocument();
-    });
-
-    it("handles user names with special characters", () => {
-      const userWithSpecialChars = {
-        ...mockUser,
-        name: "Test & User <Special>",
-      };
-
-      render(
-        <UserDropdown
-          user={userWithSpecialChars}
-          authorizedUser={mockAuthorizedUser}
-        />,
-      );
-
-      // Component should render without errors
-      expect(screen.getByText(/John/)).toBeInTheDocument();
-    });
-
-    it("handles missing profile photo", () => {
-      const authorizedUserWithoutPhoto = {
-        ...mockAuthorizedUser,
-        profilePhoto: undefined,
-      };
-
-      render(
-        <UserDropdown
-          user={mockUser}
-          authorizedUser={authorizedUserWithoutPhoto as any}
-        />,
-      );
-
-      // Should fall back to initials
-      expect(screen.getByText("TU")).toBeInTheDocument();
-    });
-
-    it("handles user without image or profile photo", () => {
-      render(<UserDropdown user={mockUser} authorizedUser={null} />);
-
-      // Should show initials
-      expect(screen.getByText("TU")).toBeInTheDocument();
-    });
-
-    it("handles undefined authorizedUser firstName", () => {
-      const authUserWithoutFirstName = {
-        ...mockAuthorizedUser,
-        firstName: undefined,
-      };
-
-      render(
-        <UserDropdown
-          user={mockUser}
-          authorizedUser={authUserWithoutFirstName as any}
-        />,
-      );
-
-      // Should fall back to user.name
-      expect(screen.getByText(/Test User/)).toBeInTheDocument();
-    });
-
-    it("handles user with nuid", () => {
-      const userWithNuid = {
-        ...mockUser,
-        nuid: "001234567",
-      };
-
-      render(
-        <UserDropdown
-          user={userWithNuid as any}
-          authorizedUser={mockAuthorizedUser}
-        />,
-      );
-
-      // Component should render
-      expect(screen.getByText(/John/)).toBeInTheDocument();
-    });
-
-    it("handles email without northeastern.edu domain", () => {
-      const userWithOtherEmail = {
-        ...mockUser,
-        email: "test@example.com",
-      };
-
-      render(
-        <UserDropdown
-          user={userWithOtherEmail}
-          authorizedUser={mockAuthorizedUser}
-        />,
-      );
-
-      // Component should render
-      expect(screen.getByText(/John/)).toBeInTheDocument();
+      expect(
+        screen.getByText("Test User (001234567)", { exact: false }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -342,8 +196,7 @@ describe("UserDropdown", () => {
       );
 
       const trigger = container.querySelector(".group");
-      expect(trigger).toHaveClass("hover:bg-slate-100");
-      expect(trigger).toHaveClass("dark:hover:bg-white/5");
+      expect(trigger).toHaveClass("hover:bg-subtle");
     });
 
     it("applies transition classes", () => {

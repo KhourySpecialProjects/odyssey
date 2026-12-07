@@ -11,7 +11,7 @@ import {
 const replace = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
-  usePathname: () => "/activity/mentor-chats",
+  usePathname: () => "/home/mentor-chats",
   useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock("sonner", () => ({ toast: { error: jest.fn() } }));

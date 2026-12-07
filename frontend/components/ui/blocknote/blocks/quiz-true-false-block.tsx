@@ -39,6 +39,8 @@ export const TrueFalseQuiz = createReactBlockSpec(
         props.editor.removeBlocks([props.block]);
       };
 
+      const editable = props.editor.isEditable;
+
       return (
         <div className="w-full rounded-lg border-2 border-gray-200 bg-white pb-4 dark:border-gray-700 dark:bg-gray-800">
           {/* Header matching QuizEditor */}
@@ -46,12 +48,14 @@ export const TrueFalseQuiz = createReactBlockSpec(
             <h2 className="text-sm font-semibold tracking-wide text-black dark:text-white">
               True/False Quiz
             </h2>
-            <Trash2Icon
-              className="cursor-pointer text-red-600 hover:text-red-700"
-              onClick={handleDelete}
-              onMouseDown={(e) => e.stopPropagation()}
-              data-testid="delete-block"
-            />
+            {editable && (
+              <Trash2Icon
+                className="cursor-pointer text-red-600 hover:text-red-700"
+                onClick={handleDelete}
+                onMouseDown={(e) => e.stopPropagation()}
+                data-testid="delete-block"
+              />
+            )}
           </div>
 
           <div className="space-y-6 px-4">
@@ -61,6 +65,7 @@ export const TrueFalseQuiz = createReactBlockSpec(
                 Question:
               </label>
               <QuizRichTextInput
+                readOnly={!editable}
                 value={question}
                 onChange={handleQuestionChange}
                 minHeight="80px"
@@ -75,6 +80,7 @@ export const TrueFalseQuiz = createReactBlockSpec(
               <div className="flex gap-4">
                 <button
                   onClick={() => handleAnswerChange(true)}
+                  disabled={!editable}
                   onMouseDown={(e) => e.stopPropagation()}
                   className={`flex-1 rounded-md border-2 p-3 font-medium transition-colors ${
                     correctAnswer === true
@@ -83,9 +89,11 @@ export const TrueFalseQuiz = createReactBlockSpec(
                   }`}
                 >
                   True
+                  {!editable && correctAnswer === true && " (correct)"}
                 </button>
                 <button
                   onClick={() => handleAnswerChange(false)}
+                  disabled={!editable}
                   onMouseDown={(e) => e.stopPropagation()}
                   className={`flex-1 rounded-md border-2 p-3 font-medium transition-colors ${
                     correctAnswer === false
@@ -94,6 +102,7 @@ export const TrueFalseQuiz = createReactBlockSpec(
                   }`}
                 >
                   False
+                  {!editable && correctAnswer === false && " (correct)"}
                 </button>
               </div>
             </div>

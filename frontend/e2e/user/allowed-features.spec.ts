@@ -11,11 +11,11 @@ test.describe("User Navigation Tests", () => {
     page,
   }) => {
     await page.goto(BASE_URL);
-    await expect(page).toHaveURL(/\/activity/);
+    await expect(page).toHaveURL(/\/home/);
   });
 
   test("navigate to Activity page", async ({ page }) => {
-    await page.goto(`${BASE_URL}/activity`);
+    await page.goto(`${BASE_URL}/home`);
     await expect(page.locator("h1")).toBeVisible();
     // Activity page shows personalized greeting
     await expect(page.locator("h1")).toContainText(/Hi,/);
@@ -54,7 +54,7 @@ test.describe("User Workflow Tests", () => {
   });
 
   test("Activity page — switch between sidebar tabs", async ({ page }) => {
-    await page.goto(`${BASE_URL}/activity`);
+    await page.goto(`${BASE_URL}/home`);
 
     // Sidebar tabs are buttons
     await page.getByRole("button", { name: "Droplets" }).click();
@@ -68,13 +68,13 @@ test.describe("User Workflow Tests", () => {
   });
 
   test("Activity page — Archived tab", async ({ page }) => {
-    await page.goto(`${BASE_URL}/activity`);
+    await page.goto(`${BASE_URL}/home`);
     await page.getByRole("button", { name: "Archived" }).click();
     await page.waitForLoadState("networkidle");
   });
 
   test("Activity page — Favorited tab", async ({ page }) => {
-    await page.goto(`${BASE_URL}/activity`);
+    await page.goto(`${BASE_URL}/home`);
     await page.getByRole("button", { name: "Favorited" }).click();
     await page.waitForLoadState("networkidle");
   });
