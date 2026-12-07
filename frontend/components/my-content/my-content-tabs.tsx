@@ -2,12 +2,10 @@
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Droplet, Playlist, Voyage } from "@/types";
-import { cn } from "@/lib/utils";
+import { TabLinks } from "@/components/ui/tabs";
 import { useEffect, useMemo } from "react";
 import { MyContentToolbar } from "@/components/my-content/my-content-toolbar";
-import { DropletsCreatorGrid } from "@/components/my-content/droplets-creator-grid";
-import { PlaylistsCreatorGrid } from "@/components/my-content/playlists-creator-grid";
-import { VoyagesCreatorGrid } from "@/components/my-content/voyages-creator-grid";
+import { CreatorTable } from "@/components/my-content/creator-table";
 import { TAB_ALLOWED_PARAMS } from "@/components/my-content/sort-filter-options";
 
 interface MyContentTabsProps {
@@ -16,6 +14,7 @@ interface MyContentTabsProps {
   voyages: Voyage[];
   showPlaylists: boolean;
   showVoyages: boolean;
+  /** @deprecated unused since the table; kept so callers need no change */
   currentUserId?: number;
 }
 
@@ -31,7 +30,6 @@ export function MyContentTabs({
   voyages,
   showPlaylists,
   showVoyages,
-  currentUserId,
 }: MyContentTabsProps) {
   const tabIds = tabs.map((t) => t.id);
   const router = useRouter();
@@ -69,7 +67,7 @@ export function MyContentTabs({
     }
   }, [activeTab, visibleTabs, searchParams, pathname, router]);
 
-  const handleTabChange = (newTab: (typeof tabIds)[number]) => {
+  const tabHref = (newTab: (typeof tabIds)[number]) => {
     const allowed = TAB_ALLOWED_PARAMS[newTab] ?? [];
     const params = new URLSearchParams(searchParams.toString());
 
@@ -81,38 +79,26 @@ export function MyContentTabs({
     });
 
     params.set("tab", newTab);
-    router.push(`${pathname}?${params.toString()}`);
+    return `${pathname}?${params.toString()}`;
   };
 
   return (
     <div className="w-full">
-      {/* Tab bar */}
-      <div className="flex items-center justify-between">
-        <div className="flex gap-2">
-          {visibleTabs.map((tab) => {
-            const count =
-              tab.id === "droplets"
-                ? droplets.length
-                : tab.id === "playlists"
-                  ? playlists.length
-                  : voyages.length;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
-                className={cn(
-                  "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
-                  activeTab === tab.id
-                    ? "border-[#287697] bg-[#287697] text-white"
-                    : "border-[#D0D5DD] text-[#667085] hover:bg-slate-50 dark:border-slate-600 dark:text-slate-400 dark:hover:bg-slate-800",
-                )}
-              >
-                {tab.label} ({count})
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <TabLinks
+        aria-label="Content type"
+        value={activeTab}
+        items={visibleTabs.map((tab) => ({
+          value: tab.id,
+          label: tab.label,
+          count:
+            tab.id === "droplets"
+              ? droplets.length
+              : tab.id === "playlists"
+                ? playlists.length
+                : voyages.length,
+          href: tabHref(tab.id),
+        }))}
+      />
 
       {/* Toolbar: search + filters + sort */}
       <div className="mt-4">
@@ -124,15 +110,15 @@ export function MyContentTabs({
       {/* Tab content */}
       <div className="mt-6">
         {activeTab === "droplets" && (
-          <DropletsCreatorGrid droplets={droplets} />
+          <CreatorTable tab="droplets" droplets={droplets} />
         )}
 
         {activeTab === "playlists" && showPlaylists && (
-          <PlaylistsCreatorGrid playlists={playlists} />
+          <CreatorTable tab="playlists" playlists={playlists} />
         )}
 
         {activeTab === "voyages" && showVoyages && (
-          <VoyagesCreatorGrid voyages={voyages} currentUserId={currentUserId} />
+          <CreatorTable tab="voyages" voyages={voyages} />
         )}
       </div>
     </div>

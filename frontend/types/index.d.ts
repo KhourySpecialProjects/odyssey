@@ -308,6 +308,10 @@ export type Droplet = {
   authorized_users?: AuthorizedUser[];
   isArchived?: boolean;
   inReview?: boolean;
+  /** Create list: set when a reviewer sent changes back (not fetched yet) */
+  changesRequested?: boolean;
+  /** Create list: the reviewer's summary note shown under the title (not fetched yet) */
+  reviewNote?: string | null;
   reviewRound?: number | null;
   submittedAt?: string | null;
   submittedBy?: Pick<AuthorizedUser, "id" | "firstName" | "lastName"> | null;
