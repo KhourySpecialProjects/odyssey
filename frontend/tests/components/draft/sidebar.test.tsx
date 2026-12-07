@@ -9,6 +9,8 @@ import {
 import { Sidebar } from "@/components/draft/sidebar";
 import { useRouter, usePathname } from "next/navigation";
 import { createDropletAnnouncement } from "@/lib/requests/feed";
+import { revalidateLesson } from "@/lib/requests/lesson";
+import { registerLessonEditor } from "@/lib/lesson-editor-registry";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { DropletStatus, DropletType, FocusArea } from "@/types";
 import { mockReview } from "@/testing/mocks/reviewsMock";
@@ -17,6 +19,10 @@ import type { useSharedSentFeedback } from "@/components/draft/review/review-com
 jest.mock("next/navigation", () => ({
   useRouter: jest.fn(),
   usePathname: jest.fn(),
+}));
+
+jest.mock("@/lib/requests/lesson", () => ({
+  revalidateLesson: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock("next-auth/react", () => ({
@@ -378,6 +384,96 @@ describe("Sidebar", () => {
 
     const previewButton = screen.getByText("Preview");
     expect(previewButton).toBeInTheDocument();
+  });
+
+  describe("Preview waits for the pending autosave (ODY-471)", () => {
+    const renderSidebar = () =>
+      render(
+        <Sidebar
+          user={mockUser as any}
+          droplet={mockDroplet as any}
+          availableDroplets={[]}
+          {...defaultProps}
+        />,
+      );
+
+    it("flushes the autosave, revalidates, then navigates to the preview", async () => {
+      (usePathname as jest.Mock).mockReturnValue(
+        "/draft/d/test-droplet/lesson-1",
+      );
+      const order: string[] = [];
+      mockRouter.push.mockImplementation(() => order.push("push"));
+      (revalidateLesson as jest.Mock).mockImplementation(async () => {
+        order.push("revalidate");
+      });
+      const onFlush = () => {
+        order.push("flush");
+        setTimeout(
+          () => window.dispatchEvent(new CustomEvent("flush-save-complete")),
+          0,
+        );
+      };
+      window.addEventListener("flush-save-request", onFlush);
+      const unregister = registerLessonEditor();
+      renderSidebar();
+
+      fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+      await waitFor(() => expect(mockRouter.push).toHaveBeenCalled());
+
+      window.removeEventListener("flush-save-request", onFlush);
+      unregister();
+      expect(order).toEqual(["flush", "revalidate", "push"]);
+      expect(mockRouter.push).toHaveBeenCalledWith("/d/test-droplet/lesson-1");
+    });
+
+    it("navigates without waiting when no lesson editor is mounted", async () => {
+      jest.useFakeTimers();
+      try {
+        renderSidebar();
+        fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+        // Far less than the 5 s safety net
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(100);
+        });
+        expect(revalidateLesson).toHaveBeenCalled();
+        expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("still navigates when a registered editor never answers the flush", async () => {
+      jest.useFakeTimers();
+      const unregister = registerLessonEditor();
+      try {
+        renderSidebar();
+        fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(100);
+        });
+        expect(mockRouter.push).not.toHaveBeenCalled();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(6000);
+        });
+        expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      } finally {
+        unregister();
+        jest.useRealTimers();
+      }
+    });
+
+    it("still navigates when no editor answers the flush request", async () => {
+      jest.useFakeTimers();
+      const unregister = registerLessonEditor();
+      renderSidebar();
+      fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(6000);
+      });
+      jest.useRealTimers();
+      unregister();
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("Pre-publish checks link", () => {
