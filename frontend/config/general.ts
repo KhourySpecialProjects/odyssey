@@ -17,13 +17,14 @@ export const canReview = (user: User) =>
   isContentEditor(user.roles) || isAuthorizedUserAdmin(user.roles);
 
 // Each section's dropdown (Figma "Top bar"): pages the app already has.
+// Home's labels are Title Case, the same as the Home page's left nav.
 const homeMenu: NavItem[] = [
-  { href: "/home", label: "My feed" },
-  { href: "/home/droplets", label: "My droplets" },
-  { href: "/home/playlists", label: "My playlists" },
-  { href: "/home/voyages", label: "My voyages" },
-  { href: "/home/favorited", label: "Favorited" },
-  { href: "/home/mentor-chats", label: "Mentor chats" },
+  { href: "/home", label: "My Feed" },
+  { href: "/home/droplets", label: "My Droplets" },
+  { href: "/home/playlists", label: "My Playlists" },
+  { href: "/home/voyages", label: "My Voyages" },
+  { href: "/home/favorited", label: "My Favorited" },
+  { href: "/home/mentor-chats", label: "Mentor Chats" },
   { href: "/home/archived", label: "Archived" },
 ];
 
