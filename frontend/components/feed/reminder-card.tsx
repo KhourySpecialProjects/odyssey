@@ -18,6 +18,7 @@ import { dueChipText } from "@/lib/reminder-progress";
 import type { SnoozeChoice } from "@/lib/reminder-rules";
 import type { Announcement } from "@/types";
 import { FeedRow, FeedRowIcon, FeedTime } from "./feed-row";
+import { FEED_COLORS } from "@/lib/feed-colors";
 
 export type RemindLaterChoice = SnoozeChoice | "stop";
 
@@ -79,8 +80,9 @@ export function ReminderCard({
   return (
     <FeedRow
       data-announcement-id={announcement.id}
+      tone={FEED_COLORS.reminder.row}
       leading={
-        <FeedRowIcon>
+        <FeedRowIcon className={FEED_COLORS.reminder.icon}>
           <Bell size={16} />
         </FeedRowIcon>
       }

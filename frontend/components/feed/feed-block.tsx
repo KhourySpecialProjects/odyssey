@@ -24,6 +24,7 @@ import {
   FeedRowIcon,
   FeedTime,
 } from "./feed-row";
+import { feedColorFor } from "@/lib/feed-colors";
 
 interface ParsedContent {
   userName?: string | null;
@@ -274,16 +275,18 @@ export function FeedBlock({
       ""
     : "";
   const Icon = TYPE_ICONS[announcement.type] ?? Megaphone;
+  const colors = feedColorFor(announcement.type);
 
   return (
     <>
       <FeedRow
         data-announcement-id={announcement.id}
+        tone={colors.row}
         leading={
           person && personName ? (
             <FeedRowAvatar id={person.id} name={personName} />
           ) : (
-            <FeedRowIcon>
+            <FeedRowIcon className={colors.icon}>
               <Icon size={16} />
             </FeedRowIcon>
           )

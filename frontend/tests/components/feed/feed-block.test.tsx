@@ -140,10 +140,17 @@ describe("FeedBlock", () => {
     });
   });
 
-  describe("One plain row per announcement (ODY-1031)", () => {
-    it.each(["droplet", "playlist", "group", "friend", "kudos", "system"])(
-      "renders a %s announcement without a type colour",
-      (type) => {
+  describe("One list row per announcement, colour-coded by type (ODY-1031)", () => {
+    it.each([
+      ["droplet", "border-l-sky-500"],
+      ["playlist", "border-l-emerald-500"],
+      ["group", "border-l-purple-500"],
+      ["friend", "border-l-amber-500"],
+      ["kudos", "border-l-fuchsia-500"],
+      ["system", "border-l-slate-400"],
+    ])(
+      "gives a %s row its type's stripe, like the old cards",
+      (type, stripe) => {
         render(
           <FeedBlock
             announcement={{
@@ -156,10 +163,9 @@ describe("FeedBlock", () => {
           />,
         );
         const row = screen.getByRole("listitem");
-        expect(row.className).not.toMatch(
-          /(bg|border)-(slate|sky|emerald|purple|amber|fuchsia|rose|teal)-/,
-        );
-        expect(row.className).not.toMatch(/rounded/);
+        expect(row).toHaveClass("border-l-4", stripe);
+        // A row in the list, not a rounded card of its own
+        expect(row.className).not.toMatch(/(^|\s)rounded-/);
       },
     );
 

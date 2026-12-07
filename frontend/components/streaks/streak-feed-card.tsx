@@ -7,6 +7,7 @@ import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 import { useStreakStore } from "@/stores/streak-store";
 import { StreakIcon } from "./streak-icon";
 import { FeedRow, FeedTime } from "@/components/feed/feed-row";
+import { STREAK_ROW } from "@/lib/feed-colors";
 
 // The activity feed's streak card (ODY-919): the icon the learner's current
 // streak unlocked last. It isn't an announcement, so whether it's been read
@@ -112,6 +113,7 @@ function StreakFeedCard({
 }) {
   return (
     <FeedRow
+      tone={STREAK_ROW}
       leading={
         <span
           aria-hidden="true"

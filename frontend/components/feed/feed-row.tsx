@@ -4,7 +4,8 @@ import { cn, getInitials } from "@/lib/utils";
 import { feedTimeDetail, feedTimeLabel } from "@/lib/feed-time";
 
 // The activity list (Figma Home → "Activity", ODY-1031): one bordered list
-// whose rows are split by dividers. Type colour stays on the filter pills.
+// whose rows are split by dividers. Each row keeps its type's colour from the
+// old cards, as a stripe on the left and a faint tint (lib/feed-colors.ts).
 
 export const feedListClass = "bg-surface divide-y rounded-xl border";
 
@@ -17,6 +18,7 @@ export function FeedRow({
   actions,
   onMarkRead,
   onMarkUnread,
+  tone,
   className,
   ...li
 }: {
@@ -31,10 +33,17 @@ export function FeedRow({
   actions?: ReactNode;
   onMarkRead?: () => void;
   onMarkUnread?: () => void;
+  /** The type's stripe and tint, from `feedColorFor(type).row` */
+  tone?: string;
 } & Omit<LiHTMLAttributes<HTMLLIElement>, "children">) {
   return (
     <li
-      className={cn("group flex flex-wrap gap-x-3 px-5 py-3.5", className)}
+      className={cn(
+        // Rounded ends keep the tint inside the list's rounded border
+        "group flex flex-wrap gap-x-3 px-5 py-3.5 first:rounded-t-xl last:rounded-b-xl",
+        tone && cn("border-l-4 pl-4", tone),
+        className,
+      )}
       {...li}
     >
       {leading}
@@ -96,12 +105,21 @@ function ReadToggle({
   );
 }
 
-/** The grey circle with a type icon */
-export function FeedRowIcon({ children }: { children: ReactNode }) {
+/** The grey circle with a type icon, in the type's colour when given */
+export function FeedRowIcon({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"
-      className="bg-subtle text-muted flex size-8 shrink-0 items-center justify-center rounded-full border"
+      className={cn(
+        "bg-subtle text-muted flex size-8 shrink-0 items-center justify-center rounded-full border",
+        className,
+      )}
     >
       {children}
     </span>
