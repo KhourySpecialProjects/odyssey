@@ -3,15 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
-import {
-  ArrowRight,
-  Bell,
-  Calendar,
-  Check,
-  Clock,
-  EyeOff,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowRight, Bell, Calendar, Clock, EyeOff } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,14 +14,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
-import { feedColorFor } from "@/lib/feed-colors";
 import { dueChipText } from "@/lib/reminder-progress";
 import type { SnoozeChoice } from "@/lib/reminder-rules";
 import type { Announcement } from "@/types";
-
-const markButtonClass =
-  "rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200";
+import { FeedRow, FeedRowIcon, FeedTime } from "./feed-row";
 
 export type RemindLaterChoice = SnoozeChoice | "stop";
 
@@ -38,21 +27,22 @@ const remindChoices: { choice: RemindLaterChoice; label: string }[] = [
   { choice: "next_week", label: "Next week" },
 ];
 
+/** The lesson reminder (ODY-931) as a row of the activity list (ODY-1031). */
 export function ReminderCard({
   announcement,
-  timestamp,
+  zone,
   onMarkRead,
   onMarkUnread,
   onRemindLater,
 }: {
   announcement: Announcement;
-  timestamp: string;
+  /** The learner's IANA zone for the row's time */
+  zone?: string;
   onMarkRead?: (id: number) => void;
   onMarkUnread?: (id: number) => void;
   onRemindLater?: (id: number, choice: RemindLaterChoice) => void;
 }) {
   const { droplet, reminder } = announcement;
-  const colors = feedColorFor("reminder");
 
   // Computed after mount so it uses the browser's time zone, not the server's.
   const [chip, setChip] = useState<string | null>(null);
@@ -87,113 +77,87 @@ export function ReminderCard({
   const startsAtOne = !reminder?.started && !!next;
 
   return (
-    <li
+    <FeedRow
       data-announcement-id={announcement.id}
-      className={cn(
-        "relative flex flex-col gap-3 rounded-lg border p-4",
-        colors.card,
-      )}
-    >
-      <div
-        className={cn(
-          "flex items-center justify-between gap-2 font-semibold",
-          colors.accent,
-        )}
-      >
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Bell size={18} />
-          <span className="text-sm">Reminder</span>
-          <span className="text-sm opacity-60">·</span>
-          <span className="truncate text-sm font-medium">{droplet?.name}</span>
+      leading={
+        <FeedRowIcon>
+          <Bell size={16} />
+        </FeedRowIcon>
+      }
+      meta={
+        <>
+          <span className="text-fg font-medium">{droplet?.name}</span>
+          <span aria-hidden="true">·</span>
+          <FeedTime value={announcement.firstCreated} zone={zone} />
           {chip && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-xs font-semibold text-[#B91C1C] dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-              <Calendar size={12} />
+            <Badge variant="status" tone="overdue" className="ml-0.5 gap-1">
+              <Calendar size={12} aria-hidden="true" />
               {chip}
+            </Badge>
+          )}
+          {progress && (
+            <span className="flex items-center gap-2 sm:ml-1">
+              <span
+                role="progressbar"
+                aria-label="Lessons viewed"
+                aria-valuenow={progress.viewed}
+                aria-valuemin={0}
+                aria-valuemax={progress.total}
+                className="bg-muted h-1.5 w-20 overflow-hidden rounded-full"
+              >
+                <span
+                  className="bg-accent block h-full rounded-full"
+                  style={{
+                    width: `${(progress.viewed / progress.total) * 100}%`,
+                  }}
+                />
+              </span>
+              <span className="whitespace-nowrap tabular-nums">
+                {progress.viewed} of {progress.total} lessons
+              </span>
             </span>
           )}
-        </div>
-        {onMarkRead && (
-          <button
-            type="button"
-            onClick={() => onMarkRead(announcement.id)}
-            aria-label="Mark as read"
-            title="Mark as read"
-            className={markButtonClass}
+        </>
+      }
+      footer={
+        <>
+          <Button
+            asChild
+            size="sm"
+            after={<ArrowRight size={16} aria-hidden="true" />}
           >
-            <Check size={16} />
-          </button>
-        )}
-        {onMarkUnread && (
-          <button
-            type="button"
-            onClick={() => onMarkUnread(announcement.id)}
-            aria-label="Mark as unread"
-            title="Mark as unread"
-            className={markButtonClass}
-          >
-            <RotateCcw size={16} />
-          </button>
-        )}
-      </div>
-
-      {/* Headline and time on the left; progress above the actions on the right */}
-      <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <p className="text-base font-medium text-[#0F172A] sm:col-start-1 sm:row-start-1 dark:text-slate-100">
-          {reminder?.headline ?? announcement.content}
-        </p>
-
-        {progress && (
-          <div className="flex items-center gap-3 sm:col-start-2 sm:row-start-1 sm:justify-self-end">
-            <div
-              role="progressbar"
-              aria-label="Lessons viewed"
-              aria-valuenow={progress.viewed}
-              aria-valuemin={0}
-              aria-valuemax={progress.total}
-              className="h-2 w-40 max-w-full overflow-hidden rounded bg-[#E2E8F0] dark:bg-slate-700"
-            >
-              <div
-                className="h-full rounded bg-[#2D7597] dark:bg-[#7CC0E0]"
-                style={{
-                  width: `${(progress.viewed / progress.total) * 100}%`,
-                }}
-              />
-            </div>
-            <span className="text-sm whitespace-nowrap text-[#475569] dark:text-slate-400">
-              {progress.viewed} of {progress.total} lessons
-            </span>
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2 sm:col-start-2 sm:row-start-2 sm:justify-self-end">
+            <Link href={next ? `${base}/${next.slug}` : base}>
+              {startsAtOne ? "Start lesson 1" : "Resume"}
+            </Link>
+          </Button>
           {onRemindLater && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
-                  before={<Clock size={16} />}
-                  className="h-9 gap-2 rounded-lg border-[#D0D5DD] px-[14px] text-[#344054] shadow-[0_1px_1px_rgba(16,24,40,0.05)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                  size="sm"
+                  before={<Clock size={16} aria-hidden="true" />}
                 >
                   Remind me later
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
-                align="end"
+                align="start"
                 className="w-48"
                 onCloseAutoFocus={(e) => {
                   if (selected.current) e.preventDefault();
                   selected.current = false;
                 }}
               >
-                <DropdownMenuLabel className="text-xs text-slate-500 dark:text-slate-400">
+                <DropdownMenuLabel className="text-muted text-xs">
                   Remind me
                 </DropdownMenuLabel>
                 {remindChoices.map(({ choice, label }) => (
                   <DropdownMenuItem
                     key={choice}
                     onSelect={() => choose(choice)}
-                    className="cursor-pointer text-slate-700 dark:text-slate-200"
+                    className="text-fg cursor-pointer"
                   >
                     {label}
                   </DropdownMenuItem>
@@ -201,29 +165,20 @@ export function ReminderCard({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => choose("stop")}
-                  className="cursor-pointer gap-2 text-slate-700 dark:text-slate-200"
+                  className="text-fg cursor-pointer gap-2"
                 >
-                  <EyeOff size={14} />
+                  <EyeOff size={14} aria-hidden="true" />
                   Stop reminding me
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button
-            asChild
-            after={<ArrowRight size={16} />}
-            className="h-9 gap-2 rounded-lg border border-[#2D7597] bg-[#2D7597] px-[14px] text-white shadow-[0_1px_1px_rgba(16,24,40,0.05)] hover:bg-[#2D7597]/90 dark:bg-[#2D7597] dark:text-white dark:hover:bg-[#2D7597]/90"
-          >
-            <Link href={next ? `${base}/${next.slug}` : base}>
-              {startsAtOne ? "Start lesson 1" : "Resume"}
-            </Link>
-          </Button>
-        </div>
-
-        <div className="order-last text-left text-sm font-semibold text-[#334155] sm:order-none sm:col-start-1 sm:row-start-2 dark:text-slate-300">
-          {timestamp}
-        </div>
-      </div>
-    </li>
+        </>
+      }
+      onMarkRead={onMarkRead && (() => onMarkRead(announcement.id))}
+      onMarkUnread={onMarkUnread && (() => onMarkUnread(announcement.id))}
+    >
+      {reminder?.headline ?? announcement.content}
+    </FeedRow>
   );
 }
