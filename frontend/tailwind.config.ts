@@ -131,6 +131,7 @@ const config: Config = {
           ),
           "island",
         ),
+        cov: group(["sea", "shallow", "land", "core", "ink"], "cov"),
         avatar: Object.fromEntries(
           ["brand", "indigo", "emerald", "amber"].flatMap((c) => [
             [`${c}-bg`, full(`avatar-${c}-bg`)],

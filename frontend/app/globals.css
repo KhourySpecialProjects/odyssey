@@ -907,3 +907,134 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   color: #ffdcd7;
   background-color: #67060c;
 }
+
+/* Explore card subject colours (ODY-1032). One scoped class per subject
+   (`cov-data` …); children use bg-cov-sea, text-cov-ink etc. Identity only:
+   never a progress or status signal. Light on the class, dark under .dark. */
+@layer base {
+  .cov-data {
+    --cov-sea: 228 242 248;
+    --cov-shallow: 197 228 241;
+    --cov-land: 134 203 169;
+    --cov-core: 79 165 132;
+    --cov-ink: 29 93 120;
+  }
+  .cov-web {
+    --cov-sea: 253 238 231;
+    --cov-shallow: 249 213 197;
+    --cov-land: 242 164 129;
+    --cov-core: 224 122 82;
+    --cov-ink: 154 61 28;
+  }
+  .cov-security {
+    --cov-sea: 238 235 251;
+    --cov-shallow: 214 208 246;
+    --cov-land: 171 159 240;
+    --cov-core: 132 116 229;
+    --cov-ink: 68 52 166;
+  }
+  .cov-ai {
+    --cov-sea: 227 246 242;
+    --cov-shallow: 191 234 226;
+    --cov-land: 114 207 189;
+    --cov-core: 57 178 156;
+    --cov-ink: 16 95 82;
+  }
+  .cov-eng {
+    --cov-sea: 253 244 222;
+    --cov-shallow: 248 226 173;
+    --cov-land: 232 172 69;
+    --cov-core: 201 138 30;
+    --cov-ink: 110 71 6;
+  }
+  .cov-career {
+    --cov-sea: 252 234 242;
+    --cov-shallow: 246 204 222;
+    --cov-land: 236 159 192;
+    --cov-core: 218 111 157;
+    --cov-ink: 138 36 86;
+  }
+  .cov-ethics {
+    --cov-sea: 239 245 228;
+    --cov-shallow: 217 233 191;
+    --cov-land: 171 203 124;
+    --cov-core: 132 173 80;
+    --cov-ink: 69 97 27;
+  }
+  .cov-tools {
+    --cov-sea: 232 237 248;
+    --cov-shallow: 204 216 239;
+    --cov-land: 150 174 219;
+    --cov-core: 109 139 198;
+    --cov-ink: 45 74 130;
+  }
+
+  .dark .cov-data {
+    --cov-sea: 16 41 58;
+    --cov-shallow: 23 64 90;
+    --cov-land: 46 127 98;
+    --cov-core: 61 156 121;
+    --cov-ink: 169 222 242;
+  }
+  .dark .cov-web {
+    --cov-sea: 42 25 20;
+    --cov-shallow: 71 41 31;
+    --cov-land: 168 94 64;
+    --cov-core: 200 113 76;
+    --cov-ink: 255 196 171;
+  }
+  .dark .cov-security {
+    --cov-sea: 27 25 52;
+    --cov-shallow: 44 39 84;
+    --cov-land: 106 92 192;
+    --cov-core: 129 115 222;
+    --cov-ink: 212 204 255;
+  }
+  .dark .cov-ai {
+    --cov-sea: 14 42 39;
+    --cov-shallow: 21 67 61;
+    --cov-land: 44 143 125;
+    --cov-core: 58 174 152;
+    --cov-ink: 166 234 221;
+  }
+  .dark .cov-eng {
+    --cov-sea: 42 34 15;
+    --cov-shallow: 69 56 26;
+    --cov-land: 160 125 50;
+    --cov-core: 194 151 60;
+    --cov-ink: 255 224 160;
+  }
+  .dark .cov-career {
+    --cov-sea: 43 22 35;
+    --cov-shallow: 74 36 56;
+    --cov-land: 168 80 122;
+    --cov-core: 200 101 149;
+    --cov-ink: 255 195 221;
+  }
+  .dark .cov-ethics {
+    --cov-sea: 27 36 18;
+    --cov-shallow: 45 59 28;
+    --cov-land: 109 140 62;
+    --cov-core: 134 168 77;
+    --cov-ink: 214 234 176;
+  }
+  .dark .cov-tools {
+    --cov-sea: 19 28 48;
+    --cov-shallow: 31 45 74;
+    --cov-land: 79 106 159;
+    --cov-core: 106 134 191;
+    --cov-ink: 196 211 242;
+  }
+}
+
+/* Emblem drawn as a mask filled with the subject ink, on the `sea` field only
+   (never on `land`, where ink can drop below 3:1 in dark). Set
+   --emblem: url("data:image/svg+xml,…") inline from the sanitized emblem
+   (or the focus-area icon). */
+@layer utilities {
+  .cov-emblem {
+    -webkit-mask: var(--emblem) center / contain no-repeat;
+    mask: var(--emblem) center / contain no-repeat;
+    background-color: rgb(var(--cov-ink));
+  }
+}
