@@ -269,6 +269,7 @@ export async function getInReviewDroplets(): Promise<Droplet[]> {
       tags: true,
       lessons: { fields: ["id", "name", "slug"] },
       authorized_users: USER_POPULATES.authorName,
+      submittedBy: USER_POPULATES.authorName,
     },
   });
 }
