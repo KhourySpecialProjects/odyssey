@@ -8,6 +8,7 @@ import {
   issuesText,
   lessonDots,
   overallConfirmed,
+  publishBlockedReason,
   visibleFindings,
   type PanelScore,
 } from "@/lib/review-panel/model";
@@ -95,6 +96,26 @@ describe("overallConfirmed", () => {
   it("ignores lesson scores", () => {
     const lesson = score({ lessonId: 5, criterionId: 10, value: 3 });
     expect(overallConfirmed([{ id: 10 }], [lesson])).toBe(false);
+  });
+});
+
+describe("publishBlockedReason", () => {
+  const overall = (over: Partial<PanelScore>) =>
+    score({ lessonId: null, criterionId: 10, ...over });
+  it.each([
+    ["scores didn't load", null, [], /Couldn't load scores/],
+    ["nothing scored", [{ id: 10 }], [], /Score with AI/],
+    [
+      "AI scored only",
+      [{ id: 10 }],
+      [overall({ aiValue: 3 })],
+      /Confirm the Overall/,
+    ],
+    ["Overall confirmed", [{ id: 10 }], [overall({ value: 3 })], undefined],
+  ])("%s", (_n, criteria, scores, expected) => {
+    const reason = publishBlockedReason(criteria, scores);
+    if (expected) expect(reason).toMatch(expected);
+    else expect(reason).toBeUndefined();
   });
 });
 

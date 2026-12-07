@@ -81,6 +81,18 @@ export function overallConfirmed(
   );
 }
 
+/** Why Approve & publish is off, or undefined when it may run; null criteria means the scores didn't load */
+export function publishBlockedReason(
+  criteria: CriterionRef[] | null,
+  scores: PanelScore[],
+): string | undefined {
+  if (!criteria) return "Couldn't load scores. Reload to try again.";
+  if (overallConfirmed(criteria, scores)) return undefined;
+  return scores.some((s) => s.value !== null || s.aiValue !== null)
+    ? "Confirm the Overall Score to publish. Request changes shares only scores you've confirmed."
+    : "Score with AI, then confirm the scores to publish. You can send comments at any time.";
+}
+
 /** The lowest effective score per lesson, over active criteria, for lessons that need a dot */
 export function lessonDots(
   scores: PanelScore[],

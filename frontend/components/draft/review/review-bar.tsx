@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { IconEye } from "@tabler/icons-react";
 import type { Droplet, User } from "@/types";
 import { DraftStatusPill } from "@/components/draft/draft-status-bar";
@@ -16,12 +16,16 @@ export function ReviewBar({
   reviewId,
   user,
   isAuthor,
+  disabledReason,
 }: {
   droplet: Droplet;
   reviewId?: number | null;
   user: Pick<User, "roles">;
   isAuthor: boolean;
+  /** Why Approve & publish is off, from publishBlockedReason */
+  disabledReason?: string;
 }) {
+  const reasonId = useId();
   const progress = useReviewProgress();
   const changes = useReviewChanges();
   const { note } = useSummaryNote(reviewId);
@@ -42,10 +46,17 @@ export function ReviewBar({
         {viewedLabel(progress?.viewedCount ?? 0, progress?.total ?? 0)}
       </p>
       <div className="ml-auto">
+        {disabledReason && (
+          <p id={reasonId} className="sr-only">
+            {disabledReason}
+          </p>
+        )}
         <ReviewDecision
           droplet={droplet}
           user={user}
           isAuthor={isAuthor}
+          disabledReason={disabledReason}
+          disabledReasonId={disabledReason ? reasonId : undefined}
           initialNote={reviewId ? note : undefined}
           changes={changes}
           viewed={
