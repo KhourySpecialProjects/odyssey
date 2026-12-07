@@ -1,11 +1,11 @@
 "use server";
 
 import { Playlist } from "@/types";
-import { StrapiRequestParams } from "@/types/strapi";
-import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
+import { STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
-import { getCurrentUser } from "../auth/session";
-import { getAuthorizedUserByEmail } from "./authorized-user";
+import { requireRole } from "@/lib/auth/require-role";
+import { assertOwner, withAuth } from "@/lib/auth/guards";
+import { getPlaylistAuthors, getPlaylists } from "./playlist-reads";
 import { CACHE_TAGS } from "../cache-tags";
 import {
   resolveDocumentId,
@@ -20,130 +20,13 @@ const NEXT_PUBLIC_STRAPI_API_URL =
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
 /**
- * Gets the first 25 Playlists matching the specified criteria, unless overridden by `options`.
- * @param options Strapi query modifiers.
- * @returns The matching Playlists.
+ * Public, non-archived playlists for the "add playlist" picker. The query is
+ * fixed on the server; the browser chooses nothing.
  */
-export async function getPlaylists({
-  sort = ["name:asc"],
-  filters = { isPublic: true, isArchived: { $eq: false } },
-  pagination = { pageSize: 250, page: 1 },
-  populate = {
-    droplets: {
-      populate: {
-        lessons: {
-          fields: ["id", "name", "slug"],
-        },
-      },
-    },
-    authorized_users: {
-      fields: ["id"],
-    },
-  },
-  fields = ["id", "name", "slug", "isPublic"],
-  includeArchived = false,
-}: StrapiRequestParams & { includeArchived?: boolean } = {}): Promise<
-  Playlist[]
-> {
-  const path = `/playlists`;
-  const urlParams = {
-    sort,
-    filters: includeArchived
-      ? filters
-      : { ...filters, isArchived: { $eq: false } },
-    populate,
-    fields,
-    pagination,
-  };
-
-  return await fetchAPI<Playlist[]>(path, {
-    urlParams,
-    next: { tags: [CACHE_TAGS.playlists], revalidate: 900 },
-  });
-}
-
-/**
- * Gets the desired Playlist by its unique slug.
- * @param slug The unique slug of the desired Playlist.
- * @param options Strapi query modifiers.
- * @returns The Playlist.
- */
-export async function getPlaylistBySlug(
-  slug: string,
-  {
-    populate = {
-      droplets: {
-        populate: {
-          tags: true,
-          lessons: {
-            fields: ["id", "name", "slug"],
-          },
-        },
-      },
-      authors: {
-        fields: ["id"],
-      },
-    },
-  }: StrapiRequestParams = {},
-): Promise<Playlist | null> {
-  const path = `/playlists`;
-  const urlParams = {
-    filters: {
-      slug: {
-        $eq: slug,
-      },
-    },
-    populate,
-    pagination: {
-      pageSize: 1,
-      page: 1,
-    },
-  };
-
-  const playlists = await fetchAPI<Playlist[]>(path, {
-    urlParams,
-    next: { tags: [CACHE_TAGS.playlists], revalidate: 900 },
-  });
-
-  return playlists[0] || null;
-}
-
-/**
- * Gets the desired Playlist by its ID.
- * @param id The ID of the desired Playlist.
- * @param options Strapi query modifiers.
- * @returns The Playlist.
- */
-export async function getPlaylistById<T extends Partial<Playlist> = Playlist>(
-  id: number,
-  { sort, filters, populate, fields = ["*"] }: StrapiRequestParams = {},
-): Promise<T> {
-  // Strapi v5 single-entry routes take a documentId, so read through the list
-  // endpoint with an id filter instead (same as getDropletById).
-  const path = `/playlists`;
-  const urlParams = {
-    sort,
-    filters: { ...filters, id: { $eq: id } },
-    populate,
-    fields,
-    pagination: {
-      pageSize: 1,
-      page: 1,
-    },
-  };
-
-  const playlists = await fetchAPI<T[]>(path, {
-    urlParams,
-    next: { tags: [CACHE_TAGS.playlists], revalidate: 900 },
-  });
-  const playlist = playlists?.[0];
-  if (!playlist) {
-    // Keep the failure a missing playlist used to produce (a 404 from /playlists/:id).
-    const error = new Error(`Failed to fetch data: HTTP error! status: 404`);
-    console.error("Fetch error:", error);
-    throw error;
-  }
-  return playlist;
+export async function getPickablePlaylists(): Promise<Playlist[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  return getPlaylists();
 }
 
 export async function updatePlaylist(
@@ -153,8 +36,25 @@ export async function updatePlaylist(
     description: string;
     isPublic: boolean;
     droplets?: { id: number }[];
-    authors?: { id: number };
-    userId?: number;
+    slug?: string;
+  },
+) {
+  return withAuth([], async (user) => {
+    const found = await getPlaylistAuthors(id);
+    if (!found) return { ok: false, error: "Not Found", data: null };
+    const owner = assertOwner(found.authorIds, user);
+    if (!owner.ok) return { ok: false, error: owner.error, data: null };
+    return applyPlaylistUpdate(found, data);
+  });
+}
+
+async function applyPlaylistUpdate(
+  playlist: { id: number; documentId?: string },
+  data: {
+    name: string;
+    description: string;
+    isPublic: boolean;
+    droplets?: { id: number }[];
     slug?: string;
   },
 ) {
@@ -163,7 +63,7 @@ export async function updatePlaylist(
     let dropletDocIds: string[] | undefined;
     try {
       [url, dropletDocIds] = await Promise.all([
-        strapiEntryUrl("playlists", id),
+        strapiEntryUrl("playlists", playlist),
         data.droplets &&
           resolveDocumentIds(
             "droplets",
@@ -229,16 +129,28 @@ export async function createPlaylist(data: {
   isPublic: boolean;
   description: string;
   droplets: { id: number }[];
-  author: { id: number };
-  userId: number;
 }) {
+  return withAuth([], (user) => applyPlaylistCreate(user, data));
+}
+
+async function applyPlaylistCreate(
+  user: { id: number; documentId?: string },
+  data: {
+    name: string;
+    isPublic: boolean;
+    description: string;
+    droplets: { id: number }[];
+  },
+) {
   const tempSlug = "random";
   try {
     let authorDocId: string;
     let dropletDocIds: string[];
     try {
       [authorDocId, dropletDocIds] = await Promise.all([
-        resolveDocumentId("authorized-users", data.author.id),
+        user.documentId
+          ? Promise.resolve(user.documentId)
+          : resolveDocumentId("authorized-users", user.id),
         resolveDocumentIds(
           "droplets",
           data.droplets.map((d) => d.id),
@@ -291,8 +203,8 @@ export async function createPlaylist(data: {
     revalidateTag(CACHE_TAGS.playlists);
     // A new playlist has one author and no enrollees yet, so only the
     // author's /my-content and /dashboard can change.
-    revalidateTag(CACHE_TAGS.userContent(data.author.id));
-    revalidateTag(CACHE_TAGS.userDashboard(data.author.id));
+    revalidateTag(CACHE_TAGS.userContent(user.id));
+    revalidateTag(CACHE_TAGS.userDashboard(user.id));
     return { ok: true, error: null, data: responseData.data };
   } catch (err) {
     console.error(err);
@@ -305,23 +217,28 @@ export async function createPlaylist(data: {
 }
 
 export async function deletePlaylist(id: number) {
-  try {
-    const group = await getPlaylistById(id);
+  return withAuth([], async (user) => {
+    const found = await getPlaylistAuthors(id);
+    if (!found) return { ok: false, error: "Not Found", data: null };
+    const owner = assertOwner(found.authorIds, user);
+    if (!owner.ok) return { ok: false, error: owner.error, data: null };
+    return applyPlaylistDelete(found);
+  });
+}
 
-    const response = await fetch(
-      await strapiEntryUrl("playlists", {
-        id,
-        documentId: group?.documentId,
-      }),
-      {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
+async function applyPlaylistDelete(playlist: {
+  id: number;
+  documentId?: string;
+}) {
+  try {
+    const response = await fetch(await strapiEntryUrl("playlists", playlist), {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
+        ...STRAPI_RESPONSE_FORMAT_HEADER,
       },
-    );
+    });
 
     const body = await readJsonOrNull(response);
 
@@ -337,42 +254,29 @@ export async function deletePlaylist(id: number) {
     return { ok: true, error: null, data: body?.data ?? null };
   } catch (err) {
     console.error(err);
-    return { error: "Database Error: Failed to Delete Playlist." };
+    return {
+      ok: false,
+      error: "Database Error: Failed to Delete Playlist.",
+      data: null,
+    };
   }
 }
 
 export async function archivePlaylist(
-  playlist: Playlist,
+  playlist: Pick<Playlist, "id">,
   archiveState: boolean,
 ) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-
-    const [authorizedUser, fullPlaylist] = await Promise.all([
-      getAuthorizedUserByEmail(user.email),
-      getPlaylistById<Pick<Playlist, "id"> & { authors?: { id: number }[] }>(
-        playlist.id,
-        { populate: { authors: { fields: ["id"] } } },
-      ),
-    ]);
-
-    if (!authorizedUser) {
-      return { success: false, error: "Authorized user not found" };
-    }
+    const fullPlaylist = await getPlaylistAuthors(playlist.id);
     if (!fullPlaylist) {
       return { success: false, error: "Playlist not found" };
     }
 
-    const isAuthor = fullPlaylist.authors?.some(
-      (a) => a.id === authorizedUser.id,
-    );
-    if (!isAuthor) {
-      return {
-        success: false,
-        error: "Only authors can archive this playlist",
-      };
-    }
+    const owner = assertOwner(fullPlaylist.authorIds, gate.user);
+    if (!owner.ok) return { success: false, error: owner.error };
 
     const response = await fetch(
       await strapiEntryUrl("playlists", fullPlaylist),

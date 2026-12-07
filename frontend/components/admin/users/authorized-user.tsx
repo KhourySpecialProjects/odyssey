@@ -126,6 +126,7 @@ export function AuthorizedUserBlock({
 
         const newFormData: FormData = new FormData();
         newFormData.append("image", compressedFile as Blob);
+        newFormData.append("purpose", "avatar");
 
         const response = await uploadImage(newFormData);
 
@@ -393,7 +394,10 @@ export function AuthorizedUserBlock({
 
       {/* Activity Timeline Dialog */}
       <Dialog open={activityOpen} onOpenChange={setActivityOpen}>
-        <DialogContent className="max-h-[80vh] max-w-3xl overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&:hover::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&:hover::-webkit-scrollbar-thumb]:bg-slate-600">
+        <DialogContent
+          className="max-h-[80vh] max-w-3xl"
+          bodyClassName="[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&:hover::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&:hover::-webkit-scrollbar-thumb]:bg-slate-600"
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <IconActivity className="h-5 w-5" />

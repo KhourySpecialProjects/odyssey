@@ -1,14 +1,16 @@
 import {
+  enrollInVoyage,
+  unenrollFromVoyage,
+  markVoyageNodeComplete,
+} from "@/lib/requests/voyage-enrollment";
+import {
   getVoyageEnrollment,
   getVoyageEnrollmentsByUser,
-  enrollInVoyage,
   enrollInVoyageDirect,
-  unenrollFromVoyage,
   getVoyageNodeCompletions,
-  markVoyageNodeComplete,
   checkAndCompleteVoyageNode,
   checkDropletVoyageNode,
-} from "@/lib/requests/voyage-enrollment";
+} from "@/lib/requests/voyage-enrollment-server";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { makeEmptyResponse } from "@/lib/testing/mock-helpers";
 import { fetchAPI, flattenAttributes } from "@/lib/utils";
@@ -265,8 +267,12 @@ describe("enrollInVoyageDirect", () => {
   });
 
   it("revalidates only the enrolled member's per-user tag", async () => {
-    // getVoyageEnrollment returns null (not enrolled)
+    // getVoyageEnrollment returns null (not enrolled), then the draft check
     (fetchAPI as jest.Mock).mockResolvedValueOnce([]);
+    (fetchAPI as jest.Mock).mockResolvedValueOnce({
+      id: 10,
+      status: "published",
+    });
     const createdEnrollment = { id: 6, completionPercentage: 0 };
     (global.fetch as jest.Mock).mockResolvedValueOnce({
       ok: true,
@@ -284,11 +290,34 @@ describe("enrollInVoyageDirect", () => {
     );
   });
 
-  it("does not revalidate when already enrolled", async () => {
+  it("is a no-op when already enrolled, even in a voyage unpublished since", async () => {
     (fetchAPI as jest.Mock).mockResolvedValueOnce([{ id: 6 }]);
 
-    await enrollInVoyageDirect(77, 10);
+    const result = await enrollInVoyageDirect(77, 10);
 
+    expect(result).toEqual({ ok: true, error: null, data: { id: 6 } });
+    // The voyage's status is never read, so a draft can't turn this into a failure.
+    expect(fetchAPI).toHaveBeenCalledTimes(1);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+});
+
+describe("enrollInVoyageDirect draft check", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each([
+    ["a draft voyage", { id: 10, status: "draft" }, "forbidden"],
+    ["a missing voyage", null, "not_found"],
+  ])("refuses %s and writes nothing", async (_name, voyage, error) => {
+    (fetchAPI as jest.Mock).mockResolvedValueOnce([]); // not enrolled yet
+    (fetchAPI as jest.Mock).mockResolvedValueOnce(voyage);
+
+    const result = await enrollInVoyageDirect(77, 10);
+
+    expect(result).toEqual({ ok: false, error, data: null });
     expect(global.fetch).not.toHaveBeenCalled();
     expect(revalidateTag).not.toHaveBeenCalled();
   });
@@ -297,6 +326,20 @@ describe("enrollInVoyageDirect", () => {
 describe("unenrollFromVoyage", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // The gate follows the session mock each test sets up.
+    (requireRole as jest.Mock).mockImplementation(async () => {
+      const session = await getCurrentUser();
+      return session?.email
+        ? {
+            ok: true,
+            user: {
+              id: mockAuthorizedUser.id,
+              email: session.email,
+              roles: [],
+            },
+          }
+        : { ok: false, error: "unauthenticated" };
+    });
   });
 
   it("deletes enrollment and revalidates tags", async () => {
@@ -380,7 +423,7 @@ describe("unenrollFromVoyage", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: "User not authenticated",
+      error: "unauthenticated",
       data: null,
     });
   });
@@ -509,6 +552,8 @@ describe("markVoyageNodeComplete", () => {
 
     // 5. GET existing completions (for counting)
     const mockExistingCompletions = [{ id: 99, voyageNode: { id: 7 } }];
+    (fetchAPI as jest.Mock).mockResolvedValueOnce(mockExistingCompletions);
+    // 6. Recount after the PUT: nothing new, so no second PUT
     (fetchAPI as jest.Mock).mockResolvedValueOnce(mockExistingCompletions);
 
     // Mock: PUT voyage-enrollment (update percentage)

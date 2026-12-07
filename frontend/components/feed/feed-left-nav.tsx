@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   IconArchive,
+  IconAward,
   IconDroplet,
   IconHeart,
   IconLayoutList,
@@ -21,6 +22,7 @@ const TABS = [
   { href: "/activity/droplets", label: "My Droplets", Icon: IconDroplet },
   { href: "/activity/playlists", label: "My Playlists", Icon: IconLayoutList },
   { href: "/activity/voyages", label: "My Voyages", Icon: IconMap },
+  { href: "/activity/badges", label: "Badges", Icon: IconAward },
   { href: "/activity/favorited", label: "My Favorited", Icon: IconHeart },
   {
     href: "/activity/mentor-chats",

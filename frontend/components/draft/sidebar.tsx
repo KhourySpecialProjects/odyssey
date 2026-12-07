@@ -225,7 +225,7 @@ export function Sidebar({
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await createDropletAnnouncement(droplet.name, droplet.id);
+      await createDropletAnnouncement(droplet.id);
       router.push(`/my-content`);
     } catch (error) {
       console.error("Failed to make playlist announcement: ", error);

@@ -1,6 +1,6 @@
 "use client";
 
-import { AuthorizedUser, Droplet, Group } from "@/types";
+import { Droplet, Group } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -38,7 +38,6 @@ import { AddVoyageDialog } from "./add-voyage-dialog";
 import { BulkAddUsersDialog } from "./bulk-add-users-dialog";
 import { createGroup } from "@/lib/requests/groups";
 import { enrollUsers } from "@/lib/requests/groups";
-import { getGroupByID } from "@/lib/requests/groups";
 import { createGroupAnnouncement } from "@/lib/requests/feed";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 
@@ -122,11 +121,9 @@ const formSchema = z.object({
     .optional(),
 });
 interface GroupManagementFormProps {
-  currentUser: AuthorizedUser;
   existingGroup?: Group | null;
 }
 export function GroupManagementForm({
-  currentUser,
   existingGroup,
 }: GroupManagementFormProps) {
   const [submissionState, setSubmissionState] = useState<{
@@ -268,15 +265,19 @@ export function GroupManagementForm({
       };
 
       if (existingGroup) {
-        await updateGroup(existingGroup.id, updateGroupData);
-        await enrollUsers(await getGroupByID(existingGroup.id));
+        const updated = await updateGroup(existingGroup.id, updateGroupData);
+        if (!updated.ok) throw new Error(updated.error);
+        const enrolled = await enrollUsers(existingGroup.id);
+        if (!enrolled.ok) throw new Error(enrolled.error);
         // Announce with the name just saved, not the one the page loaded with.
         setSavedGroup({ id: existingGroup.id, name: data.groupName });
         // Only edits offer to announce changes; new groups go straight to the dashboard.
         setIsOpen(true);
       } else {
-        const newGroup = await createGroup(currentUser.id, createGroupData);
-        await enrollUsers(await getGroupByID(newGroup.id));
+        const created = await createGroup(createGroupData);
+        if (!created.ok) throw new Error(created.error);
+        const enrolled = await enrollUsers(created.data.id);
+        if (!enrolled.ok) throw new Error(enrolled.error);
         router.push("/g/dashboard?tab=creator");
       }
     } catch (error) {
@@ -302,7 +303,7 @@ export function GroupManagementForm({
     setIsOpen(false);
     try {
       if (savedGroup) {
-        await createGroupAnnouncement(savedGroup.name, savedGroup.id);
+        await createGroupAnnouncement(savedGroup.id);
       }
       router.push("/g/dashboard?tab=creator");
     } catch (error) {

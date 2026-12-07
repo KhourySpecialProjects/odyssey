@@ -112,6 +112,7 @@ export function Datasets({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("dropletId", String(dropletId));
       const result = await uploadDataset(formData);
 
       if (!result.ok || !result.url) {
@@ -128,7 +129,7 @@ export function Datasets({
       });
 
       if (!response.ok) {
-        await deleteDatasetFile(result.url!);
+        await deleteDatasetFile(result.url!, dropletId);
         toast.error("Failed to save dataset.");
         return;
       }
@@ -152,7 +153,7 @@ export function Datasets({
         return;
       }
 
-      await deleteDatasetFile(dataset.fileUrl);
+      await deleteDatasetFile(dataset.fileUrl, dropletId);
       toast.success(`"${dataset.name}" removed.`);
       router.refresh();
     });

@@ -2,11 +2,11 @@ import DOMPurify from "isomorphic-dompurify";
 
 /**
  * Emblem contract (the SVG an emblem generator must produce): one simple line
- * icon, like a UI icon set, drawn on the black medal face of the badge.
- * - a square `viewBox="0 0 100 100"` with a transparent background (the black
- *   circle shows through), the glyph centred within about 10-90 on both axes;
- * - white `#FFFFFF` outline strokes about 3-4 wide, with round caps and joins;
- * - optionally one soft white fill at about 16% opacity, and no other fills;
+ * icon, like a UI icon set, drawn on the baby-blue medal face of the badge.
+ * - a square `viewBox="0 0 100 100"` with a transparent background (the face
+ *   shows through), the glyph centred within about 10-90 on both axes;
+ * - dark blue `#204F66` outline strokes about 3-4 wide, with round caps and joins;
+ * - optionally one soft `#204F66` fill at about 16% opacity, and no other fills;
  * - no scene, no background, no gradients or shadows, and no words, letters or numbers;
  * - presentation attributes only (`fill`, `stroke`, ...), no `style` attribute or `filter`;
  * - no `<style>`, filters, `<use>`, `<image>`, `<a>` or links of any kind;

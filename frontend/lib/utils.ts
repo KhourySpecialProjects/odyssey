@@ -104,7 +104,7 @@ export const STRAPI_RESPONSE_FORMAT_HEADER = {
 export async function fetchAPI<T>(
   path: string,
   config: {
-    urlParams?: Object;
+    urlParams?: object;
     options?: RequestInit;
     next?: { revalidate?: number; tags?: string[] };
     flattenResponse?: boolean;
@@ -169,6 +169,8 @@ export async function fetchAPI<T>(
   }
 }
 
+// Strapi payloads are untyped and callers use the result as typed data, so `any` stays here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function flattenAttributes(data: any): any {
   if (!data) return null;
 
@@ -176,10 +178,11 @@ export function flattenAttributes(data: any): any {
     return data.map(flattenAttributes);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let flattened: { [key: string]: any } = {};
 
   if (data.attributes) {
-    for (let key in data.attributes) {
+    for (const key in data.attributes) {
       if (
         typeof data.attributes[key] === "object" &&
         data.attributes[key] !== null &&
@@ -193,7 +196,7 @@ export function flattenAttributes(data: any): any {
   }
 
   // Copying non-attributes and non-data properties
-  for (let key in data) {
+  for (const key in data) {
     if (key !== "attributes" && key !== "data") {
       flattened[key] = data[key];
     }
@@ -207,6 +210,8 @@ export function flattenAttributes(data: any): any {
   return flattened;
 }
 
+// Callers expect `text: string`, but textContent is typed as possibly undefined, so the rows stay `any`.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function extractHeadings(html: string): any[] {
   if (!html || html.length === 0) return [];
 
@@ -634,6 +639,7 @@ export function parseSandpackFiles(
   }
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- BlockNote block props/content are dynamic, and the converters read arbitrary keys */
 // Converts BlockNote inline content (styled text and links) to markdown.
 // Anything that isn't an array (e.g. a table's content object) yields "".
 function inlineContentToMarkdown(content: unknown): string {
@@ -763,3 +769,4 @@ export function convertBlockNoteToMarkdown(blocks: any[]): string {
     .filter((line) => line !== "")
     .join("\n\n");
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */

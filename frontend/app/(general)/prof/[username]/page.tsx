@@ -1,9 +1,9 @@
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
 import { getCachedUserSocial } from "@/lib/requests/cached";
 import { AuthorizedUser, Enrollment } from "@/types";
 import { hasDroplet } from "@/lib/enrollment-completion";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { fetchFriends } from "@/lib/requests/friends";
 import { fetchUserAnnouncements } from "@/lib/requests/feed";
 import { getCurrentUser } from "@/lib/auth/session";

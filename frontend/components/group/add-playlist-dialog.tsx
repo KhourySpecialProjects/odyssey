@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Plus } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Playlist } from "@/types";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPickablePlaylists } from "@/lib/requests/playlist";
 import { Badge } from "../ui/badge";
 import { uppercaseFirstChar } from "@/lib/utils";
 import Link from "next/link";
@@ -33,7 +33,7 @@ export function AddPlaylistDialog({
 
   useEffect(() => {
     if (open) {
-      getPlaylists().then((playlists) => {
+      getPickablePlaylists().then((playlists) => {
         const filtered = playlists.filter(
           (p) => !currentPlaylists.find((cp) => cp.id === p.id),
         );

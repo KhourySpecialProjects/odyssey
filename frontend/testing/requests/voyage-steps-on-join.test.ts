@@ -4,10 +4,8 @@
  * twice.
  */
 
-import {
-  enrollInVoyage,
-  enrollInVoyageDirect,
-} from "@/lib/requests/voyage-enrollment";
+import { enrollInVoyage } from "@/lib/requests/voyage-enrollment";
+import { enrollInVoyageDirect } from "@/lib/requests/voyage-enrollment-server";
 import { fetchAPI } from "@/lib/utils";
 import { getCachedUser } from "@/lib/requests/cached";
 import { requireRole } from "@/lib/auth/require-role";

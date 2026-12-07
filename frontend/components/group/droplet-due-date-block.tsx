@@ -27,7 +27,7 @@ export function DropletDueDateBlock({
 
   useEffect(() => {
     const getDueDates = async () => {
-      const response = await getGroupDueDate(currentDroplet, existingGroup);
+      const response = await getGroupDueDate(currentDroplet, existingGroup.id);
       if (response && "dueDate" in response) {
         setDueDate(
           response.dueDate ? DateTime.fromISO(response.dueDate) : null,
@@ -47,8 +47,8 @@ export function DropletDueDateBlock({
     const handleSaveDate = async () => {
       await assignDropletDueDate(
         dueDate?.toISO() || "America/New_York",
-        existingGroup,
-        currentDroplet,
+        existingGroup.id,
+        currentDroplet.id,
       );
     };
     handleSaveDate();
@@ -58,7 +58,7 @@ export function DropletDueDateBlock({
     setRemovePopupVisible(false);
     setIsRemoveClicked(true);
     const handleRemoveDate = async () => {
-      await assignDropletDueDate(null, existingGroup, currentDroplet);
+      await assignDropletDueDate(null, existingGroup.id, currentDroplet.id);
       setDueDate(null);
     };
     handleRemoveDate();
@@ -84,7 +84,7 @@ export function DropletDueDateBlock({
             name="Save Due Date"
             className="h-8 w-12 bg-sky-500 hover:bg-sky-600 dark:border dark:border-white dark:bg-sky-500 dark:text-white dark:hover:bg-sky-600"
             disabled={!dueDate}
-            role="save"
+            aria-label="Save due date"
           >
             <Check />
           </Button>
@@ -94,7 +94,7 @@ export function DropletDueDateBlock({
               name="Delete Due Date"
               className="h-8 w-12 bg-red-500 hover:bg-red-700 dark:border dark:border-white dark:bg-red-600 dark:text-white dark:hover:bg-red-700"
               disabled={!dueDate}
-              role="delete"
+              aria-label="Delete due date"
             >
               <Trash2Icon />
             </Button>

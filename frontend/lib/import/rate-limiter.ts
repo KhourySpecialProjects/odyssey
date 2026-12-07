@@ -10,7 +10,9 @@ export type AIAction =
   | "ai-scoring"
   | "overview-scan"
   | "mentor"
-  | "mentor-saved";
+  | "mentor-saved"
+  | "access-request"
+  | "badge";
 
 export type RoleTier =
   | "system-admin"
@@ -84,6 +86,20 @@ export const RATE_LIMITS: Record<AIAction, Record<RoleTier, number>> = {
     faculty: 60,
     "creator-editor": 60,
     student: 60,
+  },
+  // Public form, so keyed by caller address instead of email (ODY-510).
+  "access-request": {
+    "system-admin": 5,
+    faculty: 5,
+    "creator-editor": 5,
+    student: 5,
+  },
+  // One Claude generation (about 4 calls) per slot, ODY-989. Per ECS task.
+  badge: {
+    "system-admin": 30,
+    faculty: 10,
+    "creator-editor": 5,
+    student: 5,
   },
 };
 

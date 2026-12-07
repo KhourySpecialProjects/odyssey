@@ -11,8 +11,8 @@ import { GroupDashboard } from "@/components/group/group-management-dashboard";
 import { isAuthorizedUserAdmin } from "@/lib/utils";
 import DueDateAnnouncements from "@/components/group/due-date-announcements";
 import { getGroupDueDates } from "@/lib/requests/groups";
-import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment";
-import { getVoyageEnrollmentsForGroupMembers } from "@/lib/requests/voyage-enrollment";
+import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment-server";
+import { getVoyageEnrollmentsForGroupMembers } from "@/lib/requests/voyage-enrollment-server";
 import { enrollmentProgressPercent } from "@/lib/enrollment-completion";
 import { AuthorizedUser, DueDate } from "@/types";
 import { DateTime } from "luxon";
@@ -40,7 +40,7 @@ export default async function GroupDetailPage({ params }: Props) {
   const isCreator = group.creator?.id === authorizedUser.id;
   const canEdit = isCreator || isAuthorizedUserAdmin(user.roles);
 
-  const dueDates = await getGroupDueDates(group);
+  const dueDates = await getGroupDueDates(group.id);
 
   const filteredDueDates = dueDates.reduce(
     (acc, curr) => {

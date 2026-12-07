@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
 import { runReminderCheck } from "@/lib/reminders";
 import { isReminderTestClockEnabled } from "@/lib/reminder-test-clock";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import type { AuthorizedUser } from "@/types";
 
 // ODY-931: local-only test hook. GET previews the caller's reminder decision as

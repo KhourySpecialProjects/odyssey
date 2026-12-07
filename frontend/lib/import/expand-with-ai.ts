@@ -1,7 +1,8 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
-import { getCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/require-role";
+import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
 import { checkRateLimit, formatRateLimitError } from "./rate-limiter";
 
 /**
@@ -13,17 +14,21 @@ export async function expandLessonContent(
   title: string,
   condensedContent: string,
 ): Promise<{ expanded: string; error?: string }> {
-  const user = await getCurrentUser();
-  if (!user?.email) {
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) {
     return {
       expanded: condensedContent,
-      error: "You must be signed in to use AI expansion.",
+      error:
+        gate.error === "unauthenticated"
+          ? "You must be signed in to use AI expansion."
+          : "Your role can't use AI expansion.",
     };
   }
+  const user = gate.user;
 
   const { allowed, retryAfterMs } = checkRateLimit(
     user.email,
-    user.roles ?? [],
+    user.roles,
     "expand",
   );
   if (!allowed) {

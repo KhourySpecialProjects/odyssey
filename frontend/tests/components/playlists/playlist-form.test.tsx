@@ -104,9 +104,7 @@ describe("PlaylistForm", () => {
 
   describe("Rendering", () => {
     it("renders all form fields with initial empty state", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(screen.getByPlaceholderText("Enter playlist name")).toHaveValue(
         "",
@@ -132,8 +130,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -143,27 +139,21 @@ describe("PlaylistForm", () => {
     });
 
     it("displays droplet count and lesson totals", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(screen.getByText(/0 droplets selected/i)).toBeInTheDocument();
       expect(screen.getByText(/0 lessons total/i)).toBeInTheDocument();
     });
 
     it("renders Available and Selected Droplets sections", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(screen.getByText("Available Droplets")).toBeInTheDocument();
       expect(screen.getByText("Selected Droplets")).toBeInTheDocument();
     });
 
     it("renders action buttons", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(
         screen.getByRole("button", { name: /Cancel/i }),
@@ -174,9 +164,7 @@ describe("PlaylistForm", () => {
     });
 
     it("renders search input and button", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(
         screen.getByPlaceholderText("Search Droplets..."),
@@ -184,9 +172,7 @@ describe("PlaylistForm", () => {
     });
 
     it("shows required asterisk on playlist name", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const nameLabel = screen.getByText(/Playlist Name/i);
       expect(nameLabel.innerHTML).toContain("*");
@@ -196,9 +182,7 @@ describe("PlaylistForm", () => {
   describe("Form Input Interactions", () => {
     it("updates playlist name on input change", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const nameInput = screen.getByPlaceholderText("Enter playlist name");
       await user.type(nameInput, "New Playlist");
@@ -208,9 +192,7 @@ describe("PlaylistForm", () => {
 
     it("updates description on input change", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const descInput = screen.getByPlaceholderText(
         "Enter playlist description",
@@ -222,9 +204,7 @@ describe("PlaylistForm", () => {
 
     it("toggles public/private switch", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const switchElement = screen.getByLabelText("Make this playlist public");
       expect(switchElement).not.toBeChecked();
@@ -240,9 +220,7 @@ describe("PlaylistForm", () => {
   describe("Search Functionality", () => {
     it("filters droplets based on search query", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const searchInput = screen.getByPlaceholderText("Search Droplets...");
       await user.type(searchInput, "Droplet 1");
@@ -252,9 +230,7 @@ describe("PlaylistForm", () => {
 
     it("updates search query on input change", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const searchInput = screen.getByPlaceholderText("Search Droplets...");
       await user.type(searchInput, "test");
@@ -263,9 +239,7 @@ describe("PlaylistForm", () => {
     });
 
     it("prevents default on Enter key in search input", async () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const searchInput = screen.getByPlaceholderText("Search Droplets...");
       const preventDefault = jest.fn();
@@ -282,9 +256,7 @@ describe("PlaylistForm", () => {
         new URLSearchParams("q=test"),
       );
 
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const searchInput = screen.getByPlaceholderText("Search Droplets...");
       await user.clear(searchInput);
@@ -297,9 +269,7 @@ describe("PlaylistForm", () => {
         new URLSearchParams("q=initial"),
       );
 
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const searchInput = screen.getByPlaceholderText("Search Droplets...");
       expect(searchInput).toHaveValue("initial");
@@ -308,9 +278,7 @@ describe("PlaylistForm", () => {
 
   describe("Form Validation", () => {
     it("shows error when submitting without playlist name", async () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const form = screen.getByRole("form");
       fireEvent.submit(form);
@@ -322,9 +290,7 @@ describe("PlaylistForm", () => {
 
     it("shows error when submitting with empty name", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const nameInput = screen.getByPlaceholderText("Enter playlist name");
       await user.type(nameInput, "Test");
@@ -340,9 +306,7 @@ describe("PlaylistForm", () => {
 
     it("shows error when submitting without selected droplets", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const nameInput = screen.getByPlaceholderText("Enter playlist name");
       await user.type(nameInput, "Valid Name");
@@ -358,9 +322,7 @@ describe("PlaylistForm", () => {
     });
 
     it("validates on form submit event", async () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const form = screen.getByRole("form");
       fireEvent.submit(form);
@@ -388,8 +350,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -424,8 +384,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -453,8 +411,6 @@ describe("PlaylistForm", () => {
           description: "Test Description",
           isPublic: true,
           droplets: testDroplets.map((d) => ({ id: d.id })),
-          author: { id: mockAuthor.id },
-          userId: 1,
           slug: "test",
         });
       });
@@ -479,8 +435,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -518,8 +472,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -554,8 +506,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -593,8 +543,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -624,8 +572,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -650,8 +596,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -687,8 +631,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -706,10 +648,7 @@ describe("PlaylistForm", () => {
       fireEvent.click(shareButton);
 
       await waitFor(() => {
-        expect(createPlaylistAnnouncement).toHaveBeenCalledWith(
-          "Test Playlist",
-          1,
-        );
+        expect(createPlaylistAnnouncement).toHaveBeenCalledWith(1);
         expect(mockRouter.push).toHaveBeenCalledWith(
           "/my-content?tab=playlists",
         );
@@ -730,8 +669,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -774,8 +711,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -816,8 +751,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -841,9 +774,7 @@ describe("PlaylistForm", () => {
   describe("Navigation", () => {
     it("navigates to my-content when Cancel clicked", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const cancelButton = screen.getByRole("button", { name: /Cancel/i });
       await user.click(cancelButton);
@@ -865,8 +796,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -891,8 +820,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -916,8 +843,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -928,17 +853,13 @@ describe("PlaylistForm", () => {
 
   describe("Accessibility", () => {
     it("has proper form role", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(screen.getByRole("form")).toBeInTheDocument();
     });
 
     it("has accessible labels for all inputs", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(
         screen.getByPlaceholderText("Enter playlist name"),
@@ -952,9 +873,7 @@ describe("PlaylistForm", () => {
     });
 
     it("has screen reader only text for Search button", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       expect(
         screen.getByPlaceholderText("Search Droplets..."),
@@ -962,9 +881,7 @@ describe("PlaylistForm", () => {
     });
 
     it("associates labels with form controls using htmlFor", () => {
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const nameInput = screen.getByPlaceholderText("Enter playlist name");
       const descInput = screen.getByPlaceholderText(
@@ -980,7 +897,7 @@ describe("PlaylistForm", () => {
 
   describe("Edge Cases", () => {
     it("handles empty droplets array", () => {
-      render(<PlaylistForm droplets={[]} author={mockAuthor} userId={1} />);
+      render(<PlaylistForm droplets={[]} />);
 
       expect(screen.getByText("Available Droplets")).toBeInTheDocument();
       expect(screen.getByText("Selected Droplets")).toBeInTheDocument();
@@ -998,8 +915,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -1020,8 +935,6 @@ describe("PlaylistForm", () => {
       render(
         <PlaylistForm
           droplets={mockDroplets}
-          author={mockAuthor}
-          userId={1}
           existingPlaylist={existingPlaylist}
         />,
       );
@@ -1031,9 +944,7 @@ describe("PlaylistForm", () => {
 
     it("handles very long playlist names", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const longName = "A".repeat(500);
       const nameInput = screen.getByPlaceholderText("Enter playlist name");
@@ -1047,9 +958,7 @@ describe("PlaylistForm", () => {
 
     it("preserves form state during interactions", async () => {
       const user = userEvent.setup();
-      render(
-        <PlaylistForm droplets={mockDroplets} author={mockAuthor} userId={1} />,
-      );
+      render(<PlaylistForm droplets={mockDroplets} />);
 
       const nameInput = screen.getByPlaceholderText("Enter playlist name");
       await user.click(nameInput);
