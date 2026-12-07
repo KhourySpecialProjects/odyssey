@@ -7,6 +7,8 @@ import { IconHeart, IconHeartFilled } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { cn, uppercaseFirstChar } from "@/lib/utils";
 import { cardToneClass } from "@/lib/card-tone";
+import { CoverArt } from "./cover-art";
+import type { CoverProgress } from "@/lib/cover-art";
 import { reminderProgress } from "@/lib/reminder-progress";
 import { favoriteDroplet } from "@/lib/requests/droplet";
 import type { Droplet } from "@/types";
@@ -46,7 +48,7 @@ export function ContentCard({
   return (
     <li
       className={cn(
-        "bg-raised hover:border-strong relative flex h-full flex-col gap-3 rounded-lg border p-5 transition-colors",
+        "bg-raised hover:border-strong group relative flex h-full flex-col gap-3 rounded-lg border p-5 transition-colors",
         className,
       )}
     >
@@ -91,17 +93,20 @@ export const FOCUS_ICONS: Record<string, LucideIcon> = {
 };
 
 /**
- * The banner: subject colour (identity only), a faint dotted route line and the
- * medal. The medal shows the picked badge's emblem, or a focus-area icon.
+ * The banner: example 1's sea chart with one island in the droplet's subject
+ * colours (identity only), seeded by slug. The badge spot shows the picked
+ * badge's emblem, or a focus-area icon. A boat sails the route for a droplet
+ * in progress; a finished one flies a flag.
  */
 export function CardCover({
   droplet,
   emblemUrl,
+  progress,
 }: {
-  droplet: Pick<Droplet, "tags" | "focusArea">;
+  droplet: Pick<Droplet, "tags" | "focusArea" | "slug">;
   emblemUrl?: string | null;
+  progress?: CoverProgress;
 }) {
-  const FocusIcon = FOCUS_ICONS[droplet.focusArea] ?? Code;
   return (
     <div
       data-testid="card-cover"
@@ -110,39 +115,12 @@ export function CardCover({
         "bg-cov-sea relative -mx-5 -mt-5 h-[104px] flex-none overflow-hidden rounded-t-lg border-b",
       )}
     >
-      <svg
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full"
-        viewBox="0 0 320 104"
-        preserveAspectRatio="none"
-        fill="none"
-      >
-        <path
-          d="M-10 84 C 60 20, 120 100, 190 52 S 300 40, 330 70"
-          stroke="rgb(var(--cov-ink))"
-          strokeOpacity="0.35"
-          strokeWidth="2"
-          strokeDasharray="2 6"
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="bg-cov-shallow ring-cov-core absolute top-1/2 right-[22%] flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full ring-2">
-        {emblemUrl ? (
-          <span
-            data-testid="card-emblem"
-            aria-hidden="true"
-            className="cov-emblem block h-8 w-8"
-            style={{ "--emblem": `url("${emblemUrl}")` } as React.CSSProperties}
-          />
-        ) : (
-          <FocusIcon
-            data-testid="card-focus-icon"
-            aria-hidden="true"
-            className="text-cov-ink h-7 w-7"
-            strokeWidth={1.75}
-          />
-        )}
-      </div>
+      <CoverArt
+        slug={droplet.slug}
+        focusArea={droplet.focusArea}
+        emblemUrl={emblemUrl}
+        progress={progress}
+      />
     </div>
   );
 }
@@ -244,7 +222,17 @@ export function DropletContentCard({
 
   return (
     <ContentCard
-      cover={<CardCover droplet={droplet} emblemUrl={emblemUrl} />}
+      cover={
+        <CardCover
+          droplet={droplet}
+          emblemUrl={emblemUrl}
+          progress={{
+            enrolled: isEnrolled && lessonCount > 0,
+            complete: isFinished,
+            pct: lessonCount > 0 ? viewedCount / lessonCount : 0,
+          }}
+        />
+      }
       actions={
         canFavorite ? (
           <button

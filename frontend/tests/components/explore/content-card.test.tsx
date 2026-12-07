@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DropletContentCard } from "@/components/explore/content-card";
+import { coverArtGeometry } from "@/lib/cover-art";
 import { favoriteDroplet } from "@/lib/requests/droplet";
 import type { Droplet } from "@/types";
 
@@ -42,8 +43,10 @@ describe("DropletContentCard", () => {
     const url = "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E";
     renderCard({ emblemUrl: url });
     const emblem = screen.getByTestId("card-emblem");
-    expect(emblem).toHaveClass("cov-emblem");
-    expect(emblem.style.getPropertyValue("--emblem")).toBe(`url("${url}")`);
+    expect(emblem).toHaveAttribute("mask", expect.stringMatching(/^url\(#/));
+    expect(
+      screen.getByTestId("card-cover").querySelector("image"),
+    ).toHaveAttribute("href", url);
     expect(screen.queryByTestId("card-focus-icon")).not.toBeInTheDocument();
     expect(screen.getByTestId("card-cover")).toHaveClass("cov-data");
   });
@@ -115,5 +118,34 @@ describe("DropletContentCard", () => {
     expect(
       screen.queryByRole("button", { name: "Favorite" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps the glyph un-mirrored even when the chart is flipped", () => {
+    const flipped = Array.from({ length: 50 }, (_, i) => `s${i}`).find(
+      (slug) =>
+        coverArtGeometry({
+          slug,
+          progress: { enrolled: false, complete: false, pct: 0 },
+        }).flip,
+    ) as string;
+    renderCard({}, droplet({ slug: flipped }));
+    const cover = screen.getByTestId("card-cover");
+    expect(cover.querySelector("g[transform]")).not.toBeNull();
+    expect(screen.getByTestId("cover-glyph")).not.toHaveAttribute("transform");
+    expect(
+      screen.getByTestId("cover-glyph").closest("g[transform]"),
+    ).toBeNull();
+  });
+
+  it("shows the boat in progress and a flag when finished", () => {
+    renderCard({ isEnrolled: true, completedLessonIds: [10] });
+    expect(screen.getByTestId("cover-boat")).toBeInTheDocument();
+    expect(screen.queryByTestId("cover-flag")).not.toBeInTheDocument();
+  });
+
+  it("flies a flag on a finished droplet and drops the boat", () => {
+    renderCard({ isEnrolled: true, completedLessonIds: [10, 11, 12] });
+    expect(screen.getByTestId("cover-flag")).toBeInTheDocument();
+    expect(screen.queryByTestId("cover-boat")).not.toBeInTheDocument();
   });
 });
