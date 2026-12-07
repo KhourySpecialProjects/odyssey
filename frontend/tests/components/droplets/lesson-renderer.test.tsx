@@ -29,10 +29,16 @@ jest.mock("@/lib/requests/highlights", () => ({
 
 const mockCreate = jest.fn();
 const mockSetPlacement = jest.fn();
+const mockFocusNote = jest.fn();
+const mockSetEditingId = jest.fn();
+const mockNoteIdFor = jest.fn();
 jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
   useLessonNoteActions: () => ({
     create: mockCreate,
     setPlacement: mockSetPlacement,
+    focusNote: mockFocusNote,
+    setEditingId: mockSetEditingId,
+    noteIdForHighlight: mockNoteIdFor,
   }),
 }));
 
@@ -212,6 +218,7 @@ describe("LessonRenderer (viewer)", () => {
       .mocked(deleteHighlight)
       .mockResolvedValue({ ok: true, error: null, data: { id: 7 } });
     mockCreate.mockResolvedValue(42);
+    mockNoteIdFor.mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -590,6 +597,35 @@ describe("LessonRenderer (viewer)", () => {
       expect(getEnrollByID).not.toHaveBeenCalled();
       expect(toast.success).toHaveBeenCalledWith("Note created");
       expect(toast.success).not.toHaveBeenCalledWith("Highlight saved");
+      expect(mockSetEditingId).toHaveBeenCalledWith(42);
+      expect(mockFocusNote).toHaveBeenCalledWith(42);
+    });
+
+    it("opens the note a highlight already has instead of creating a second", async () => {
+      mockNoteIdFor.mockReturnValue(31);
+      const { container } = render(<LessonRenderer {...props} />);
+
+      fireEvent.click(pieces(container, 7)[2]);
+      fireEvent.click(button("Add note"));
+
+      await waitFor(() => expect(mockFocusNote).toHaveBeenCalledWith(31));
+      expect(mockSetEditingId).toHaveBeenCalledWith(31);
+      expect(mockNoteIdFor).toHaveBeenCalledWith(7);
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalledWith("Note created");
+    });
+
+    it("opens no note when creating fails", async () => {
+      mockCreate.mockResolvedValue(null);
+      const { container } = render(<LessonRenderer {...props} />);
+
+      fireEvent.click(pieces(container, 7)[2]);
+      fireEvent.click(button("Add note"));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Failed to create note"),
+      );
+      expect(mockFocusNote).not.toHaveBeenCalled();
     });
 
     it("adds no note when the highlight couldn't be saved", async () => {

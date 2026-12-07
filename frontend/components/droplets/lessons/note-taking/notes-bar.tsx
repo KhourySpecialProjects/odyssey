@@ -95,7 +95,24 @@ export function NotesBar({ userId }: { userId: number }) {
     if (!item) return;
     item.scrollIntoView?.({ block: "nearest" });
     clearFocus();
-  }, [focusNoteId, notes, clearFocus]);
+    // The panel's open focus runs after this effect, so type on the next frame
+    const editor = () =>
+      item.querySelector<HTMLElement>("[contenteditable='true']");
+    if (editingId !== focusNoteId) return;
+    const focusLater = (el: HTMLElement) =>
+      requestAnimationFrame(() => el.focus());
+    const found = editor();
+    if (found) return void focusLater(found);
+    // The editor loads lazily: wait for it
+    const watch = new MutationObserver(() => {
+      const el = editor();
+      if (!el) return;
+      watch.disconnect();
+      focusLater(el);
+    });
+    watch.observe(item, { childList: true, subtree: true });
+    setTimeout(() => watch.disconnect(), 3000);
+  }, [focusNoteId, notes, clearFocus, editingId]);
 
   const renderNote = (note: Note, canJump = false) => (
     <li key={note.id} data-note-id={note.id}>
