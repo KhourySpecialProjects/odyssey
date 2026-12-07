@@ -80,7 +80,7 @@ jest.mock("@/components/droplets/lessons/note-taking/notes-bar", () => {
       const { notes } = useLessonNotes();
       return (
         <ul data-testid="notes-bar">
-          {notes.map((n) => (
+          {notes.map((n: Note) => (
             <li key={n.id}>{n.content}</li>
           ))}
         </ul>
