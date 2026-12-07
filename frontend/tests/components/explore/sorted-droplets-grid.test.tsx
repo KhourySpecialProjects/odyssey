@@ -8,8 +8,10 @@ jest.mock("next/navigation", () => ({
   useSearchParams: jest.fn(),
 }));
 
-jest.mock("@/components/droplets/droplet-tile", () => ({
-  DropletTile: ({ droplet }: { droplet: Droplet }) => <li>{droplet.name}</li>,
+jest.mock("@/components/explore/content-card", () => ({
+  DropletContentCard: ({ droplet }: { droplet: Droplet }) => (
+    <li>{droplet.name}</li>
+  ),
 }));
 
 let mockSearchQuery = "";

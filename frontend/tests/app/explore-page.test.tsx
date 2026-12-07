@@ -7,6 +7,9 @@ import { getVoyages } from "@/lib/requests/voyage";
 jest.mock("@/lib/requests/droplet", () => ({ getDroplets: jest.fn() }));
 jest.mock("@/lib/requests/playlist-reads", () => ({ getPlaylists: jest.fn() }));
 jest.mock("@/lib/requests/voyage", () => ({ getVoyages: jest.fn() }));
+jest.mock("@/lib/badges/explore-emblems", () => ({
+  getEmblemUrls: jest.fn().mockResolvedValue({}),
+}));
 
 jest.mock("@/components/explore/droplets-grid", () => ({
   DropletsGrid: ({ droplets }: { droplets: unknown[] }) => (
