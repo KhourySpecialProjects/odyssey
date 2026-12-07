@@ -837,7 +837,9 @@ describe('moveReviewsToLive outside a transaction', () => {
 
     await expect(
       moveReviewsToLive({ draft: { id: 1 }, original: {} }, new Map()),
-    ).rejects.toThrow(/moveReviewsToLive must run inside strapi.db.transaction/);
+    ).rejects.toThrow(
+      /moveReviewsToLive must run inside strapi.db.transaction/,
+    );
   });
 });
 
@@ -859,15 +861,19 @@ describe('concurrent publishes', () => {
 
 describe('reviews on publish-edit', () => {
   const activeCriterion = async () =>
-    (await strapi.documents(REVIEW_CRITERION_UID).findMany({
-      filters: { active: true },
-      sort: ['order:asc'],
-    }))[0];
+    (
+      await strapi.documents(REVIEW_CRITERION_UID).findMany({
+        filters: { active: true },
+        sort: ['order:asc'],
+      })
+    )[0];
 
   /** A draft review with a lesson comment, an overview comment, a lesson score and an Overall score. */
   async function addReview(s, { state = 'sent' } = {}) {
     const criterion = await activeCriterion();
-    const reviewer = await strapi.documents(USER_UID).create({ data: userData() });
+    const reviewer = await strapi
+      .documents(USER_UID)
+      .create({ data: userData() });
     const review = await strapi.documents(REVIEW_UID).create({
       data: reviewData({
         key: `${s.draft.id}:${reviewer.id}:1`,
@@ -1121,6 +1127,119 @@ describe('publish-edit overview scan dismissals (ODY-922)', () => {
     const res = await publish(s.draft.id, { originalDropletId: s.original.id });
     expect(res.status).toBe(200);
     expect(await dismissalDropletIds([live])).toEqual([s.original.id]);
+  });
+
+  // The scan names a v1 block by its component id, which a publish never keeps
+  const quizBlockId = async (lessonId) => {
+    const lesson = await strapi.documents(LESSON_UID).findFirst({
+      filters: { id: lessonId },
+      populate: { blocks: { on: { 'droplets.quiz': true } } },
+    });
+    return String(lesson.blocks[0].id);
+  };
+  const EDITED_QUIZ = { ...QUIZ, blocks: quiz('Five') };
+
+  it.each([
+    ['unchanged', undefined],
+    [
+      'edited',
+      [
+        [INTRO, 0],
+        [EDITED_QUIZ, 1],
+        [WRAP, 2],
+      ],
+    ],
+  ])(
+    'moves each dismissal to the live lesson and block (%s v1 lesson)',
+    async (_name, draftSpecs) => {
+      const s = await setup(draftSpecs ? { draftSpecs } : {});
+      const [intro, quizLesson] = s.draftLessons;
+      const draftBlock = await quizBlockId(quizLesson.id);
+      const [v1, v2, page] = await addDismissals(s.draft.documentId, [
+        { partId: String(quizLesson.id), blockId: draftBlock },
+        { partId: String(intro.id), blockId: 'bn-1' },
+        { partId: 'droplet', blockId: 'overview' },
+      ]);
+
+      const res = await publish(s.draft.id, {
+        originalDropletId: s.original.id,
+      });
+
+      expect(res.status).toBe(200);
+      const liveBlock = await quizBlockId(s.liveLessons[1].id);
+      expect(liveBlock).not.toBe(draftBlock);
+      const at = async (row) => {
+        const r = await strapi
+          .documents(OVERVIEW_SCAN_DISMISSAL_UID)
+          .findFirst({ filters: { id: row.id } });
+        return [r.partId, r.blockId];
+      };
+      expect(await at(v1)).toEqual([String(s.liveLessons[1].id), liveBlock]);
+      expect(await at(v2)).toEqual([String(s.liveLessons[0].id), 'bn-1']);
+      expect(await at(page)).toEqual(['droplet', 'overview']);
+    },
+  );
+
+  it('keeps dismissals of one spot with different messages', async () => {
+    const s = await setup();
+    const spot = { partId: 'droplet', blockId: 'overview' };
+    const [live] = await addDismissals(s.original.documentId, [
+      { ...spot, message: 'Repeats "the the".' },
+    ]);
+    const [other] = await addDismissals(s.draft.documentId, [
+      { ...spot, message: 'Repeats "and and".' },
+    ]);
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+
+    expect(res.status).toBe(200);
+    const rows = await dismissalsOn(s.original.id);
+    expect(rows.map((r) => r.id).sort()).toEqual([live.id, other.id].sort());
+  });
+
+  it('moves the flags of a carried-over scan to the live lessons', async () => {
+    const s = await setup();
+    const quizLesson = s.draftLessons[1];
+    const flag = (partId, blockId) => ({
+      partId,
+      blockId,
+      message: 'Check this.',
+      severity: 'warn',
+    });
+    const scan = await strapi.documents(OVERVIEW_SCAN_UID).create({
+      data: overviewScanData({
+        droplet: s.draft.documentId,
+        results: [
+          {
+            id: 'style',
+            status: 'warn',
+            rules: [
+              {
+                id: 'r',
+                status: 'warn',
+                flags: [
+                  flag(String(quizLesson.id), await quizBlockId(quizLesson.id)),
+                  flag('droplet', 'overview'),
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    const res = await publish(s.draft.id, { originalDropletId: s.original.id });
+
+    expect(res.status).toBe(200);
+    const moved = await strapi
+      .documents(OVERVIEW_SCAN_UID)
+      .findFirst({ filters: { id: scan.id } });
+    expect(
+      moved.results[0].rules[0].flags.map((f) => [f.partId, f.blockId]),
+    ).toEqual([
+      [String(s.liveLessons[1].id), await quizBlockId(s.liveLessons[1].id)],
+      ['droplet', 'overview'],
+    ]);
   });
 
   it('leaves the dismissals on the draft when the publish fails', async () => {
