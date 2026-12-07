@@ -33,6 +33,8 @@ const cases: [string, string[], string][] = [
   ["<p>$x$</p>", ["x"], ""],
   ["<p>$x^2 + y$ and more</p>", ["x2+y"], " and more"],
   ["<p>$<strong>5</strong> and $10</p>", [], "$5 and $10"],
+  ["<p>$a < b$</p>", ["a<b"], ""],
+  ["<p>$x$$y$</p>", ["x", "y"], ""],
 ];
 
 const latexOf = (container: HTMLElement) =>
@@ -60,8 +62,22 @@ describe("replaceDollarMath", () => {
     ["\\$5 and \\$10", "$5 and $10"],
     ["$$x+1$$", "[D:x+1]"],
     ["$$x$$ then $y$", "[D:x] then [I:y]"],
+    ["$a < b$", "[I:a < b]"],
+    ["$x$$y$", "[I:x][I:y]"],
+    ["$$x$", "$$x$"],
+    ["$<strong>5</strong> and $10", "$<strong>5</strong> and $10"],
   ])("%s", (input, expected) => {
     expect(replaceDollarMath(input, tag)).toBe(expected);
+  });
+
+  it("keeps the delimited source when rendering throws", () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const fail = () => {
+      throw new RangeError("too deep");
+    };
+    expect(
+      replaceDollarMath("$x$ and $$y$$", { display: fail, inline: fail }),
+    ).toBe("$x$ and $$y$$");
   });
 });
 

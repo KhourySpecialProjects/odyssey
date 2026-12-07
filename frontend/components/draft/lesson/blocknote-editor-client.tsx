@@ -1,6 +1,9 @@
 "use client";
 
-import { parseLatexShortcut } from "@/lib/blocknote/latex-shortcut";
+import {
+  applyInlineMathStyle,
+  parseLatexShortcut,
+} from "@/lib/blocknote/latex-shortcut";
 import { cn } from "@/lib/utils";
 import React, {
   createContext,
@@ -480,6 +483,7 @@ export function BlockNoteEditorClient({
         const content = editor.document;
 
         let patternApplied = false;
+        const cursorBlockId = editor.getTextCursorPosition().block.id;
 
         for (let blockIdx = 0; blockIdx < content.length; blockIdx++) {
           const block = content[blockIdx];
@@ -561,8 +565,8 @@ export function BlockNoteEditorClient({
             }
           }
 
-          // Whole block typed as $$...$$ becomes a LaTeX block. Single $...$
-          // is intentionally ignored so prices like "$5 and $10" stay text.
+          // Whole block typed as $$...$$ becomes a LaTeX block; $...$ gets the
+          // inline math style by the published rules, so "$5 and $10" stays text.
           if (!plain) continue;
           const latexContent = parseLatexShortcut(plain);
           if (latexContent) {
@@ -577,6 +581,23 @@ export function BlockNoteEditorClient({
               ],
             );
             processingPattern = false;
+            continue;
+          }
+          const styled = applyInlineMathStyle(
+            block.content as unknown as { type: string }[],
+            block.id === cursorBlockId,
+          );
+          if (styled) {
+            processingPattern = true;
+            editor.updateBlock(block, {
+              content: styled,
+            } as unknown as Parameters<typeof editor.updateBlock>[1]);
+            processingPattern = false;
+            // Save the styled document now; the edit may not fire another cycle
+            const updated = editor.document;
+            setDocumentBlocks(updated as unknown as CustomBlockNoteBlock[]);
+            onChange(updated as unknown as Block[]);
+            return;
           }
         }
 
