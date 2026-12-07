@@ -64,6 +64,8 @@ const ALL_TAGS = [
   CACHE_TAGS.allUserDashboards,
   CACHE_TAGS.review(DRAFT_ID),
   CACHE_TAGS.review(ORIGINAL_ID),
+  CACHE_TAGS.overviewScan(DRAFT_ID),
+  CACHE_TAGS.overviewScan(ORIGINAL_ID),
 ];
 
 const revalidated = () => mockedRevalidateTag.mock.calls.map(([tag]) => tag);

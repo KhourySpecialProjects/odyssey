@@ -1381,6 +1381,9 @@ export async function publishDraftToOriginal(
     revalidatePublishedEdit();
     revalidateTag(CACHE_TAGS.review(draft.id));
     revalidateTag(CACHE_TAGS.review(originalDropletId));
+    // The draft's scans and dismissals move to the original too (ODY-922)
+    revalidateTag(CACHE_TAGS.overviewScan(draft.id));
+    revalidateTag(CACHE_TAGS.overviewScan(originalDropletId));
   };
   try {
     const response = await fetch(
