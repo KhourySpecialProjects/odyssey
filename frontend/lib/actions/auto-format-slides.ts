@@ -1,7 +1,8 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
-import { getCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/require-role";
+import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
 import {
   checkRateLimit,
   formatRateLimitError,
@@ -75,14 +76,20 @@ Operation types:
 export async function autoFormatSlides(
   blockSummaries: BlockSummary[],
 ): Promise<{ operations: AutoFormatOperation[] } | { error: string }> {
-  const user = await getCurrentUser();
-  if (!user?.email) {
-    return { error: "You must be signed in to use auto-format." };
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) {
+    return {
+      error:
+        gate.error === "unauthenticated"
+          ? "You must be signed in to use auto-format."
+          : "Your role can't use auto-format.",
+    };
   }
+  const user = gate.user;
 
   const { allowed, retryAfterMs } = checkRateLimit(
     user.email,
-    user.roles ?? [],
+    user.roles,
     "auto-format",
   );
   if (!allowed) {

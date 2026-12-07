@@ -14,8 +14,8 @@ import { getGroupDueDates, getUserDueDates } from "@/lib/requests/groups";
 import { GroupTimeline } from "@/components/group/group-timeline";
 import { groupTimelineItems } from "@/lib/group-timeline";
 import { userTimeZone } from "@/lib/time-zones";
-import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment";
-import { getVoyageEnrollmentsForGroupMembers } from "@/lib/requests/voyage-enrollment";
+import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment-server";
+import { getVoyageEnrollmentsForGroupMembers } from "@/lib/requests/voyage-enrollment-server";
 import { enrollmentProgressPercent } from "@/lib/enrollment-completion";
 import { AuthorizedUser, DueDate } from "@/types";
 import { DateTime } from "luxon";
@@ -47,9 +47,9 @@ export default async function GroupDetailPage({ params }: Props) {
     group.members?.some((member) => member.id === authorizedUser.id) ?? false;
   // A member's own due dates have no cutoff, so the timeline shows past ones too
   const [dueDates, myDueDates] = await Promise.all([
-    getGroupDueDates(group),
+    getGroupDueDates(group.id),
     isMember
-      ? getUserDueDates(authorizedUser.id, {
+      ? getUserDueDates({
           groupId: group.id,
           fields: ["createdAt"],
         })

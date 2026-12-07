@@ -24,6 +24,7 @@ import {
   type DrawnAnchor,
 } from "@/lib/anchors/editor";
 import { blockNoteSchema } from "@/lib/blocknote/schema";
+import { renameLegacyInlineStyles } from "@/lib/blocknote/legacy-styles";
 import {
   isAutolinkFalsePositive,
   isSafeLinkHref,
@@ -220,8 +221,8 @@ export function BlockNoteEditorClient({
   const anchorsRef = useRef(anchors);
   anchorsRef.current = anchors;
 
-  const safeInitialContent = initialContent?.filter((b) =>
-    knownBlockTypes.has(b.type as string),
+  const safeInitialContent = renameLegacyInlineStyles(
+    initialContent?.filter((b) => knownBlockTypes.has(b.type as string)),
   );
 
   const editor = useCreateBlockNote({
@@ -634,6 +635,7 @@ export function BlockNoteEditorClient({
         unsubscribe();
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- editable is read only to skip work; re-subscribing the editor on every editable toggle is not wanted
   }, [editor, onChange, isReady]);
 
   // Listen for auto-format operations from the sidebar

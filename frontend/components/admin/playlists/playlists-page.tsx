@@ -1,4 +1,4 @@
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { PlaylistsPageClient } from "./playlists-page-client";
 
 export async function PlaylistsPage() {

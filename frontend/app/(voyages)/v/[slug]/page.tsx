@@ -1,6 +1,6 @@
 import { getVoyageBySlug } from "@/lib/requests/voyage";
 import { getCachedVoyageEnrollment } from "@/lib/requests/cached";
-import { getVoyageNodeCompletions } from "@/lib/requests/voyage-enrollment";
+import { getVoyageNodeCompletions } from "@/lib/requests/voyage-enrollment-server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { notFound } from "next/navigation";
@@ -43,7 +43,7 @@ export default async function VoyagePage({ params }: Props) {
       isAuthorizedUserFaculty(sessionUser.roles));
 
   const [voyage, userId] = await Promise.all([
-    getVoyageBySlug(p.slug, { includeDrafts: isStaff }),
+    getVoyageBySlug(p.slug),
     getAuthorizedUserId(sessionUser),
   ]);
 

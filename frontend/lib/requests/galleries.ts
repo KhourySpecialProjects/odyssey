@@ -1,7 +1,6 @@
 "use server";
 
 import { Gallery } from "@/types";
-import { StrapiRequestParams } from "@/types/strapi";
 import { fetchAPI } from "../utils";
 /**
  * Returns the Gallery object with the given slug
@@ -10,22 +9,16 @@ import { fetchAPI } from "../utils";
  */
 export async function getGalleryBySlug(
   slug: string,
-  {
-    sort,
-    pagination = { pageSize: 250, page: 1 },
-    populate = { items: true },
-    fields = ["id", "slug", "title", "subtitle"],
-  }: StrapiRequestParams = {},
 ): Promise<Gallery | undefined> {
   const path = `/galleries`;
+  // A fixed query: callers choose only the slug, never the fields or populate.
   const urlParams = {
-    sort,
     filters: {
       slug: { $eq: slug },
     },
-    populate,
-    fields,
-    pagination,
+    populate: { items: true },
+    fields: ["id", "slug", "title", "subtitle"],
+    pagination: { pageSize: 250, page: 1 },
   };
 
   const galleries = await fetchAPI<Gallery[]>(path, {

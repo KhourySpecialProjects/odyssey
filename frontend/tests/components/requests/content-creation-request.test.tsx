@@ -249,7 +249,6 @@ describe("ContentCreatorRequestForm", () => {
         expect(createCreationRequest).toHaveBeenCalledWith({
           motivation: "My motivation",
           dropletIdea: "My ideas",
-          user: 1,
         });
       });
     });

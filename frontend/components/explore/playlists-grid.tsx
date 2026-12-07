@@ -37,7 +37,7 @@ export async function PlaylistsGrid({
   if (userId) {
     const [enrollments, userDueDates] = await Promise.all([
       getCachedEnrollmentsWithLessonIds(userId),
-      getUserDueDates(userId),
+      getUserDueDates(),
     ]);
     completedLessonIds = enrollments.flatMap(
       (enrollment) =>

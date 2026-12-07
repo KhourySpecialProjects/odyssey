@@ -1,8 +1,8 @@
 import { getCurrentUser } from "@/lib/auth/session";
-import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment";
+import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment-server";
 import { ENROLLMENT_POPULATES } from "@/lib/requests/enrollment-populates";
 import { StudentProgressList } from "./student-progress-list";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 
 interface Lesson {
   id: number;

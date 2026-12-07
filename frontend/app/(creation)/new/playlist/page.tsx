@@ -35,11 +35,7 @@ export default async function NewPlaylist() {
         <h1 className="mb-7 text-4xl font-semibold text-black dark:text-white">
           Create a Playlist
         </h1>
-        <PlaylistForm
-          userId={authUser.id}
-          droplets={droplets}
-          author={authUser}
-        />
+        <PlaylistForm droplets={droplets} />
       </div>
     </div>
   );

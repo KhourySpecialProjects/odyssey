@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   Popover,
   PopoverContent,
@@ -11,7 +11,7 @@ import { STREAK_ICONS, type Streak, type StreakRevive } from "@/lib/streaks";
 import { cn } from "@/lib/utils";
 import { useStreakStore } from "@/stores/streak-store";
 import { StreakCalendar } from "./streak-calendar";
-import { StreakIcon } from "./streak-icon";
+import { StreakBurst, StreakIcon } from "./streak-icon";
 import { StreakReviveOffer, useReviveOffer } from "./streak-revive-offer";
 
 /**
@@ -28,6 +28,11 @@ export function StreakPill({ streak: fromServer }: { streak: Streak }) {
 
   const { offer, dismiss } = useReviveOffer(streak);
   const lit = streak.litToday;
+  // It lights up with a burst when today lights while the page is open
+  // (ODY-950), not when a page opens already lit
+  const [sawUnlit, setSawUnlit] = useState(!lit);
+  if (!lit && !sawUnlit) setSawUnlit(true);
+  const lightsUp = lit && sawUnlit;
   const icon = iconsFor(streak.current).icon ?? STREAK_ICONS[0];
   const canRevive = offer
     ? `. Your ${offer.ended}-day streak can be revived`
@@ -44,10 +49,37 @@ export function StreakPill({ streak: fromServer }: { streak: Streak }) {
             lit
               ? "border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100 data-[state=open]:bg-amber-100 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100 dark:hover:bg-amber-400/20 dark:data-[state=open]:bg-amber-400/20"
               : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 data-[state=open]:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:data-[state=open]:bg-slate-700",
+            lightsUp && "animate-pill-pop motion-reduce:animate-none",
           )}
         >
-          <StreakIcon icon={icon} size={24} unlit={!lit} />
-          {streak.current}
+          {lightsUp && (
+            <span
+              aria-hidden="true"
+              className="animate-pill-ring pointer-events-none absolute inset-0 rounded-full border-2 border-amber-400 motion-reduce:hidden"
+              style={{ animationDelay: "150ms" }}
+            />
+          )}
+          <span className="relative shrink-0">
+            {lightsUp && <StreakBurst reach={22} />}
+            <span
+              className={cn(
+                "relative block",
+                lightsUp && "animate-treasure-pop motion-reduce:animate-none",
+              )}
+            >
+              <StreakIcon icon={icon} size={24} unlit={!lit} />
+            </span>
+          </span>
+          {/* The new count rolls in as it changes */}
+          <span
+            key={streak.current}
+            className={cn(
+              "inline-block",
+              lightsUp && "animate-number-roll motion-reduce:animate-none",
+            )}
+          >
+            {streak.current}
+          </span>
           {offer && (
             <span
               aria-hidden="true"
@@ -79,7 +111,7 @@ function StreakPanel({
   onDismiss: () => void;
 }) {
   const { current, longest, litToday, startedOn, revivesLeft } = streak;
-  const { icon, next } = iconsFor(current);
+  const { icon } = iconsFor(current);
   const shown = icon ?? STREAK_ICONS[0];
 
   return (
@@ -106,22 +138,20 @@ function StreakPanel({
           streak={{ revive: offer, revivesLeft }}
           onDismiss={onDismiss}
         />
-      ) : litToday ? (
-        <div className="mx-4 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-400/10 dark:text-amber-100">
-          {next && <StreakIcon icon={next} size={32} />}
-          <p>{panelMessage(streak)}</p>
-        </div>
       ) : (
-        <div className="mx-4 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-700 dark:border-slate-600 dark:text-slate-300">
-          <b>
-            {current > 0
-              ? "Not lit yet today."
-              : longest > 0
-                ? "Streak ended."
-                : "No streak yet."}
-          </b>{" "}
-          {panelMessage(streak)}
-        </div>
+        // Once today is lit, the lesson banner says what's next, so nothing here
+        !litToday && (
+          <div className="mx-4 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-700 dark:border-slate-600 dark:text-slate-300">
+            <b>
+              {current > 0
+                ? "Not lit yet today."
+                : longest > 0
+                  ? "Streak ended."
+                  : "No streak yet."}
+            </b>{" "}
+            {panelMessage(streak)}
+          </div>
+        )
       )}
 
       <div className="mt-3 border-t border-slate-200 p-4 pt-3 dark:border-slate-800">

@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import ExplorePage from "@/app/(general)/explore/page";
 import { getDroplets } from "@/lib/requests/droplet";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getVoyages } from "@/lib/requests/voyage";
 
 jest.mock("@/lib/requests/droplet", () => ({ getDroplets: jest.fn() }));
-jest.mock("@/lib/requests/playlist", () => ({ getPlaylists: jest.fn() }));
+jest.mock("@/lib/requests/playlist-reads", () => ({ getPlaylists: jest.fn() }));
 jest.mock("@/lib/requests/voyage", () => ({ getVoyages: jest.fn() }));
 
 jest.mock("@/components/explore/droplets-grid", () => ({

@@ -16,10 +16,10 @@ import {
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getCurrentUser: jest.fn() }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentByUserAndDroplet: jest.fn(),
 }));
 jest.mock("@/lib/requests/lesson", () => ({ deleteLesson: jest.fn() }));

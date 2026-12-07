@@ -116,10 +116,7 @@ export function Header({
               <Menu aria-hidden className="h-5 w-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent
-            side="left"
-            className="flex flex-col gap-4 overflow-y-auto"
-          >
+          <SheetContent side="left">
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <HomeLogo onClick={closeMenu} />
             <nav aria-label="Main">

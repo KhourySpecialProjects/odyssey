@@ -8,12 +8,16 @@
  * the result by role afterwards, that cap silently dropped groups — a user in
  * 29 groups saw only the alphabetically-first 25, spread across tabs.
  *
- * These tests pin the fetch-all-pages behaviour and the escape hatch that lets
- * a caller still request one explicit page.
+ * These tests pin the fetch-all-pages behaviour. The caller is the session
+ * user (ODY-503); there is no page option any more.
  */
 import { getUserGroups } from "@/lib/requests/groups";
 import { getMockedFetchAPI, makeGroup } from "@/lib/testing/mock-helpers";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+import { requireRole } from "@/lib/auth/require-role";
+import { authFixtures } from "@/testing/helpers/server-action-auth";
+
+jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
 
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
@@ -44,6 +48,7 @@ function paginationOfCall(n: number) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(requireRole).mockResolvedValue(authFixtures.as({ id: 42 }));
 });
 
 describe("getUserGroups — pagination", () => {
@@ -52,7 +57,7 @@ describe("getUserGroups — pagination", () => {
       .mockResolvedValueOnce(makeGroupPage(PAGE_SIZE, 1))
       .mockResolvedValueOnce(makeGroupPage(29, 101));
 
-    const groups = await getUserGroups(42);
+    const groups = await getUserGroups();
 
     expect(groups).toHaveLength(PAGE_SIZE + 29);
     expect(mockedFetchAPI).toHaveBeenCalledTimes(2);
@@ -63,7 +68,7 @@ describe("getUserGroups — pagination", () => {
   it("stops after one request when the first page is short", async () => {
     mockedFetchAPI.mockResolvedValueOnce(makeGroupPage(29, 1));
 
-    const groups = await getUserGroups(42);
+    const groups = await getUserGroups();
 
     expect(groups).toHaveLength(29);
     expect(mockedFetchAPI).toHaveBeenCalledTimes(1);
@@ -72,7 +77,7 @@ describe("getUserGroups — pagination", () => {
   it("does not cap the result at the old 25-group limit", async () => {
     mockedFetchAPI.mockResolvedValueOnce(makeGroupPage(29, 1));
 
-    const groups = await getUserGroups(42);
+    const groups = await getUserGroups();
 
     expect(groups.length).toBeGreaterThan(25);
     expect(groups.map((g) => g.id)).toContain(29);
@@ -81,7 +86,7 @@ describe("getUserGroups — pagination", () => {
   it("returns an empty array when the user has no groups", async () => {
     mockedFetchAPI.mockResolvedValueOnce([]);
 
-    await expect(getUserGroups(42)).resolves.toEqual([]);
+    await expect(getUserGroups()).resolves.toEqual([]);
     expect(mockedFetchAPI).toHaveBeenCalledTimes(1);
   });
 
@@ -90,22 +95,10 @@ describe("getUserGroups — pagination", () => {
       .mockResolvedValueOnce(makeGroupPage(PAGE_SIZE, 1))
       .mockResolvedValueOnce([]);
 
-    const groups = await getUserGroups(42);
+    const groups = await getUserGroups();
 
     expect(groups).toHaveLength(PAGE_SIZE);
     expect(mockedFetchAPI).toHaveBeenCalledTimes(2);
-  });
-
-  it("honors an explicit pagination request without looping", async () => {
-    mockedFetchAPI.mockResolvedValueOnce(makeGroupPage(10, 1));
-
-    const groups = await getUserGroups(42, {
-      pagination: { pageSize: 10, page: 3 },
-    });
-
-    expect(groups).toHaveLength(10);
-    expect(mockedFetchAPI).toHaveBeenCalledTimes(1);
-    expect(paginationOfCall(0)).toEqual({ pageSize: 10, page: 3 });
   });
 
   it("tags every page request for cache invalidation", async () => {
@@ -113,7 +106,7 @@ describe("getUserGroups — pagination", () => {
       .mockResolvedValueOnce(makeGroupPage(PAGE_SIZE, 1))
       .mockResolvedValueOnce(makeGroupPage(1, 101));
 
-    await getUserGroups(42);
+    await getUserGroups();
 
     expect(mockedFetchAPI).toHaveBeenCalledTimes(2);
     for (const [, config] of mockedFetchAPI.mock.calls) {
@@ -133,7 +126,8 @@ describe("getUserGroups — pagination", () => {
       .mockResolvedValueOnce(makeGroupPage(PAGE_SIZE, 101))
       .mockResolvedValueOnce(makeGroupPage(3, 201));
 
-    await getUserGroups(7);
+    jest.mocked(requireRole).mockResolvedValue(authFixtures.as({ id: 7 }));
+    await getUserGroups();
 
     const tagsPerCall = mockedFetchAPI.mock.calls.map(
       ([, config]) => (config as { next: { tags: string[] } }).next.tags,
@@ -145,26 +139,12 @@ describe("getUserGroups — pagination", () => {
     }
   });
 
-  it("tags an explicitly requested page with the refresh tag", async () => {
-    mockedFetchAPI.mockResolvedValueOnce(makeGroupPage(10, 1));
-
-    await getUserGroups(42, { pagination: { pageSize: 10, page: 3 } });
-
-    const config = mockedFetchAPI.mock.calls[0][1] as {
-      next: { tags: string[]; revalidate: number };
-    };
-    expect(config.next).toEqual({
-      tags: [CACHE_TAGS.allGroups, CACHE_TAGS.userGroups(42)],
-      revalidate: 900,
-    });
-  });
-
   it("applies the role filter on every page", async () => {
     mockedFetchAPI
       .mockResolvedValueOnce(makeGroupPage(PAGE_SIZE, 1))
       .mockResolvedValueOnce(makeGroupPage(1, 101));
 
-    await getUserGroups(42);
+    await getUserGroups();
 
     for (const [, config] of mockedFetchAPI.mock.calls) {
       const { filters } = (

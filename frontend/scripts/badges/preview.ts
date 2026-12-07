@@ -77,18 +77,21 @@ async function loadDroplets(
         pagination: { pageSize: sample },
       })),
     );
-  return rows.map(toDroplet);
+  // A droplet picked twice (by --droplet and --sample) is generated once
+  const byId = new Map<number, Raw>();
+  for (const row of rows) if (!byId.has(row.id)) byId.set(row.id, row);
+  return [...byId.values()].map(toDroplet);
 }
 
 async function confirmSpend(count: number, yes: boolean): Promise<boolean> {
-  // About 4 calls per droplet: one ideas call and 3 draws
-  const estimate = estimateCost(
-    Array(count * 4).fill(6000),
-    "claude-sonnet-5-5",
-    { batch: false, outputTokensEach: 800 },
-  );
+  // 4 calls per droplet (ideas + 3 draws); up to 8 with an ideas retry and 3 redraws
+  const cost = (calls: number) =>
+    estimateCost(Array(count * calls).fill(6000), "claude-sonnet-5-5", {
+      batch: false,
+      outputTokensEach: 800,
+    }).toFixed(2);
   console.log(
-    `${count} droplets, about ${count * 4} calls to ${BADGE_MODEL}. Rough cost: $${estimate.toFixed(2)}.`,
+    `${count} droplets, about ${count * 4} calls to ${BADGE_MODEL} (up to ${count * 8} with retries). Rough cost: $${cost(4)}, at most $${cost(8)}.`,
   );
   if (yes || !count) return true;
   const rl = readline.createInterface({

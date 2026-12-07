@@ -16,8 +16,8 @@ import {
   type FocusFilter,
 } from "@/lib/group-assign";
 import { dueDateKey, type DueDateItemKind } from "@/lib/group-due-dates";
-import { getDroplets } from "@/lib/requests/droplet";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getAddableDroplets } from "@/lib/requests/droplet";
+import { getPickablePlaylists } from "@/lib/requests/playlist";
 import { uppercaseFirstChar } from "@/lib/utils";
 import type { Droplet, Playlist } from "@/types";
 import DateTimePicker from "./datetime-picker";
@@ -68,7 +68,7 @@ export function AssignDialog({
     if (!open) return;
     setTab(defaultTab);
     let live = true;
-    Promise.all([getDroplets(), getPlaylists()])
+    Promise.all([getAddableDroplets(), getPickablePlaylists()])
       .then(([allDroplets, allPlaylists]) => {
         if (!live) return;
         setDroplets(allDroplets.filter((d) => d.status !== "draft"));

@@ -73,13 +73,13 @@ export async function callJson(
   params: Anthropic.MessageCreateParamsNonStreaming,
   signal: AbortSignal,
 ): Promise<CallResult> {
-  const usage: Usage = emptyUsage();
+  // A rejected call still counts as an attempt
+  const usage: Usage = { ...emptyUsage(), calls: 1 };
   try {
     const message = await anthropic.messages.create(params, {
       signal,
       maxRetries: 1,
     });
-    usage.calls = 1;
     usage.inputTokens =
       (message.usage?.input_tokens ?? 0) +
       (message.usage?.cache_creation_input_tokens ?? 0) +

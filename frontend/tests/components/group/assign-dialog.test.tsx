@@ -1,12 +1,16 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AssignDialog } from "@/components/group/assign-dialog";
-import { getDroplets } from "@/lib/requests/droplet";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getAddableDroplets } from "@/lib/requests/droplet";
+import { getPickablePlaylists } from "@/lib/requests/playlist";
 import { makeDroplet } from "@/lib/testing/mock-helpers";
 
-jest.mock("@/lib/requests/droplet", () => ({ getDroplets: jest.fn() }));
-jest.mock("@/lib/requests/playlist", () => ({ getPlaylists: jest.fn() }));
+jest.mock("@/lib/requests/droplet", () => ({
+  getAddableDroplets: jest.fn(),
+}));
+jest.mock("@/lib/requests/playlist", () => ({
+  getPickablePlaylists: jest.fn(),
+}));
 
 const sql = makeDroplet({
   id: 1,
@@ -42,9 +46,9 @@ const rows = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   jest
-    .mocked(getDroplets)
+    .mocked(getAddableDroplets)
     .mockResolvedValue([sql, interviews, draft, assigned]);
-  jest.mocked(getPlaylists).mockResolvedValue([databases] as never);
+  jest.mocked(getPickablePlaylists).mockResolvedValue([databases] as never);
 });
 
 describe("AssignDialog (ODY-1010)", () => {

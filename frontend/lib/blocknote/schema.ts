@@ -49,9 +49,14 @@ const filteredStyleSpecs = Object.fromEntries(
   Object.entries(defaultStyleSpecs).filter(([key]) => !stylesToHide.has(key)),
 );
 
+// Named `inlineLatex`, not `latex`: the math block below is already `latex`,
+// and a style and a block with one name collide in the editor's schema, which
+// then has no latex style and cannot open text that uses it (ODY-754).
+// Older saved content that says `latex` is renamed on load by
+// `renameLegacyInlineStyles` (lib/blocknote/legacy-styles.ts).
 const latexStyleSpec = createStyleSpec(
   {
-    type: "latex",
+    type: "inlineLatex",
     propSchema: "boolean",
   },
   {
@@ -130,7 +135,7 @@ const latexStyleSpec = createStyleSpec(
 
 const customStyleSpecs = {
   ...filteredStyleSpecs,
-  latex: latexStyleSpec,
+  inlineLatex: latexStyleSpec,
 };
 
 export const blockNoteSchema = BlockNoteSchema.create({

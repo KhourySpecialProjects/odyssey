@@ -29,7 +29,6 @@ import type { SaveOutcome } from "@/lib/save-state";
 import { LessonNameInput } from "@/components/ui/tiptap/lesson-name-input";
 import { QuizQuestion } from "@/types";
 import BlockList from "./block_list";
-import { getDropletBySlug } from "@/lib/requests/droplet";
 
 import { Block } from "@/types";
 import type { Block as BlockNoteBlock } from "@blocknote/core";
@@ -70,7 +69,6 @@ import {
   decorateMarks,
   draftMarkIn,
   carriedMeta,
-  isResolved,
   isOutdatedMark,
   numberComments,
 } from "@/lib/review-comments";
@@ -222,11 +220,6 @@ export function LessonRenderer({
       void reloadSent?.();
     }
   }, [reviewEnded, reloadSent]);
-  // Only an author marks addressed, and not while it is back in review
-  const onAddress =
-    sentFeedback?.canAddress && !inReview
-      ? sentFeedback.markAddressed
-      : undefined;
   const feedbackReview = sentFeedback?.review ?? null;
   const showFeedback = !!feedbackReview && feedbackComments.length > 0;
   const [classicView, setClassicView] = useState<FeedbackView>("feedback");
@@ -563,11 +556,11 @@ export function LessonRenderer({
 
   const deleteBlock = useCallback(
     (index: number) => {
-      return () => {
+      return async () => {
         const updatedBlocks = [...blocks];
         updatedBlocks.splice(index, 1);
         tracker.change(bodyKey);
-        updateBlocksBackendReload(updatedBlocks);
+        await updateBlocksBackendReload(updatedBlocks);
       };
     },
     [blocks, updateBlocksBackendReload, tracker, bodyKey],
@@ -679,10 +672,7 @@ export function LessonRenderer({
   }, []);
 
   const deleteLessonBackend = useCallback(async () => {
-    const response = await getDropletBySlug(dropletSlug, {
-      fields: ["id"],
-      populate: {},
-    }).then(() => deleteLesson(lesson.id, true));
+    const response = await deleteLesson(lesson.id, true);
     if (handleSaveResult(response)) return;
     if (response && !response.error) {
       router.replace(`/draft/d/${dropletSlug}`);
@@ -1127,10 +1117,6 @@ export function LessonRenderer({
             review={feedbackReview}
             total={feedbackComments.length}
             newReplies={unseenCount(feedbackComments, seen)}
-            addressed={
-              feedbackComments.filter((c) => c.addressedAt && !isResolved(c))
-                .length
-            }
             inReview={inReview}
             forReviewer={!sentFeedback?.canAddress}
             actions={
@@ -1152,13 +1138,11 @@ export function LessonRenderer({
                 onEdit: refused,
                 onDelete: refused,
                 onResolve: refused,
-                onAddress: onAddress && withClosedNotice(onAddress),
                 onReply:
                   sentFeedback?.reply && withClosedNotice(sentFeedback.reply),
                 replyEdits:
                   sentFeedback?.replyEdits &&
                   closedNoticeEdits(sentFeedback.replyEdits),
-                forCreator: !!sentFeedback?.canAddress,
               }}
             />
           </FeedbackStrip>
@@ -1277,10 +1261,8 @@ export function LessonRenderer({
             numbers={feedbackNumbers}
             outdatedIds={feedbackOutdatedIds}
             blockFor={noBlock}
-            onAddress={onAddress}
             onReply={sentFeedback?.reply}
             replyEdits={sentFeedback?.replyEdits}
-            forCreator={!!sentFeedback?.canAddress}
             litMarkId={litMarkId}
             onLitChange={setLitMarkId}
           >
@@ -1335,10 +1317,8 @@ export function LessonRenderer({
                   outdatedIds={feedbackOutdatedIds}
                   blockFor={blockFor}
                   blocksFor={blocksFor}
-                  onAddress={onAddress}
                   onReply={sentFeedback?.reply}
                   replyEdits={sentFeedback?.replyEdits}
-                  forCreator={!!sentFeedback?.canAddress}
                   litMarkId={litMarkId}
                   onLitChange={setLitMarkId}
                 >

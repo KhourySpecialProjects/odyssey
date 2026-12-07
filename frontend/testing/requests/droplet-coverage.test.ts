@@ -31,9 +31,9 @@ import {
   duplicateDroplet,
   favoriteDroplet,
   updateDropletLearningObjective,
-  updateDropletAverageRating,
   updateDropletFunFact,
 } from "@/lib/requests/droplet";
+import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { LESSON_BLOCKS_POPULATE } from "@/lib/requests/lesson-populates";
 import type { Lesson } from "@/types";
@@ -68,9 +68,13 @@ jest.mock("@/lib/auth/require-role", () => ({
   requireRole: jest.fn(),
 }));
 
+jest.mock("server-only", () => ({}));
+
 jest.mock("@/lib/auth/review-freeze", () => ({
+  loadDropletForWrite: jest.fn(),
   checkDropletUpdate: jest.fn(),
   checkDropletContentWrite: jest.fn(),
+  checkDropletDelete: jest.fn(),
   checkPublishDraft: jest.fn(),
 }));
 
@@ -87,7 +91,37 @@ function allowReviewFreeze() {
   const freeze = jest.requireMock("@/lib/auth/review-freeze");
   freeze.checkDropletUpdate.mockResolvedValue({ ok: true });
   freeze.checkDropletContentWrite.mockResolvedValue({ ok: true });
+  freeze.checkDropletDelete.mockResolvedValue({
+    ok: true,
+    refuseInReview: false,
+    refusePublished: false,
+  });
   freeze.checkPublishDraft.mockResolvedValue({ ok: true });
+  freeze.loadDropletForWrite.mockResolvedValue({
+    id: 1,
+    documentId: "doc1",
+    name: "Original",
+    inReview: false,
+    status: "published",
+    originalDropletId: null,
+    ownerIds: [],
+  });
+}
+
+/** Signs in as this user, a System Admin by default (these tests are about the request logic). */
+function signInAs(
+  user: { id: number; documentId?: string },
+  roles: string[] = ["System Admin"],
+) {
+  jest.requireMock("@/lib/auth/require-role").requireRole.mockResolvedValue({
+    ok: true,
+    user: {
+      email: `user${user.id}@example.invalid`,
+      documentId: `doc${user.id}`,
+      roles,
+      ...user,
+    },
+  });
 }
 allowReviewFreeze();
 
@@ -104,11 +138,11 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentByUserAndDroplet: jest.fn(),
 }));
 
@@ -118,22 +152,23 @@ jest.mock("@/lib/requests/lesson-delete", () => ({
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-function getGetCurrentUser() {
-  return jest.requireMock("@/lib/auth/session").getCurrentUser;
-}
-function getGetAuthorizedUserByEmail() {
-  return jest.requireMock("@/lib/requests/authorized-user")
-    .getAuthorizedUserByEmail;
+function signedOut() {
+  jest
+    .requireMock("@/lib/auth/require-role")
+    .requireRole.mockResolvedValue({ ok: false, error: "unauthenticated" });
 }
 function getGetEnrollmentByUserAndDroplet() {
-  return jest.requireMock("@/lib/requests/enrollment")
+  return jest.requireMock("@/lib/requests/enrollment-server")
     .getEnrollmentByUserAndDroplet;
 }
 function getMockedFetchAPI() {
   return jest.mocked(jest.requireMock("@/lib/utils").fetchAPI);
 }
-function getMockedDeleteLesson() {
-  return jest.requireMock("@/lib/requests/lesson-delete").deleteLessonRecord;
+/** The backend deep-delete calls made so far. */
+function deepDeleteCalls() {
+  return (global.fetch as jest.Mock).mock.calls.filter(([url]) =>
+    String(url).endsWith("/deep-delete"),
+  );
 }
 
 // ─── getDropletById ──────────────────────────────────────────────────────────
@@ -227,12 +262,7 @@ describe("droplet-coverage — deepDeleteDroplet", () => {
     fetchMock = mockGlobalFetch();
   });
 
-  it("returns error when DELETE response is not ok (line 263)", async () => {
-    // getDropletById uses fetchAPI
-    getMockedFetchAPI().mockResolvedValueOnce([
-      makeDroplet({ id: 1, lessons: [] }),
-    ]);
-
+  it("returns error when the delete response is not ok", async () => {
     fetchMock.mockResolvedValueOnce(
       makeFetchErrorResponse({ error: "forbidden" }, 403),
     );
@@ -246,36 +276,39 @@ describe("droplet-coverage — deepDeleteDroplet", () => {
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
-  it("deletes associated lessons before the droplet", async () => {
-    const deleteLesson = getMockedDeleteLesson();
-    getMockedFetchAPI().mockResolvedValueOnce([
-      makeDroplet({
-        id: 1,
-        lessons: [
-          makeLesson({ id: 10, name: "L1", slug: "l1", orderIndex: 0 }),
-          makeLesson({ id: 11, name: "L2", slug: "l2", orderIndex: 1 }),
-        ],
-      }),
-    ]);
-    deleteLesson.mockResolvedValue({ ok: true, error: null, data: {} });
-
+  it("asks the backend to delete the droplet and its lessons in one call", async () => {
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 1 } }));
 
     const result = await deepDeleteDroplet(1);
-    expect(deleteLesson).toHaveBeenCalledTimes(2);
-    expect(deleteLesson).toHaveBeenCalledWith(10, false);
-    expect(deleteLesson).toHaveBeenCalledWith(11, false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toMatch(
+      /\/api\/droplets\/doc1\/deep-delete$/,
+    );
     expect(result).toEqual({ ok: true, error: null, data: { id: 1 } });
     expect(revalidateTag).toHaveBeenCalledWith("droplets");
   });
 
-  it("returns catch error when fetchAPI throws (line 275)", async () => {
-    getMockedFetchAPI().mockRejectedValueOnce(new Error("DB down"));
+  it("returns the catch error when the request throws", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("DB down"));
 
     const result = await deepDeleteDroplet(1);
     expect(result).toEqual({
       error: "Database Error: Failed to Delete Droplet.",
     });
+  });
+
+  it("returns the failure shape, without calling the backend, when the droplet is already gone", async () => {
+    jest
+      .mocked(resolveDocumentId)
+      .mockRejectedValueOnce(new StrapiEntryNotFoundError("gone"));
+
+    const result = await deepDeleteDroplet(1);
+    expect(result).toEqual({
+      ok: false,
+      error: "Failed to delete droplet.",
+      data: null,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -424,22 +457,20 @@ describe("droplet-coverage — archiveDroplet", () => {
   });
 
   it("archives a droplet successfully", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
     getGetEnrollmentByUserAndDroplet().mockResolvedValue({ id: "enroll-1" });
 
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 1 } }));
 
     const droplet = makeDroplet({ id: 1 });
-    const result = await archiveDroplet(droplet, true);
+    const result = await archiveDroplet(droplet.id, true);
 
     expect(result).toEqual({ success: true });
     expect(revalidateTag).toHaveBeenCalledWith("enrollments-7");
   });
 
   it("returns { success: false } when fetch is not ok (line 396)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
     getGetEnrollmentByUserAndDroplet().mockResolvedValue({ id: "enroll-1" });
 
     fetchMock.mockResolvedValueOnce(
@@ -447,27 +478,25 @@ describe("droplet-coverage — archiveDroplet", () => {
     );
 
     const droplet = makeDroplet({ id: 1 });
-    const result = await archiveDroplet(droplet, false);
+    const result = await archiveDroplet(droplet.id, false);
 
     expect(result).toEqual({ success: false, error: expect.any(Error) });
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it("returns { success: false } when user is not authenticated", async () => {
-    getGetCurrentUser().mockResolvedValue(null);
+    signedOut();
 
-    const droplet = makeDroplet({ id: 1 });
-    const result = await archiveDroplet(droplet, true);
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
+    const result = await archiveDroplet(1, true);
+    expect(result).toEqual({ success: false, error: "unauthenticated" });
   });
 
   it("returns { success: false } when no enrollment found", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
     getGetEnrollmentByUserAndDroplet().mockResolvedValue(null);
 
     const droplet = makeDroplet({ id: 1 });
-    const result = await archiveDroplet(droplet, true);
+    const result = await archiveDroplet(droplet.id, true);
     expect(result).toEqual({ success: false, error: expect.any(Error) });
   });
 });
@@ -590,8 +619,7 @@ describe("droplet-coverage — createDroplet", () => {
   });
 
   it("returns duplicate error when name already exists", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "author@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 1 });
+    signInAs({ id: 1 });
     // getDroplets (for duplicate check) returns a hit
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({ name: "Existing" }),
@@ -615,8 +643,7 @@ describe("droplet-coverage — createDroplet", () => {
   });
 
   it("returns error when POST response is not ok (lines 509-511)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "author@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 1 });
+    signInAs({ id: 1 });
     // No existing droplets
     getMockedFetchAPI().mockResolvedValueOnce([]);
 
@@ -661,8 +688,7 @@ describe("droplet-coverage — createDroplet", () => {
     ],
   ])("returns Strapi's reason for %s", async (_case, json, error) => {
     jest.spyOn(console, "error").mockImplementation(() => {});
-    getGetCurrentUser().mockResolvedValue({ email: "author@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 1 });
+    signInAs({ id: 1 });
     getMockedFetchAPI().mockResolvedValueOnce([]);
     fetchMock.mockResolvedValueOnce({
       ok: false,
@@ -699,8 +725,7 @@ describe("droplet-coverage — createDroplet", () => {
   });
 
   it("applies the defaults when only name and type are given", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "author@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 3 });
+    signInAs({ id: 3 });
     getMockedFetchAPI().mockResolvedValueOnce([]);
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 10 } }));
 
@@ -717,8 +742,7 @@ describe("droplet-coverage — createDroplet", () => {
   });
 
   it("successfully creates a droplet", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "author@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 3 });
+    signInAs({ id: 3 });
     getMockedFetchAPI().mockResolvedValueOnce([]);
 
     fetchMock.mockResolvedValueOnce(
@@ -741,8 +765,9 @@ describe("droplet-coverage — createDroplet", () => {
     expect(revalidateTag).toHaveBeenCalledWith("droplets");
   });
 
-  it("returns catch error when getCurrentUser throws", async () => {
-    getGetCurrentUser().mockRejectedValueOnce(new Error("Session error"));
+  it("returns catch error when the duplicate-name lookup throws", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    getMockedFetchAPI().mockRejectedValueOnce(new Error("Strapi down"));
 
     const result = await createDroplet({
       name: "Fail",
@@ -774,17 +799,16 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("returns error when user has no email", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: null });
+    signedOut();
 
     const result = await duplicateDroplet(1);
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/No email identified/);
+    expect(result.error).toBe("unauthenticated");
   });
 
   it("returns error when original droplet not found (line 563)", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
     // getDropletById throws the 404 failure when the list comes back empty
     getMockedFetchAPI().mockResolvedValueOnce([]);
 
@@ -794,8 +818,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("continues when existing-draft check throws (line 637 inner catch)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     // getDropletById (for original)
     getMockedFetchAPI().mockResolvedValueOnce([
@@ -822,8 +845,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("returns existing draft when user is already an authorized user (lines 670-683)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({ id: 1, name: "Original", lessons: [] }),
@@ -856,8 +878,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("creates new draft and duplicates v2 lessons (lines 794-862)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({
@@ -901,8 +922,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("creates new draft and duplicates v1 lessons with quiz blocks (lines 729-746)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({
@@ -967,8 +987,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("creates new draft and duplicates v1 lessons with callout blocks (lines 761-781)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({
@@ -1020,8 +1039,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   it("omits nulls in required fields that have a default, so Strapi fills them in", async () => {
     // Callout color was added as required on 2025-02-10; older callouts hold
     // null there. Strapi applies a default only when the field is missing.
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({
@@ -1099,8 +1117,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   it("reads the original droplet fresh, bypassing the data cache", async () => {
     // Direct edits to a live droplet autosave without revalidating. A cached read
     // could clone stale content, and publishing would then revert those edits.
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({ id: 1, name: "Original", lessons: [] }),
     ]);
@@ -1121,8 +1138,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("returns error when droplet POST fails (lines 702-710)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({ id: 1, name: "Original", lessons: [] }),
@@ -1141,8 +1157,7 @@ describe("droplet-coverage — duplicateDroplet", () => {
   });
 
   it("keeps the draft when every lesson is copied", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
+    signInAs({ id: 5 });
 
     getMockedFetchAPI().mockResolvedValueOnce([
       makeDroplet({
@@ -1164,38 +1179,32 @@ describe("droplet-coverage — duplicateDroplet", () => {
     const result = await duplicateDroplet(1);
 
     expect(result.ok).toBe(true);
-    expect(getMockedDeleteLesson()).not.toHaveBeenCalled();
-    expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE"),
-    ).toBe(false);
+    expect(deepDeleteCalls()).toHaveLength(0);
   });
 
   describe("when a lesson copy is rejected", () => {
     // One-lesson original, no existing draft, and the draft droplet (id 70)
-    // is created. After the lesson response come the cleanup's calls:
-    // deepDeleteDroplet reads the draft, then DELETEs it.
+    // is created. After the lesson response comes the cleanup's call:
+    // the deep delete of the draft.
     function setUpCopyOf(lessonName: string, lessonResponse: Response) {
-      getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-      getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
-      getMockedFetchAPI()
-        .mockResolvedValueOnce([
-          makeDroplet({
-            id: 1,
-            name: "Original",
-            authorized_users: [],
-            lessons: [
-              makeLesson({
-                id: 10,
-                name: lessonName,
-                slug: "lesson",
-                orderIndex: 0,
-                blocksVersion: "v1",
-                blocks: [],
-              }),
-            ],
-          }),
-        ])
-        .mockResolvedValueOnce([makeDroplet({ id: 70, lessons: [] })]);
+      signInAs({ id: 5 });
+      getMockedFetchAPI().mockResolvedValueOnce([
+        makeDroplet({
+          id: 1,
+          name: "Original",
+          authorized_users: [],
+          lessons: [
+            makeLesson({
+              id: 10,
+              name: lessonName,
+              slug: "lesson",
+              orderIndex: 0,
+              blocksVersion: "v1",
+              blocks: [],
+            }),
+          ],
+        }),
+      ]);
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: [] }));
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 70 } }));
       fetchMock.mockResolvedValueOnce(lessonResponse);
@@ -1283,29 +1292,23 @@ describe("droplet-coverage — duplicateDroplet", () => {
     });
 
     it("deletes the draft and the lessons already copied into it", async () => {
-      getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-      getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
-      getMockedFetchAPI()
-        .mockResolvedValueOnce([
-          makeDroplet({
-            id: 1,
-            name: "Original",
-            authorized_users: [],
-            lessons: [
-              makeLesson({ id: 10, name: "Intro", slug: "a", orderIndex: 0 }),
-              makeLesson({
-                id: 11,
-                name: "Profile Components",
-                slug: "b",
-                orderIndex: 1,
-              }),
-            ],
-          }),
-        ])
-        // deepDeleteDroplet reads the draft: the lesson that was copied
-        .mockResolvedValueOnce([
-          makeDroplet({ id: 70, lessons: [makeLesson({ id: 101 })] }),
-        ]);
+      signInAs({ id: 5 });
+      getMockedFetchAPI().mockResolvedValueOnce([
+        makeDroplet({
+          id: 1,
+          name: "Original",
+          authorized_users: [],
+          lessons: [
+            makeLesson({ id: 10, name: "Intro", slug: "a", orderIndex: 0 }),
+            makeLesson({
+              id: 11,
+              name: "Profile Components",
+              slug: "b",
+              orderIndex: 1,
+            }),
+          ],
+        }),
+      ]);
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: [] }));
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 70 } }));
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 101 } }));
@@ -1320,31 +1323,28 @@ describe("droplet-coverage — duplicateDroplet", () => {
       expect(result.error).toBe(
         'Couldn\'t copy lesson "Profile Components": Bad block',
       );
-      expect(getMockedDeleteLesson()).toHaveBeenCalledWith(101, false);
-      const deleteCall = fetchMock.mock.calls.find(
-        ([, init]) => init?.method === "DELETE",
-      );
-      expect(deleteCall?.[0]).toMatch(/\/api\/droplets\/doc70$/);
+      // One backend call removes the draft and the lessons copied into it.
+      const [deleteCall] = deepDeleteCalls();
+      expect(deleteCall[0]).toMatch(/\/api\/droplets\/doc70\/deep-delete$/);
+      expect(JSON.parse(deleteCall[1]?.body as string)).toEqual({
+        refuseInReview: false,
+        refusePublished: false,
+      });
     });
 
     it("waits for every copy to finish before deleting the draft", async () => {
-      getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-      getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
-      getMockedFetchAPI()
-        .mockResolvedValueOnce([
-          makeDroplet({
-            id: 1,
-            name: "Original",
-            authorized_users: [],
-            lessons: [
-              makeLesson({ id: 10, name: "Slow", slug: "a", orderIndex: 0 }),
-              makeLesson({ id: 11, name: "Broken", slug: "b", orderIndex: 1 }),
-            ],
-          }),
-        ])
-        .mockResolvedValueOnce([
-          makeDroplet({ id: 70, lessons: [makeLesson({ id: 101 })] }),
-        ]);
+      signInAs({ id: 5 });
+      getMockedFetchAPI().mockResolvedValueOnce([
+        makeDroplet({
+          id: 1,
+          name: "Original",
+          authorized_users: [],
+          lessons: [
+            makeLesson({ id: 10, name: "Slow", slug: "a", orderIndex: 0 }),
+            makeLesson({ id: 11, name: "Broken", slug: "b", orderIndex: 1 }),
+          ],
+        }),
+      ]);
       let finishSlowCopy: (response: Response) => void = () => {};
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: [] }));
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 70 } }));
@@ -1360,40 +1360,31 @@ describe("droplet-coverage — duplicateDroplet", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       // "Broken" has failed, but "Slow" is still being copied
-      expect(getMockedDeleteLesson()).not.toHaveBeenCalled();
-      expect(
-        fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE"),
-      ).toBe(false);
+      expect(deepDeleteCalls()).toHaveLength(0);
 
       finishSlowCopy(makeFetchResponse({ data: { id: 101 } }));
       const result = await pending;
 
       expect(result.ok).toBe(false);
-      expect(getMockedDeleteLesson()).toHaveBeenCalledWith(101, false);
-      expect(
-        fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE"),
-      ).toBe(true);
+      expect(deepDeleteCalls()).toHaveLength(1);
     });
 
     it("tells the author to delete the draft when it can't be removed", async () => {
-      getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-      getGetAuthorizedUserByEmail().mockResolvedValue({ id: 5 });
-      getMockedFetchAPI()
-        .mockResolvedValueOnce([
-          makeDroplet({
-            id: 1,
-            name: "Original",
-            authorized_users: [],
-            lessons: [makeLesson({ id: 10, name: "L1", orderIndex: 0 })],
-          }),
-        ])
-        .mockResolvedValueOnce([makeDroplet({ id: 70, lessons: [] })]);
+      signInAs({ id: 5 });
+      getMockedFetchAPI().mockResolvedValueOnce([
+        makeDroplet({
+          id: 1,
+          name: "Original",
+          authorized_users: [],
+          lessons: [makeLesson({ id: 10, name: "L1", orderIndex: 0 })],
+        }),
+      ]);
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: [] }));
       fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 70 } }));
       fetchMock.mockResolvedValueOnce(
         makeFetchErrorResponse({ error: { message: "Bad block" } }, 400),
       );
-      // DELETE of the draft fails
+      // The deep delete of the draft fails
       fetchMock.mockResolvedValueOnce(makeFetchErrorResponse({}, 500));
 
       const result = await duplicateDroplet(1);
@@ -1419,8 +1410,7 @@ describe("droplet-coverage — favoriteDroplet", () => {
   });
 
   it("adds user to favorites when not already present (lines 1308-1312)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
 
     // Fetch current favorites — user 7 is NOT in the list
     fetchMock.mockResolvedValueOnce(
@@ -1438,7 +1428,7 @@ describe("droplet-coverage — favoriteDroplet", () => {
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 5 } }));
 
     const droplet = makeDroplet({ id: 5, documentId: "forgedDoc" });
-    const result = await favoriteDroplet(droplet, true);
+    const result = await favoriteDroplet(droplet.id, true);
     expect(result).toEqual({ success: true });
 
     const putCall = fetchMock.mock.calls[1];
@@ -1461,8 +1451,7 @@ describe("droplet-coverage — favoriteDroplet", () => {
   });
 
   it("does not duplicate user when already in favorites (lines 1313-1315)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
     jest
       .mocked(resolveDocumentIds)
       .mockImplementationOnce(async (_c, refs) =>
@@ -1484,7 +1473,7 @@ describe("droplet-coverage — favoriteDroplet", () => {
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 5 } }));
 
     const droplet = makeDroplet({ id: 5 });
-    const result = await favoriteDroplet(droplet, true);
+    const result = await favoriteDroplet(droplet.id, true);
     expect(result).toEqual({ success: true });
 
     const putBody = JSON.parse(fetchMock.mock.calls[1][1]?.body as string);
@@ -1492,8 +1481,7 @@ describe("droplet-coverage — favoriteDroplet", () => {
   });
 
   it("removes user from favorites (unfavorite path — lines 1317-1321)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
 
     fetchMock.mockResolvedValueOnce(
       makeFetchResponse({
@@ -1508,7 +1496,7 @@ describe("droplet-coverage — favoriteDroplet", () => {
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 5 } }));
 
     const droplet = makeDroplet({ id: 5 });
-    const result = await favoriteDroplet(droplet, false);
+    const result = await favoriteDroplet(droplet.id, false);
     expect(result).toEqual({ success: true });
 
     const putBody = JSON.parse(fetchMock.mock.calls[1][1]?.body as string);
@@ -1516,21 +1504,19 @@ describe("droplet-coverage — favoriteDroplet", () => {
   });
 
   it("returns { success: false } when fetch latest state fails", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
 
     fetchMock.mockResolvedValueOnce(
       makeFetchErrorResponse({ error: "not found" }, 404),
     );
 
     const droplet = makeDroplet({ id: 5 });
-    const result = await favoriteDroplet(droplet, true);
+    const result = await favoriteDroplet(droplet.id, true);
     expect(result).toEqual({ success: false, error: expect.any(Error) });
   });
 
   it("returns { success: false } when PUT update fails (line 1340)", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "user@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 7 });
+    signInAs({ id: 7 });
 
     fetchMock.mockResolvedValueOnce(
       makeFetchResponse({
@@ -1545,17 +1531,16 @@ describe("droplet-coverage — favoriteDroplet", () => {
     );
 
     const droplet = makeDroplet({ id: 5 });
-    const result = await favoriteDroplet(droplet, true);
+    const result = await favoriteDroplet(droplet.id, true);
     expect(result).toEqual({ success: false, error: expect.any(Error) });
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
-  it("returns { success: false } when user has no email", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: null });
+  it("returns { success: false } when signed out", async () => {
+    signedOut();
 
-    const droplet = makeDroplet({ id: 5 });
-    const result = await favoriteDroplet(droplet, true);
-    expect(result).toEqual({ success: false, error: expect.any(Error) });
+    const result = await favoriteDroplet(5, true);
+    expect(result).toEqual({ success: false, error: "unauthenticated" });
   });
 });
 
@@ -1654,35 +1639,6 @@ describe("droplet-coverage — documentIds", () => {
   const toDoc = async (_c: unknown, refs: any[]) =>
     refs.map((r) => "doc" + (typeof r === "object" ? r.id : r));
 
-  it("deepDeleteDroplet deletes via the fetched droplet's documentId, with no lookup", async () => {
-    const droplet = makeDroplet({ id: 1, documentId: "docD1", lessons: [] });
-    getMockedFetchAPI().mockResolvedValueOnce([droplet]);
-    fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 1 } }));
-
-    await deepDeleteDroplet(1);
-
-    expect(strapiEntryUrl).toHaveBeenCalledWith("droplets", droplet);
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/droplets\/docD1$/);
-  });
-
-  it("deepDeleteDroplet returns the delete failure when the droplet cannot be resolved", async () => {
-    getMockedFetchAPI().mockResolvedValueOnce([
-      makeDroplet({ id: 1, lessons: [] }),
-    ]);
-    jest
-      .mocked(strapiEntryUrl)
-      .mockRejectedValueOnce(new StrapiEntryNotFoundError("missing"));
-
-    const result = await deepDeleteDroplet(1);
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Failed to delete droplet.",
-      data: null,
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it("updateDroplet PUTs to the droplet documentId and sends author, lesson relations as documentIds", async () => {
     jest.mocked(resolveDocumentIds).mockImplementation(toDoc as any);
     jest
@@ -1756,13 +1712,12 @@ describe("droplet-coverage — documentIds", () => {
   });
 
   it("archiveDroplet PUTs to the fetched enrollment without a lookup and fails cleanly when missing", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "u@test.com" });
-    getGetAuthorizedUserByEmail().mockResolvedValue({ id: 1 });
+    signInAs({ id: 1 });
     const enrollment = { id: 9, documentId: "docE9" };
     getGetEnrollmentByUserAndDroplet().mockResolvedValue(enrollment);
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: {} }));
 
-    const ok = await archiveDroplet(makeDroplet({ id: 2 }), true);
+    const ok = await archiveDroplet(2, true);
 
     expect(ok).toEqual({ success: true });
     expect(strapiEntryUrl).toHaveBeenCalledWith("enrollments", enrollment);
@@ -1772,14 +1727,13 @@ describe("droplet-coverage — documentIds", () => {
     jest
       .mocked(strapiEntryUrl)
       .mockRejectedValueOnce(new StrapiEntryNotFoundError("missing"));
-    const missing = await archiveDroplet(makeDroplet({ id: 2 }), true);
+    const missing = await archiveDroplet(2, true);
     expect(missing).toEqual({ success: false, error: expect.any(Error) });
   });
 
   it("createDroplet sends tag and author documentIds", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "u@test.com" });
     const author = { id: 1, documentId: "docA1" };
-    getGetAuthorizedUserByEmail().mockResolvedValue(author);
+    signInAs(author);
     getMockedFetchAPI().mockResolvedValueOnce([]);
     jest.mocked(resolveDocumentIds).mockImplementation(toDoc as any);
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 3 } }));
@@ -1793,16 +1747,18 @@ describe("droplet-coverage — documentIds", () => {
       learningObjectives: ["abc"],
     } as any);
 
-    expect(resolveDocumentId).toHaveBeenCalledWith("authorized-users", author);
+    expect(resolveDocumentId).toHaveBeenCalledWith(
+      "authorized-users",
+      expect.objectContaining(author),
+    );
     const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
     expect(body.data.tags).toEqual({ connect: ["doc4", "doc5"] });
     expect(body.data.authorized_users).toEqual({ connect: ["docA1"] });
   });
 
   it("duplicateDroplet connects fetched entities by documentId and links lessons to the new droplet's documentId", async () => {
-    getGetCurrentUser().mockResolvedValue({ email: "u@test.com" });
     const author = { id: 5, documentId: "docA5" };
-    getGetAuthorizedUserByEmail().mockResolvedValue(author);
+    signInAs(author);
     const original = makeDroplet({
       id: 1,
       name: "O",

@@ -1,42 +1,10 @@
 import { convertBlockNoteToMarkdown } from "@/lib/utils";
 import { formatName } from "@/lib/author-names";
-import { getDropletBySlug } from "@/lib/requests/droplet";
+import { getDropletForExport } from "@/lib/requests/droplet";
 
 /** Builds the droplet's Markdown export and downloads it as `<name>.md`. */
 export async function downloadDropletMarkdown(slug: string) {
-  const fullDroplet = await getDropletBySlug(slug, {
-    populate: {
-      authorized_users: { fields: ["firstName", "lastName"] },
-      learningObjectives: { fields: ["objective"] },
-      nextSteps: { fields: ["label", "url"] },
-      prerequisites: { fields: ["name"] },
-      postrequisites: { fields: ["name"] },
-      tags: { fields: ["name"] },
-      lessons: {
-        fields: ["*"],
-        populate: {
-          blocks: {
-            on: {
-              "droplets.generic": { fields: ["content"] },
-              "droplets.expandable": { fields: ["title", "content"] },
-              "droplets.callout": {
-                fields: ["content", "type", "color", "iconEnabled"],
-              },
-              "droplets.video": { fields: ["url"] },
-              "droplets.quiz": {
-                populate: {
-                  questions: { populate: { answerOptions: true } },
-                },
-              },
-              "droplets.open-ended-quiz": {
-                populate: { questions: true },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
+  const fullDroplet = await getDropletForExport(slug);
   if (!fullDroplet) throw new Error("Droplet not found");
 
   const contentMeta = `# ${fullDroplet.name}

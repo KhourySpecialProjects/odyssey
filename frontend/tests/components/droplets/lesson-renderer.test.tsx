@@ -15,7 +15,7 @@ import {
   updateHighlight,
 } from "@/lib/requests/highlights";
 import { blockNoteIdToNumber } from "@/lib/blocknote/convert-blocks";
-import { getEnrollByID } from "@/lib/requests/enrollment";
+import { getEnrollByID } from "@/lib/requests/enrollment-server";
 import { toast } from "sonner";
 import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { AuthorizedUser, Highlight, Lesson } from "@/types";
@@ -43,7 +43,7 @@ jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
   }),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollByID: jest.fn(),
 }));
 

@@ -205,6 +205,7 @@ export function Sidebar({
 
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only setup: collapses the sidebar at mount and on resize; setExpanded is a state setter from the parent
   }, []);
 
   useEffect(() => {
@@ -237,7 +238,7 @@ export function Sidebar({
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await createDropletAnnouncement(droplet.name, droplet.id);
+      await createDropletAnnouncement(droplet.id);
       router.push(`/my-content`);
     } catch (error) {
       console.error("Failed to make playlist announcement: ", error);
@@ -440,6 +441,10 @@ export function Sidebar({
     isDraft && !droplet.inReview && isAuthor && !canPublish;
   const isFrozen =
     isDraft && isFrozenFor(user.roles, droplet.inReview, isAuthor);
+
+  // Authors delete their own unpublished draft; frozen while in review, and the
+  // button is hidden for everyone else
+  const canDeleteDraft = isDraft && isAuthor && !isFrozen;
 
   const actionButtons: Pick<
     Parameters<typeof ContentActionButton>[0],
@@ -881,6 +886,19 @@ export function Sidebar({
                 />
               ))}
             </div>
+            {canDeleteDraft && (
+              <div className="mt-2 flex [&>button]:flex-1">
+                <ContentActionButton
+                  droplet={
+                    droplet as Parameters<
+                      typeof ContentActionButton
+                    >[0]["droplet"]
+                  }
+                  actionType="deleteDraft"
+                  buttonText="Delete draft"
+                />
+              </div>
+            )}
             {canReview && !hideReviewActions && (
               <ScoreWithAiButton dropletId={droplet.id} />
             )}

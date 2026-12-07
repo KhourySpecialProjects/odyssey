@@ -140,7 +140,7 @@ export function DropletTile({
     try {
       const result = creatorArchive
         ? await setDropletHidden(droplet.id, !isArchived)
-        : await archiveDroplet(droplet, isArchived ? false : true);
+        : await archiveDroplet(droplet.id, isArchived ? false : true);
       if (result.success) {
         toast.success(
           isArchived
@@ -163,7 +163,7 @@ export function DropletTile({
     const newFavoriteState = !isFavorited;
 
     try {
-      const result = await favoriteDroplet(droplet, newFavoriteState);
+      const result = await favoriteDroplet(droplet.id, newFavoriteState);
 
       if (result.success) {
         setIsFavorited((prev) => !prev);

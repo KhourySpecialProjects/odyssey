@@ -17,7 +17,6 @@ import {
   assignDropletDueDate,
   assignPlaylistDueDate,
   enrollUsers,
-  getGroupByID,
   updateGroup,
 } from "@/lib/requests/groups";
 import { cn } from "@/lib/utils";
@@ -147,11 +146,13 @@ export function DueDateTable({
         .filter((pick) => pick.kind === kind && !inGroup.has(keyOf(pick)))
         .map((pick) => ({ id: pick.item.id })),
     ];
-    await updateGroup(group.id, {
+    const updated = await updateGroup(group.id, {
       droplets: withAdded("droplet", group.droplets ?? []),
       playlists: withAdded("playlist", group.playlists ?? []),
     });
-    await enrollUsers(await getGroupByID(group.id));
+    if (!updated.ok) throw new Error(updated.error);
+    const enrolled = await enrollUsers(group.id);
+    if (!enrolled.ok) throw new Error(enrolled.error);
   };
 
   const save = async () => {
@@ -180,8 +181,8 @@ export function DueDateTable({
       const iso = edits[key]?.toISO() ?? null;
       const result =
         row.kind === "droplet"
-          ? await assignDropletDueDate(iso, group, row.item)
-          : await assignPlaylistDueDate(iso, group, row.item);
+          ? await assignDropletDueDate(iso, group.id, row.item.id)
+          : await assignPlaylistDueDate(iso, group.id, row.item.id);
       if (result?.success) written[key] = iso;
       else failed.push(row.item.name);
     }
