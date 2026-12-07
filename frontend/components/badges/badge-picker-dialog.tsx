@@ -87,8 +87,9 @@ export function BadgePickerDialog({
   useEffect(() => {
     if (!open) return;
     void load(false);
+    const counter = request; // bumped at cleanup to void the load in flight
     return () => {
-      request.current++;
+      counter.current++;
     };
     // Load once per opening, not when the caller's callbacks change
     // eslint-disable-next-line react-hooks/exhaustive-deps
