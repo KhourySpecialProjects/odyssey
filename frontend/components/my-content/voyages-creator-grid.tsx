@@ -13,6 +13,7 @@ import {
   voyageMatchesFilters,
   VoyageFilterParams,
 } from "@/components/my-content/apply-sort-filter";
+import { voyageDraftHref } from "@/components/my-content/creator-links";
 import {
   CREATOR_DEFAULT_SORT,
   TAB_ALLOWED_PARAMS,
@@ -104,6 +105,7 @@ export function VoyagesCreatorGrid({
                 : false
             }
             dashboardPage={true}
+            href={voyageDraftHref(voyage)}
           />
         </li>
       ))}

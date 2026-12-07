@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import BadgesPage from "@/app/(general)/activity/badges/page";
+import BadgesPage from "@/app/(general)/home/badges/page";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPickedBadges } from "@/lib/requests/droplet-badge";

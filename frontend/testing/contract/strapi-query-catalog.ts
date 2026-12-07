@@ -474,6 +474,7 @@ export const MODULE_PATHS: Record<string, string> = {
   posthog: "@/lib/requests/posthog",
   recommendations: "@/lib/requests/recommendations",
   reviews: "@/lib/requests/reviews",
+  "review-queue": "@/lib/requests/review-queue",
   reminders: "@/lib/requests/reminders",
   streaks: "@/lib/requests/streaks",
   tag: "@/lib/requests/tag",
@@ -758,6 +759,9 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getGroupDueDate", (m) => m.getGroupDueDate(DROPLET, 1)),
     call("getGroupDueDates", (m) => m.getGroupDueDates(1)),
     call("getUserDueDates", (m) => m.getUserDueDates()),
+    call("getUserDueDates", (m) =>
+      m.getUserDueDates({ groupId: 1, fields: ["createdAt"] }),
+    ),
     call("createGroup", (m) =>
       m.createGroup({
         groupName: "Sentinel group",
@@ -1018,6 +1022,9 @@ export const CAPTURED: Record<string, Call<never>[]> = {
   "droplet-authors": defineModule<
     typeof import("@/lib/requests/droplet-authors")
   >([call("getAuthorNames", (m) => m.getAuthorNames([1, 2]))]),
+  "review-queue": defineModule<typeof import("@/lib/requests/review-queue")>([
+    call("getReviewQueueCount", (m) => m.getReviewQueueCount()),
+  ]),
   tag: defineModule<typeof import("@/lib/requests/tag")>([
     call("getTags", (m) => m.getTags()),
     call("getTagBySlug", (m) => m.getTagBySlug(SLUG)),
@@ -1255,6 +1262,8 @@ export const SKIPPED: Record<string, Record<string, string>> = {
     undoScanFlagDismissal: WRITE,
   },
   reviews: {
+    getReviewChanges:
+      "custom review-changes route, covered by testing/requests (ODY-1004)",
     saveReviewScore: "custom review-score upsert route (ODY-803)",
     acceptAiScores: "custom review-score accept-ai route (ODY-803)",
     unconfirmScores: "custom review-score unconfirm route (ODY-805)",

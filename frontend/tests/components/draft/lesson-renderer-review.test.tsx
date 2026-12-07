@@ -23,11 +23,14 @@ jest.mock("@/components/draft/lesson/delete-lesson", () => ({
 jest.mock("@/components/draft/lesson/blocknote-editor", () => ({
   BlockNoteEditor: ({
     anchors,
+    readerLook,
   }: {
     anchors?: { id: string; className?: string }[];
+    readerLook?: boolean;
   }) => (
     <div
       data-testid="blocknote-editor"
+      data-reader-look={String(!!readerLook)}
       data-anchors={(anchors ?? []).map((a) => a.id).join(",")}
       data-focused={(anchors ?? [])
         .filter((a) => a.className?.includes("review-mark--focus"))
@@ -189,6 +192,43 @@ describe("who sees the review bar", () => {
     await renderLesson();
 
     expect(screen.queryByRole("group", { name: "Review mode" })).toBeNull();
+  });
+});
+
+describe("the starting mode (?view=read)", () => {
+  it.each([
+    ["read", "Read"],
+    [undefined, "Comment"],
+  ] as const)("initialReviewMode %s selects %s", async (mode, label) => {
+    render(
+      <LessonRenderer
+        lesson={lesson}
+        dropletSlug="d"
+        dropletId={3}
+        initialReviewMode={mode}
+      />,
+    );
+    await act(async () => {});
+
+    expect(screen.getByRole("button", { name: label })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+});
+
+describe("the reader look", () => {
+  it("is on in Read mode and off in Comment mode", async () => {
+    const user = userEvent.setup();
+    await renderLesson();
+    const editor = () => screen.getByTestId("blocknote-editor");
+    expect(editor()).toHaveAttribute("data-reader-look", "false");
+
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    expect(editor()).toHaveAttribute("data-reader-look", "true");
+
+    await user.click(screen.getByRole("button", { name: "Comment" }));
+    expect(editor()).toHaveAttribute("data-reader-look", "false");
   });
 });
 
@@ -587,23 +627,16 @@ describe("a Classic lesson (Task 7)", () => {
     expect(screen.queryByTestId("block-list")).toBeNull();
   });
 
-  it("goes back to the block editors in Read mode", async () => {
+  it("keeps the prose view, not the block editors, in Read mode", async () => {
     const user = userEvent.setup();
     await renderClassic();
 
     await user.click(screen.getByRole("button", { name: "Read" }));
 
-    expect(screen.queryByTestId("classic-review-view")).toBeNull();
-    expect(screen.getByTestId("block-list")).toBeInTheDocument();
-  });
-
-  it("keeps the block editors inert after leaving Comment mode", async () => {
-    const user = userEvent.setup();
-    await renderClassic();
-
-    await user.click(screen.getByRole("button", { name: "Read" }));
-
-    expect(screen.getByTestId("block-list").closest("[inert]")).not.toBeNull();
+    expect(screen.getByTestId("classic-review-view")).toHaveTextContent(
+      "A loop repeats code.",
+    );
+    expect(screen.queryByTestId("block-list")).toBeNull();
   });
 });
 

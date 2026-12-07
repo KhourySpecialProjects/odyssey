@@ -3,7 +3,7 @@
 import { Group } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, PencilIcon } from "lucide-react";
+import { Clock, PencilIcon, Plus } from "lucide-react";
 import Link from "next/link";
 
 interface GroupHeaderProps {
@@ -24,6 +24,12 @@ export function GroupHeader({ group, canEdit }: GroupHeaderProps) {
       </div>
       {canEdit && (
         <div className="flex flex-col space-y-2">
+          {/* Figma "+ Assign": opens Due dates with the Assign dialog (ODY-1010) */}
+          <Button size="sm" before={<Plus aria-hidden />} asChild>
+            <Link href={`/g/due-dates?slug=${group.slug}&assign=1`}>
+              Assign
+            </Link>
+          </Button>
           <Link href={`/g/management?slug=${group.slug}`}>
             <Button variant="outline" size="sm" className="gap-2">
               <PencilIcon className="h-4 w-4" />

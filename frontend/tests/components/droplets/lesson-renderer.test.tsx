@@ -14,11 +14,12 @@ import {
   getHighlightsByAuthorizedUserAndLesson,
   updateHighlight,
 } from "@/lib/requests/highlights";
-import { createNote } from "@/lib/requests/notes";
 import { blockNoteIdToNumber } from "@/lib/blocknote/convert-blocks";
 import { getEnrollByID } from "@/lib/requests/enrollment-server";
 import { toast } from "sonner";
+import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { AuthorizedUser, Highlight, Lesson } from "@/types";
+import { useNoteLinkStore } from "@/stores/note-link-store";
 
 jest.mock("@/lib/requests/highlights", () => ({
   createHighlight: jest.fn(),
@@ -27,8 +28,19 @@ jest.mock("@/lib/requests/highlights", () => ({
   getHighlightsByAuthorizedUserAndLesson: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/notes", () => ({
-  createNote: jest.fn(),
+const mockCreate = jest.fn();
+const mockSetPlacement = jest.fn();
+const mockFocusNote = jest.fn();
+const mockSetEditingId = jest.fn();
+const mockNoteIdFor = jest.fn();
+jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
+  useLessonNoteActions: () => ({
+    create: mockCreate,
+    setPlacement: mockSetPlacement,
+    focusNote: mockFocusNote,
+    setEditingId: mockSetEditingId,
+    noteIdForHighlight: mockNoteIdFor,
+  }),
 }));
 
 jest.mock("@/lib/requests/enrollment-server", () => ({
@@ -44,8 +56,8 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-jest.mock("@/components/droplets/lessons/highlight-dropdown", () => ({
-  HighlightDropdown: () => null,
+jest.mock("@/components/droplets/lessons/lesson-side-tools", () => ({
+  LessonSideTools: () => null,
 }));
 jest.mock("@/components/droplets/lessons/highlight-hint-banner", () => ({
   HighlightHintBanner: () => null,
@@ -180,8 +192,6 @@ describe("LessonRenderer (viewer)", () => {
     completedLessonIds: [],
     authUser: { id: 1 } as AuthorizedUser,
     initialHighlights: [serverHighlight],
-    onUpdate: jest.fn(),
-    expanded: false,
     setExpanded: jest.fn(),
   };
 
@@ -208,14 +218,15 @@ describe("LessonRenderer (viewer)", () => {
     jest
       .mocked(deleteHighlight)
       .mockResolvedValue({ ok: true, error: null, data: { id: 7 } });
-    jest.mocked(createNote).mockResolvedValue({ success: true });
+    mockCreate.mockResolvedValue(42);
+    mockNoteIdFor.mockReturnValue(null);
   });
 
   afterEach(() => {
     Range.prototype.getBoundingClientRect = originalRangeRect;
   });
 
-  it("shows where the learner is in the droplet above the title", () => {
+  it("shows where the learner is in the droplet above the title, without a progress bar", () => {
     const lessons = [
       { id: 9, name: "Intro", slug: "intro", orderIndex: 0 },
       { id: 1, name: "Test Lesson", slug: "test-lesson", orderIndex: 1 },
@@ -230,9 +241,7 @@ describe("LessonRenderer (viewer)", () => {
     );
 
     expect(screen.getByText("Lesson 2 of 3")).toBeInTheDocument();
-    expect(
-      screen.getByRole("progressbar", { name: "Lesson 2 of 3" }),
-    ).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("omits the lesson position when the lesson isn't in the droplet's list", () => {
@@ -261,6 +270,36 @@ describe("LessonRenderer (viewer)", () => {
     ]) {
       expect(request).not.toHaveBeenCalled();
     }
+  });
+
+  it("publishes where each highlight is drawn to the notes list", async () => {
+    render(<LessonRenderer {...props} />);
+
+    await waitFor(() =>
+      expect(mockSetPlacement).toHaveBeenLastCalledWith({
+        placed: expect.arrayContaining([
+          expect.objectContaining({ position: expect.any(Object) }),
+        ]),
+        regions: expect.any(Array),
+      }),
+    );
+  });
+
+  it.each([
+    ["has a note", [7], { highlightId: 7, from: "text" }],
+    ["has no note", [], null],
+  ])("hovering a highlight that %s sets lit accordingly", (_, ids, lit) => {
+    useNoteLinkStore.setState({ lit: null, linkedIds: new Set(ids) });
+    const { container } = render(<LessonRenderer {...props} />);
+    const [first, middle] = pieces(container, 7);
+
+    fireEvent.mouseOver(first);
+    expect(useNoteLinkStore.getState().lit).toEqual(lit);
+    // Moving between pieces of one highlight doesn't flicker
+    fireEvent.mouseOut(first, { relatedTarget: middle });
+    expect(useNoteLinkStore.getState().lit).toEqual(lit);
+    fireEvent.mouseOut(middle, { relatedTarget: document.body });
+    expect(useNoteLinkStore.getState().lit).toBeNull();
   });
 
   it("keeps the selection and the block's text when the mouse moves over another block", async () => {
@@ -337,6 +376,40 @@ describe("LessonRenderer (viewer)", () => {
 
       expect(first.querySelector(".lesson-highlight")).toBeNull();
       expect(toast.error).toHaveBeenCalledWith("Failed to save highlight");
+    });
+
+    it("announces an auto-save once: the mode saves without a toast, the toolbar still toasts", async () => {
+      const originalPointerEvent = window.PointerEvent;
+      window.PointerEvent = class extends MouseEvent {
+        pointerType: string;
+        constructor(type: string, init: PointerEventInit = {}) {
+          super(type, init);
+          this.pointerType = init.pointerType ?? "";
+        }
+      } as typeof PointerEvent;
+      try {
+        const { container } = render(<LessonRenderer {...props} />);
+        const [first] = blocks(container);
+
+        act(() => useHighlightModeStore.setState({ on: true }));
+        fireEvent.pointerDown(first, { pointerType: "mouse", button: 0 });
+        selectText(first, "SQL");
+        fireEvent.pointerUp(document, { pointerType: "mouse" });
+        await waitFor(() => expect(createHighlight).toHaveBeenCalledTimes(1));
+        await screen.findByRole("button", { name: "Undo highlight" });
+        expect(toast.success).not.toHaveBeenCalled();
+
+        act(() => useHighlightModeStore.setState({ on: false }));
+        selectText(first, "today");
+        await screen.findByRole("toolbar");
+        fireEvent.click(button("Highlight Green"));
+        await waitFor(() =>
+          expect(toast.success).toHaveBeenCalledWith("Highlight saved"),
+        );
+      } finally {
+        act(() => useHighlightModeStore.setState({ on: false }));
+        window.PointerEvent = originalPointerEvent;
+      }
     });
   });
 
@@ -550,18 +623,44 @@ describe("LessonRenderer (viewer)", () => {
       await screen.findByRole("toolbar");
       fireEvent.click(button("Add note"));
 
-      await waitFor(() => expect(props.onUpdate).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
       expect(props.setExpanded).toHaveBeenCalledWith(true);
-      expect(createNote).toHaveBeenCalledWith(
-        lesson,
-        { id: "5" },
-        140,
-        1,
-        expect.objectContaining({ id: 8, text: "SQL" }),
-      );
+      expect(mockCreate).toHaveBeenCalledWith({
+        positionY: 140,
+        highlight: expect.objectContaining({ id: 8, text: "SQL" }),
+      });
       expect(getEnrollByID).not.toHaveBeenCalled();
       expect(toast.success).toHaveBeenCalledWith("Note created");
       expect(toast.success).not.toHaveBeenCalledWith("Highlight saved");
+      expect(mockSetEditingId).toHaveBeenCalledWith(42);
+      expect(mockFocusNote).toHaveBeenCalledWith(42);
+    });
+
+    it("opens the note a highlight already has instead of creating a second", async () => {
+      mockNoteIdFor.mockReturnValue(31);
+      const { container } = render(<LessonRenderer {...props} />);
+
+      fireEvent.click(pieces(container, 7)[2]);
+      fireEvent.click(button("Add note"));
+
+      await waitFor(() => expect(mockFocusNote).toHaveBeenCalledWith(31));
+      expect(mockSetEditingId).toHaveBeenCalledWith(31);
+      expect(mockNoteIdFor).toHaveBeenCalledWith(7);
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalledWith("Note created");
+    });
+
+    it("opens no note when creating fails", async () => {
+      mockCreate.mockResolvedValue(null);
+      const { container } = render(<LessonRenderer {...props} />);
+
+      fireEvent.click(pieces(container, 7)[2]);
+      fireEvent.click(button("Add note"));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Failed to create note"),
+      );
+      expect(mockFocusNote).not.toHaveBeenCalled();
     });
 
     it("adds no note when the highlight couldn't be saved", async () => {
@@ -580,7 +679,7 @@ describe("LessonRenderer (viewer)", () => {
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith("Failed to save highlight"),
       );
-      expect(createNote).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
     });
 
     it("links a note to an existing highlight without saving another", async () => {
@@ -589,10 +688,8 @@ describe("LessonRenderer (viewer)", () => {
       fireEvent.click(pieces(container, 7)[2]);
       fireEvent.click(button("Add note"));
 
-      await waitFor(() => expect(createNote).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(createNote).mock.calls[0][4]).toMatchObject({
-        id: 7,
-      });
+      await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+      expect(mockCreate.mock.calls[0][0].highlight).toMatchObject({ id: 7 });
       expect(createHighlight).not.toHaveBeenCalled();
     });
   });

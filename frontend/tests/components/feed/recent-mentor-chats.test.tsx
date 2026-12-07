@@ -52,10 +52,10 @@ describe("RecentMentorChats", () => {
     ).toHaveAttribute("href", "/d/sql-basics/joins?mentorChat=chatAAAA1111");
     expect(
       screen.getByRole("link", { name: "View in Mentor chats: Explain this" }),
-    ).toHaveAttribute("href", "/activity/mentor-chats");
+    ).toHaveAttribute("href", "/home/mentor-chats");
     expect(screen.getByRole("link", { name: "See all" })).toHaveAttribute(
       "href",
-      "/activity/mentor-chats",
+      "/home/mentor-chats",
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });

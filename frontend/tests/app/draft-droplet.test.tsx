@@ -21,7 +21,7 @@ import { checkRateLimit } from "@/lib/import/rate-limiter";
 import { updateDropletFunFact } from "@/lib/requests/droplet";
 import { FunFactEditor } from "@/components/draft/metadata/fun-fact-editor";
 import { REVIEW_FROZEN_ERROR, REVIEW_FROZEN_MESSAGE } from "@/lib/review-roles";
-import { getReviewPanel } from "@/lib/requests/reviews";
+import { getReviewChanges, getReviewPanel } from "@/lib/requests/reviews";
 import { getTags } from "@/lib/requests/tag";
 import { DraftLayoutShell } from "@/components/draft/draft-layout-shell";
 import { GeneralInfo } from "@/components/draft/metadata/general-info";
@@ -49,6 +49,7 @@ jest.mock("@/lib/requests/droplet", () => ({
 
 jest.mock("@/lib/requests/reviews", () => ({
   getReviewPanel: jest.fn(),
+  getReviewChanges: jest.fn(),
 }));
 
 jest.mock("@/lib/requests/lesson", () => ({
@@ -85,8 +86,16 @@ jest.mock("next/navigation", () => ({
 
 // The reviewer's Overview (ODY-806); its editors arrive as children
 jest.mock("@/components/draft/review/overview-review", () => ({
-  OverviewReview: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="overview-review">{children}</div>
+  OverviewReview: ({
+    children,
+    changes,
+  }: {
+    children: React.ReactNode;
+    changes: unknown;
+  }) => (
+    <div data-testid="overview-review" data-changes={JSON.stringify(changes)}>
+      {children}
+    </div>
   ),
 }));
 
@@ -293,11 +302,38 @@ describe("draft droplet layout", () => {
         "name",
         "originalDropletId",
         "presentationEnabled",
+        "reviewRound",
         "slug",
         "status",
+        "submittedAt",
+        "submittedBy",
         "type",
       ].sort(),
     );
+  });
+
+  it("passes the review round and a trimmed submitter to the shell", async () => {
+    mockedGetDraftDroplet.mockResolvedValue({
+      ...DRAFT_DROPLET,
+      reviewRound: 2,
+      submittedAt: "2026-01-02T03:04:05.000Z",
+      submittedBy: {
+        id: 7,
+        firstName: "Ada",
+        lastName: "Lovelace",
+        email: "ada@example.com",
+      },
+    } as unknown as typeof DRAFT_DROPLET);
+
+    const { droplet } = await renderLayout();
+
+    expect(droplet.reviewRound).toBe(2);
+    expect(droplet.submittedAt).toBe("2026-01-02T03:04:05.000Z");
+    expect(droplet.submittedBy).toEqual({
+      id: 7,
+      firstName: "Ada",
+      lastName: "Lovelace",
+    });
   });
 
   it("strips lesson content down to slide-break markers", async () => {
@@ -366,6 +402,18 @@ describe("draft droplet layout", () => {
       expect(props.reviewPanel).toBe(PANEL);
     });
 
+    it("loads what goes live once for a reviewer and passes it to the shell", async () => {
+      asEditor();
+      const CHANGES = { liveCopy: false, lessons: [], removed: [] };
+      jest.mocked(getReviewChanges).mockResolvedValue(CHANGES);
+
+      const props = await renderLayout();
+
+      expect(getReviewChanges).toHaveBeenCalledTimes(1);
+      expect(getReviewChanges).toHaveBeenCalledWith(5);
+      expect(props.reviewChanges).toBe(CHANGES);
+    });
+
     it("passes the reviewer and author names for the panel header", async () => {
       asEditor();
       mockedGetCachedUser.mockResolvedValue({
@@ -409,6 +457,7 @@ describe("draft droplet layout", () => {
       const props = await renderLayout();
 
       expect(getReviewPanel).not.toHaveBeenCalled();
+      expect(getReviewChanges).not.toHaveBeenCalled();
       expect(props.reviewPanel).toBeNull();
     });
 
@@ -511,6 +560,35 @@ describe("draft droplet overview page: review freeze", () => {
     expect(mockedGeneralInfo).toHaveBeenCalled();
   });
 
+  it.each([
+    ["a live-copy edit", 3],
+    ["a new droplet", undefined],
+  ])("asks what goes live for %s", async (_name, originalDropletId) => {
+    const changes = { liveCopy: true, lessons: [], removed: [] };
+    jest
+      .requireMock("@/lib/requests/reviews")
+      .getReviewChanges.mockResolvedValue(changes);
+    mockedGetCurrentUser.mockResolvedValue({
+      ...SESSION_USER,
+      roles: [ContentEditor],
+    } as User);
+    mockedGetCachedUser.mockResolvedValue({ id: 99 } as AuthorizedUser);
+    mockedGetDraftDroplet.mockResolvedValue({
+      ...IN_REVIEW,
+      originalDropletId,
+    } as Droplet);
+
+    await renderOverview();
+
+    expect(
+      jest.requireMock("@/lib/requests/reviews").getReviewChanges,
+    ).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("overview-review")).toHaveAttribute(
+      "data-changes",
+      JSON.stringify(changes),
+    );
+  });
+
   it("keeps the editors for an author when the droplet is not in review", async () => {
     await renderOverview();
 
@@ -586,12 +664,29 @@ describe("draft lesson page", () => {
 
     const element = await DraftLessonPage({
       params: params({ slug: "python-basics", lessonSlug: "v2-lesson" }),
+      searchParams: Promise.resolve({}),
     });
     render(element as React.ReactElement);
 
     expect(mockedGetDraftDroplet).toHaveBeenCalledWith("python-basics");
     expect(getDatasetsByDropletId).not.toHaveBeenCalled();
     expect(mockedLessonRenderer.mock.calls[0][0].datasets).toBe(DATASETS);
+  });
+
+  it.each([
+    ["read", "read"],
+    ["other", "comment"],
+    [undefined, "comment"],
+  ])("?view=%s opens in %s mode", async (view, mode) => {
+    mockedGetLessonBySlug.mockResolvedValue({ id: 11, name: "V2 lesson" });
+
+    const element = await DraftLessonPage({
+      params: params({ slug: "python-basics", lessonSlug: "v2-lesson" }),
+      searchParams: Promise.resolve({ view }),
+    });
+    render(element as React.ReactElement);
+
+    expect(mockedLessonRenderer.mock.calls[0][0].initialReviewMode).toBe(mode);
   });
 });
 

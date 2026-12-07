@@ -748,39 +748,57 @@ export async function createNewTag(tag: string) {
   }
 }
 
-type CreateDropletInput = Pick<
-  z.infer<typeof DropletSchema>,
-  "name" | "focusArea" | "type" | "tagIds" | "learningObjectives" | "difficulty"
->;
+const CreateDropletSchema = DropletSchema.pick({
+  name: true,
+  focusArea: true,
+  type: true,
+  tagIds: true,
+  learningObjectives: true,
+  difficulty: true,
+})
+  .extend({ name: z.string().trim().min(2).max(100) })
+  .partial({
+    focusArea: true,
+    difficulty: true,
+    tagIds: true,
+    learningObjectives: true,
+  });
 
-export async function createDroplet(data: CreateDropletInput) {
+// Applied when the caller omits them; the author edits all of these on the draft screen.
+const NEW_DROPLET_DEFAULT_FOCUS_AREA = "technical";
+
+export async function createDroplet(data: z.infer<typeof CreateDropletSchema>) {
   const gate = await requireRole(CONTENT_CREATING_ROLES);
   if (!gate.ok) return { ok: false, error: gate.error, data: null };
   // The creator is always the caller, never a client-supplied id.
   const author = gate.user;
+  const parsed = CreateDropletSchema.safeParse(data);
+  if (!parsed.success) {
+    return { ok: false, error: "Invalid droplet details.", data: null };
+  }
   try {
     const dataToSend = {
-      name: data.name,
+      name: parsed.data.name,
       slug: SLUG_PLACEHOLDER,
-      focusArea: data.focusArea,
+      focusArea: data.focusArea ?? NEW_DROPLET_DEFAULT_FOCUS_AREA,
       type: data.type,
-      difficulty: data.difficulty,
+      ...(data.difficulty ? { difficulty: data.difficulty } : {}),
       // Strapi v5 relation writes take documentIds.
       tags: {
-        connect: await resolveDocumentIds("tags", data.tagIds),
+        connect: await resolveDocumentIds("tags", data.tagIds ?? []),
       },
       authorized_users: {
         connect: [await resolveDocumentId("authorized-users", author)],
       },
 
-      learningObjectives: data.learningObjectives.map((obj) => ({
+      learningObjectives: (data.learningObjectives ?? []).map((obj) => ({
         objective: obj,
       })),
     };
 
     // ensure no duplicate droplets made regardless of casing from the $eqi
     const existingDroplets = await getDroplets({
-      filters: { name: { $eqi: data.name } },
+      filters: { name: { $eqi: parsed.data.name } },
       fields: ["name"],
       pagination: { pageSize: 1, page: 1 },
     });

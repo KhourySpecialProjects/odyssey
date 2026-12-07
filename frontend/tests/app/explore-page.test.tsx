@@ -22,10 +22,20 @@ jest.mock("@/components/explore/voyages-grid", () => ({
 jest.mock("@/components/explore/content-type-selector", () => ({
   ContentTypeSelector: () => null,
 }));
-jest.mock("@/components/explore/search", () => ({ Search: () => null }));
-jest.mock("@/components/explore/sort", () => ({ Sort: () => null }));
-jest.mock("@/components/explore/filter", () => ({ Filter: () => null }));
-jest.mock("@/components/explore/tag-filter", () => ({ TagFilter: () => null }));
+jest.mock("@/components/explore/explore-toolbar", () => ({
+  ExploreToolbar: ({
+    facets,
+  }: {
+    facets: { name: string; options: { value: string; count: number }[] }[];
+  }) => <div data-testid="toolbar">{JSON.stringify(facets)}</div>,
+}));
+jest.mock("@/components/explore/tag-filter", () => ({
+  getTagFacet: jest.fn().mockResolvedValue({
+    name: "tags",
+    label: "Tags",
+    options: [{ label: "Python", value: "python" }],
+  }),
+}));
 jest.mock("@/components/explore/explore-search-provider", () => ({
   ExploreSearchProvider: ({ children }: { children: React.ReactNode }) =>
     children,
@@ -65,5 +75,65 @@ describe("Explore page content type", () => {
     expect(getPlaylists).toHaveBeenCalledWith(
       expect.not.objectContaining({ fields: ["id"] }),
     );
+  });
+});
+
+describe("Explore page filters (ODY-256)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (getDroplets as jest.Mock).mockResolvedValue([
+      {
+        id: 1,
+        focusArea: "technical",
+        type: "skill",
+        tags: [{ slug: "python" }],
+      },
+      { id: 2, focusArea: "personal", type: "skill", tags: [] },
+    ]);
+    (getPlaylists as jest.Mock).mockResolvedValue([]);
+    (getVoyages as jest.Mock).mockResolvedValue([]);
+  });
+
+  it("filters droplets by every facet in the URL, difficulty included", async () => {
+    await renderPage({
+      difficulty: "beginner,advanced",
+      focusArea: "technical",
+    });
+
+    const filters = (getDroplets as jest.Mock).mock.calls[0][0].filters.$and;
+    expect(filters).toContainEqual({
+      $or: [
+        { difficulty: { $eq: "beginner" } },
+        { difficulty: { $eq: "advanced" } },
+      ],
+    });
+    expect(filters).toContainEqual({
+      $or: [{ focusArea: { $eq: "technical" } }],
+    });
+  });
+
+  it("gives each option the count of published droplets it would show", async () => {
+    await renderPage({ focusArea: "technical" });
+
+    const facets = JSON.parse(screen.getByTestId("toolbar").textContent ?? "");
+    const counts = (name: string) =>
+      Object.fromEntries(
+        facets
+          .find((f: { name: string }) => f.name === name)
+          .options.map((o: { value: string; count: number }) => [
+            o.value,
+            o.count,
+          ]),
+      );
+    // focusArea ignores its own choice; the other facets respect it
+    expect(counts("focusArea")).toMatchObject({ technical: 1, personal: 1 });
+    expect(counts("tags")).toEqual({ python: 1 });
+    expect(counts("difficulty")).toMatchObject({ beginner: 0 });
+  });
+
+  it("shows no facets on the playlists tab", async () => {
+    await renderPage({ contentType: "playlists" });
+
+    expect(screen.getByTestId("toolbar")).toHaveTextContent("[]");
   });
 });

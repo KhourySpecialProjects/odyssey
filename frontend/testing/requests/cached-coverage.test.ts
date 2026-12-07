@@ -466,6 +466,8 @@ describe("cached.ts — getCachedDraftDropletBySlug", () => {
         "isHidden",
         "status",
         "inReview",
+        "reviewRound",
+        "submittedAt",
         "funFact",
         "originalDropletId",
         "presentationEnabled",
@@ -479,6 +481,7 @@ describe("cached.ts — getCachedDraftDropletBySlug", () => {
     const { populate } = mockedGetDropletBySlug.mock.calls[0][1]!;
     expect(populate).toEqual({
       authorized_users: { fields: ["id"] },
+      submittedBy: { fields: ["id", "firstName", "lastName"] },
       learningObjectives: { fields: ["id", "objective"] },
       lessons: {
         fields: expect.arrayContaining([

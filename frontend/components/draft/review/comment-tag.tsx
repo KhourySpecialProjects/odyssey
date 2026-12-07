@@ -84,31 +84,7 @@ export function stackTags<T extends { top: number; markTop: number }>(
  */
 export const TagFloorContext = createContext<(() => number) | null>(null);
 
-/** The outline round a whole block or section, as the prototype draws it */
-export function CommentOutline({
-  box,
-  target,
-}: {
-  box: { top: number; left: number; width: number; height: number };
-  /** The one a comment is being written for */
-  target: boolean;
-}) {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute z-[5] rounded-md bg-[var(--rc-wash)]"
-      style={{
-        top: box.top,
-        left: box.left,
-        width: box.width,
-        height: box.height,
-        boxShadow: "0 0 0 6px var(--rc-wash)",
-        outline: `${target ? 3 : 2}px solid var(--rc-accent)`,
-        outlineOffset: 6,
-      }}
-    />
-  );
-}
+export { MarkOutline as CommentOutline } from "@/components/ui/mark-outline";
 
 interface CommentTagProps {
   /** Its number, or null once resolved */

@@ -40,5 +40,16 @@ describe("GroupHeader", () => {
     render(<GroupHeader group={mockGroup} canEdit={false} />);
     expect(screen.queryByText("Edit Group")).not.toBeInTheDocument();
     expect(screen.queryByText("Due Dates")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Assign" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens Due dates with the Assign dialog from + Assign (ODY-1010)", () => {
+    render(<GroupHeader group={mockGroup} canEdit={true} />);
+    expect(screen.getByRole("link", { name: "Assign" })).toHaveAttribute(
+      "href",
+      "/g/due-dates?slug=test-group&assign=1",
+    );
   });
 });

@@ -18,18 +18,18 @@ import { useStreakUnread } from "@/components/streaks/streak-feed-card";
 import { UnreadBadge } from "./unread-badge";
 
 const TABS = [
-  { href: "/activity", label: "My Feed", Icon: IconNews },
-  { href: "/activity/droplets", label: "My Droplets", Icon: IconDroplet },
-  { href: "/activity/playlists", label: "My Playlists", Icon: IconLayoutList },
-  { href: "/activity/voyages", label: "My Voyages", Icon: IconMap },
-  { href: "/activity/badges", label: "Badges", Icon: IconAward },
-  { href: "/activity/favorited", label: "My Favorited", Icon: IconHeart },
+  { href: "/home", label: "My Feed", Icon: IconNews },
+  { href: "/home/droplets", label: "My Droplets", Icon: IconDroplet },
+  { href: "/home/playlists", label: "My Playlists", Icon: IconLayoutList },
+  { href: "/home/voyages", label: "My Voyages", Icon: IconMap },
+  { href: "/home/badges", label: "Badges", Icon: IconAward },
+  { href: "/home/favorited", label: "My Favorited", Icon: IconHeart },
   {
-    href: "/activity/mentor-chats",
+    href: "/home/mentor-chats",
     label: "Mentor chats",
     Icon: IconMessageChatbot,
   },
-  { href: "/activity/archived", label: "Archived", Icon: IconArchive },
+  { href: "/home/archived", label: "Archived", Icon: IconArchive },
 ];
 
 export function FeedLeftNav({
@@ -73,7 +73,7 @@ export function FeedLeftNav({
                     stroke={1.75}
                   />
                   <span className="flex-1">{label}</span>
-                  {href === "/activity" && <UnreadBadge count={feedUnread} />}
+                  {href === "/home" && <UnreadBadge count={feedUnread} />}
                 </Link>
               </li>
             );

@@ -69,7 +69,7 @@ describe("ResultsStep", () => {
       screen.getByRole("button", { name: "Go to my Activity" }),
     );
     expect(onLeave).toHaveBeenCalled();
-    expect(mockPush).toHaveBeenCalledWith("/activity");
+    expect(mockPush).toHaveBeenCalledWith("/home");
   });
 
   it("says so kindly with no picks, keeping the tour and Finish", () => {

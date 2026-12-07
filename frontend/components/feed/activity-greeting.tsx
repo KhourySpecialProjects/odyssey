@@ -3,13 +3,13 @@
 import { usePathname } from "next/navigation";
 
 const SUBHEADINGS: Record<string, string> = {
-  "/activity": "Check out what's happening right now.",
-  "/activity/droplets": "View and manage your enrolled droplets.",
-  "/activity/playlists": "View and manage your saved playlists.",
-  "/activity/voyages": "View and manage your learning voyages.",
-  "/activity/badges": "Every badge you have earned.",
-  "/activity/favorited": "View and manage your favorited droplets.",
-  "/activity/archived": "View and manage your archived content.",
+  "/home": "Check out what's happening right now.",
+  "/home/droplets": "View and manage your enrolled droplets.",
+  "/home/playlists": "View and manage your saved playlists.",
+  "/home/voyages": "View and manage your learning voyages.",
+  "/home/badges": "Every badge you have earned.",
+  "/home/favorited": "View and manage your favorited droplets.",
+  "/home/archived": "View and manage your archived content.",
 };
 
 export function ActivityGreeting({

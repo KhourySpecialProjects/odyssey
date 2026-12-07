@@ -32,8 +32,10 @@ import { GroupSemester, Playlist, Voyage } from "@/types";
 import { PlaylistList } from "@/components/group/group-management-playlist-list";
 import { VoyageList } from "@/components/group/group-management-voyage-list";
 import { updateGroup } from "@/lib/requests/groups";
-import { AddDropletDialog } from "./add-droplet-dialog";
-import { AddPlaylistDialog } from "./add-playlist-dialog";
+import { Plus } from "lucide-react";
+import { AssignDialog } from "./assign-dialog";
+import { dueDateKey, type DueDateItemKind } from "@/lib/group-due-dates";
+import type { AssignPick } from "@/lib/group-assign";
 import { AddVoyageDialog } from "./add-voyage-dialog";
 import { BulkAddUsersDialog } from "./bulk-add-users-dialog";
 import { createGroup } from "@/lib/requests/groups";
@@ -142,6 +144,8 @@ export function GroupManagementForm({
     existingGroup?.voyages?.sort((a, b) => a.name.localeCompare(b.name)) || [],
   );
   const [hasChanges, setHasChanges] = useState(false);
+  // The one "+ Assign" dialog (ODY-1010), opened on the section's tab
+  const [assignTab, setAssignTab] = useState<DueDateItemKind | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [savedGroup, setSavedGroup] = useState<{
     id: number;
@@ -287,6 +291,26 @@ export function GroupManagementForm({
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  /** Items picked in the Assign dialog join the form's lists (saved with the form). */
+  const addPicks = (picks: AssignPick[]) => {
+    const newDroplets = picks.flatMap((p) =>
+      p.kind === "droplet" ? [p.item] : [],
+    );
+    const newPlaylists = picks.flatMap((p) =>
+      p.kind === "playlist" ? [p.item] : [],
+    );
+    if (newDroplets.length > 0) {
+      const updatedDroplets = [...droplets, ...newDroplets];
+      setDroplets(updatedDroplets);
+      form.setValue("droplets", updatedDroplets);
+    }
+    if (newPlaylists.length > 0) {
+      const updatedPlaylists = [...playlists, ...newPlaylists];
+      setPlaylists(updatedPlaylists);
+      form.setValue("playlists", updatedPlaylists);
     }
   };
 
@@ -512,14 +536,15 @@ export function GroupManagementForm({
             <div className="py-0.5 text-xl font-bold text-slate-900 dark:text-white">
               Droplets
             </div>
-            <AddDropletDialog
-              currentDroplets={droplets}
-              onAddDroplets={(newDroplet) => {
-                const updatedDroplets = [...droplets, ...newDroplet];
-                setDroplets(updatedDroplets);
-                form.setValue("droplets", updatedDroplets);
-              }}
-            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              before={<Plus aria-hidden />}
+              onClick={() => setAssignTab("droplet")}
+            >
+              Add droplets
+            </Button>
           </div>
           {droplets.length > 0 ? (
             <DropletList
@@ -540,14 +565,15 @@ export function GroupManagementForm({
             <div className="py-0.5 text-xl font-bold text-slate-900 dark:text-white">
               Playlists
             </div>
-            <AddPlaylistDialog
-              currentPlaylists={playlists}
-              onAddPlaylists={(newPlaylists) => {
-                const updatedPlaylists = [...playlists, ...newPlaylists];
-                setPlaylists(updatedPlaylists);
-                form.setValue("playlists", updatedPlaylists);
-              }}
-            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              before={<Plus aria-hidden />}
+              onClick={() => setAssignTab("playlist")}
+            >
+              Add playlists
+            </Button>
           </div>
           {playlists.length > 0 ? (
             <PlaylistList
@@ -561,6 +587,18 @@ export function GroupManagementForm({
             </div>
           )}
         </div>
+
+        <AssignDialog
+          open={assignTab !== null}
+          onOpenChange={(open) => !open && setAssignTab(null)}
+          defaultTab={assignTab ?? "droplet"}
+          withDates={false}
+          exclude={[
+            ...droplets.map((d) => dueDateKey("droplet", d.id)),
+            ...playlists.map((p) => dueDateKey("playlist", p.id)),
+          ]}
+          onAssign={addPicks}
+        />
 
         {/* Voyages */}
         <div>

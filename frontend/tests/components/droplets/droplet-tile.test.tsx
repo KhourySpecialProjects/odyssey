@@ -59,6 +59,37 @@ describe("DropletTile", () => {
     (archiveDroplet as jest.Mock).mockResolvedValue({ success: true });
   });
 
+  describe("href override", () => {
+    it.each([
+      {
+        name: "defaults to the public page",
+        href: undefined,
+        expected: "/d/test-droplet",
+      },
+      {
+        name: "uses the override",
+        href: "/draft/d/copy",
+        expected: "/draft/d/copy",
+      },
+    ])("$name", ({ href, expected }) => {
+      const { container } = render(
+        <DropletTile droplet={mockDroplet} href={href} />,
+      );
+      expect(
+        container.querySelector(`a[href="${expected}"]`),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("ignores the href override in compact mode", () => {
+    const { container } = render(
+      <DropletTile droplet={mockDroplet} compact href="/draft/d/copy" />,
+    );
+    expect(
+      container.querySelector('a[href="/d/test-droplet"]'),
+    ).toBeInTheDocument();
+  });
+
   describe("Compact Mode", () => {
     it("renders in compact mode", () => {
       render(<DropletTile droplet={mockDroplet} compact={true} />);

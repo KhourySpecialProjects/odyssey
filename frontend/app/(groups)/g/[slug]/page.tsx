@@ -10,7 +10,10 @@ import createDOMPurifier from "isomorphic-dompurify";
 import { GroupDashboard } from "@/components/group/group-management-dashboard";
 import { isAuthorizedUserAdmin } from "@/lib/utils";
 import DueDateAnnouncements from "@/components/group/due-date-announcements";
-import { getGroupDueDates } from "@/lib/requests/groups";
+import { getGroupDueDates, getUserDueDates } from "@/lib/requests/groups";
+import { GroupTimeline } from "@/components/group/group-timeline";
+import { groupTimelineItems } from "@/lib/group-timeline";
+import { userTimeZone } from "@/lib/time-zones";
 import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment-server";
 import { getVoyageEnrollmentsForGroupMembers } from "@/lib/requests/voyage-enrollment-server";
 import { enrollmentProgressPercent } from "@/lib/enrollment-completion";
@@ -40,7 +43,18 @@ export default async function GroupDetailPage({ params }: Props) {
   const isCreator = group.creator?.id === authorizedUser.id;
   const canEdit = isCreator || isAuthorizedUserAdmin(user.roles);
 
-  const dueDates = await getGroupDueDates(group.id);
+  const isMember =
+    group.members?.some((member) => member.id === authorizedUser.id) ?? false;
+  // A member's own due dates have no cutoff, so the timeline shows past ones too
+  const [dueDates, myDueDates] = await Promise.all([
+    getGroupDueDates(group.id),
+    isMember
+      ? getUserDueDates({
+          groupId: group.id,
+          fields: ["createdAt"],
+        })
+      : Promise.resolve([]),
+  ]);
 
   const filteredDueDates = dueDates.reduce(
     (acc, curr) => {
@@ -155,6 +169,17 @@ export default async function GroupDetailPage({ params }: Props) {
     }
   }
 
+  // ODY-1011: every assigned item on the member's own due dates and progress
+  const timelineItems = isMember
+    ? groupTimelineItems(
+        group,
+        myDueDates,
+        (dropletId) =>
+          completionStatuses[`${authorizedUser.id}-${dropletId}`]
+            ?.completionPercentage ?? 0,
+      )
+    : [];
+
   return (
     <div className="mx-auto w-full max-w-7xl space-y-12 p-8">
       {canEdit && <GroupHeader group={group} canEdit={canEdit} />}
@@ -210,14 +235,25 @@ export default async function GroupDetailPage({ params }: Props) {
               group.description || "No Description Provided.",
             )}
           />
-          {dueDates && processedDueDates.length > 0 && (
+          {isMember ? (
             <>
               <Separator />
-              <DueDateAnnouncements
-                dueDates={processedDueDates}
-                data-testid="due-date-announcements"
+              <GroupTimeline
+                items={timelineItems}
+                timeZone={userTimeZone(authorizedUser.timeZone)}
               />
             </>
+          ) : (
+            dueDates &&
+            processedDueDates.length > 0 && (
+              <>
+                <Separator />
+                <DueDateAnnouncements
+                  dueDates={processedDueDates}
+                  data-testid="due-date-announcements"
+                />
+              </>
+            )
           )}
         </div>
       </div>

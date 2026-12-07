@@ -6,7 +6,7 @@ import postcss from "postcss";
 import tailwindcss from "tailwindcss";
 import tailwindConfig from "../../tailwind.config";
 
-// Class-name guard: no purple scale, no dead classes or px text sizes, and the hex colours only go down (ODY-537, ODY-539).
+// Class-name guard: no purple scale, no dead classes or px text sizes, and hex and arbitrary rounded/shadow counts never go up (ODY-537, ODY-539).
 const ROOT = path.join(__dirname, "../..");
 // Purple and the hex ratchet cover components and app; the class rules also scan lib and hooks.
 const SOURCE_DIRS = ["components", "app"];
@@ -17,14 +17,9 @@ const V4_SYNTAX = /(?<![\w-])[\w-]+-\(--[\w-]+\)/;
 const HOOK_CLASSES = new Set([
   "group",
   "peer",
-  "note-block",
   "ph-no-capture",
-  "grip-handle",
-  "trash-icon",
-  "chevron-toggle",
   "trigger-icon",
   "lesson-wrapper",
-  "notes-bar",
   "quiz-rich-text-input",
   "inline-content",
 ]);
@@ -41,16 +36,16 @@ const NOT_CLASSES = new Set([
   "content-type",
   "self-paced",
 ]);
-// Arbitrary rounded/shadow values. Page tickets lower this as they move to the scale.
-const ROUNDED_SHADOW_BASELINE = 192;
+// Arbitrary rounded/shadow values: a ceiling. Lowering it is optional, so parallel branches never conflict on it.
+const ROUNDED_SHADOW_BASELINE = 180;
 // Tokens that look like a utility class: a Tailwind utility prefix, then a value (after any variants).
 const UTILITY_PREFIX =
   "accent|align|animate|auto-cols|auto-rows|end|float|indent|inline|me|ms|pe|ps|skew|start|table|underline-offset|will-change|aspect|backdrop|basis|bg|blur|border|bottom|break|brightness|caret|col|columns|content|cursor|decoration|delay|divide|drop-shadow|duration|ease|fill|flex|font|from|gap|grid|grow|h|inset|items|justify|leading|left|line-clamp|list|m[trblxy]?|max-[hw]|min-[hw]|object|opacity|order|origin|outline|overflow|p[trblxy]?|place|pointer-events|right|ring|rotate|rounded|row|scale|scroll|select|self|shadow|shrink|size|snap|space|stroke|text|to|top|tracking|transition|translate|via|w|whitespace|z";
 const CLASS_LIKE = new RegExp(
   `^(?:[\\w-]+:|\\[[^\\]]+\\]:)*!?-?(?:${UTILITY_PREFIX})-[\\w/.\\[\\]#%(),&>*@=$'{}:-]+$`,
 );
-// Arbitrary hex colours in class strings, e.g. bg-[#667085]. Lower to the new count as pages move to tokens.
-const HEX_BASELINE = 1266;
+// Arbitrary hex colours in class strings, e.g. bg-[#667085]: a ceiling, like ROUNDED_SHADOW_BASELINE.
+const HEX_BASELINE = 1191;
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -144,8 +139,8 @@ describe("tailwind class guard", () => {
           n + (s.match(/(?<![\w-])(?:rounded|shadow)-\[/g)?.length ?? 0),
         0,
       );
-    // Ratchet: fails on a rise, and on a fall until the baseline is lowered to match.
-    expect(count).toBe(ROUNDED_SHADOW_BASELINE);
+    // Fails only on a rise; a cleanup may leave the baseline alone.
+    expect(count).toBeLessThanOrEqual(ROUNDED_SHADOW_BASELINE);
   });
 
   it("does not add arbitrary hex colours", () => {
@@ -155,7 +150,7 @@ describe("tailwind class guard", () => {
         (n, s) => n + (s.match(/-\[#[0-9a-fA-F]{3,8}\]/g)?.length ?? 0),
         0,
       );
-    // Ratchet: fails on a rise, and on a fall until the baseline is lowered to match.
-    expect(count).toBe(HEX_BASELINE);
+    // Fails only on a rise; a cleanup may leave the baseline alone.
+    expect(count).toBeLessThanOrEqual(HEX_BASELINE);
   });
 });

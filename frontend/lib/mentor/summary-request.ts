@@ -10,7 +10,7 @@ import type { LessonContext } from "./types";
 // as `explain`, so it never matches. If a `lesson` ask ever gains a
 // selection, its caller must skip the check.
 
-/** The sheet's starter (mentor-sheet.tsx), and the ask every summary is built from */
+/** The Mentor tab's starter (mentor-view.tsx), and the ask every summary is built from */
 export const SUMMARY_MESSAGE = "Summarize this lesson";
 
 const SUMMARY_PHRASES = new Set([

@@ -23,7 +23,10 @@ export function HighlightHintBanner() {
   return (
     <div className="mt-6 mb-6 flex items-center gap-3 rounded-lg border border-[#2D7597]/20 bg-[#2D7597]/5 px-4 py-3 text-sm text-[#2D7597]">
       <IconHighlight className="h-4 w-4 shrink-0" />
-      <span>Select any text to highlight it, take notes, or save quotes.</span>
+      <span>
+        Select any text to highlight it, take notes, or save quotes. Turn on
+        Highlight mode in the Notes tab to highlight as you select.
+      </span>
       <button
         onClick={dismiss}
         aria-label="Dismiss highlight hint"

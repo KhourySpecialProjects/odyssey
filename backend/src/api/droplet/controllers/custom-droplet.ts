@@ -5,6 +5,7 @@ import {
   type DraftRef,
 } from '../../../lib/publish-edit';
 import { deepDeleteDroplet, type DeleteFlags } from '../../../lib/droplet-delete';
+import { reviewChanges } from '../../../lib/review-changes';
 import {
   publishWithReview,
   sendFeedback,
@@ -159,7 +160,29 @@ export default {
     );
   },
 
-  submitReview: emptyBodyHandler(submitForReview, 'Submitting failed.'),
+  async reviewChanges(ctx) {
+    const ref = parseDraftRef(ctx.params.id);
+    if (!ref) return fail(ctx, 404, DRAFT_GONE_MESSAGE);
+    const extra = Object.keys(ctx.query ?? {})[0];
+    if (extra) return fail(ctx, 400, `Invalid key ${extra}`);
+    return run(ctx, () => reviewChanges(ref), 'Loading the changes failed.');
+  },
+
+  async submitReview(ctx) {
+    const ref = parseDraftRef(ctx.params.id);
+    if (!ref) return fail(ctx, 404, DRAFT_GONE_MESSAGE);
+    const body = ctx.request.body;
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      return fail(ctx, 400, 'Body must be an object');
+    }
+    const extra = Object.keys(body).find((key) => key !== 'submitterId');
+    if (extra) return fail(ctx, 400, `Invalid key ${extra}`);
+    const id = (body as Record<string, unknown>).submitterId;
+    if (id !== undefined && (typeof id !== 'number' || !isRowId(id))) {
+      return fail(ctx, 400, 'submitterId must be a positive integer');
+    }
+    return run(ctx, () => submitForReview(ref, id as number | undefined), 'Submitting failed.');
+  },
   withdrawReview: emptyBodyHandler(withdrawFromReview, 'Withdrawing failed.'),
 
   async sendFeedback(ctx) {
@@ -167,20 +190,20 @@ export default {
     if (!ref) return fail(ctx, 404, DRAFT_GONE_MESSAGE);
     const body = parseReviewBody(ctx.request.body, ['reviewerId', 'summaryNote']);
     if ('error' in body) return fail(ctx, 400, body.error as string);
-    const note = body.summaryNote;
-    if (
-      note !== undefined &&
-      note !== null &&
-      (typeof note !== 'string' || note.length > MAX_NOTE)
-    ) {
-      return fail(ctx, 400, `summaryNote must be text of at most ${MAX_NOTE} characters`);
+    if (typeof body.summaryNote !== 'string') {
+      return fail(ctx, 400, 'summaryNote is required');
+    }
+    const note = body.summaryNote.trim();
+    if (!note) return fail(ctx, 400, 'summaryNote is required');
+    if (note.length > MAX_NOTE) {
+      return fail(ctx, 400, `summaryNote must be at most ${MAX_NOTE} characters`);
     }
     return run(
       ctx,
       () =>
         sendFeedback(ref, {
           reviewerId: body.reviewerId as number,
-          summaryNote: note as string | null | undefined,
+          summaryNote: note,
         }),
       'Sending feedback failed.',
     );

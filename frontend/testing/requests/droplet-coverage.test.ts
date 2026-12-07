@@ -708,6 +708,39 @@ describe("droplet-coverage — createDroplet", () => {
     expect(result).toEqual({ ok: false, error, data: null });
   });
 
+  it.each([
+    { case: "a 1-character name", input: { name: "A", type: "knowledge" } },
+    { case: "a blank name", input: { name: "   ", type: "knowledge" } },
+    { case: "no type", input: { name: "Valid name" } },
+    { case: "an unknown type", input: { name: "Valid name", type: "quiz" } },
+  ])("rejects $case without calling Strapi", async ({ input }) => {
+    const result = await createDroplet(input as any);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Invalid droplet details.",
+      data: null,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("applies the defaults when only name and type are given", async () => {
+    signInAs({ id: 3 });
+    getMockedFetchAPI().mockResolvedValueOnce([]);
+    fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 10 } }));
+
+    await createDroplet({ name: "Fresh", type: "skill" });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string).data;
+    expect(body).toMatchObject({
+      name: "Fresh",
+      type: "skill",
+      focusArea: "technical",
+      learningObjectives: [],
+    });
+    expect(body).not.toHaveProperty("difficulty");
+  });
+
   it("successfully creates a droplet", async () => {
     signInAs({ id: 3 });
     getMockedFetchAPI().mockResolvedValueOnce([]);
@@ -1706,12 +1739,12 @@ describe("droplet-coverage — documentIds", () => {
     fetchMock.mockResolvedValueOnce(makeFetchResponse({ data: { id: 3 } }));
 
     await createDroplet({
-      name: "N",
+      name: "Nn",
       focusArea: "technical",
       type: "knowledge",
       difficulty: "beginner",
       tagIds: [4, 5],
-      learningObjectives: ["a"],
+      learningObjectives: ["abc"],
     } as any);
 
     expect(resolveDocumentId).toHaveBeenCalledWith(

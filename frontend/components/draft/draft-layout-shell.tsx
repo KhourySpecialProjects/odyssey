@@ -12,7 +12,9 @@ import {
 import { cn } from "@/lib/utils";
 import { Sidebar } from "./sidebar";
 import { DraftTour, TOUR_KEY } from "./draft-tour";
-import { Droplet, User } from "@/types";
+import { DraftStatusBar } from "./draft-status-bar";
+import { SaveStateProvider } from "./save-state-context";
+import { Droplet, ReviewChanges, User } from "@/types";
 import { isReviewerFor } from "@/lib/review-roles";
 import {
   ReviewCommentsProvider,
@@ -22,9 +24,13 @@ import {
 import { ReviewFocusProvider } from "./review/review-focus-context";
 import { ReviewPanelDock } from "./review/review-panel-dock";
 import { ReviewTranscript } from "./review/review-transcript";
+import { ReviewBar } from "./review/review-bar";
+import { ReviewProgressProvider } from "./review/review-progress-context";
+import { ReviewChangesProvider } from "./review/review-changes-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
+import type { BadgeInfo } from "@/types/droplet-badge";
 import type { ReviewPanelData } from "@/lib/requests/reviews";
 
 interface DraftLayoutShellProps {
@@ -39,6 +45,9 @@ interface DraftLayoutShellProps {
     | "lessons"
     | "status"
     | "inReview"
+    | "reviewRound"
+    | "submittedAt"
+    | "submittedBy"
     | "focusArea"
     | "learningObjectives"
     | "isHidden"
@@ -52,6 +61,10 @@ interface DraftLayoutShellProps {
   reviewPanel?: ReviewPanelData | null;
   /** Names for the panel header's "Reviewed by … · Created by …" line */
   reviewMeta?: { reviewerName?: string | null; authorNames?: string[] };
+  /** What approving puts live, loaded by the layout so it shows on lesson pages too */
+  reviewChanges?: ReviewChanges | null;
+  /** The badge feature flag and the live droplet's picked badge */
+  badge?: BadgeInfo;
   children: React.ReactNode;
 }
 
@@ -120,6 +133,28 @@ function ReviewFrame({
   );
 }
 
+/** Tracks the reviewer's viewed lessons while reviewing; otherwise passes children through. */
+function ReviewProgressWrap({
+  enabled,
+  children,
+  reviewChanges,
+  ...rest
+}: {
+  enabled: boolean;
+  children: ReactNode;
+  reviewChanges: ReviewChanges | null;
+} & Omit<React.ComponentProps<typeof ReviewProgressProvider>, "children">) {
+  return enabled ? (
+    <ReviewProgressProvider {...rest}>
+      <ReviewChangesProvider initial={reviewChanges}>
+        {children}
+      </ReviewChangesProvider>
+    </ReviewProgressProvider>
+  ) : (
+    <>{children}</>
+  );
+}
+
 export function DraftLayoutShell({
   user,
   isAuthor,
@@ -127,6 +162,8 @@ export function DraftLayoutShell({
   availableDroplets,
   reviewPanel = null,
   reviewMeta,
+  reviewChanges = null,
+  badge,
   children,
 }: DraftLayoutShellProps) {
   const [expanded, setExpandedState] = useState(true);
@@ -219,38 +256,66 @@ export function DraftLayoutShell({
       >
         <ThreadRefresh dropletId={droplet.id}>
           <ReviewFocusProvider active={reviewing && panelMode === "open"}>
-            <div className="flex min-h-screen flex-col md:border-2 md:border-dashed md:border-slate-200 xl:flex-row md:dark:border-slate-700">
-              <DraftTour run={tourRun} setRun={setTourRun} />
-              <Sidebar
-                droplet={droplet}
-                user={user}
-                isAuthor={isAuthor}
-                availableDroplets={availableDroplets}
-                expanded={expanded}
-                setExpanded={setExpanded}
-                onRestartTour={restartTour}
-                hideReviewActions={reviewing}
-                lessonDots={dots}
-              />
-              <ReviewFrame
-                expanded={expanded}
-                reviewing={reviewing}
-                panelMode={panelMode}
-                mainRef={mainRef}
-                onOpen={openPanel}
-                onCollapse={() => setPanelMode("rail")}
-                transcript={
-                  <ReviewTranscript
-                    droplet={droplet}
-                    panel={reviewPanel}
-                    meta={reviewMeta}
-                    onScoresChange={setLiveScores}
-                  />
-                }
-              >
-                {children}
-              </ReviewFrame>
-            </div>
+            <SaveStateProvider>
+              <div className="flex min-h-screen flex-col md:border-2 md:border-dashed md:border-slate-200 xl:flex-row md:dark:border-slate-700">
+                <DraftTour run={tourRun} setRun={setTourRun} />
+                <Sidebar
+                  droplet={droplet}
+                  user={user}
+                  isAuthor={isAuthor}
+                  availableDroplets={availableDroplets}
+                  expanded={expanded}
+                  setExpanded={setExpanded}
+                  onRestartTour={restartTour}
+                  hideReviewActions={reviewing}
+                  lessonDots={dots}
+                  badge={badge}
+                />
+                <ReviewProgressWrap
+                  enabled={reviewing}
+                  reviewChanges={reviewChanges}
+                  dropletId={droplet.id}
+                  round={droplet.reviewRound ?? 0}
+                  reviewerId={user.id ?? 0}
+                  lessons={droplet.lessons ?? []}
+                >
+                  <ReviewFrame
+                    expanded={expanded}
+                    reviewing={reviewing}
+                    panelMode={panelMode}
+                    mainRef={mainRef}
+                    onOpen={openPanel}
+                    onCollapse={() => setPanelMode("rail")}
+                    transcript={
+                      <ReviewTranscript
+                        droplet={droplet}
+                        user={user}
+                        isAuthor={isAuthor}
+                        panel={reviewPanel}
+                        meta={reviewMeta}
+                        onScoresChange={setLiveScores}
+                      />
+                    }
+                  >
+                    <DraftStatusBar
+                      droplet={droplet}
+                      user={user}
+                      isAuthor={isAuthor}
+                      hidePill={reviewing}
+                    />
+                    {children}
+                    {reviewing && (
+                      <ReviewBar
+                        droplet={droplet as Droplet}
+                        reviewId={reviewPanel?.review?.id}
+                        user={user}
+                        isAuthor={isAuthor}
+                      />
+                    )}
+                  </ReviewFrame>
+                </ReviewProgressWrap>
+              </div>
+            </SaveStateProvider>
           </ReviewFocusProvider>
         </ThreadRefresh>
       </SentFeedbackProvider>

@@ -21,7 +21,11 @@ export default function DefaultToolbar({
 }) {
   return (
     <div
-      className={`w-full ${note ? "rounded-tl-md px-1" : "rounded-t-md border border-slate-200 border-b-transparent p-1"} light:bg-white dark:border-slate-500 dark:bg-slate-800`}
+      className={
+        note
+          ? "w-full px-1"
+          : "light:bg-white w-full rounded-t-md border border-slate-200 border-b-transparent p-1 dark:border-slate-500 dark:bg-slate-800"
+      }
     >
       <BoldTool editor={editor} />
       <ItalicTool editor={editor} />

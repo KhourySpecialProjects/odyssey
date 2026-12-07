@@ -82,7 +82,7 @@ describe("OnboardingQuizHost", () => {
       screen.getByRole("button", { name: "Go to my Activity" }),
     );
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(push).toHaveBeenCalledWith("/activity");
+    expect(push).toHaveBeenCalledWith("/home");
   });
 
   it("shows the empty message when the picks fetch fails", async () => {

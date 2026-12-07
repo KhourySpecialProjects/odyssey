@@ -1,9 +1,6 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { PlusIcon } from "lucide-react";
-import Link from "next/link";
 import { Droplet, Playlist, Voyage } from "@/types";
 import { cn } from "@/lib/utils";
 import { useEffect, useMemo } from "react";
@@ -115,40 +112,6 @@ export function MyContentTabs({
             );
           })}
         </div>
-
-        {activeTab === "droplets" && (
-          <Link href="/new/droplet">
-            <Button
-              after={<PlusIcon />}
-              size="sm"
-              className="bg-[#287697] text-white hover:bg-[#1f6080]"
-            >
-              New Droplet
-            </Button>
-          </Link>
-        )}
-        {activeTab === "playlists" && showPlaylists && (
-          <Link href="/new/playlist">
-            <Button
-              after={<PlusIcon />}
-              size="sm"
-              className="bg-[#287697] text-white hover:bg-[#1f6080]"
-            >
-              New Playlist
-            </Button>
-          </Link>
-        )}
-        {activeTab === "voyages" && showVoyages && (
-          <Link href="/new/voyage">
-            <Button
-              after={<PlusIcon />}
-              size="sm"
-              className="bg-[#287697] text-white hover:bg-[#1f6080]"
-            >
-              New Voyage
-            </Button>
-          </Link>
-        )}
       </div>
 
       {/* Toolbar: search + filters + sort */}

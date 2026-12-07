@@ -1224,12 +1224,16 @@ export async function getGroupDueDates(groupId: number): Promise<DueDate[]> {
 
 /**
  * All of the signed-in user's due dates, oldest first, from every page
- * (ODY-626). The user comes from the session; signed out gets none.
+ * (ODY-626). The user comes from the session; signed out gets none. With
+ * `groupId`, only that group's (a student's group timeline, ODY-1011).
  */
 export async function getUserDueDates({
   sort = ["dueDate:asc"],
   fields,
-}: Pick<StrapiRequestParams, "sort" | "fields"> = {}): Promise<DueDate[]> {
+  groupId,
+}: Pick<StrapiRequestParams, "sort" | "fields"> & {
+  groupId?: number;
+} = {}): Promise<DueDate[]> {
   const gate = await requireRole([]);
   if (!gate.ok) return [];
 
@@ -1237,7 +1241,10 @@ export async function getUserDueDates({
     urlParams: {
       sort,
       filters: {
-        $and: [{ authorized_user: { id: { $eq: gate.user.id } } }],
+        $and: [
+          { authorized_user: { id: { $eq: gate.user.id } } },
+          ...(groupId ? [{ group: { id: { $eq: groupId } } }] : []),
+        ],
       },
       populate: DUE_DATE_ITEM_POPULATE,
       fields: [...(fields || []), "dueDate"],
