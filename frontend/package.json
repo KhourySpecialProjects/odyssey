@@ -128,7 +128,7 @@
     "node-html-parser": "^9.0.7",
     "nuqs": "^2.10.3",
     "obscenity": "^0.4.6",
-    "papaparse": "^5.5.3",
+    "papaparse": "^5.7.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "posthog-js": "^1.450.1",
