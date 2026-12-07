@@ -11,7 +11,7 @@ export async function readPickedBadges(
   for (let i = 0; i < dropletIds.length; i += PICKED_LIMIT) {
     const result = await getPickedBadges(dropletIds.slice(i, i + PICKED_LIMIT));
     if (!result.ok) {
-      console.error("Picked badges read failed:", result.error);
+      console.error("Badges tab read failed:", result.error);
       return null;
     }
     badges.push(...result.data);
