@@ -82,7 +82,7 @@ export function CoverArt({
           className="transition-transform duration-500 motion-safe:group-hover:-translate-y-[3px]"
         >
           <path d={g.shallow} fill="rgb(var(--cov-shallow))" />
-          <path d={g.sand} fill="rgb(var(--island-sand))" />
+          <path d={g.sand} fill="rgb(var(--cov-sand))" />
           <path d={g.land} fill="rgb(var(--cov-land))" />
           <path
             d={g.contour}
@@ -104,7 +104,7 @@ export function CoverArt({
                 strokeWidth="1.5"
                 strokeLinecap="round"
               />
-              <path d={g.flag.flag} fill="rgb(var(--island-flag))" />
+              <path d={g.flag.flag} fill="rgb(var(--cov-flag))" />
             </g>
           )}
         </g>

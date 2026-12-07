@@ -59,3 +59,15 @@ describe("emblem rule", () => {
     expect(css).not.toMatch(/\.cov-emblem\s*\{[^}]*--cov-land/);
   });
 });
+
+describe("shared cover tokens", () => {
+  it.each(["--cov-sand", "--cov-flag"])(
+    "%s is defined in :root and .dark",
+    (t) => {
+      const re = (sel: string) =>
+        new RegExp(`(?:^|\\n)${sel}\\s*\\{[^}]*${t}:\\s*\\d+ \\d+ \\d+;`);
+      expect(css).toMatch(re(":root"));
+      expect(css).toMatch(re("\\.dark"));
+    },
+  );
+});

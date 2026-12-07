@@ -31,6 +31,8 @@ exports[`design tokens lists the token names 1`] = `
   "--code-border",
   "--code-ln",
   "--code-text",
+  "--cov-flag",
+  "--cov-sand",
   "--danger",
   "--danger-border",
   "--danger-fill",
