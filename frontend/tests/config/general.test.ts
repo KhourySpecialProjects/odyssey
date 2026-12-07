@@ -47,8 +47,21 @@ describe("getGeneralConfig (ODY-1001, Figma Top bar)", () => {
     expect(home.href).toBe("/home");
     expect(labels(home.menu)).toContain("My droplets");
     expect(explore.menu?.[0].href).toBe("/explore?contentType=droplets");
+    expect(groups.href).toBe("/g/dashboard");
     expect(groups.activePrefix).toBe("/g/");
-    expect(labels(groups.menu)).toContain("Groups I administer");
+  });
+
+  // The Groups page has no tabs since ODY-1038 (ODY-1043)
+  it.each([
+    ["a student", [Role.User], ["My Groups"]],
+    ["a content creator", [Role.ContentCreator], ["My Groups", "Create Group"]],
+    ["faculty", [Role.Faculty], ["My Groups", "Create Group"]],
+  ])("gives %s Groups' menu %j", (_who, roles, menu) => {
+    const groups = navFor(...roles).find((item) => item.label === "Groups")!;
+    expect(labels(groups.menu)).toEqual(menu);
+    expect(groups.menu?.map((i) => i.href)).toEqual(
+      ["/g/dashboard", "/g/management"].slice(0, menu.length),
+    );
   });
 
   it("shows only Explore when signed out", () => {
