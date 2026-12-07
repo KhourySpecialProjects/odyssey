@@ -14,8 +14,8 @@
 import {
   enrollInVoyage,
   markVoyageNodeComplete,
-  checkAndCompleteVoyageNode,
 } from "@/lib/requests/voyage-enrollment";
+import { checkAndCompleteVoyageNode } from "@/lib/requests/voyage-enrollment-server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCachedUser } from "@/lib/requests/cached";
 import { requireRole } from "@/lib/auth/require-role";
@@ -314,7 +314,7 @@ describe("voyage-enrollment-branches — checkAndCompleteVoyageNode: node with n
     // playlistDroplets: has 1 droplet
     mockedFetchAPI.mockResolvedValueOnce([{ id: 50, droplets: [{ id: 3 }] }]);
     // completedEnrollments: all droplets complete (1 of 1)
-    mockedFetchAPI.mockResolvedValueOnce([{ id: 900 }]);
+    mockedFetchAPI.mockResolvedValueOnce([{ id: 900, droplet: { id: 3 } }]);
     // voyage-enrollments for node 301's voyage
     mockedFetchAPI.mockResolvedValueOnce([{ id: 1000 }]);
     // existing completions for node 301
@@ -337,7 +337,7 @@ describe("voyage-enrollment-branches — checkAndCompleteVoyageNode: node with n
     ]);
     mockedFetchAPI.mockResolvedValueOnce([{ id: 55, droplets: [{ id: 10 }] }]);
     // completedEnrollments
-    mockedFetchAPI.mockResolvedValueOnce([{ id: 901 }]);
+    mockedFetchAPI.mockResolvedValueOnce([{ id: 901, droplet: { id: 10 } }]);
     // checkDropletVoyageNode: no voyage nodes directly reference this droplet
     mockedFetchAPI.mockResolvedValueOnce([]);
 
@@ -347,4 +347,33 @@ describe("voyage-enrollment-branches — checkAndCompleteVoyageNode: node with n
     // droplet voyage-nodes (single node skipped due to no voyage.id)
     expect(mockedFetchAPI).toHaveBeenCalledTimes(5);
   });
+});
+
+describe("checkAndCompleteVoyageNode: a playlist node needs each of its droplets finished", () => {
+  it.each([
+    ["two rows for one of its two droplets", [3, 3], false],
+    ["both droplets, one of them twice", [3, 4, 3], true],
+  ])(
+    "with completed enrollments for %s, it goes on to record the node: %s",
+    async (_, finishedDroplets, records) => {
+      mockedFetchAPI
+        .mockResolvedValueOnce([{ id: 50 }]) // playlists with droplet 3
+        .mockResolvedValueOnce([{ id: 301, voyage: { id: 20 } }]) // their nodes
+        .mockResolvedValueOnce([{ id: 50, droplets: [{ id: 3 }, { id: 4 }] }])
+        .mockResolvedValueOnce(
+          finishedDroplets.map((id, i) => ({ id: 900 + i, droplet: { id } })),
+        );
+      if (records) {
+        mockedFetchAPI
+          .mockResolvedValueOnce([{ id: 1000 }]) // the voyage enrollment
+          .mockResolvedValueOnce([{ id: 2000 }]); // node already recorded
+      }
+      mockedFetchAPI.mockResolvedValueOnce([]); // no node is the droplet itself
+
+      await checkAndCompleteVoyageNode(3, 1);
+
+      const paths = mockedFetchAPI.mock.calls.map(([path]) => path);
+      expect(paths.includes("/voyage-enrollments")).toBe(records);
+    },
+  );
 });

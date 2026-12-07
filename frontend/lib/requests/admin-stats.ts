@@ -1,8 +1,10 @@
 "use server";
 
 import qs from "qs";
-import { fetchAuthorizedUsersMetadata } from "./authorized-user";
-import { fetchEnrollmentMetadata } from "./enrollment";
+import { countAuthorizedUsers } from "./authorized-user-server";
+import { requireRole } from "@/lib/auth/require-role";
+import { AuthorizedUserRoleTitle } from "@/lib/globals";
+import { fetchEnrollmentMetadata } from "./enrollment-server";
 import { STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 
 const STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
@@ -74,7 +76,10 @@ export interface AdminDashboardStats {
   retentionRate: StatCardData & { currentPct: string; lastMonthPct: string };
 }
 
+/** System Admin only. Throws on a refused caller; the admin page already gates. */
 export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
+  const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
+  if (!gate.ok) throw new Error(gate.error);
   const cutoff = daysAgo(30);
 
   const [
@@ -88,11 +93,8 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
     lastMonthCompletedEnrollmentsResult,
   ] = await Promise.allSettled([
     // Users
-    fetchAuthorizedUsersMetadata({ pagination: { pageSize: 1, page: 1 } }),
-    fetchAuthorizedUsersMetadata({
-      filters: { createdAt: { $lt: cutoff } },
-      pagination: { pageSize: 1, page: 1 },
-    }),
+    countAuthorizedUsers(),
+    countAuthorizedUsers(cutoff),
     // Droplets
     fetchDropletCount(),
     fetchDropletCount(cutoff),
@@ -145,8 +147,8 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
       ? lastMonthCompletedEnrollmentsResult.value
       : null;
 
-  const currentUsers = currentUsersRes?.meta?.pagination?.total ?? 0;
-  const lastMonthUsers = lastMonthUsersRes?.meta?.pagination?.total ?? 0;
+  const currentUsers = currentUsersRes ?? 0;
+  const lastMonthUsers = lastMonthUsersRes ?? 0;
 
   const currentEnrollments =
     currentEnrollmentsRes?.meta?.pagination?.total ?? 0;

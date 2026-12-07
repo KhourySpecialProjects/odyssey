@@ -101,6 +101,7 @@ export const USER_POPULATES = {
           "focusArea",
           "difficulty",
           "isHidden",
+          "originalDropletId",
           "createdAt",
           "updatedAt",
         ],

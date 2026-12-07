@@ -31,6 +31,7 @@ function Count({ count }: { count?: number }) {
 export function Tabs({
   items,
   className,
+  contentClassName = "mt-4",
   "aria-label": ariaLabel,
   ...root
 }: {
@@ -40,6 +41,8 @@ export function Tabs({
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   className?: string;
+  /** Classes for each tab's content; defaults to a top margin */
+  contentClassName?: string;
 }) {
   const uncontrolled =
     root.value === undefined && root.defaultValue === undefined;
@@ -66,7 +69,8 @@ export function Tabs({
         <TabsPrimitive.Content
           key={item.value}
           value={item.value}
-          className="mt-4"
+          // Radix leaves an empty `hidden` panel; a `flex` class would show it
+          className={cn(contentClassName, "data-[state=inactive]:hidden")}
         >
           {item.content}
         </TabsPrimitive.Content>

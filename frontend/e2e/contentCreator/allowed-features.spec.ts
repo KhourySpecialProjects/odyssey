@@ -8,7 +8,7 @@ test.describe("Content Creator Navigation Tests", () => {
   });
 
   test("can access Activity page", async ({ page }) => {
-    await page.goto(`${BASE_URL}/activity`);
+    await page.goto(`${BASE_URL}/home`);
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.locator("h1")).toContainText(/Hi,/);
   });
@@ -25,7 +25,9 @@ test.describe("Content Creator Navigation Tests", () => {
 
   test("can access droplet creation page", async ({ page }) => {
     await page.goto(`${BASE_URL}/new/droplet`);
-    await expect(page.locator("h1")).toContainText("Create a Droplet");
+    await expect(
+      page.getByRole("dialog", { name: "New droplet" }),
+    ).toBeVisible();
   });
 
   test("can access playlist creation page", async ({ page }) => {
@@ -50,7 +52,7 @@ test.describe("Content Creator Workflow Tests", () => {
   });
 
   test("Activity page sidebar tabs work", async ({ page }) => {
-    await page.goto(`${BASE_URL}/activity`);
+    await page.goto(`${BASE_URL}/home`);
 
     await page.getByRole("button", { name: "Droplets" }).click();
     await page.waitForLoadState("networkidle");

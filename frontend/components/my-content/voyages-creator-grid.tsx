@@ -13,6 +13,7 @@ import {
   voyageMatchesFilters,
   VoyageFilterParams,
 } from "@/components/my-content/apply-sort-filter";
+import { voyageDraftHref } from "@/components/my-content/creator-links";
 import {
   CREATOR_DEFAULT_SORT,
   TAB_ALLOWED_PARAMS,
@@ -44,6 +45,7 @@ export function VoyagesCreatorGrid({
     return sorted
       .filter((v) => matchesSearch(v, q))
       .filter((v) => voyageMatchesFilters(v, filterParams));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterParams is derived from searchParams, which is already a dependency
   }, [voyages, sortKey, q, searchParams]);
 
   const clearFilters = () => {
@@ -103,6 +105,7 @@ export function VoyagesCreatorGrid({
                 : false
             }
             dashboardPage={true}
+            href={voyageDraftHref(voyage)}
           />
         </li>
       ))}

@@ -4,7 +4,7 @@ import DropletLoading from "@/app/(droplets)/d/loading";
 import NewDropletLoading from "@/app/(creation)/new/droplet/loading";
 import DraftLessonLoading from "@/app/(editing)/draft/d/[slug]/[lessonSlug]/loading";
 
-// Route loaders render inside layouts (e.g. /activity's column between the
+// Route loaders render inside layouts (e.g. /home's column between the
 // sidebar and friends panel). Viewport units (h-screen/w-screen) size the
 // wrapper to the whole window, so the spinner lands off-centre and clipped.
 describe.each([

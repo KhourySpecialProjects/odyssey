@@ -9,6 +9,8 @@ import {
 import { Sidebar } from "@/components/draft/sidebar";
 import { useRouter, usePathname } from "next/navigation";
 import { createDropletAnnouncement } from "@/lib/requests/feed";
+import { revalidateLesson } from "@/lib/requests/lesson";
+import { registerLessonEditor } from "@/lib/lesson-editor-registry";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { DropletStatus, DropletType, FocusArea } from "@/types";
 import { mockReview } from "@/testing/mocks/reviewsMock";
@@ -17,6 +19,10 @@ import type { useSharedSentFeedback } from "@/components/draft/review/review-com
 jest.mock("next/navigation", () => ({
   useRouter: jest.fn(),
   usePathname: jest.fn(),
+}));
+
+jest.mock("@/lib/requests/lesson", () => ({
+  revalidateLesson: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock("next-auth/react", () => ({
@@ -148,6 +154,7 @@ describe("Sidebar", () => {
 
   const mockRouter = {
     push: jest.fn(),
+    refresh: jest.fn(),
   };
 
   beforeEach(() => {
@@ -300,7 +307,6 @@ describe("Sidebar", () => {
     // Verify announcement was created and navigation happened
     await waitFor(() => {
       expect(createDropletAnnouncement).toHaveBeenCalledWith(
-        mockPublishedDroplet.name,
         mockPublishedDroplet.id,
       );
       expect(mockRouter.push).toHaveBeenCalledWith("/my-content");
@@ -378,6 +384,96 @@ describe("Sidebar", () => {
 
     const previewButton = screen.getByText("Preview");
     expect(previewButton).toBeInTheDocument();
+  });
+
+  describe("Preview waits for the pending autosave (ODY-471)", () => {
+    const renderSidebar = () =>
+      render(
+        <Sidebar
+          user={mockUser as any}
+          droplet={mockDroplet as any}
+          availableDroplets={[]}
+          {...defaultProps}
+        />,
+      );
+
+    it("flushes the autosave, revalidates, then navigates to the preview", async () => {
+      (usePathname as jest.Mock).mockReturnValue(
+        "/draft/d/test-droplet/lesson-1",
+      );
+      const order: string[] = [];
+      mockRouter.push.mockImplementation(() => order.push("push"));
+      (revalidateLesson as jest.Mock).mockImplementation(async () => {
+        order.push("revalidate");
+      });
+      const onFlush = () => {
+        order.push("flush");
+        setTimeout(
+          () => window.dispatchEvent(new CustomEvent("flush-save-complete")),
+          0,
+        );
+      };
+      window.addEventListener("flush-save-request", onFlush);
+      const unregister = registerLessonEditor();
+      renderSidebar();
+
+      fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+      await waitFor(() => expect(mockRouter.push).toHaveBeenCalled());
+
+      window.removeEventListener("flush-save-request", onFlush);
+      unregister();
+      expect(order).toEqual(["flush", "revalidate", "push"]);
+      expect(mockRouter.push).toHaveBeenCalledWith("/d/test-droplet/lesson-1");
+    });
+
+    it("navigates without waiting when no lesson editor is mounted", async () => {
+      jest.useFakeTimers();
+      try {
+        renderSidebar();
+        fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+        // Far less than the 5 s safety net
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(100);
+        });
+        expect(revalidateLesson).toHaveBeenCalled();
+        expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("still navigates when a registered editor never answers the flush", async () => {
+      jest.useFakeTimers();
+      const unregister = registerLessonEditor();
+      try {
+        renderSidebar();
+        fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(100);
+        });
+        expect(mockRouter.push).not.toHaveBeenCalled();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(6000);
+        });
+        expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      } finally {
+        unregister();
+        jest.useRealTimers();
+      }
+    });
+
+    it("still navigates when no editor answers the flush request", async () => {
+      jest.useFakeTimers();
+      const unregister = registerLessonEditor();
+      renderSidebar();
+      fireEvent.click(screen.getByRole("link", { name: "Preview" }));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(6000);
+      });
+      jest.useRealTimers();
+      unregister();
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("Pre-publish checks link", () => {
@@ -504,9 +600,6 @@ describe("Sidebar", () => {
 
     const publish = ["publish", "Publish"];
     const publishChanges = ["publishDraft", "Publish changes"];
-    const publishWithReview = ["publishWithReview", "Publish"];
-    const publishChangesWithReview = ["publishWithReview", "Publish changes"];
-    const sendFeedback = ["sendFeedback", "Send feedback"];
     const submitForReview = ["requestReview", "Submit for review"];
     const withdraw = ["withdrawReview", "Withdraw from review"];
 
@@ -517,19 +610,9 @@ describe("Sidebar", () => {
       // Someone else's draft out of review, such as one its creator withdrew,
       // isn't the Admin's to publish (ODY-860)
       [SysAdmin, "new draft", false, []],
-      [
-        SysAdmin,
-        "new draft in review",
-        false,
-        [publishWithReview, sendFeedback],
-      ],
+      [SysAdmin, "new draft in review", false, []],
       [SysAdmin, "edit draft", false, []],
-      [
-        SysAdmin,
-        "edit draft in review",
-        false,
-        [publishChangesWithReview, sendFeedback],
-      ],
+      [SysAdmin, "edit draft in review", false, []],
       [SysAdmin, "new draft", true, [publish]],
       [SysAdmin, "edit draft", true, [publishChanges]],
       // Faculty never act on someone else's droplet (ODY-798, 2026-10-26).
@@ -544,19 +627,9 @@ describe("Sidebar", () => {
       [Faculty, "edit draft in review", true, [withdraw]],
       // Content Editors act only on a droplet that is in review
       [ContentEditor, "new draft", false, []],
-      [
-        ContentEditor,
-        "new draft in review",
-        false,
-        [publishWithReview, sendFeedback],
-      ],
+      [ContentEditor, "new draft in review", false, []],
       [ContentEditor, "edit draft", false, []],
-      [
-        ContentEditor,
-        "edit draft in review",
-        false,
-        [publishChangesWithReview, sendFeedback],
-      ],
+      [ContentEditor, "edit draft in review", false, []],
       [ContentEditor, "new draft in review", true, [withdraw]],
       [ContentCreator, "new draft", true, [submitForReview]],
       [ContentCreator, "new draft in review", true, [withdraw]],
@@ -678,14 +751,14 @@ describe("Sidebar", () => {
       },
     );
 
-    it("a non-author Content Editor sees Publish and Send feedback, not Withdraw or Request changes", () => {
+    it("a non-author Content Editor gets no sidebar buttons: ReviewDecision lives in the transcript", () => {
       expect(
         renderActions(
           [ContentEditor],
           draftStates["new draft in review"],
           false,
         ),
-      ).toEqual([publishWithReview, sendFeedback]);
+      ).toEqual([]);
     });
 
     it.each<
@@ -788,35 +861,18 @@ describe("Sidebar", () => {
           />,
         );
 
-      it("hides Add lesson and Auto-format and labels the droplet for an author", () => {
+      it("hides Add lesson and Auto-format for an author", () => {
         const { container } = renderSidebar([ContentCreator], true);
 
         expect(screen.queryByTestId("add-lesson")).toBeNull();
         expect(container.querySelector("#tour-auto-format")).toBeNull();
-        expect(screen.getByText("In review")).toBeInTheDocument();
       });
 
-      it("keeps Add lesson and Auto-format for a reviewer, who still sees the label", () => {
+      it("keeps Add lesson and Auto-format for a reviewer", () => {
         const { container } = renderSidebar([ContentEditor], false);
 
         expect(screen.getByTestId("add-lesson")).toBeInTheDocument();
         expect(container.querySelector("#tour-auto-format")).not.toBeNull();
-        expect(screen.getByText("In review")).toBeInTheDocument();
-      });
-
-      it("shows no In review label outside review", () => {
-        render(
-          <Sidebar
-            user={{ ...mockUser, roles: [ContentCreator] } as any}
-            droplet={mockDroplet as any}
-            availableDroplets={[]}
-            {...defaultProps}
-            isAuthor
-          />,
-        );
-
-        expect(screen.queryByText("In review")).toBeNull();
-        expect(screen.getByTestId("add-lesson")).toBeInTheDocument();
       });
     });
   });
@@ -905,6 +961,60 @@ describe("Sidebar", () => {
       const { instance } = bodyObserver();
       unmount();
       expect(instance.disconnect).toHaveBeenCalled();
+    });
+  });
+  describe("Badge section", () => {
+    const picked = { dropletId: 1, title: "Test Droplet", emblemSvg: "<svg/>" };
+    const renderBadge = (
+      badge: any,
+      droplet: any = mockDroplet,
+      isAuthor = true,
+    ) =>
+      render(
+        <Sidebar
+          user={mockUser as any}
+          droplet={droplet}
+          availableDroplets={[]}
+          {...defaultProps}
+          isAuthor={isAuthor}
+          badge={badge}
+        />,
+      );
+
+    it.each([
+      ["flag off, no badge", { enabled: false, picked: null }, null],
+      ["no badge yet", { enabled: true, picked: null }, "button"],
+      ["badge picked", { enabled: true, picked }, "img"],
+      ["badge picked, flag off", { enabled: false, picked }, "img"],
+    ])("%s", (_name, badge, shows) => {
+      renderBadge(badge);
+      const heading = screen.queryByRole("heading", { name: "Badge" });
+      expect(!!heading).toBe(shows !== null);
+      if (shows === "button") {
+        expect(
+          screen.getByRole("button", { name: "Pick a badge" }),
+        ).toBeEnabled();
+      }
+      if (shows === "img") {
+        expect(
+          screen.getByRole("img", { name: "Test Droplet badge" }),
+        ).toBeVisible();
+      }
+    });
+
+    it("shows a non-author the badge but no pick button", () => {
+      renderBadge({ enabled: true, picked: null }, mockDroplet, false);
+      expect(screen.queryByRole("heading", { name: "Badge" })).toBeNull();
+    });
+
+    it("is read-only while in review", () => {
+      renderBadge(
+        { enabled: true, picked: null },
+        { ...mockDroplet, inReview: true },
+      );
+      expect(
+        screen.getByRole("button", { name: "Pick a badge" }),
+      ).toBeDisabled();
     });
   });
 });

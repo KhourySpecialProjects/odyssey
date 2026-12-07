@@ -19,6 +19,7 @@ type BlockNoteTextStyles = {
   underline?: boolean;
   code?: boolean;
   latex?: boolean;
+  inlineLatex?: boolean;
 };
 
 type BlockNoteInlineContent = {
@@ -91,7 +92,7 @@ function renderTextWithStyles(
 ): string {
   if (!styles) return escapeHtml(text);
 
-  if (styles.latex) {
+  if (styles.latex || styles.inlineLatex) {
     return `$${text}$`;
   }
 

@@ -1,9 +1,12 @@
 import { DropletsGrid } from "@/components/explore/droplets-grid";
 import { DropletsSkeleton } from "@/components/explore/droplets-skeleton";
-import { Filter } from "@/components/explore/filter";
-import { Search } from "@/components/explore/search";
-import { Sort } from "@/components/explore/sort";
-import { TagFilter } from "@/components/explore/tag-filter";
+import { ExploreToolbar } from "@/components/explore/explore-toolbar";
+import { getTagFacet } from "@/components/explore/tag-filter";
+import {
+  splitParam,
+  withFacetCounts,
+  type FacetItem,
+} from "@/lib/explore-filters";
 import {
   defaultSort,
   DROPLET_FILTERS,
@@ -16,7 +19,7 @@ import { ContentTypeSelector } from "@/components/explore/content-type-selector"
 import { PlaylistsGrid } from "@/components/explore/playlists-grid";
 import { VoyagesGrid } from "@/components/explore/voyages-grid";
 import { getDroplets } from "@/lib/requests/droplet";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getVoyages } from "@/lib/requests/voyage";
 import { ExploreSearchProvider } from "@/components/explore/explore-search-provider";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
@@ -58,6 +61,7 @@ export default async function ExplorePage({
     sort,
     type,
     focusArea,
+    difficulty,
     tags,
     contentType: rawContentType,
   } = (await searchParams) as { [key: string]: string };
@@ -67,10 +71,13 @@ export default async function ExplorePage({
     ? (rawContentType as ContentType)
     : "droplets";
   const { sortKey } = sorting.find((item) => item.slug === sort) || defaultSort;
+  const publishedDroplets = [
+    { status: { $eq: "published" } },
+    { isHidden: false },
+  ];
   const dropletFilters = {
     $and: [
-      { status: { $eq: "published" } },
-      { isHidden: false },
+      ...publishedDroplets,
       type
         ? { $or: type.split(",").map((val) => ({ type: { $eq: val } })) }
         : {},
@@ -79,6 +86,13 @@ export default async function ExplorePage({
             $or: focusArea
               .split(",")
               .map((val) => ({ focusArea: { $eq: val } })),
+          }
+        : {},
+      difficulty
+        ? {
+            $or: difficulty
+              .split(",")
+              .map((val) => ({ difficulty: { $eq: val } })),
           }
         : {},
       tags
@@ -93,33 +107,59 @@ export default async function ExplorePage({
   const playlistFilters = { $and: [{ isPublic: true }] };
 
   // Only the active tab needs full tile data; the other tabs only feed the
-  // counts in ContentTypeSelector, so they fetch ids alone.
-  const [droplets, playlists, voyages] = await Promise.all([
-    contentType === "droplets"
-      ? getDroplets({
-          filters: dropletFilters,
-          fields: DROPLET_TILE_FIELDS,
-          populate: DROPLET_TILE_POPULATE,
-        })
-      : getDroplets({ filters: dropletFilters, fields: ["id"], populate: {} }),
-    contentType === "playlists"
-      ? getPlaylists({
-          filters: playlistFilters,
-          populate: {
-            droplets: {
-              fields: ["id"],
-              populate: { lessons: { fields: ["id"] } },
+  // counts in ContentTypeSelector, so they fetch ids alone. The droplets tab
+  // also reads the facet fields of every published droplet, so each filter
+  // option can show what choosing it would give.
+  const onDroplets = contentType === "droplets";
+  const [droplets, playlists, voyages, facetSource, tagFacet] =
+    await Promise.all([
+      contentType === "droplets"
+        ? getDroplets({
+            filters: dropletFilters,
+            fields: DROPLET_TILE_FIELDS,
+            populate: DROPLET_TILE_POPULATE,
+          })
+        : getDroplets({
+            filters: dropletFilters,
+            fields: ["id"],
+            populate: {},
+          }),
+      contentType === "playlists"
+        ? getPlaylists({
+            filters: playlistFilters,
+            populate: {
+              droplets: {
+                fields: ["id"],
+                populate: { lessons: { fields: ["id"] } },
+              },
+              authorized_users: { fields: ["id"] },
             },
-            authorized_users: { fields: ["id"] },
-          },
-        })
-      : getPlaylists({
-          filters: playlistFilters,
-          fields: ["id"],
-          populate: {},
-        }),
-    getVoyages(),
-  ]);
+          })
+        : getPlaylists({
+            filters: playlistFilters,
+            fields: ["id"],
+            populate: {},
+          }),
+      getVoyages(),
+      onDroplets
+        ? getDroplets({
+            filters: { $and: publishedDroplets },
+            fields: ["focusArea", "type", "difficulty"],
+            populate: { tags: { fields: ["slug"] } },
+          })
+        : [],
+      onDroplets ? getTagFacet() : null,
+    ]);
+  const facets = withFacetCounts(
+    [...DROPLET_FILTERS, ...(tagFacet ? [tagFacet] : [])],
+    facetSource as FacetItem[],
+    {
+      focusArea: splitParam(focusArea),
+      type: splitParam(type),
+      difficulty: splitParam(difficulty),
+      tags: splitParam(tags),
+    },
+  );
 
   return (
     <ExploreSearchProvider>
@@ -141,26 +181,12 @@ export default async function ExplorePage({
           />
         </div>
 
-        <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-center">
-          <Search />
-          <div className="flex flex-1 flex-row flex-wrap items-center justify-end gap-2">
-            {contentType === "droplets" &&
-              DROPLET_FILTERS.map((filter) => (
-                <Filter
-                  key={filter.name}
-                  name={filter.name}
-                  label={filter.label}
-                  options={filter.options}
-                />
-              ))}
-            {contentType === "droplets" && <TagFilter />}
-            {contentType === "droplets" && (
-              <Sort options={sorting} defaultValue={defaultSort} />
-            )}
-            {contentType === "playlists" && (
-              <Sort options={playlistSorting} defaultValue={defaultSort} />
-            )}
-          </div>
+        <div className="mb-6">
+          <ExploreToolbar
+            facets={onDroplets ? facets : []}
+            sortOptions={onDroplets ? sorting : playlistSorting}
+            resultCount={droplets.length}
+          />
         </div>
 
         <div>

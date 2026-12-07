@@ -1,6 +1,6 @@
 import { ContentCreatorBlock } from "@/components/footer/content-creator-block";
 import { GradientBackground } from "@/components/gradient-bg";
-import { fetchWebsiteCreators } from "@/lib/requests/authorized-user";
+import { fetchWebsiteCreators } from "@/lib/requests/authorized-user-server";
 import { Metadata } from "next";
 
 export const dynamic = "force-dynamic";

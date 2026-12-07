@@ -1,6 +1,6 @@
 import { getMyStreak, reviveStreak } from "@/lib/requests/streaks";
 import { requireRole } from "@/lib/auth/require-role";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { getStreakFor, reviveStreakDay } from "@/lib/streak-days";
 import type { Streak } from "@/lib/streaks";
 import {
@@ -9,7 +9,7 @@ import {
 } from "@/testing/helpers/server-action-auth";
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 jest.mock("@/lib/streak-days", () => ({

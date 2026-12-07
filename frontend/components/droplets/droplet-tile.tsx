@@ -1,14 +1,10 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import {
-  convertBlockNoteToMarkdown,
-  uppercaseFirstChar,
-  getDifficultyBadgeColor,
-  cn,
-} from "@/lib/utils";
+import { uppercaseFirstChar, getDifficultyBadgeColor, cn } from "@/lib/utils";
 import { getTagColors } from "@/lib/tag-colors";
-import { authorByline, authorNames, formatName } from "@/lib/author-names";
+import { authorByline, authorNames } from "@/lib/author-names";
+import { downloadDropletMarkdown } from "@/lib/droplet-markdown";
 import { Droplet } from "@/types";
 import Link from "next/link";
 
@@ -22,7 +18,6 @@ import { DateTime } from "luxon";
 import {
   archiveDroplet,
   favoriteDroplet,
-  getDropletBySlug,
   setDropletHidden,
 } from "@/lib/requests/droplet";
 import { IconDownload, IconHeart, IconHeartFilled } from "@tabler/icons-react";
@@ -41,6 +36,8 @@ interface DropletTileProps {
   isCreator?: boolean;
   creatorArchive?: boolean;
   showCreatedDate?: boolean;
+  /** Overrides the main link target (not compact or profile). */
+  href?: string;
 }
 
 export function DropletTile({
@@ -56,6 +53,7 @@ export function DropletTile({
   isCreator,
   creatorArchive,
   showCreatedDate = false,
+  href,
 }: DropletTileProps) {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [isTextClamped, setIsTextClamped] = useState(false);
@@ -142,7 +140,7 @@ export function DropletTile({
     try {
       const result = creatorArchive
         ? await setDropletHidden(droplet.id, !isArchived)
-        : await archiveDroplet(droplet, isArchived ? false : true);
+        : await archiveDroplet(droplet.id, isArchived ? false : true);
       if (result.success) {
         toast.success(
           isArchived
@@ -165,7 +163,7 @@ export function DropletTile({
     const newFavoriteState = !isFavorited;
 
     try {
-      const result = await favoriteDroplet(droplet, newFavoriteState);
+      const result = await favoriteDroplet(droplet.id, newFavoriteState);
 
       if (result.success) {
         setIsFavorited((prev) => !prev);
@@ -183,167 +181,6 @@ export function DropletTile({
     } finally {
       setIsFavoritePending(false);
     }
-  }
-
-  async function exportDropletMarkdown() {
-    const fullDroplet = await getDropletBySlug(droplet.slug, {
-      populate: {
-        authorized_users: { fields: ["firstName", "lastName"] },
-        learningObjectives: { fields: ["objective"] },
-        nextSteps: { fields: ["label", "url"] },
-        prerequisites: { fields: ["name"] },
-        postrequisites: { fields: ["name"] },
-        tags: { fields: ["name"] },
-        lessons: {
-          fields: ["*"],
-          populate: {
-            blocks: {
-              on: {
-                "droplets.generic": { fields: ["content"] },
-                "droplets.expandable": { fields: ["title", "content"] },
-                "droplets.callout": {
-                  fields: ["content", "type", "color", "iconEnabled"],
-                },
-                "droplets.video": { fields: ["url"] },
-                "droplets.quiz": {
-                  populate: {
-                    questions: { populate: { answerOptions: true } },
-                  },
-                },
-                "droplets.open-ended-quiz": {
-                  populate: { questions: true },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-    if (!fullDroplet) throw new Error("Droplet not found");
-
-    const contentMeta = `# ${fullDroplet.name}
-
-## **Metadata**
-
-Type: ${fullDroplet.type}
-Focus Area: ${fullDroplet.focusArea}
-Difficulty: ${fullDroplet.difficulty || "Not set"}
-
-### Tags
-${fullDroplet.tags?.map((tag) => `* ${tag.name}`).join("\n") || "No tags"}
-
-### Authors
-${
-  fullDroplet.authorized_users
-    ?.map(formatName)
-    .filter(Boolean)
-    .map((name) => `* ${name}`)
-    .join("\n") || "No authors"
-}
-
-### Description
-${fullDroplet.description ? fullDroplet.description.concat("\n") : "No description"}
-
-### Overview
-${fullDroplet.overview ? fullDroplet.overview.concat("\n") : "No overview"}
-
-### Learning Objectives
-${fullDroplet.learningObjectives?.map((objective) => `* ${objective.objective}`).join("\n") || "No objectives"}
-
-### Next Steps
-${fullDroplet.nextSteps?.map((resource) => `* ${resource.label} linked to: ${resource.url}`).join("\n") || "No next steps"}
-
-### Prerequisites
-${fullDroplet.prerequisites?.map((prereq) => `* ${prereq.name}`).join("\n") || "No prereqs"}
-
-### Postrequisites
-${fullDroplet.postrequisites?.map((postreq) => `* ${postreq.name}`).join("\n") || "No postreqs"}`;
-
-    const contentLessons = `
-## **Lessons**
-${
-  fullDroplet.lessons
-    ?.map(
-      (lesson) => `
-### ${lesson.name}
-
-${
-  lesson.blocksVersion === "v2" && lesson.blocksV2
-    ? convertBlockNoteToMarkdown(lesson.blocksV2)
-    : lesson.blocks
-        ?.map((block) => {
-          if (block.__component === "droplets.generic") {
-            return `#### Generic Droplet\n\n${block.content}`;
-          }
-
-          if (block.__component === "droplets.expandable") {
-            return `#### Expandable Droplet\n\n##### ${block.title}\n\n${block.content}`;
-          }
-
-          if (block.__component === "droplets.callout") {
-            const calloutContent = block.content
-              .map((contentBlock) =>
-                contentBlock.children.map((child) => child.text).join(""),
-              )
-              .join("\n");
-            return `#### Callout Droplet\n\nColor: ${block.color}\nType: ${block.type}\n\n${calloutContent}`;
-          }
-
-          if (block.__component === "droplets.video") {
-            return `#### Video\n\nVideo Link: ${block.url}`;
-          }
-
-          if (block.__component === "droplets.quiz") {
-            const quizContent = block.questions
-              .map(
-                (question, qIndex) =>
-                  `${qIndex + 1}. ${question.content}\n${question.answerOptions
-                    .map(
-                      (answer, aIndex) =>
-                        `   ${aIndex + 1}. Answer: ${answer.content} is ${answer.isCorrect ? "correct" : "incorrect"}`,
-                    )
-                    .join("\n")}`,
-              )
-              .join("\n");
-            return `#### Quiz\n\n${quizContent}`;
-          }
-
-          if (block.__component === "droplets.open-ended-quiz") {
-            const openEndedContent = block.questions
-              .map(
-                (question, qIndex) =>
-                  `${qIndex + 1}. ${question.content}\n   * Answer: ${question.correctAnswer}`,
-              )
-              .join("\n");
-            return `#### Open-Ended Quiz\n\n${openEndedContent}`;
-          }
-
-          return "";
-        })
-        .join("\n\n") || ""
-}
-`,
-    )
-    .join("\n") || "No lessons"
-}
-`;
-
-    // creating a binary large object file of markdown type
-    const blob = new Blob([contentMeta.concat(contentLessons)], {
-      type: "text/markdown",
-    });
-
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${fullDroplet.name}.md`;
-
-    document.body.appendChild(link);
-    link.click();
-
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   }
 
   if (compact) {
@@ -388,7 +225,10 @@ ${
     <Link
       draggable={false}
       className="block h-full"
-      href={(droplet.status == "draft" ? `/draft` : "") + `/d/${droplet.slug}`}
+      href={
+        href ??
+        (droplet.status == "draft" ? `/draft` : "") + `/d/${droplet.slug}`
+      }
     >
       <li className="flex h-full flex-col overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] p-2 transition-colors hover:border-slate-300 dark:border-slate-500 dark:bg-slate-800">
         <div className="flex flex-1 flex-col gap-3 p-4">
@@ -569,7 +409,7 @@ ${
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  exportDropletMarkdown().catch((error) => {
+                  downloadDropletMarkdown(droplet.slug).catch((error) => {
                     console.error("Error exporting droplet:", error);
                     toast.error("Failed to export Markdown. Please try again.");
                   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { CheckIcon, Plus, X } from "lucide-react";
 import {
   Command,
@@ -17,7 +17,8 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { AuthorizedUser } from "@/types";
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { searchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { useUserCards } from "@/hooks/use-user-cards";
 import { cn } from "@/lib/utils";
 
 interface UserMultiSelectProps {
@@ -30,25 +31,12 @@ export function UserMultiSelect({
   selectedIds,
   onChange,
 }: UserMultiSelectProps) {
-  const [users, setUsers] = useState<AuthorizedUser[]>([]);
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      const fetchedUsers = await fetchAuthorizedUsers();
-      setUsers(fetchedUsers);
-    };
-    fetchUsers();
-  }, []);
-
-  const selectedUsers = useMemo(
-    () => users.filter((u) => selectedIds.includes(u.id)),
-    [users, selectedIds],
-  );
+  const selectedUsers = useUserCards(selectedIds);
 
   const getUserLabel = (user: AuthorizedUser) =>
     user.firstName && user.lastName
       ? `${user.firstName} ${user.lastName}`
-      : user.email;
+      : user.email ?? "Unnamed user";
 
   return (
     <div className="space-y-2">
@@ -92,29 +80,33 @@ export function UserPickerButton({
   const [users, setUsers] = useState<AuthorizedUser[]>([]);
   const [search, setSearch] = useState("");
 
+  // Search on the server (a session is required) instead of loading everyone.
   useEffect(() => {
-    const fetchUsers = async () => {
-      const fetchedUsers = await fetchAuthorizedUsers();
-      setUsers(fetchedUsers);
+    const term = search.trim();
+    if (!term) {
+      setUsers([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchAuthorizedUsers(term);
+        if (!cancelled) setUsers(Array.isArray(results) ? results : []);
+      } catch (error) {
+        if (!cancelled) setUsers([]);
+        console.error("User search failed:", error);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
-    fetchUsers();
-  }, []);
-
-  const filteredUsers = useMemo(() => {
-    const searchLower = search.toLowerCase();
-    return users.filter((user) => {
-      const fullName = `${user.firstName} ${user.lastName}`
-        .toLowerCase()
-        .trim();
-      const email = user.email.toLowerCase();
-      return fullName.includes(searchLower) || email.includes(searchLower);
-    });
-  }, [users, search]);
+  }, [search]);
 
   const getUserLabel = (user: AuthorizedUser) =>
     user.firstName && user.lastName
       ? `${user.firstName} ${user.lastName}`
-      : user.email;
+      : user.email ?? "Unnamed user";
 
   return (
     <Popover>
@@ -131,7 +123,7 @@ export function UserPickerButton({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[400px] p-0" align="end" side="bottom">
-        <Command>
+        <Command shouldFilter={false}>
           <CommandInput
             placeholder="Search users..."
             onValueChange={setSearch}
@@ -139,7 +131,7 @@ export function UserPickerButton({
           <CommandList>
             <CommandEmpty>No users found.</CommandEmpty>
             <CommandGroup className="max-h-[260px] overflow-y-auto">
-              {filteredUsers.map((user) => {
+              {users.map((user) => {
                 const isSelected = selectedIds.includes(user.id);
                 return (
                   <CommandItem

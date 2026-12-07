@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { AuthorizedUsers } from "@/components/admin/users/authorized-users";
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user-server";
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   fetchAuthorizedUsers: jest.fn(),
 }));
 

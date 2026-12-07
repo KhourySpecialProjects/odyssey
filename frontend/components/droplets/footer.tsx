@@ -1,9 +1,9 @@
 "use client";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Droplet, Lesson } from "@/types";
-import { IconArrowLeft, IconArrowRight, IconLock } from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowRight } from "@tabler/icons-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { updateViewedLessons } from "@/lib/requests/enrollment";
 import {
   isLessonQuizCompleted,
@@ -38,7 +38,6 @@ export default function DropletFooter({
   const pathname = usePathname();
   const router = useRouter();
   const [canProceed, setCanProceed] = useState(false);
-  const [isPending, startTransition] = useTransition();
   const markViewed = useViewedLessonsStore((s) => s.markViewed);
   const unmarkViewed = useViewedLessonsStore((s) => s.unmarkViewed);
   // Includes lessons whose save is still in flight (see viewed-lessons-store)
@@ -111,29 +110,29 @@ export default function DropletFooter({
     }
   };
 
-  const handleMarkAsComplete = () => {
-    if (!enrollmentId || !currentLessonId || !droplet.lessons) return;
-    const allDropletLessonIds = droplet.lessons.map((l) => l.id);
-    startTransition(async () => {
-      // Same action as "Next" so finishing the last lesson here also records
-      // the droplet's completion (isComplete + completionDate).
-      // A rejected call (network drop, redeployed action) is a failure too;
-      // left uncaught it would reach the lesson's error boundary
-      const result = await updateViewedLessons(
-        enrollmentId,
-        currentLessonId,
-        allDropletLessonIds,
-      ).catch(() => ({ success: false as const }));
-      // No router.refresh(): the action's revalidateTag already re-renders
-      // the route, and a refresh here would be a second full server render.
-      if (!result.success) {
-        console.error("Failed to mark lesson as complete");
-        toast.error("Failed to mark lesson as complete");
-      } else if (!result.alreadyViewed) {
-        // The banner below lights in place, so no toast
-        void refreshStreakAfterLesson({ announce: false });
-      }
+  /**
+   * The gated Next sends the learner to the first check-in still waiting for
+   * an answer instead of moving on. Focus goes to the section (it's
+   * programmatically focusable) so keyboard and screen reader users land there.
+   */
+  const goToCheckIn = () => {
+    const checkIns = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-check-in]"),
+    );
+    const target =
+      checkIns.find(
+        (el) =>
+          el.querySelectorAll('[role="question"]').length !==
+          el.querySelectorAll('[role="status"]').length,
+      ) ?? checkIns[0];
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "center",
     });
+    target.focus({ preventScroll: true });
   };
 
   useEffect(() => {
@@ -237,51 +236,39 @@ export default function DropletFooter({
     <div className="flex w-full flex-col justify-start">
       <div className="mt-2 flex w-full flex-row items-center justify-between gap-2 pb-12">
         {previous ? (
-          <PaginationLinkWrapper link={previous.link} canProceed={true}>
-            <IconArrowLeft className="h-4 w-4" />
+          <PaginationButton link={previous.link}>
+            <IconArrowLeft />
             Previous
-          </PaginationLinkWrapper>
+          </PaginationButton>
         ) : (
           <div className="flex-1"></div>
         )}
 
-        <div className="flex items-center gap-2">
-          {isOnLesson && enrollmentId && (
-            <button
-              onClick={handleMarkAsComplete}
-              disabled={isPending || isCompleted || !canProceed}
-              className="flex h-10 items-center justify-center rounded-lg border border-[#2D7597] bg-[#2D7597] px-4 text-sm font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78] disabled:pointer-events-none disabled:opacity-50"
-            >
-              {isPending
-                ? "Saving..."
-                : isCompleted
-                  ? "Completed"
-                  : "Mark as complete"}
-            </button>
-          )}
-
-          {next ? (
-            <PaginationLinkWrapper
+        {next ? (
+          canProceed ? (
+            <PaginationButton
               link={next.link}
-              canProceed={canProceed}
+              brand
               onClick={nextIsRecap ? saveBeforeRecap : saveInBackground}
               awaitOnClick={nextIsRecap}
               label={nextIsRecap ? undefined : `Next: ${next.name}`}
             >
               {nextIsRecap ? (
-                <span>Finish → Recap</span>
+                <span>Finish droplet</span>
               ) : (
                 <>
                   <span className="shrink-0">Next</span>
                   <span className="max-w-[12rem] truncate">: {next.name}</span>
                 </>
               )}
-              <IconArrowRight className="h-4 w-4 shrink-0" />
-            </PaginationLinkWrapper>
+              <IconArrowRight />
+            </PaginationButton>
           ) : (
-            <div className="flex-1"></div>
-          )}
-        </div>
+            <Button onClick={goToCheckIn}>Answer the check-in ↓</Button>
+          )
+        ) : (
+          <div className="flex-1"></div>
+        )}
       </div>
       {isOnLesson && enrollmentId && (
         <StreakLessonBanner lessonCompleted={isCompleted} />
@@ -290,19 +277,17 @@ export default function DropletFooter({
   );
 }
 
-const PaginationLinkWrapper = ({
+const PaginationButton = ({
   link,
-  className,
   children,
-  canProceed,
+  brand = false,
   onClick,
   awaitOnClick = false,
   label,
 }: {
   link: string;
-  className?: string;
   children: React.ReactNode;
-  canProceed: boolean;
+  brand?: boolean;
   onClick?: () => Promise<void>;
   awaitOnClick?: boolean;
   /** Full accessible name and tooltip, for a label that gets truncated */
@@ -313,8 +298,8 @@ const PaginationLinkWrapper = ({
 
   const handleClick = async () => {
     if (onClick && awaitOnClick) {
-      // Same "Saving..." feedback as "Mark as complete" while the save runs.
-      // It stays on until the next page replaces this one.
+      // "Saving..." while the save runs. It stays on until the next page
+      // replaces this one.
       setIsSaving(true);
       try {
         await onClick();
@@ -335,23 +320,15 @@ const PaginationLinkWrapper = ({
     router.push(link);
   };
 
-  return canProceed ? (
-    <button
+  return (
+    <Button
+      variant={brand ? "brand" : "outline"}
       onClick={handleClick}
       disabled={isSaving}
       title={label}
-      aria-label={label}
-      className={cn(
-        "inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#d0d5dd] bg-white px-[14px] text-sm font-medium text-[#344054] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
-        className,
-      )}
+      aria-label={isSaving ? undefined : label}
     >
       {isSaving ? "Saving..." : children}
-    </button>
-  ) : (
-    <div className="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#d0d5dd] bg-white px-[14px] text-sm font-medium text-[#344054] opacity-40 shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
-      <IconLock className="h-4 w-4" />
-      Complete all quizzes to proceed
-    </div>
+    </Button>
   );
 };

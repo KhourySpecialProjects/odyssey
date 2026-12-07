@@ -65,9 +65,7 @@ export default async function UnclaimedDropletPage({ params }: Props) {
   const isClaimed = node.claimStatus === "claimed";
   const isUnclaimed = node.claimStatus === "unclaimed";
 
-  const existingRequest = authUser
-    ? await fetchCreationRequestByUser(authUser.id)
-    : null;
+  const existingRequest = authUser ? await fetchCreationRequestByUser() : null;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-white px-8 dark:bg-zinc-950">

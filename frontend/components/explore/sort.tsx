@@ -42,9 +42,8 @@ export function Sort({
         <Button
           variant="outline"
           size="sm"
-          className="gap-px border-[#D0D5DD] text-[#667085] dark:border-slate-700 dark:text-slate-400"
+          before={<ArrowUpDownIcon className="h-4 w-4" aria-hidden />}
         >
-          <ArrowUpDownIcon className="mr-2 h-4 w-4" />
           {options.find((item) => item.slug === selectedValue)?.label}
         </Button>
       </DropdownMenuTrigger>

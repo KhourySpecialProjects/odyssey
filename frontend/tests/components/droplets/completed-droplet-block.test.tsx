@@ -46,13 +46,6 @@ describe("CompletedDropletBlock", () => {
     isFirstTime: true,
   };
 
-  const mockAuthUser = {
-    id: 1,
-    email: "test@test.com",
-    firstName: "Test",
-    lastName: "User",
-  };
-
   beforeEach(() => {
     jest.clearAllMocks();
     (updateEnrollmentFirstTime as jest.Mock).mockResolvedValue({});
@@ -64,7 +57,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
       />,
     );
 
@@ -78,7 +70,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
       />,
     );
 
@@ -92,7 +83,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={notFirstTime as any}
-        authUser={mockAuthUser as any}
       />,
     );
 
@@ -104,7 +94,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
       />,
     );
 
@@ -116,7 +105,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
       />,
     );
 
@@ -134,7 +122,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={specialDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
       />,
     );
 
@@ -159,7 +146,6 @@ describe("CompletedDropletBlock", () => {
           <CompletedDropletBlock
             droplet={mockDroplet as any}
             enrollment={mockEnrollment as any}
-            authUser={mockAuthUser as any}
           />
         </RecommendationPicksProvider>,
       );
@@ -221,7 +207,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
         badge={{ title: "Intro to SQL", emblemSvg: "<svg/>" }}
       />,
     );
@@ -236,7 +221,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
         badge={null}
       />,
     );
@@ -251,7 +235,6 @@ describe("CompletedDropletBlock", () => {
       <CompletedDropletBlock
         droplet={mockDroplet as any}
         enrollment={mockEnrollment as any}
-        authUser={mockAuthUser as any}
       />,
     );
 

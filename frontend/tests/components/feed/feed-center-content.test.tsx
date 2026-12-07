@@ -6,7 +6,7 @@ import { AuthorizedUser } from "@/types";
 let mockSearch = "";
 
 jest.mock("next/navigation", () => ({
-  usePathname: () => "/activity",
+  usePathname: () => "/home",
   // A fresh object every render, like after a router refresh
   useSearchParams: () => new URLSearchParams(mockSearch),
 }));
@@ -77,15 +77,11 @@ describe("FeedCenterContent", () => {
     expect(replaceState).toHaveBeenLastCalledWith(
       null,
       "",
-      "/activity?filters=droplet.friend",
+      "/home?filters=droplet.friend",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Droplet" }));
-    expect(replaceState).toHaveBeenLastCalledWith(
-      null,
-      "",
-      "/activity?filters=",
-    );
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/home?filters=");
     replaceState.mockRestore();
   });
 
@@ -97,7 +93,7 @@ describe("FeedCenterContent", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reminder" }));
 
-    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/activity");
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/home");
     replaceState.mockRestore();
   });
 
@@ -108,7 +104,7 @@ describe("FeedCenterContent", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Kudos" }));
 
-    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/activity");
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/home");
     replaceState.mockRestore();
   });
 });

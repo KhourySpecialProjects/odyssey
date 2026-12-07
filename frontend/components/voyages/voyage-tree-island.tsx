@@ -1,11 +1,9 @@
 import Link from "next/link";
 
-// Rendered SVG dimensions — shared with voyage-tree-map so connectors can
-// anchor to actual island geometry, not the (larger) layout box.
-export const ISLAND_SVG_DIMENSIONS = {
-  main: { width: 200, height: 180 },
-  branch: { width: 160, height: 145 },
-} as const;
+import { Badge } from "@/components/ui/badge";
+import type { IslandStatus } from "@/lib/voyage-stats";
+
+const ISLAND_SVG = { width: 200, height: 180 } as const;
 
 const PUDDLE_OUTER_PATH =
   "M28 138 C30 132 42 126 62 124 C72 123 78 120 90 122 C102 124 108 121 120 122 C140 124 158 128 168 134 C174 138 172 146 160 150 C148 154 132 156 116 157 C100 158 82 158 66 156 C48 154 34 148 28 142 Z";
@@ -16,33 +14,27 @@ interface VoyageTreeIslandProps {
   label: string;
   slug?: string;
   dropletCount?: number;
-  size: "main" | "branch";
   status?: "completed" | "available" | "locked";
+  /** Progress through the island's lessons; "In progress" shows only once one is done. */
+  progress?: IslandStatus;
   stepNumber?: number;
-  /** Visual scale factor for responsive sizing (1 = default). */
-  scale?: number;
   href?: string;
   nodeType?: "playlist" | "droplet";
   claimStatus?: "unclaimed" | "claimed" | "authored" | null;
 }
 
 function IslandSvg({
-  size,
   status,
-  scale = 1,
   nodeType = "playlist",
   claimStatus,
 }: {
-  size: "main" | "branch";
   status: string;
-  scale?: number;
   nodeType?: "playlist" | "droplet";
   claimStatus?: "unclaimed" | "claimed" | "authored" | null;
 }) {
   const isLocked = status === "locked";
-  const base = ISLAND_SVG_DIMENSIONS[size];
-  const w = base.width * scale;
-  const h = base.height * scale;
+  const w = ISLAND_SVG.width;
+  const h = ISLAND_SVG.height;
 
   // Unclaimed and claimed (in progress) both use the same puddle SVG
   // The subtitle text differentiates them ("Become author!" vs "In Progress")
@@ -284,7 +276,7 @@ function IslandSvg({
             opacity={0.45}
           />
 
-          {size === "main" ? (
+          {nodeType === "playlist" && (
             <>
               {/* Main palm — tall, right of center */}
               <path
@@ -418,69 +410,6 @@ function IslandSvg({
                 fill="none"
               />
             </>
-          ) : (
-            <>
-              {/* Branch — single palm, centered */}
-              <path
-                d="M104 108 Q107 88 103 60"
-                stroke="#5D3E1A"
-                strokeWidth="4.5"
-                strokeLinecap="round"
-                fill="none"
-              />
-              {/* Trunk rings */}
-              <path
-                d="M105 92 Q106 91 104 90.5"
-                stroke="#8B6914"
-                strokeWidth="1"
-                opacity={0.3}
-              />
-              <path
-                d="M105.5 78 Q106.5 77 104.5 76.5"
-                stroke="#8B6914"
-                strokeWidth="1"
-                opacity={0.3}
-              />
-
-              <circle cx="103" cy="62" r="3" fill="#8D6E3F" />
-              <circle cx="106" cy="64" r="2.5" fill="#7D5E2F" />
-
-              <path
-                d="M103 60 Q84 52 68 64"
-                stroke="#2E7D32"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M103 60 Q86 44 74 50"
-                stroke="#388E3C"
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M103 60 Q120 50 138 60"
-                stroke="#2E7D32"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M103 60 Q120 44 134 48"
-                stroke="#388E3C"
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M103 60 Q102 42 100 34"
-                stroke="#43A047"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                fill="none"
-              />
-            </>
           )}
         </>
       )}
@@ -536,15 +465,13 @@ export function VoyageTreeIsland({
   label,
   slug,
   dropletCount,
-  size,
   status = "available",
+  progress = "not-started",
   stepNumber,
-  scale = 1,
   href: hrefProp,
   nodeType = "playlist",
   claimStatus,
 }: VoyageTreeIslandProps) {
-  const isMain = size === "main";
   const isLocked = status === "locked";
   const isCompleted = status === "completed";
   const isDropletNode = nodeType === "droplet";
@@ -556,7 +483,7 @@ export function VoyageTreeIsland({
   if (isDropletNode && isUnclaimed) {
     subtitleText = "Become author!";
   } else if (isDropletNode && isClaimed) {
-    subtitleText = "In Progress";
+    subtitleText = "Being written";
   } else if (isDropletNode) {
     subtitleText = "1 droplet";
   } else if (dropletCount !== undefined) {
@@ -565,10 +492,10 @@ export function VoyageTreeIsland({
 
   // Subtitle color: teal for unclaimed/claimed droplet nodes
   const subtitleColorClass = isCompleted
-    ? "text-green-700 dark:text-green-400"
+    ? "text-success"
     : isLocked
-      ? "text-slate-400"
-      : "text-slate-600 dark:text-slate-300";
+      ? "text-subtle"
+      : "text-muted";
 
   const content = (
     <div
@@ -580,15 +507,16 @@ export function VoyageTreeIsland({
         {/* Step number badge */}
         {stepNumber && (
           <div
-            className="absolute -top-1 left-0 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white shadow-md"
-            style={{ backgroundColor: isLocked ? "#475569" : "#297496" }}
+            className={`text-on-accent absolute -top-1 left-0 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold shadow-md ${
+              isLocked ? "bg-island-locked" : "bg-island-current"
+            }`}
           >
             {stepNumber}
           </div>
         )}
         {/* Completed checkmark */}
         {isCompleted && (
-          <div className="absolute -top-1 right-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-500 text-xs text-white shadow-md">
+          <div className="bg-success text-on-accent absolute -top-1 right-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-xs shadow-md">
             ✓
           </div>
         )}
@@ -596,29 +524,23 @@ export function VoyageTreeIsland({
         {isLocked && <LockIcon />}
 
         <IslandSvg
-          size={size}
           status={status}
-          scale={scale}
           nodeType={nodeType}
           claimStatus={claimStatus}
         />
       </div>
 
-      {/* Label */}
+      {/* Label: wraps, never cut off */}
       <div className="-mt-1 flex justify-center">
         <div
-          title={label}
-          className={`truncate rounded-lg border border-slate-100 px-3 py-1.5 text-center font-bold shadow ${
-            isMain
-              ? "w-[200px] bg-white text-sm dark:bg-slate-800"
-              : "w-[160px] bg-white text-xs dark:bg-slate-800"
-          } ${isLocked ? "opacity-60" : ""} text-slate-900 dark:border-slate-700 dark:text-slate-100`}
+          className={`bg-surface text-fg w-full max-w-[176px] rounded-lg border px-3 py-1.5 text-center text-sm font-bold break-words shadow-sm ${
+            isLocked ? "opacity-60" : ""
+          }`}
         >
           {label}
         </div>
       </div>
 
-      {/* Subtitle */}
       {subtitleText !== null && (
         <div
           className={`mt-1 text-center text-xs font-semibold ${subtitleColorClass}`}
@@ -627,14 +549,20 @@ export function VoyageTreeIsland({
         </div>
       )}
 
+      {progress === "in-progress" && !isCompleted && (
+        <Badge variant="status" tone="review" className="mt-1">
+          In progress
+        </Badge>
+      )}
+
       {isCompleted && (
-        <div className="text-center text-xs font-bold text-green-700 dark:text-green-400">
+        <div className="text-success text-center text-xs font-bold">
           Completed ✓
         </div>
       )}
 
       {isLocked && (
-        <div className="text-center text-xs font-medium text-slate-400">
+        <div className="text-subtle text-center text-xs font-medium">
           Locked
         </div>
       )}

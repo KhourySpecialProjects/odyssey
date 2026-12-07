@@ -1,9 +1,17 @@
 "use client";
 import { getInitials, condenseRoleTitles } from "@/lib/utils";
 import { AuthorizedUser, User } from "@/types";
-import { ChevronDownIcon, LogOutIcon, User2Icon, Settings } from "lucide-react";
+import {
+  ChevronDownIcon,
+  Keyboard,
+  LogOutIcon,
+  Settings,
+  User2Icon,
+  Users,
+} from "lucide-react";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
+import type { Ref } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import {
   DropdownMenu,
@@ -14,36 +22,48 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 
+/** The signed-in user's profile page, from their email's local part. */
+export const profileHref = (user: User) =>
+  `/prof/${user.email?.replace("@northeastern.edu", "") || ""}`;
+
 export function UserDropdown({
   user,
   authorizedUser,
+  onOpenShortcuts,
+  triggerRef,
 }: {
   user: User;
   authorizedUser: AuthorizedUser | null;
+  onOpenShortcuts?: () => void;
+  triggerRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <div className="light:text-slate-600 group flex w-full shrink cursor-pointer items-center justify-between gap-1 rounded-lg p-1.5 px-1 text-sm antialiased transition-colors duration-100 select-none hover:bg-slate-100 dark:hover:bg-white/5">
-          <div className="inline-flex flex-row items-center justify-between">
-            <Avatar variant="round" size="xs">
-              <AvatarImage
-                src={authorizedUser?.profilePhoto || user?.image || undefined}
-              />
-              <AvatarFallback>
-                {user.name ? (
-                  getInitials(user.name)
-                ) : (
-                  <User2Icon className="h-4 w-4" />
-                )}
-              </AvatarFallback>
-            </Avatar>
-            <span className="ms-2 hidden font-medium sm:block">
-              Hi, <b>{authorizedUser?.firstName ?? user.name ?? user.email}</b>!
-            </span>
-          </div>
-          <ChevronDownIcon className="trigger-icon h-5 w-5 text-slate-400" />
-        </div>
+        <button
+          ref={triggerRef}
+          type="button"
+          className="group hover:bg-subtle focus-visible:outline-focus duration-fast flex shrink-0 items-center gap-1 rounded-lg p-1 transition-colors select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {/* Figma "Avatar": a 32px brand-tinted initials circle */}
+          <Avatar variant="round" className="h-8 w-8">
+            <AvatarImage
+              src={authorizedUser?.profilePhoto || user?.image || undefined}
+            />
+            <AvatarFallback className="bg-avatar-brand-bg text-avatar-brand-fg text-label dark:bg-avatar-brand-bg dark:text-avatar-brand-fg font-semibold">
+              {user.name ? (
+                getInitials(user.name).slice(0, 2)
+              ) : (
+                <User2Icon className="h-4 w-4" />
+              )}
+            </AvatarFallback>
+          </Avatar>
+          <span className="sr-only">Account menu</span>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="trigger-icon text-muted h-3.5 w-3.5"
+          />
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="mb-3 min-w-[220px]">
         <DropdownMenuLabel className="font-normal">
@@ -64,11 +84,15 @@ export function UserDropdown({
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild data-testid="profile-link">
-          <Link
-            href={`/prof/${user.email?.replace("@northeastern.edu", "") || ""}`}
-          >
+          <Link href={profileHref(user)}>
             <User2Icon className="mr-2 h-4 w-4" />
             <span>Profile</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/settings/friends">
+            <Users className="mr-2 h-4 w-4" />
+            <span>Friends</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild data-testid="settings-link">
@@ -77,9 +101,14 @@ export function UserDropdown({
             <span>Settings</span>
           </Link>
         </DropdownMenuItem>
+        {onOpenShortcuts && (
+          <DropdownMenuItem onSelect={onOpenShortcuts}>
+            <Keyboard className="mr-2 h-4 w-4" />
+            <span>Keyboard shortcuts</span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          role="menuitem"
           onSelect={(e) => {
             e.preventDefault();
             signOut({

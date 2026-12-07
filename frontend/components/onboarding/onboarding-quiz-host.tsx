@@ -4,10 +4,10 @@ import { useState } from "react";
 
 import { saveOnboarding } from "@/lib/actions/onboarding";
 import type { OnboardingTopic } from "@/lib/onboarding-topics";
-import { createSystemAnnouncement } from "@/lib/requests/feed";
+import { createWelcomeAnnouncements } from "@/lib/requests/feed";
 import { getMyRecommendations } from "@/lib/requests/recommendations";
 import type { OnboardingAnswers } from "@/lib/validations/onboarding";
-import type { AuthorizedUser, Recommendation } from "@/types";
+import type { Recommendation } from "@/types";
 import { OnboardingQuiz } from "./onboarding-quiz";
 import { ResultsStep } from "./results-step";
 
@@ -16,12 +16,11 @@ interface Props {
   show: boolean;
   topics?: OnboardingTopic[];
   initial?: Partial<OnboardingAnswers>;
-  user: AuthorizedUser;
 }
 
 type Phase = "quiz" | "saving" | "results" | "done";
 
-export function OnboardingQuizHost({ show, topics, initial, user }: Props) {
+export function OnboardingQuizHost({ show, topics, initial }: Props) {
   // Phase state survives the save's RSC refresh, which flips `show` to false.
   const [phase, setPhase] = useState<Phase>("quiz");
   const [picks, setPicks] = useState<Recommendation[]>([]);
@@ -36,14 +35,7 @@ export function OnboardingQuizHost({ show, topics, initial, user }: Props) {
     }
     // Deduped server-side; a failed welcome post shouldn't undo a saved quiz.
     try {
-      await createSystemAnnouncement(
-        "Want to see what your friends are up to? Their activity will appear here on your feed — just head to your profile to follow them!",
-        user,
-      );
-      await createSystemAnnouncement(
-        "Hey there — welcome to Odyssey! This is where you'll see updates to your droplets, playlists, and groups.",
-        user,
-      );
+      await createWelcomeAnnouncements();
     } catch {
       console.error("Welcome announcements failed");
     }

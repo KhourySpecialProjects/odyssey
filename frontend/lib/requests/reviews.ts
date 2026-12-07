@@ -4,6 +4,7 @@ import { z } from "zod";
 import type {
   AiFinding,
   Review,
+  ReviewChanges,
   ReviewComment,
   ReviewScore,
   ReviewState,
@@ -18,6 +19,7 @@ import { CACHE_TAGS } from "@/lib/cache-tags";
 import { resolveDocumentId, strapiEntryUrl } from "@/lib/strapi-document-id";
 import { readJsonOrNull } from "@/lib/strapi-response";
 import { withAuth, assertOwner, type AuthUser } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/require-role";
 import {
   aiFindingSchema,
   aiRunProgressSchema,
@@ -829,103 +831,6 @@ export async function resolveComment(
   });
 }
 
-type CommentForAuthor = {
-  id: number;
-  documentId: string;
-  parent?: { id: number } | null;
-  review: {
-    state: string;
-    round: number;
-    droplet:
-      | (DropletAuthors & {
-          id: number;
-          inReview?: boolean | null;
-          reviewRound?: number | null;
-        })
-      | null;
-  } | null;
-};
-
-/**
- * An author of the droplet marks a comment of the feedback sent to them as
- * addressed (or with `false`, not addressed), whatever their role (ODY-807).
- * It doesn't resolve it: only the reviewer does, in the next round, which the
- * mark carries into. Only the latest round's sent feedback, and only until
- * the draft is back in review.
- */
-export async function markAddressed(
-  commentId: number,
-  addressed: boolean = true,
-): Promise<ReviewActionResult<ReviewComment>> {
-  return withAuth([], async (user) => {
-    try {
-      const id = idSchema.safeParse(commentId);
-      const flag = z.boolean().safeParse(addressed);
-      if (!id.success || !flag.success) {
-        return { ok: false, error: "invalid_input", data: null };
-      }
-
-      const rows = await fetchAPI<CommentForAuthor[] | null>(
-        "/review-comments",
-        {
-          urlParams: {
-            filters: { id: { $eq: id.data } },
-            fields: ["id"],
-            populate: {
-              parent: { fields: ["id"] },
-              review: {
-                fields: ["state", "round"],
-                populate: {
-                  droplet: {
-                    fields: ["inReview", "reviewRound"],
-                    populate: AUTHORS_POPULATE,
-                  },
-                },
-              },
-            },
-            pagination: { pageSize: 1 },
-          },
-          cache: "no-store",
-        },
-      );
-      const comment = rows?.[0];
-      const droplet = comment?.review?.droplet;
-      if (!comment?.review || !droplet) {
-        return { ok: false, error: "not_found", data: null };
-      }
-      if (comment.parent) {
-        return { ok: false, error: "invalid_input", data: null };
-      }
-      const owner = assertOwner(
-        droplet.authorized_users?.map((u) => u.id),
-        user,
-        { bypassRoles: [] },
-      );
-      if (!owner.ok) return { ok: false, error: owner.error, data: null };
-      if (
-        comment.review.state !== "sent" ||
-        droplet.inReview === true ||
-        comment.review.round !== droplet.reviewRound
-      ) {
-        return { ok: false, error: "review_closed", data: null };
-      }
-
-      const updated = await writeStrapi(
-        "PUT",
-        await strapiEntryUrl("review-comments", comment),
-        { addressedAt: flag.data ? new Date().toISOString() : null },
-      );
-      if (!updated.ok) return { ok: false, error: "failed", data: null };
-
-      revalidateTag(CACHE_TAGS.review(droplet.id));
-      return { ok: true, error: null, data: updated.data };
-    } catch (error) {
-      console.error("markAddressed failed", error);
-      return { ok: false, error: "failed", data: null };
-    }
-  });
-}
-
 type SavedScore = Pick<
   ReviewScore,
   "id" | "key" | "criterionName" | "value" | "aiValue"
@@ -1097,14 +1002,7 @@ async function fetchComments(
     "/review-comments",
     {
       filters: { review: { id: { $eq: reviewId } } },
-      fields: [
-        "field",
-        "anchor",
-        "body",
-        "resolvedAt",
-        "addressedAt",
-        "createdAt",
-      ],
+      fields: ["field", "anchor", "body", "resolvedAt", "createdAt"],
       populate: {
         lesson: { fields: ["name"] },
         author: { fields: ["firstName", "lastName"] },
@@ -1632,8 +1530,63 @@ export async function getReviewForDroplet(
   });
 }
 
+/** What a live-copy edit changed, for an author or a non-author reviewer of the droplet; `null` for anyone else or on failure (ODY-1004). */
+export async function getReviewChanges(
+  dropletId: number,
+): Promise<ReviewChanges | null> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return null;
+  try {
+    const parsedId = idSchema.safeParse(dropletId);
+    if (!parsedId.success) return null;
+    const id = parsedId.data;
+
+    const droplets = await fetchAPI<
+      | {
+          id: number;
+          inReview?: boolean | null;
+          authorized_users?: { id: number }[] | null;
+        }[]
+      | null
+    >("/droplets", {
+      urlParams: {
+        filters: { id: { $eq: id } },
+        fields: ["id", "inReview"],
+        populate: { authorized_users: { fields: ["id"] } },
+        pagination: { pageSize: 1 },
+      },
+      cache: "no-store",
+    });
+    const droplet = droplets?.[0];
+    if (!droplet) return null;
+    const owner = assertOwner(
+      droplet.authorized_users?.map((u) => u.id),
+      gate.user,
+      { bypassRoles: [] },
+    );
+    if (!owner.ok && !isReviewerFor(gate.user.roles, droplet.inReview, false)) {
+      return null;
+    }
+
+    const res = await fetchAPI<{ data?: ReviewChanges | null } | null>(
+      `/droplets/${id}/review-changes`,
+      {
+        flattenResponse: false,
+        next: {
+          tags: [CACHE_TAGS.review(id), CACHE_TAGS.lesson, CACHE_TAGS.droplets],
+          revalidate: 900,
+        },
+      },
+    );
+    return res?.data ?? null;
+  } catch (error) {
+    console.error("getReviewChanges failed", error);
+    return null;
+  }
+}
+
 const SUMMARY_NOTE_MAX = 5000;
-const summaryNoteSchema = z.string().max(SUMMARY_NOTE_MAX).nullish();
+const summaryNoteSchema = z.string().trim().min(1).max(SUMMARY_NOTE_MAX);
 
 type WorkflowAction =
   | "submit-review"
@@ -1678,15 +1631,17 @@ async function postDropletWorkflow(
     const error: ReviewActionError =
       status === 400
         ? "invalid_input"
-        : status === 404
-          ? "not_found"
-          : status === 409
-            ? "conflict"
-            : status >= 500
-              ? message
-                ? "failed"
-                : "unconfirmed"
-              : "failed";
+        : status === 403
+          ? "forbidden"
+          : status === 404
+            ? "not_found"
+            : status === 409
+              ? "conflict"
+              : status >= 500
+                ? message
+                  ? "failed"
+                  : "unconfirmed"
+                : "failed";
     return { kind: "error", error, message };
   } catch (error) {
     // The request may have committed before the connection failed.
@@ -1755,7 +1710,7 @@ export async function submitForReview(
       const response = await postDropletWorkflow(
         loaded.documentId,
         "submit-review",
-        {},
+        { submitterId: user.id },
         () => revalidateDropletReview(id),
       );
       return toResult(response, (d) => ({
@@ -1792,10 +1747,10 @@ export async function withdrawFromReview(
   });
 }
 
-/** Sends the caller's open review back to the authors, with an optional summary note. */
+/** Sends the caller's open review back to the authors, with a required summary note. */
 export async function sendFeedback(
   dropletId: number,
-  summaryNote?: string | null,
+  summaryNote: string,
 ): Promise<ReviewActionResult<{ reviewId: number }>> {
   return withAuth(REVIEWER_ROLES, async (user) => {
     try {
@@ -1811,8 +1766,7 @@ export async function sendFeedback(
         "send-feedback",
         {
           reviewerId: user.id,
-          ...(note.data != null &&
-            note.data !== "" && { summaryNote: note.data }),
+          summaryNote: note.data,
         },
         () => revalidateDropletReview(id, true),
       );

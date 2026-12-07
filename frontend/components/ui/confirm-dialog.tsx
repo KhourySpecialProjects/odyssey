@@ -23,6 +23,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void | Promise<void>;
+  /** Extra content between the header and the buttons */
+  children?: React.ReactNode;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
@@ -36,6 +38,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   destructive = false,
   onConfirm,
+  children,
   returnFocusRef,
 }: ConfirmDialogProps) {
   const [pending, setPending] = React.useState(false);
@@ -70,6 +73,7 @@ export function ConfirmDialog({
             <AlertDialogDescription>{description}</AlertDialogDescription>
           )}
         </AlertDialogHeader>
+        {children != null && <div className="text-ui">{children}</div>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>
             {cancelLabel}

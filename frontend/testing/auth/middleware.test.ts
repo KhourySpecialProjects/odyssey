@@ -17,7 +17,7 @@ jest.mock("next/server", () => ({
 }));
 
 const SIGNED_IN_DESTINATIONS: Record<string, string> = {
-  "/": "/activity",
+  "/": "/home",
   "/request-access": "/explore",
 };
 
@@ -61,7 +61,7 @@ describe("middleware", () => {
     });
 
     it.each([
-      ["/", "http://localhost:3000/activity"],
+      ["/", "http://localhost:3000/home"],
       ["/auth/login", "http://localhost:3000/explore"],
       ["/request-access", "http://localhost:3000/explore"],
     ])("redirects %s to %s", async (path, destination) => {
@@ -145,7 +145,7 @@ describe("middleware", () => {
 
   describe("protected routes", () => {
     it.each([
-      "/activity",
+      "/home",
       "/admin",
       "/admin/users",
       "/d/some-droplet",
@@ -162,7 +162,7 @@ describe("middleware", () => {
     it("lets signed-in users through", async () => {
       jest.mocked(getToken).mockResolvedValue(signedInToken as never);
 
-      await expect(run("/activity")).resolves.toBeUndefined();
+      await expect(run("/home")).resolves.toBeUndefined();
       await expect(run("/d/some-droplet")).resolves.toBeUndefined();
       await expect(run("/g/fall-cs2500")).resolves.toBeUndefined();
     });
@@ -176,8 +176,8 @@ describe("middleware", () => {
       "/admin",
       "/admin/:path*",
       "/d/:path*",
-      "/activity",
-      "/activity/:path*",
+      "/home",
+      "/home/:path*",
       "/g/:path*",
     ]);
   });

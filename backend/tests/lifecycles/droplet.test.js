@@ -354,6 +354,21 @@ describe('droplet reviewRound', () => {
     expect(row.reviewRound).toBe(0);
   });
 
+  it.each([
+    ['submittedAt', new Date().toISOString(), 'submittedAt and submittedBy are set by the review routes.'],
+    ['submittedBy', 1, 'submittedAt and submittedBy are set by the review routes.'],
+  ])('rejects %s over REST with 400 and writes nothing', async (key, value, message) => {
+    const { documentId } = await create();
+    const res = await rest()
+      .put(`/api/droplets/${documentId}`)
+      .set(auth())
+      .send({ data: { [key]: value } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe(message);
+    const row = await strapi.documents(DROPLET_UID).findOne({ documentId });
+    expect(row.submittedAt).toBeFalsy();
+  });
+
   it('still accepts other keys over REST', async () => {
     const { documentId } = await create();
     const name = unique('REST Other Key');
