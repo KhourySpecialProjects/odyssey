@@ -9,7 +9,9 @@ test.describe("Explore Page", () => {
   test("displays Explore heading and subtitle", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Explore" })).toBeVisible();
     await expect(
-      page.getByText("Discover Droplets, Playlists, and Voyages"),
+      page.getByText(
+        "Discover droplets, playlists and voyages from across Khoury College.",
+      ),
     ).toBeVisible();
   });
 
@@ -53,13 +55,13 @@ test.describe("Explore Page — Tab Switching", () => {
 test.describe("Explore Page — Sort and Filter", () => {
   test("sort button is visible on Droplets tab", async ({ page }) => {
     await page.goto(`${BASE_URL}/explore`);
-    await expect(page.getByRole("button", { name: "A-Z" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sort: A–Z" })).toBeVisible();
   });
 
   test("filter buttons are visible on Droplets tab", async ({ page }) => {
     await page.goto(`${BASE_URL}/explore`);
     await expect(
-      page.getByRole("button", { name: "Focus Area" }),
+      page.getByRole("button", { name: "Focus area" }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Type" })).toBeVisible();
     await expect(

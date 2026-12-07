@@ -12,8 +12,8 @@ import { defaultSort, type SortFilterItem } from "@/lib/globals";
 
 /**
  * The one filter bar for the Droplets, Playlists and Voyages tabs (ODY-256):
- * search, the tab's facets (none for playlists and voyages), sort, then the
- * chosen filters as chips.
+ * search, the tab's facets (none for playlists and voyages), sort last, then
+ * the chosen filters as chips.
  */
 export function ExploreToolbar({
   facets,
@@ -52,9 +52,9 @@ export function ExploreToolbar({
 
   return (
     <div className="flex flex-col gap-3" aria-busy={pending}>
-      <div className="flex flex-col gap-2 md:flex-row md:items-center">
+      <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         <Search />
-        <div className="flex flex-1 flex-row flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-1 flex-row flex-wrap items-center justify-end gap-2 md:contents">
           {pending && (
             <span
               role="status"
@@ -85,7 +85,11 @@ export function ExploreToolbar({
               resultCount={resultCount}
             />
           )}
-          <Sort options={sortOptions} defaultValue={defaultSort} />
+          <Sort
+            options={sortOptions}
+            defaultValue={defaultSort}
+            className="md:ml-auto"
+          />
         </div>
       </div>
       <FilterChips chips={chips} onRemove={remove} onClearAll={clearAll} />

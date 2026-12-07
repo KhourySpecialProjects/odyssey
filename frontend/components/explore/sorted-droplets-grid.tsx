@@ -4,6 +4,7 @@ import { Droplet, DueDate } from "@/types";
 import { DropletTile } from "../droplets/droplet-tile";
 import { useMemo } from "react";
 import { IconDroplet } from "@tabler/icons-react";
+import { ResultCount } from "@/components/explore/result-count";
 import { NoResults } from "@/components/explore/no-results";
 import { useSearch } from "@/contexts/SearchContext";
 import { AdminPagination } from "@/components/admin/admin-pagination";
@@ -137,21 +138,25 @@ export function SortedDropletsGrid({
 
   if (!filteredDroplets || filteredDroplets.length === 0) {
     return (
-      <NoResults
-        icon={<IconDroplet className="text-muted h-7 w-7" stroke={1.5} />}
-        title="No droplets found"
-        message={
-          searchValue
-            ? `There are no droplets that match "${searchValue}".`
-            : "There are no droplets that match those filters."
-        }
-      />
+      <>
+        <ResultCount count={0} type="droplets" />
+        <NoResults
+          icon={<IconDroplet className="text-muted h-7 w-7" stroke={1.5} />}
+          title="No droplets found"
+          message={
+            searchValue
+              ? `There are no droplets that match "${searchValue}".`
+              : "There are no droplets that match those filters."
+          }
+        />
+      </>
     );
   }
 
   return (
     <>
-      <ul className="grid grid-flow-row auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ResultCount count={filteredDroplets.length} type="droplets" />
+      <ul className="mt-4 grid grid-flow-row auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {paginatedDroplets.map((droplet) => (
           <DropletTile
             key={droplet.id}
