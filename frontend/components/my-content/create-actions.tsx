@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PlusIcon } from "lucide-react";
@@ -25,6 +25,13 @@ export function CreateActions({
   const [open, setOpen] = useState(
     canCreateDroplets && searchParams.get("new") === "droplet",
   );
+
+  // The empty state's "New droplet" opens this dialog through the same param
+  useEffect(() => {
+    if (canCreateDroplets && searchParams.get("new") === "droplet") {
+      setOpen(true);
+    }
+  }, [canCreateDroplets, searchParams]);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);

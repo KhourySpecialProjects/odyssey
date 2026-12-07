@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { MyContentTabs } from "@/components/my-content/my-content-tabs";
 import { Droplet, Playlist, Voyage } from "@/types";
 
@@ -22,14 +21,10 @@ jest.mock("@/components/my-content/my-content-toolbar", () => ({
     <div data-testid="toolbar" data-tab={tab} />
   ),
 }));
-jest.mock("@/components/my-content/droplets-creator-grid", () => ({
-  DropletsCreatorGrid: () => <div data-testid="droplets-grid" />,
-}));
-jest.mock("@/components/my-content/playlists-creator-grid", () => ({
-  PlaylistsCreatorGrid: () => <div data-testid="playlists-grid" />,
-}));
-jest.mock("@/components/my-content/voyages-creator-grid", () => ({
-  VoyagesCreatorGrid: () => <div data-testid="voyages-grid" />,
+jest.mock("@/components/my-content/creator-table", () => ({
+  CreatorTable: ({ tab }: { tab: string }) => (
+    <div data-testid="table" data-tab={tab} />
+  ),
 }));
 
 // --- fixtures ---------------------------------------------------------
@@ -89,95 +84,65 @@ describe("MyContentTabs", () => {
     jest.clearAllMocks();
   });
 
-  it("renders all three tab buttons", () => {
-    renderTabs();
-    expect(
-      screen.getByRole("button", { name: /droplets/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /playlists/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /voyages/i }),
-    ).toBeInTheDocument();
-  });
+  const hrefOf = (name: RegExp) =>
+    new URL(
+      screen.getByRole("link", { name }).getAttribute("href") as string,
+      "http://x",
+    ).searchParams;
 
-  it("shows unfiltered counts on tab buttons", () => {
+  it("renders the three tabs with unfiltered counts", () => {
     renderTabs();
     expect(
-      screen.getByRole("button", { name: /droplets \(2\)/i }),
+      screen.getByRole("link", { name: /droplets\s*2/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /playlists \(1\)/i }),
+      screen.getByRole("link", { name: /playlists\s*1/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /voyages \(1\)/i }),
+      screen.getByRole("link", { name: /voyages\s*1/i }),
     ).toBeInTheDocument();
   });
 
   it("renders the toolbar with the active tab", () => {
     renderTabs("tab=droplets");
-    const toolbar = screen.getByTestId("toolbar");
-    expect(toolbar).toHaveAttribute("data-tab", "droplets");
+    expect(screen.getByTestId("toolbar")).toHaveAttribute(
+      "data-tab",
+      "droplets",
+    );
   });
 
-  it("renders the droplets grid when active tab is droplets", () => {
-    renderTabs("tab=droplets");
-    expect(screen.getByTestId("droplets-grid")).toBeInTheDocument();
-  });
+  it.each(["droplets", "playlists", "voyages"])(
+    "renders the %s table when that tab is active",
+    (tab) => {
+      renderTabs(`tab=${tab}`);
+      expect(screen.getByTestId("table")).toHaveAttribute("data-tab", tab);
+    },
+  );
 
-  it("renders the playlists grid when active tab is playlists", () => {
-    renderTabs("tab=playlists");
-    expect(screen.getByTestId("playlists-grid")).toBeInTheDocument();
-  });
-
-  it("renders the voyages grid when active tab is voyages", () => {
-    renderTabs("tab=voyages");
-    expect(screen.getByTestId("voyages-grid")).toBeInTheDocument();
-  });
-
-  describe("tab-switch param cleanup", () => {
-    it("clears droplet-only params (focusArea) but preserves shared params (visibility) when switching to playlists", async () => {
-      renderTabs("tab=droplets&focusArea=technical&visibility=archived");
-
-      await userEvent.click(screen.getByRole("button", { name: /playlists/i }));
-
-      expect(mockPush).toHaveBeenCalledTimes(1);
-      const calledUrl = mockPush.mock.calls[0][0] as string;
-      const params = new URLSearchParams(calledUrl.split("?")[1]);
-
+  describe("tab link params", () => {
+    it("clears droplet-only params (focusArea) but keeps shared ones (visibility, status) for playlists", () => {
+      renderTabs(
+        "tab=droplets&focusArea=technical&visibility=archived&status=review",
+      );
+      const params = hrefOf(/playlists/i);
       expect(params.get("tab")).toBe("playlists");
-      // visibility is allowed on playlists — must be preserved
       expect(params.get("visibility")).toBe("archived");
-      // focusArea is droplets-only — must be removed
+      expect(params.get("status")).toBe("review");
       expect(params.has("focusArea")).toBe(false);
     });
 
-    it("preserves q and sort when switching tabs, removes tab-specific params", async () => {
-      renderTabs("tab=droplets&q=python&sort=name%3Aasc&status=draft");
-
-      await userEvent.click(screen.getByRole("button", { name: /playlists/i }));
-
-      const calledUrl = mockPush.mock.calls[0][0] as string;
-      const params = new URLSearchParams(calledUrl.split("?")[1]);
-
+    it("keeps q and sort across tabs", () => {
+      renderTabs("tab=droplets&q=python&sort=name%3Aasc");
+      const params = hrefOf(/playlists/i);
       expect(params.get("q")).toBe("python");
       expect(params.get("sort")).toBe("name:asc");
-      // status is droplets-only
-      expect(params.has("status")).toBe(false);
     });
 
-    it("clears public param when switching from playlists to voyages", async () => {
+    it("clears the playlists-only public param for voyages", () => {
       renderTabs("tab=playlists&public=public&visibility=active");
-
-      await userEvent.click(screen.getByRole("button", { name: /voyages/i }));
-
-      const calledUrl = mockPush.mock.calls[0][0] as string;
-      const params = new URLSearchParams(calledUrl.split("?")[1]);
-
+      const params = hrefOf(/voyages/i);
       expect(params.get("tab")).toBe("voyages");
       expect(params.get("visibility")).toBe("active");
-      // public is playlists-only
       expect(params.has("public")).toBe(false);
     });
   });

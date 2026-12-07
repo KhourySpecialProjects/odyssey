@@ -101,10 +101,13 @@ export const USER_POPULATES = {
           "focusArea",
           "difficulty",
           "isHidden",
+          "inReview",
           "originalDropletId",
           "createdAt",
           "updatedAt",
         ],
+        // Only the count shows ("4 lessons")
+        populate: { lessons: { fields: ["id"] } },
       },
       created_playlists: {
         fields: [
