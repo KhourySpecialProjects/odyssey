@@ -1,15 +1,19 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewDropletDialog } from "@/components/my-content/new-droplet-dialog";
-import { createDroplet } from "@/lib/requests/droplet";
+import { createDroplet, findDropletByName } from "@/lib/requests/droplet";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
-jest.mock("@/lib/requests/droplet", () => ({ createDroplet: jest.fn() }));
+jest.mock("@/lib/requests/droplet", () => ({
+  createDroplet: jest.fn(),
+  findDropletByName: jest.fn(),
+}));
 
 const mockCreate = createDroplet as jest.Mock;
+const mockFind = findDropletByName as jest.Mock;
 
 function setup(onOpenChange = jest.fn()) {
   render(<NewDropletDialog open onOpenChange={onOpenChange} />);
@@ -111,24 +115,58 @@ describe("NewDropletDialog", () => {
     });
   });
 
-  it("shows the duplicate message on the name field and stays open", async () => {
-    mockCreate.mockResolvedValue({
-      ok: false,
-      error: "This attribute must be unique (name)",
-      data: null,
-    });
-    const { onOpenChange } = setup();
-    await userEvent.type(await screen.findByLabelText("Name"), "Taken");
-    await userEvent.click(screen.getByRole("radio", { name: "Knowledge" }));
-    await submit();
+  const GENERIC =
+    "A droplet with this name already exists. Choose another name.";
+  it.each([
+    {
+      case: "published",
+      found: { isDraft: false, slug: "taken-slug", authorName: null },
+      message: "A published droplet with this name already exists.",
+      href: "/d/taken-slug",
+    },
+    {
+      case: "a draft with an author",
+      found: { isDraft: true, slug: null, authorName: "Ada" },
+      message:
+        "A droplet with this name is in progress. Contact Ada to become a co-author.",
+    },
+    {
+      case: "a draft without an author",
+      found: { isDraft: true, slug: null, authorName: null },
+      message:
+        "A droplet with this name is in progress. Contact the author to become a co-author.",
+    },
+    { case: "no match", found: null, message: GENERIC },
+    { case: "a failed lookup", reject: true, message: GENERIC },
+  ])(
+    "explains a taken name when $case and stays open",
+    async ({ found, reject, message, href }) => {
+      mockCreate.mockResolvedValue({
+        ok: false,
+        error: "This attribute must be unique (name)",
+        data: null,
+      });
+      if (reject) mockFind.mockRejectedValue(new Error("boom"));
+      else mockFind.mockResolvedValue(found);
+      const { onOpenChange } = setup();
+      await userEvent.type(await screen.findByLabelText("Name"), " Taken ");
+      await userEvent.click(screen.getByRole("radio", { name: "Knowledge" }));
+      await submit();
 
-    const message =
-      "A droplet with this name already exists. Choose another name.";
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toHaveAccessibleDescription(message);
-    expect(push).not.toHaveBeenCalled();
-    expect(onOpenChange).not.toHaveBeenCalled();
-  });
+      const name = screen.getByLabelText("Name");
+      await waitFor(() =>
+        expect(name).toHaveAccessibleDescription(
+          expect.stringContaining(message),
+        ),
+      );
+      expect(mockFind).toHaveBeenCalledWith("Taken");
+      const link = screen.queryByRole("link", { name: 'View "Taken"' });
+      if (href) expect(link).toHaveAttribute("href", href);
+      else expect(link).not.toBeInTheDocument();
+      expect(push).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    },
+  );
 
   it("shows any other failure in an alert", async () => {
     mockCreate.mockResolvedValue({
