@@ -95,5 +95,17 @@ export function cardTone(d: {
   return FOCUS_FALLBACK[(d.focusArea ?? "").trim().toLowerCase()] ?? "tools";
 }
 
+// Written out in full so Tailwind's purge sees each class name (ODY-1039).
+const TONE_CLASS: Record<CardSubject, string> = {
+  data: "cov-data",
+  web: "cov-web",
+  security: "cov-security",
+  ai: "cov-ai",
+  eng: "cov-eng",
+  career: "cov-career",
+  ethics: "cov-ethics",
+  tools: "cov-tools",
+};
+
 export const cardToneClass = (d: Parameters<typeof cardTone>[0]) =>
-  `cov-${cardTone(d)}`;
+  TONE_CLASS[cardTone(d)];

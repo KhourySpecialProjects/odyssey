@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import path from "path";
 import {
   CARD_SUBJECTS,
   cardTone,
@@ -107,4 +109,33 @@ describe("cardTone", () => {
     expect(cardToneClass({ tags: t("python") })).toBe("cov-data");
     expect(cardToneClass({})).toBe("cov-tools");
   });
+});
+
+describe("cardToneClass (Tailwind purge)", () => {
+  const source = readFileSync(
+    path.join(__dirname, "../../lib/card-tone.ts"),
+    "utf8",
+  );
+
+  const TAG_FOR: Record<CardSubject, string> = {
+    data: "python",
+    web: "react",
+    security: "security",
+    ai: "ai",
+    eng: "matlab",
+    career: "resume",
+    ethics: "ethics",
+    tools: "git",
+  };
+
+  it.each(CARD_SUBJECTS)("returns cov-%s for a %s droplet", (subject) => {
+    expect(cardToneClass({ tags: t(TAG_FOR[subject]) })).toBe(`cov-${subject}`);
+  });
+
+  it.each(CARD_SUBJECTS)(
+    'writes the literal "cov-%s" in card-tone.ts',
+    (subject) => {
+      expect(source).toContain(`"cov-${subject}"`);
+    },
+  );
 });
