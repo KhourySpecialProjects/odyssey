@@ -31,20 +31,24 @@ const eslintConfig = [
     rules: {
       "react/react-in-jsx-scope": "off",
       "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
-      "react/no-unescaped-entities": "warn",
+      "react-hooks/exhaustive-deps": "error",
+      "react/no-unescaped-entities": "error",
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { varsIgnorePattern: "^_", argsIgnorePattern: "^_" },
       ],
       "@next/next/no-img-element": "warn",
-      "react/jsx-key": "warn",
+      "react/jsx-key": "error",
       "prefer-const": "error",
       "@typescript-eslint/no-wrapper-object-types": "error",
       "@typescript-eslint/no-unused-expressions": "error",
     },
     settings: { react: { version: "detect" } },
+  },
+  {
+    files: ["components/ui/blocknote/blocks/**"],
+    rules: { "react-hooks/exhaustive-deps": "warn" },
   },
 ];
 
