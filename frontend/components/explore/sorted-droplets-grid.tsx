@@ -1,7 +1,7 @@
 "use client";
 
 import { Droplet, DueDate } from "@/types";
-import { DropletTile } from "../droplets/droplet-tile";
+import { DropletContentCard } from "./content-card";
 import { useMemo } from "react";
 import { IconDroplet } from "@tabler/icons-react";
 import { ResultCount } from "@/components/explore/result-count";
@@ -24,6 +24,8 @@ interface SortedDropletsGridProps {
   archivedDropletIds?: number[];
   favoritedDropletIds?: number[];
   currentUserId?: number;
+  emblemUrls?: Record<number, string>;
+  signedIn?: boolean;
 }
 
 export function SortedDropletsGrid({
@@ -34,10 +36,9 @@ export function SortedDropletsGrid({
   searchValue,
   ratingsMap,
   dueDates,
-  isAdmin,
-  archivedDropletIds = [],
   favoritedDropletIds = [],
-  currentUserId,
+  emblemUrls = {},
+  signedIn = false,
 }: SortedDropletsGridProps) {
   const ITEMS_PER_PAGE = 9;
   const activeSortKey = useSortKey(sortKey);
@@ -158,25 +159,14 @@ export function SortedDropletsGrid({
       <ResultCount count={filteredDroplets.length} type="droplets" />
       <ul className="mt-4 grid grid-flow-row auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {paginatedDroplets.map((droplet) => (
-          <DropletTile
+          <DropletContentCard
             key={droplet.id}
             droplet={droplet}
             isEnrolled={enrolledDropletIds.includes(droplet.id)}
             completedLessonIds={completedLessonIds}
-            dueDate={
-              dueDates?.find((dueDate) => dueDate.droplet?.id === droplet.id)
-                ?.dueDate || ""
-            }
-            isAdmin={isAdmin}
-            isArchived={archivedDropletIds.includes(droplet.id)}
             isFavorited={favoritedDropletIds.includes(droplet.id)}
-            isCreator={
-              currentUserId
-                ? droplet.authorized_users?.some(
-                    (user) => user.id === currentUserId,
-                  ) ?? false
-                : false
-            }
+            canFavorite={signedIn}
+            emblemUrl={emblemUrls[droplet.id]}
           />
         ))}
       </ul>

@@ -23,6 +23,7 @@ import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getVoyages } from "@/lib/requests/voyage";
 import { ExploreSearchProvider } from "@/components/explore/explore-search-provider";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
+import { getEmblemUrls } from "@/lib/badges/explore-emblems";
 
 // Fields read by DropletTile / SortedDropletsGrid. Keep in sync with those
 // components; full lesson content is never needed for tiles.
@@ -38,7 +39,7 @@ const DROPLET_TILE_FIELDS = [
   "createdAt",
 ];
 const DROPLET_TILE_POPULATE = {
-  lessons: { fields: ["id"] },
+  lessons: { fields: ["id", "name", "slug", "orderIndex"] },
   tags: { fields: ["name", "slug"] },
   authorized_users: USER_POPULATES.authorName,
 };
@@ -150,6 +151,9 @@ export default async function ExplorePage({
         : [],
       onDroplets ? getTagFacet() : null,
     ]);
+  const emblemUrls = onDroplets
+    ? await getEmblemUrls(droplets.map((d) => d.id))
+    : {};
   const facets = withFacetCounts(
     [...DROPLET_FILTERS, ...(tagFacet ? [tagFacet] : [])],
     facetSource as FacetItem[],
@@ -192,7 +196,11 @@ export default async function ExplorePage({
         <div>
           {contentType === "droplets" ? (
             <Suspense fallback={<DropletsSkeleton />}>
-              <DropletsGrid droplets={droplets} sortKey={sortKey} />
+              <DropletsGrid
+                droplets={droplets}
+                sortKey={sortKey}
+                emblemUrls={emblemUrls}
+              />
             </Suspense>
           ) : contentType === "voyages" ? (
             <Suspense fallback={<DropletsSkeleton />}>
