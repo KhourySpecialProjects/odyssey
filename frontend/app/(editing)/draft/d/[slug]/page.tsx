@@ -1,4 +1,6 @@
 import { updateDropletFunFact } from "@/lib/requests/droplet";
+import { requireRole } from "@/lib/auth/require-role";
+import { checkDropletContentWrite } from "@/lib/auth/review-freeze";
 import {
   getCachedDraftDropletBySlug,
   getCachedDraftDropletOptions,
@@ -34,6 +36,7 @@ import { FrozenOverview } from "@/components/draft/metadata/frozen-overview";
 import { OverviewReview } from "@/components/draft/review/overview-review";
 import { OverviewFeedback } from "@/components/draft/review/overview-feedback";
 import { getAuthorNames } from "@/lib/requests/droplet-authors";
+import { getReviewChanges } from "@/lib/requests/reviews";
 import { IconLock } from "@tabler/icons-react";
 import { scanSectionId } from "@/lib/overview-scan/view";
 
@@ -124,21 +127,30 @@ export default async function Droplet({ params }: Props) {
   // the page payload, so capture primitives rather than `droplet` / `user`.
   const dropletId = droplet.id;
   const overview = droplet.overview;
-  const userEmail = user.email;
-  const userRoles = user.roles ?? [];
 
   const generateFunFact = async () => {
     "use server";
 
-    if (userEmail) {
-      const { allowed, retryAfterMs } = checkRateLimit(
-        userEmail,
-        userRoles,
-        "fun-fact",
+    // Every inline action is a public endpoint, and this one spends Anthropic
+    // credit before the guarded save runs, so check the caller first (ODY-504).
+    const gate = await requireRole([]);
+    if (!gate.ok) throw new Error(FUN_FACT_SAVE_ERROR);
+    const access = await checkDropletContentWrite(gate.user, dropletId);
+    if (!access.ok) {
+      throw new Error(
+        access.error === REVIEW_FROZEN_ERROR
+          ? REVIEW_FROZEN_MESSAGE
+          : FUN_FACT_SAVE_ERROR,
       );
-      if (!allowed) {
-        throw new Error(formatRateLimitError(retryAfterMs ?? 0));
-      }
+    }
+
+    const { allowed, retryAfterMs } = checkRateLimit(
+      gate.user.email,
+      gate.user.roles,
+      "fun-fact",
+    );
+    if (!allowed) {
+      throw new Error(formatRateLimitError(retryAfterMs ?? 0));
     }
 
     try {
@@ -209,6 +221,7 @@ export default async function Droplet({ params }: Props) {
   const deleteFunFact = async () => {
     "use server";
 
+    // `updateDropletFunFact` runs `requireRole` and the droplet write check.
     await updateDropletFunFact("", dropletId);
   };
 
@@ -327,14 +340,18 @@ export default async function Droplet({ params }: Props) {
     droplet.inReview &&
     isReviewerFor(user.roles, true, isAuthor)
   ) {
-    const authors = await getAuthorNames(
-      droplet.authorized_users?.map((u) => u.id) ?? [],
-    );
+    const [authors, changes] = await Promise.all([
+      getAuthorNames(droplet.authorized_users?.map((u) => u.id) ?? []),
+      getReviewChanges(droplet.id),
+    ]);
     return (
       <OverviewReview
         droplet={droplet}
         authors={authors}
         dropletId={droplet.id}
+        slug={droplet.slug}
+        lessons={droplet.lessons ?? []}
+        changes={changes}
       >
         {editors}
       </OverviewReview>

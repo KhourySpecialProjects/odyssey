@@ -318,6 +318,22 @@ describe("BlockNoteEditorClient", () => {
     expect(editorContainer).toHaveClass("border");
   });
 
+  it("readerLook drops the box, sizes BlockNote's text and hides break rows", async () => {
+    const { container } = render(
+      <BlockNoteEditorClient onChange={mockOnChange} readerLook />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("blocknote-view")).toBeInTheDocument();
+    });
+
+    const box = container.querySelector(".blocknote-no-link");
+    expect(box).not.toHaveClass("border");
+    expect(box).not.toHaveClass("rounded-lg");
+    expect(box).toHaveClass("[&_.bn-default-styles]:text-lg");
+    expect(box).toHaveClass("[&_[data-content-type=slide-break]]:hidden");
+    expect(box).toHaveClass("[&_[data-content-type=column-break]]:hidden");
+  });
+
   describe("review comment marks (ODY-806)", () => {
     const anchor = {
       id: "comment-1",

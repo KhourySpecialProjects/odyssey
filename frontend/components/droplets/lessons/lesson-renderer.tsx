@@ -36,7 +36,7 @@ import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { OpenEndedQuizBlock } from "./open-ended-quiz";
 import { toast } from "sonner";
 import { Highlight, HighlightColor } from "@/types";
-import { createNote } from "@/lib/requests/notes";
+import { useLessonNoteActions } from "./note-taking/lesson-notes";
 import {
   createHighlight,
   deleteHighlight,
@@ -47,7 +47,7 @@ import { GenericBlock } from "@/components/draft/lesson/blocks/generic";
 import posthog from "posthog-js";
 import "katex/dist/katex.min.css";
 import { CodeBlockViewer } from "@/components/draft/lesson/code-block-viewer";
-import { HighlightDropdown } from "./highlight-dropdown";
+import { LessonSideTools } from "./lesson-side-tools";
 import { lessonGate } from "@/lib/lesson-gate";
 import {
   useLessonPanelStore,
@@ -92,8 +92,6 @@ interface LessonRendererProps {
   authUser?: AuthorizedUser;
   /** The user's highlights on this lesson, fetched by the lesson page */
   initialHighlights: Highlight[];
-  onUpdate: () => void;
-  expanded: boolean;
   setExpanded: (expanded: boolean) => void;
 }
 
@@ -111,8 +109,6 @@ export function LessonRenderer({
   author = false,
   authUser,
   initialHighlights,
-  onUpdate,
-  expanded,
   setExpanded,
 }: LessonRendererProps) {
   // Move all hooks before any early returns.
@@ -120,6 +116,13 @@ export function LessonRenderer({
   // create/delete (the wrapper is keyed by lesson, so this resets per lesson).
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
   const panel = useOwnedPanel(lesson.id);
+  const {
+    create: createLessonNote,
+    setPlacement,
+    focusNote,
+    setEditingId,
+    noteIdForHighlight,
+  } = useLessonNoteActions();
   const mentorAvailable = useLessonPanelStore((s) => s.mentorAvailable);
   const explain = useLessonPanelStore((s) => s.explain);
   // A new highlight is shown under a temporary (negative) id until it's saved
@@ -174,6 +177,15 @@ export function LessonRenderer({
   );
   const placedHighlights: PlacedHighlight[] = placement?.placed ?? [];
 
+  // The notes list orders itself by where the lesson drew each highlight
+  useEffect(() => {
+    setPlacement(
+      placement && highlightBlocks
+        ? { placed: placement.placed, regions: highlightBlocks }
+        : null,
+    );
+  }, [placement, highlightBlocks, setPlacement]);
+
   let headings: Heading[] = [];
   displayBlocks
     .filter((b: Block) => b.__component === "droplets.generic")
@@ -187,8 +199,6 @@ export function LessonRenderer({
     lessonIndex === -1
       ? null
       : {
-          current: lessonIndex + 1,
-          total: dropletLessons.length,
           label: `Lesson ${lessonIndex + 1} of ${dropletLessons.length}`,
         };
 
@@ -249,6 +259,7 @@ export function LessonRenderer({
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- analytics only: lesson.name changes together with lesson.id, which is already a dependency
   }, [lesson.id, droplet.id, enrollmentId, authUser?.id]);
 
   if (gate === "enroll") {
@@ -272,14 +283,18 @@ export function LessonRenderer({
 
   const handleHighlight = async (
     requests: HighlightRequest[],
-    { withNote = false }: { withNote?: boolean } = {},
+    {
+      withNote = false,
+      silent = false,
+    }: { withNote?: boolean; silent?: boolean } = {},
   ): Promise<(Highlight | null)[]> => {
     const saved = await Promise.all(
       requests.map(({ draft, merge }) =>
         merge ? mergeHighlight(draft, merge) : saveHighlight(draft),
       ),
     );
-    if (!withNote && saved.every(Boolean)) toast.success("Highlight saved");
+    if (!withNote && !silent && saved.every(Boolean))
+      toast.success("Highlight saved");
     return saved;
   };
 
@@ -428,14 +443,18 @@ export function LessonRenderer({
   const handleCreateNote = async (notePos: number, highlight: Highlight) => {
     setExpanded(true);
     if (authUser && enrollmentId) {
-      const result = await createNote(
-        lesson,
-        { id: enrollmentId },
-        notePos,
-        authUser.id,
-        highlight,
-      );
-      if (result.success) {
+      // One note per highlight: open the existing one instead of a second
+      const existing =
+        highlight.id === undefined ? null : noteIdForHighlight(highlight.id);
+      if (existing !== null) {
+        setEditingId(existing);
+        focusNote(existing);
+        return;
+      }
+      const id = await createLessonNote({ positionY: notePos, highlight });
+      if (id !== null) {
+        setEditingId(id);
+        focusNote(id);
         setHighlights((prev) =>
           prev.map((h) => (h.id === highlight.id ? { ...h, note: {} } : h)),
         );
@@ -444,8 +463,6 @@ export function LessonRenderer({
         toast.error("Failed to create note");
       }
     }
-
-    onUpdate();
   };
 
   // Who made the droplet, under the lesson title (ODY-863)
@@ -467,35 +484,18 @@ export function LessonRenderer({
 
   return (
     <div ref={lessonContentRef} className="w-full pt-6 pb-8">
-      {(enrollmentId || author) && (
-        <HighlightDropdown
-          setExpanded={setExpanded}
-          expanded={expanded}
-          isActive={true}
-          panel={panel}
-        />
-      )}
+      <LessonSideTools
+        panel={panel}
+        setExpanded={setExpanded}
+        mentorAvailable={mentorAvailable}
+        hasNotes={!!enrollmentId}
+        canHighlight={!!(enrollmentId || author)}
+        highlightMode={!!enrollmentId && !author}
+      />
       {lessonPosition && (
-        <div className="mb-3">
-          <p className="mb-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
-            {lessonPosition.label}
-          </p>
-          <div
-            role="progressbar"
-            aria-label={lessonPosition.label}
-            aria-valuemin={0}
-            aria-valuemax={lessonPosition.total}
-            aria-valuenow={lessonPosition.current}
-            className="h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
-          >
-            <div
-              className="h-full rounded-full bg-[#2D7597] transition-[width] motion-reduce:transition-none"
-              style={{
-                width: `${(lessonPosition.current / lessonPosition.total) * 100}%`,
-              }}
-            />
-          </div>
-        </div>
+        <p className="text-muted mb-3 text-sm font-medium">
+          {lessonPosition.label}
+        </p>
       )}
       <h1 className="text-[2.5rem] font-bold text-slate-900 dark:text-white">
         {lesson.name}

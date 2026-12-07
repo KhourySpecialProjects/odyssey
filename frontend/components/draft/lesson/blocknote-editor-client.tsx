@@ -1,6 +1,7 @@
 "use client";
 
 import { parseLatexShortcut } from "@/lib/blocknote/latex-shortcut";
+import { cn } from "@/lib/utils";
 import React, {
   createContext,
   useContext,
@@ -24,6 +25,7 @@ import {
   type DrawnAnchor,
 } from "@/lib/anchors/editor";
 import { blockNoteSchema } from "@/lib/blocknote/schema";
+import { renameLegacyInlineStyles } from "@/lib/blocknote/legacy-styles";
 import {
   isAutolinkFalsePositive,
   isSafeLinkHref,
@@ -200,6 +202,8 @@ interface BlockNoteEditorClientProps {
    * a frame after each change, whether or not it's saved yet (ODY-807)
    */
   onContent?: (content: Block[], doc: AnchorsDoc) => void;
+  /** Reader's look for Read mode: no box, larger text, no break rows (`.bn-default-styles` sets its own size) */
+  readerLook?: boolean;
 }
 
 const NO_ANCHORS: DrawnAnchor[] = [];
@@ -211,14 +215,15 @@ export function BlockNoteEditorClient({
   anchors = NO_ANCHORS,
   anchorsFoundIn,
   onContent,
+  readerLook = false,
 }: BlockNoteEditorClientProps) {
   const { resolvedTheme } = useTheme();
   const [isReady, setIsReady] = useState(false);
   const anchorsRef = useRef(anchors);
   anchorsRef.current = anchors;
 
-  const safeInitialContent = initialContent?.filter((b) =>
-    knownBlockTypes.has(b.type as string),
+  const safeInitialContent = renameLegacyInlineStyles(
+    initialContent?.filter((b) => knownBlockTypes.has(b.type as string)),
   );
 
   const editor = useCreateBlockNote({
@@ -604,6 +609,7 @@ export function BlockNoteEditorClient({
         unsubscribe();
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- editable is read only to skip work; re-subscribing the editor on every editable toggle is not wanted
   }, [editor, onChange, isReady]);
 
   // Listen for auto-format operations from the sidebar
@@ -714,7 +720,14 @@ export function BlockNoteEditorClient({
 
   return (
     <SlideOverflowContext.Provider value={overflowingBreaks}>
-      <div className="blocknote-no-link w-full rounded-lg border border-[#D0D5DD] dark:border-slate-600">
+      <div
+        className={cn(
+          "blocknote-no-link w-full",
+          readerLook
+            ? "[&_.bn-default-styles]:text-lg [&_[data-content-type=column-break]]:hidden [&_[data-content-type=slide-break]]:hidden"
+            : "rounded-lg border border-[#D0D5DD] dark:border-slate-600",
+        )}
+      >
         <BlockNoteView
           editor={editor}
           editable={editable}

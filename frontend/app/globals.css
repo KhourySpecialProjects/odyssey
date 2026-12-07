@@ -217,6 +217,13 @@
   color: white;
 }
 
+/* Highlight mode previews a selection in the mode's colour. */
+.mode-selection::selection,
+.mode-selection *::selection {
+  background: var(--mode-selection);
+  color: inherit;
+}
+
 /* Fix invisible text in the last selected table cell during cell selection.
    ProseMirror places the native browser selection in the head cell, and
    macOS defaults ::selection color to white (HighlightText). The .selectedCell
@@ -247,13 +254,12 @@
   }
 }
 
-/* The panel stays mounted, so the animation follows its data-state, not mount.
-   Open and close share duration and easing; close is the same slide reversed. */
+/* Radix Presence keeps the panel mounted until the close animation ends. */
 .sliding-notes-bar[data-state="open"] {
   animation: slideInFromRight 300ms ease-out;
 }
 
-.sliding-notes-bar[data-state="closing"] {
+.sliding-notes-bar[data-state="closed"] {
   animation: slideOutToRight 300ms ease-out;
 }
 
@@ -384,15 +390,27 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
 /* Review comments (ODY-806), as the redesign prototype draws them
    (ui-redesign/comments.css): teal is what the reviewer is doing, amber only
    marks a comment. Marks are drawn by lib/anchors. */
+/* Shared with lesson notes (ODY-1015): the --rc-* below point at these */
 :root {
-  --rc-accent: #2d7597;
+  --mark-accent: #2d7597;
+  --mark-accent-soft-border: #aed8ea;
+  --mark-wash: rgba(45, 117, 151, 0.07);
+  --mark-tint-strong: rgba(245, 158, 11, 0.38);
+}
+.dark {
+  --mark-accent-soft-border: rgba(74, 171, 207, 0.42);
+  --mark-wash: rgba(125, 191, 220, 0.09);
+  --mark-tint-strong: rgba(251, 191, 36, 0.36);
+}
+:root {
+  --rc-accent: var(--mark-accent);
   --rc-accent-text: #2d7597;
   --rc-accent-soft: #eef7fb;
-  --rc-accent-soft-border: #aed8ea;
-  --rc-wash: rgba(45, 117, 151, 0.07);
+  --rc-accent-soft-border: var(--mark-accent-soft-border);
+  --rc-wash: var(--mark-wash);
   --rc-caret-glow: rgba(45, 117, 151, 0.32);
   --rc-tint: rgba(245, 158, 11, 0.2);
-  --rc-tint-strong: rgba(245, 158, 11, 0.38);
+  --rc-tint-strong: var(--mark-tint-strong);
   --rc-tint-line: #b45309;
   --rc-draft: rgba(45, 117, 151, 0.16);
   --rc-subtle: #64748b;
@@ -400,11 +418,11 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
 .dark {
   --rc-accent-text: #6cc0e0;
   --rc-accent-soft: rgba(74, 171, 207, 0.14);
-  --rc-accent-soft-border: rgba(74, 171, 207, 0.42);
-  --rc-wash: rgba(125, 191, 220, 0.09);
+  --rc-accent-soft-border: var(--mark-accent-soft-border);
+  --rc-wash: var(--mark-wash);
   --rc-caret-glow: rgba(125, 191, 220, 0.45);
   --rc-tint: rgba(251, 191, 36, 0.2);
-  --rc-tint-strong: rgba(251, 191, 36, 0.36);
+  --rc-tint-strong: var(--mark-tint-strong);
   --rc-tint-line: #fbbf24;
   --rc-draft: rgba(125, 191, 220, 0.2);
   --rc-subtle: #8a99ae;
@@ -431,17 +449,19 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   background-color: var(--rc-tint-strong);
 }
 /* Picked in the panel (ODY-849): a ring that stays, and a one-off flash */
-.review-mark--focus:not(.anchor-badge) {
+.review-mark--focus:not(.anchor-badge),
+.lesson-mark--lit:not(.anchor-badge) {
   outline: 2px solid var(--rc-accent);
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .review-mark--flash {
+  .review-mark--flash,
+  .lesson-mark--flash {
     animation: review-flash 600ms ease-out;
   }
   @keyframes review-flash {
     from {
-      background-color: var(--rc-tint-strong);
+      background-color: var(--mark-tint-strong);
     }
   }
   .mentor-source--flash {
@@ -523,7 +543,8 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   content: attr(data-badge);
 }
 /* Comment tags step back while findings show */
-main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
+[data-review-panel]:has(.review-finding)
+  .rc-tag:not(:hover):not(:focus-visible) {
   opacity: 0.45;
 }
 /* A comment at a spot: its letters have no line, only the caret beside them,

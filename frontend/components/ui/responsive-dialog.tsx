@@ -72,7 +72,7 @@ export function ResponsiveDialog({
       >
         <div
           aria-hidden="true"
-          className="bg-muted mx-auto -mt-2 h-1 w-10 rounded-full md:hidden"
+          className="bg-muted mx-auto -mt-1 h-1 w-10 rounded-full md:hidden"
         />
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

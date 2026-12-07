@@ -158,6 +158,7 @@ export function useReviewComments(
     setIsLoading(true);
     load();
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the cleanup bumps the counter on purpose, so a load still in flight is ignored; it is not a DOM node ref
       loadToken.current++;
     };
   }, [dropletId, enabled, load]);

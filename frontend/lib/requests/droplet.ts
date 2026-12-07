@@ -6,7 +6,6 @@ import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "../utils";
 import { revalidateTag } from "next/cache";
 import { DropletSchema } from "../validations/droplet";
 import { z } from "zod";
-import { getCurrentUser } from "../auth/session";
 import { requireRole } from "../auth/require-role";
 import { withAuth, assertOwner } from "../auth/guards";
 import {
@@ -14,9 +13,9 @@ import {
   checkDropletDelete,
   checkDropletUpdate,
   checkPublishDraft,
+  loadDropletForWrite,
 } from "../auth/review-freeze";
-import { getAuthorizedUserByEmail } from "./authorized-user";
-import { getEnrollmentByUserAndDroplet } from "./enrollment";
+import { getEnrollmentByUserAndDroplet } from "./enrollment-server";
 import { CACHE_TAGS } from "../cache-tags";
 import { LESSON_BLOCKS_POPULATE } from "./lesson-populates";
 import { USER_POPULATES } from "./user-populates";
@@ -29,6 +28,10 @@ import {
 } from "../strapi-document-id";
 import { readJsonOrNull } from "@/lib/strapi-response";
 import { REVIEW_FROZEN_ERROR } from "@/lib/review-roles";
+import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
+import { checkDropletRead } from "@/lib/auth/droplet-read";
+import { formatName } from "@/lib/author-names";
+import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { revalidatePublishedEdit } from "@/lib/revalidate-publish";
 
 const STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
@@ -85,7 +88,7 @@ export async function getDropletBySlug<T extends Partial<Droplet> = Droplet>(
   const resolvedPopulate = typeof populate === "object" ? populate : {};
   const existingLessons =
     resolvedPopulate && typeof resolvedPopulate === "object"
-      ? (resolvedPopulate as Record<string, any>).lessons ?? {}
+      ? (resolvedPopulate as Record<string, unknown>).lessons ?? {}
       : {};
   const urlParams = {
     sort,
@@ -159,13 +162,107 @@ export async function getDropletById<T extends Partial<Droplet> = Droplet>(
   return droplet;
 }
 
+const EXPORT_POPULATE = {
+  authorized_users: { fields: ["firstName", "lastName"] },
+  learningObjectives: { fields: ["objective"] },
+  nextSteps: { fields: ["label", "url"] },
+  prerequisites: { fields: ["name"] },
+  postrequisites: { fields: ["name"] },
+  tags: { fields: ["name"] },
+  lessons: {
+    fields: ["*"],
+    populate: {
+      blocks: {
+        on: {
+          "droplets.generic": { fields: ["content"] },
+          "droplets.expandable": { fields: ["title", "content"] },
+          "droplets.callout": {
+            fields: ["content", "type", "color", "iconEnabled"],
+          },
+          "droplets.video": { fields: ["url"] },
+          "droplets.quiz": {
+            populate: {
+              questions: { populate: { answerOptions: true } },
+            },
+          },
+          "droplets.open-ended-quiz": {
+            populate: { questions: true },
+          },
+        },
+      },
+    },
+  },
+};
+
+/**
+ * The droplet a person exports as Markdown, with a fixed set of fields. Only
+ * a droplet the caller may read comes back (a draft only for its authors,
+ * System Admins and Content Editors).
+ */
+export async function getDropletForExport(
+  slug: string,
+): Promise<Droplet | null> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return null;
+  const droplet = await getDropletBySlug<Droplet>(slug, {
+    populate: EXPORT_POPULATE,
+  });
+  if (!droplet) return null;
+  const read = await checkDropletRead(gate.user, droplet.id);
+  return read.ok ? droplet : null;
+}
+
+/** The published droplets a group can add: a fixed query for the add dialog. */
+export async function getAddableDroplets(): Promise<Droplet[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  return getDroplets({ filters: { isHidden: false, status: "published" } });
+}
+
+/**
+ * Whether a droplet with this name exists, for the new droplet form. Gives back
+ * only what the form shows: the status, the slug of a published one and the
+ * first author's name of a draft.
+ */
+export async function findDropletByName(name: string) {
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) return null;
+  const [found] = await fetchAPI<Droplet[]>("/droplets", {
+    urlParams: {
+      filters: { name: name.trim() },
+      fields: ["slug", "status"],
+      populate: { authorized_users: USER_POPULATES.authorName },
+      pagination: { pageSize: 1, page: 1 },
+    },
+    cache: "no-store",
+  });
+  if (!found) return null;
+  const isDraft = found.status === "draft";
+  const first = found.authorized_users?.[0];
+  return {
+    isDraft,
+    slug: isDraft ? null : found.slug,
+    authorName: isDraft && first ? formatName(first) || null : null,
+  };
+}
+
+// Drafts and in-review droplets are for the people who review them.
+const DRAFT_READER_ROLES = [
+  AuthorizedUserRoleTitle.SysAdmin,
+  AuthorizedUserRoleTitle.ContentEditor,
+];
+
 export async function getDraftDroplets(): Promise<Droplet[]> {
+  const gate = await requireRole(DRAFT_READER_ROLES);
+  if (!gate.ok) return [];
   return await getDroplets({
     filters: { status: "draft" },
   });
 }
 
 export async function getInReviewDroplets(): Promise<Droplet[]> {
+  const gate = await requireRole(DRAFT_READER_ROLES);
+  if (!gate.ok) return [];
   return await getDroplets({
     filters: { inReview: true, status: "draft" },
     populate: {
@@ -177,74 +274,23 @@ export async function getInReviewDroplets(): Promise<Droplet[]> {
 }
 
 /**
- * Gets all published droplets with fun facts.
- * @param options Strapi query modifiers.
+ * Gets all published, visible droplets with fun facts. A fixed query: callers
+ * choose nothing, and drafts never come back.
  * @returns The matching Droplets.
  */
-export async function getRandomFunFactDroplet({
-  sort,
-  filters = {
-    isHidden: false,
-    funFact: { $ne: null },
-    status: "published",
-  },
-  pagination = { pageSize: 1000, page: 1 },
-  populate,
-  fields = ["id", "name", "slug", "funFact"],
-}: StrapiRequestParams = {}): Promise<Droplet[]> {
-  const path = `/droplets`;
-  const urlParams = {
-    sort,
-    filters,
-    populate,
-    fields,
-    pagination,
-  };
-  const retVal = await fetchAPI<Droplet[]>(path, {
-    urlParams,
+export async function getRandomFunFactDroplet(): Promise<Droplet[]> {
+  return fetchAPI<Droplet[]>("/droplets", {
+    urlParams: {
+      filters: {
+        isHidden: false,
+        funFact: { $ne: null },
+        status: "published",
+      },
+      fields: ["id", "name", "slug", "funFact"],
+      pagination: { pageSize: 1000, page: 1 },
+    },
     next: { tags: [CACHE_TAGS.droplets], revalidate: 900 },
   });
-  return retVal;
-}
-
-export async function updateDropletAverageRating(
-  rating: number,
-  dropletId: number,
-) {
-  try {
-    const clamped = Math.min(
-      5,
-      Math.max(0, Number.isFinite(rating) ? rating : 0),
-    );
-    const rounded = Math.round(clamped * 10) / 10;
-    const response = await fetch(await strapiEntryUrl("droplets", dropletId), {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
-        ...STRAPI_RESPONSE_FORMAT_HEADER,
-      },
-      body: JSON.stringify({
-        data: {
-          averageRating: rounded,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to update average rating");
-    }
-    // Intentionally no revalidation. This only writes the aggregate
-    // averageRating, which may be up to the 900s TTL stale for everyone.
-    // Flushing `droplets` + the global enrollments sweep here emptied the
-    // explore/droplet/dashboard caches for every user on every rating. The
-    // rater's own rating (and isComplete) is refreshed by
-    // changeEnrollmentRating via the per-user enrollments tag.
-    return { success: true };
-  } catch (error) {
-    console.error("Error updating average rating:", error);
-    return { success: false, error };
-  }
 }
 
 export async function updateDropletFunFact(fact: string, dropletId: number) {
@@ -433,7 +479,7 @@ async function applyDropletUpdate(
       return { ok: false, error: relationData.message, data: null };
     }
 
-    const dataToSend: any = {
+    const dataToSend: Record<string, unknown> = {
       ...(data.name && { name: data.name }),
       ...(data.slug && { slug: data.slug }),
       ...(data.focusArea && { focusArea: data.focusArea }),
@@ -491,7 +537,7 @@ async function applyDropletUpdate(
           const errorPath = responseData.error.details.errors[0].path[0];
           errorMessage = `${responseData.error.message} (${errorPath})`;
         }
-      } catch (e) {
+      } catch {
         // If we can't access the error path, just use the main error message
       }
 
@@ -571,14 +617,14 @@ export async function togglePresentationEnabled(
   });
 }
 
-export async function archiveDroplet(droplet: Droplet, archiveState: boolean) {
+export async function archiveDroplet(dropletId: number, archiveState: boolean) {
+  // Archiving only ever touches the caller's own enrollment.
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-    const authorizedUser = await getAuthorizedUserByEmail(user.email);
     const enrollment = await getEnrollmentByUserAndDroplet(
-      authorizedUser.id,
-      droplet.id,
+      gate.user.id,
+      dropletId,
     );
     if (!enrollment) throw new Error("Not enrolled in this droplet");
     // The fetched enrollment carries its documentId, so this needs no lookup.
@@ -604,7 +650,7 @@ export async function archiveDroplet(droplet: Droplet, archiveState: boolean) {
     if (!response.ok) {
       throw new Error("Failed to archive droplet");
     }
-    revalidateTag(CACHE_TAGS.enrollments(authorizedUser.id));
+    revalidateTag(CACHE_TAGS.enrollments(gate.user.id));
     return { success: true };
   } catch (error) {
     console.error("Error archiving droplet:", error);
@@ -650,6 +696,8 @@ export async function setDropletHidden(dropletId: number, hidden: boolean) {
 const SLUG_PLACEHOLDER = "pending~slug";
 
 export async function createNewTag(tag: string) {
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) return { success: false, error: gate.error };
   const name = tag.trim();
   if (!name) return { success: false, error: "Enter a tag name" };
   try {
@@ -707,39 +755,50 @@ const CreateDropletSchema = DropletSchema.pick({
   tagIds: true,
   learningObjectives: true,
   difficulty: true,
-});
+})
+  .extend({ name: z.string().trim().min(2).max(100) })
+  .partial({
+    focusArea: true,
+    difficulty: true,
+    tagIds: true,
+    learningObjectives: true,
+  });
+
+// Applied when the caller omits them; the author edits all of these on the draft screen.
+const NEW_DROPLET_DEFAULT_FOCUS_AREA = "technical";
 
 export async function createDroplet(data: z.infer<typeof CreateDropletSchema>) {
+  const gate = await requireRole(CONTENT_CREATING_ROLES);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+  // The creator is always the caller, never a client-supplied id.
+  const author = gate.user;
+  const parsed = CreateDropletSchema.safeParse(data);
+  if (!parsed.success) {
+    return { ok: false, error: "Invalid droplet details.", data: null };
+  }
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-    const author = await getAuthorizedUserByEmail(user.email, {
-      populate: {},
-    });
-    if (!author) throw new Error("No author identified");
-
     const dataToSend = {
-      name: data.name,
+      name: parsed.data.name,
       slug: SLUG_PLACEHOLDER,
-      focusArea: data.focusArea,
+      focusArea: data.focusArea ?? NEW_DROPLET_DEFAULT_FOCUS_AREA,
       type: data.type,
-      difficulty: data.difficulty,
+      ...(data.difficulty ? { difficulty: data.difficulty } : {}),
       // Strapi v5 relation writes take documentIds.
       tags: {
-        connect: await resolveDocumentIds("tags", data.tagIds),
+        connect: await resolveDocumentIds("tags", data.tagIds ?? []),
       },
       authorized_users: {
         connect: [await resolveDocumentId("authorized-users", author)],
       },
 
-      learningObjectives: data.learningObjectives.map((obj) => ({
+      learningObjectives: (data.learningObjectives ?? []).map((obj) => ({
         objective: obj,
       })),
     };
 
     // ensure no duplicate droplets made regardless of casing from the $eqi
     const existingDroplets = await getDroplets({
-      filters: { name: { $eqi: data.name } },
+      filters: { name: { $eqi: parsed.data.name } },
       fields: ["name"],
       pagination: { pageSize: 1, page: 1 },
     });
@@ -817,14 +876,27 @@ async function readStrapiError(response: Response): Promise<string> {
 }
 
 export async function duplicateDroplet(dropletId: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+  // The copy makes the caller a co-author, so only people who may edit the
+  // droplet can make one: an author, a System Admin or a Content Editor.
+  // Copying doesn't change the original, so the review freeze doesn't apply.
+  let source: Awaited<ReturnType<typeof loadDropletForWrite>>;
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-    const author = await getAuthorizedUserByEmail(user.email, {
-      populate: {},
-    });
-    if (!author) throw new Error("No author identified");
-
+    source = await loadDropletForWrite(dropletId);
+  } catch {
+    return { ok: false, error: "Could not verify edit access.", data: null };
+  }
+  if (!source) return { ok: false, error: "Not Found", data: null };
+  const owner = assertOwner(source.ownerIds, gate.user, {
+    bypassRoles: [
+      AuthorizedUserRoleTitle.SysAdmin,
+      AuthorizedUserRoleTitle.ContentEditor,
+    ],
+  });
+  if (!owner.ok) return { ok: false, error: owner.error, data: null };
+  const author = gate.user;
+  try {
     // Fetch the original droplet with all its data. Read it fresh: edits made
     // directly to a live droplet autosave without revalidating, so a cached read
     // could clone stale content that publish would later write back.
@@ -872,7 +944,16 @@ export async function duplicateDroplet(dropletId: number) {
         },
       });
 
-      const existingDraftsData = await existingDraftsResponse.json();
+      const existingDraftsData: {
+        data?: {
+          id: number;
+          attributes: {
+            name?: string;
+            slug?: string;
+            authorized_users?: { data?: { id: number }[] };
+          };
+        }[];
+      } = await existingDraftsResponse.json();
 
       console.log("API Response status:", existingDraftsResponse.status);
       console.log("API Response:", JSON.stringify(existingDraftsData, null, 2));
@@ -888,13 +969,12 @@ export async function duplicateDroplet(dropletId: number) {
             name: draft.attributes?.name,
             slug: draft.attributes?.slug,
             authorizedUsers: draft.attributes?.authorized_users?.data?.map(
-              (u: any) => u.id,
+              (u) => u.id,
             ),
           });
 
           const authorizedUserIds =
-            draft.attributes?.authorized_users?.data?.map((u: any) => u.id) ||
-            [];
+            draft.attributes?.authorized_users?.data?.map((u) => u.id) || [];
           console.log("Draft authorized users:", authorizedUserIds);
           console.log(
             "Current user is authorized?",
@@ -1023,7 +1103,8 @@ export async function duplicateDroplet(dropletId: number) {
     // Old rows can hold null in required fields that were added later with a
     // default (callout color and type, answer isCorrect). Strapi fills in a
     // default only when the field is missing, so drop the null and let it.
-    const dropNulls = (obj: any, keys: string[]) => {
+    type Json = Record<string, unknown>;
+    const dropNulls = (obj: Json, keys: string[]): Json => {
       const result = { ...obj };
       for (const key of keys) {
         if (result[key] == null) delete result[key];
@@ -1032,7 +1113,7 @@ export async function duplicateDroplet(dropletId: number) {
     };
 
     // Helper function to remove ids from blocks while preserving structure
-    const cleanBlocks = (blocks: any[]): any[] => {
+    const cleanBlocks = (blocks: Json[]): Json[] => {
       if (!Array.isArray(blocks)) {
         console.log("Blocks is not an array:", blocks);
         return [];
@@ -1042,20 +1123,20 @@ export async function duplicateDroplet(dropletId: number) {
 
       return blocks.map((block, index) => {
         console.log(`Block ${index}:`, block.__component);
-        const { id, ...blockWithoutId } = block;
+        const { id: _id, ...blockWithoutId } = block;
 
         switch (block.__component) {
           case "droplets.quiz":
             if (block.questions) {
               return {
                 ...blockWithoutId,
-                questions: block.questions.map((q: any) => {
-                  const { id: qId, ...questionWithoutId } = q;
+                questions: (block.questions as Json[]).map((q) => {
+                  const { id: _qId, ...questionWithoutId } = q;
                   return {
                     ...questionWithoutId,
                     answerOptions:
-                      q.answerOptions?.map((a: any) => {
-                        const { id: aId, ...answerWithoutId } = a;
+                      (q.answerOptions as Json[] | undefined)?.map((a) => {
+                        const { id: _aId, ...answerWithoutId } = a;
                         return dropNulls(answerWithoutId, ["isCorrect"]);
                       }) || [],
                   };
@@ -1068,8 +1149,8 @@ export async function duplicateDroplet(dropletId: number) {
             if (block.questions) {
               return {
                 ...blockWithoutId,
-                questions: block.questions.map((q: any) => {
-                  const { id: qId, ...questionWithoutId } = q;
+                questions: (block.questions as Json[]).map((q) => {
+                  const { id: _qId, ...questionWithoutId } = q;
                   return questionWithoutId;
                 }),
               };
@@ -1080,18 +1161,18 @@ export async function duplicateDroplet(dropletId: number) {
             if (block.content && Array.isArray(block.content)) {
               return {
                 ...dropNulls(blockWithoutId, ["color", "type"]),
-                content: block.content.map((node: any) => {
-                  const { id: nodeId, ...nodeWithoutId } = node;
+                content: (block.content as Json[]).map((node) => {
+                  const { id: _nodeId, ...nodeWithoutId } = node;
                   if (
                     nodeWithoutId.children &&
                     Array.isArray(nodeWithoutId.children)
                   ) {
-                    nodeWithoutId.children = nodeWithoutId.children.map(
-                      (child: any) => {
-                        const { id: childId, ...childWithoutId } = child;
-                        return childWithoutId;
-                      },
-                    );
+                    nodeWithoutId.children = (
+                      nodeWithoutId.children as Json[]
+                    ).map((child) => {
+                      const { id: _childId, ...childWithoutId } = child;
+                      return childWithoutId;
+                    });
                   }
                   return nodeWithoutId;
                 }),
@@ -1135,7 +1216,7 @@ export async function duplicateDroplet(dropletId: number) {
           );
 
           // Prepare lesson data based on version
-          const lessonData: any = {
+          const lessonData: Record<string, unknown> = {
             name: lesson.name,
             slug: uniqueLessonSlug,
             type: lesson.type,
@@ -1241,10 +1322,18 @@ export async function duplicateDroplet(dropletId: number) {
 }
 
 /** The message in a Strapi error response, plus the field it points at when there is one. */
-function strapiErrorMessage(body: any, fallback: string): string {
+function strapiErrorMessage(
+  body: {
+    error?: {
+      message?: string;
+      details?: { errors?: { path?: string[] }[] };
+    };
+  } | null,
+  fallback: string,
+): string {
   const message = body?.error?.message;
   if (!message) return fallback;
-  const field = body.error.details?.errors?.[0]?.path?.[0];
+  const field = body?.error?.details?.errors?.[0]?.path?.[0];
   return field ? `${message} (${field})` : message;
 }
 
@@ -1336,13 +1425,14 @@ export async function publishDraftToOriginal(
 }
 
 /**
- * Gets the ids of the Droplets a user has favorited.
- * @param userId The authorized user's id.
- * @returns The favorited Droplet ids.
+ * Gets the ids of the Droplets the caller has favorited.
+ * @returns The caller's favorited Droplet ids.
  */
-export async function getFavoritedDropletIds(
-  userId: number,
-): Promise<number[]> {
+export async function getFavoritedDropletIds(): Promise<number[]> {
+  // Always the caller's own favorites, never a client-supplied user id.
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const userId = gate.user.id;
   const [user] = await fetchAPI<{ dropletsFavorited?: { id: number }[] }[]>(
     "/authorized-users",
     {
@@ -1358,15 +1448,14 @@ export async function getFavoritedDropletIds(
 }
 
 export async function favoriteDroplet(
-  droplet: Droplet,
+  dropletId: number,
   favoriteState: boolean,
 ) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  const authorizedUser = gate.user;
+  const droplet = { id: dropletId };
   try {
-    const user = await getCurrentUser();
-    if (!user?.email) throw new Error("No email identified");
-
-    const authorizedUser = await getAuthorizedUserByEmail(user.email);
-
     // Fetch the latest droplet state to minimize race conditions
     // `droplet` comes from the caller, so address it by numeric id only (the
     // lookup is cached after the first call). A droplet that cannot be found
@@ -1396,7 +1485,7 @@ export async function favoriteDroplet(
     }
 
     const latestDroplet = await latestDropletResponse.json();
-    const currentFavorites =
+    const currentFavorites: { id?: number; documentId?: string }[] =
       latestDroplet.data.attributes.usersFavorited?.data || [];
 
     // Entries to keep favorited. Existing favorites come from the response, so
@@ -1405,14 +1494,14 @@ export async function favoriteDroplet(
     if (favoriteState) {
       // Add user to favorites if not already there
       updatedFavorites = currentFavorites.some(
-        (u: any) => u.id === authorizedUser.id,
+        (u) => u.id === authorizedUser.id,
       )
         ? currentFavorites
         : [...currentFavorites, authorizedUser];
     } else {
       // Remove user from favorites
       updatedFavorites = currentFavorites.filter(
-        (u: any) => u.id !== authorizedUser.id,
+        (u) => u.id !== authorizedUser.id,
       );
     }
 

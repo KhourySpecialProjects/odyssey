@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { getAllNotesByUser } from "@/lib/requests/notes";

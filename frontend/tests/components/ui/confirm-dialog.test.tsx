@@ -7,9 +7,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 function Harness({
   onConfirm,
   destructive,
+  children,
 }: {
   onConfirm: () => void | Promise<void>;
   destructive?: boolean;
+  children?: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(true);
   return (
@@ -21,11 +23,24 @@ function Harness({
       confirmLabel="Delete"
       destructive={destructive}
       onConfirm={onConfirm}
-    />
+    >
+      {children}
+    </ConfirmDialog>
   );
 }
 
 describe("ConfirmDialog", () => {
+  it("renders children and still focuses Cancel", async () => {
+    render(
+      <Harness onConfirm={jest.fn()}>
+        <p>Extra detail</p>
+      </Harness>,
+    );
+    expect(await screen.findByText("Extra detail")).toBeVisible();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+  });
+
   it("focuses Cancel on open", async () => {
     render(<Harness onConfirm={jest.fn()} />);
     const cancel = await screen.findByRole("button", { name: "Cancel" });

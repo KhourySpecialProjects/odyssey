@@ -113,12 +113,16 @@ describe("General Pages", () => {
       else process.env.NEXTAUTH_URL = originalUrl;
     });
 
-    async function renderSignIn(callbackUrl?: string | string[]) {
+    async function renderSignIn(
+      callbackUrl?: string | string[],
+      error?: string | string[],
+    ) {
       render(
         await SignIn({
-          searchParams: Promise.resolve(
-            callbackUrl === undefined ? {} : { callbackUrl },
-          ),
+          searchParams: Promise.resolve({
+            ...(callbackUrl === undefined ? {} : { callbackUrl }),
+            ...(error === undefined ? {} : { error }),
+          }),
         }),
       );
     }
@@ -142,11 +146,13 @@ describe("General Pages", () => {
       expect(getProviders).not.toHaveBeenCalled();
     });
 
-    it("signs in with the provider's default destination when there is no callbackUrl", async () => {
+    it("signs in with the default landing page when there is no callbackUrl", async () => {
       await renderSignIn();
       clickMyNortheastern();
 
-      expect(signIn).toHaveBeenCalledWith("azure-ad", undefined);
+      expect(signIn).toHaveBeenCalledWith("azure-ad", {
+        callbackUrl: "/explore",
+      });
     });
 
     it.each([
@@ -185,15 +191,44 @@ describe("General Pages", () => {
         await renderSignIn(callbackUrl);
         clickMyNortheastern();
 
-        expect(signIn).toHaveBeenCalledWith("azure-ad", undefined);
+        expect(signIn).toHaveBeenCalledWith("azure-ad", {
+          callbackUrl: "/explore",
+        });
       },
     );
+
+    it.each([
+      ["OAuthCallback", "Sign-in didn't finish. Try again."],
+      ["AccessDenied", "This account doesn't have access to Odyssey."],
+    ])(
+      "shows a message for ?error=%s, not the code",
+      async (error, message) => {
+        await renderSignIn(undefined, error);
+
+        expect(screen.getByRole("alert")).toHaveTextContent(message);
+        expect(screen.queryByText(error)).not.toBeInTheDocument();
+      },
+    );
+
+    it("shows no alert without an error, and never carries one into callbackUrl", async () => {
+      await renderSignIn(
+        "/auth/login?callbackUrl=%2Fd%2Fx&error=OAuthCallback",
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      clickMyNortheastern();
+
+      expect(signIn).toHaveBeenCalledWith("azure-ad", {
+        callbackUrl: "/explore",
+      });
+    });
 
     it("ignores a repeated callbackUrl", async () => {
       await renderSignIn(["/d/a", "https://evil.com"]);
       clickMyNortheastern();
 
-      expect(signIn).toHaveBeenCalledWith("azure-ad", undefined);
+      expect(signIn).toHaveBeenCalledWith("azure-ad", {
+        callbackUrl: "/explore",
+      });
     });
   });
 

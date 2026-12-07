@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { toast } from "sonner";
-import { MentorPanel } from "@/components/droplets/lessons/mentor/mentor-panel";
+import { MentorHarness } from "./mentor-harness";
 import { acceptNotice } from "@/components/droplets/lessons/mentor/mentor-notice";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import {
@@ -27,11 +27,17 @@ jest.mock("react-markdown", () => ({
 jest.mock("@/hooks/use-media-query", () => ({
   useMediaQuery: jest.fn(() => true),
 }));
-jest.mock("@/lib/requests/notes", () => ({ createNote: jest.fn() }));
+const mockCreate = jest.fn();
+jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
+  useLessonNoteActions: () => ({ create: mockCreate }),
+  useLessonNotes: () => ({ notes: [], pendingIds: [] }),
+}));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
 }));
-jest.mock("@/lib/requests/enrollment", () => ({ getEnrollByID: jest.fn() }));
+jest.mock("@/lib/requests/enrollment-server", () => ({
+  getEnrollByID: jest.fn(),
+}));
 jest.mock("@/lib/mentor/locate", () => ({
   showCitation: jest.fn(),
   noteYFor: jest.fn(() => 0),
@@ -94,19 +100,14 @@ const withChatId = (res: Response, id: string) =>
 const panel = (l: Lesson = lesson) => (
   <>
     <button id="ask-mentor-button">Ask Mentor</button>
-    <MentorPanel dropletId={3} lesson={l} userId={7} onNoteSaved={jest.fn()} />
+    <MentorHarness lesson={l} />
   </>
 );
 const renderPanel = () =>
   render(
     <>
       <button id="ask-mentor-button">Ask Mentor</button>
-      <MentorPanel
-        dropletId={3}
-        lesson={lesson}
-        userId={7}
-        onNoteSaved={jest.fn()}
-      />
+      <MentorHarness lesson={lesson} />
     </>,
   );
 const open = () =>

@@ -57,6 +57,24 @@ jest.mock("@/components/draft/review/review-comments-context", () => ({
   ),
   ThreadRefresh: ({ children }: { children: React.ReactNode }) => children,
   useSharedReviewComments: () => ({ comments: [{ id: 1 }, { id: 2 }] }),
+  useSharedSentFeedback: () => null,
+}));
+jest.mock("@/components/draft/review/review-bar", () => ({
+  ReviewBar: ({ reviewId }: { reviewId?: number | null }) => (
+    <div data-testid="review-bar" data-review={String(reviewId)} />
+  ),
+}));
+jest.mock("@/components/draft/review/review-progress-context", () => ({
+  ReviewProgressProvider: ({
+    children,
+    ...props
+  }: {
+    children: React.ReactNode;
+  }) => (
+    <div data-testid="progress" data-props={JSON.stringify(props)}>
+      {children}
+    </div>
+  ),
 }));
 const unmounted = jest.fn();
 jest.mock("@/components/draft/review/review-transcript", () => {
@@ -149,7 +167,8 @@ const show = (props: object = {}) =>
     </DraftLayoutShell>,
   );
 
-const main = () => screen.getByText("page").closest("main")!;
+const main = () =>
+  screen.getByText("page").closest<HTMLElement>("div.mx-auto.w-full.flex-1")!;
 const sidebarOpen = () =>
   screen.getByTestId("sidebar").getAttribute("data-expanded");
 
@@ -456,6 +475,42 @@ describe("not reviewing", () => {
     expect(main()).not.toHaveAttribute("data-review-panel");
     expect(main()).not.toHaveClass("group");
     expect(screen.getByTestId("hide")).toHaveTextContent("false");
+    expect(screen.queryByTestId("review-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("progress")).not.toBeInTheDocument();
+  });
+
+  it("keeps the top status pill for an author", () => {
+    show({ isAuthor: true });
+
+    expect(screen.getByText("In review")).toBeInTheDocument();
+  });
+});
+
+describe("the review bar (ODY-1004)", () => {
+  beforeEach(() => wide(1500));
+
+  it("tracks progress and pins the bar inside main while reviewing, with the top pill hidden", () => {
+    show({
+      reviewPanel: { ...(panel as object), review: { id: 70 } },
+      droplet: {
+        ...(droplet as object),
+        reviewRound: 2,
+        lessons: [{ id: 11, slug: "a" }],
+      },
+    });
+
+    expect(JSON.parse(screen.getByTestId("progress").dataset.props!)).toEqual({
+      dropletId: 3,
+      round: 2,
+      reviewerId: 9,
+      lessons: [{ id: 11, slug: "a" }],
+    });
+    expect(main()).toContainElement(screen.getByTestId("review-bar"));
+    expect(screen.getByTestId("review-bar")).toHaveAttribute(
+      "data-review",
+      "70",
+    );
+    expect(screen.queryByText("In review")).not.toBeInTheDocument();
   });
 });
 

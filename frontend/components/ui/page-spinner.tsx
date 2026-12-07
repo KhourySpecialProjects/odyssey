@@ -1,7 +1,7 @@
 import { LoaderCircleIcon } from "lucide-react";
 
 // Route-level loading spinner. It fills (and centres in) whatever container the
-// route renders into, which is often a column inside a layout (e.g. /activity
+// route renders into, which is often a column inside a layout (e.g. /home
 // between its sidebar and friends panel). Viewport units (h-screen/w-screen)
 // would size it to the whole window and push the spinner off-centre.
 export default function PageSpinner() {

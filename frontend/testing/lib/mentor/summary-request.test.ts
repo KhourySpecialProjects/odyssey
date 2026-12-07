@@ -6,7 +6,7 @@ import {
   SUMMARY_MESSAGE,
   summaryRequest,
 } from "@/lib/mentor/summary-request";
-import { STARTERS } from "@/components/droplets/lessons/mentor/mentor-sheet";
+import { STARTERS } from "@/components/droplets/lessons/mentor/mentor-view";
 import {
   blockNoteLesson,
   classicLesson,

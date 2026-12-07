@@ -22,6 +22,31 @@ const card =
 /** How long the lit card stays up when it pops up over the page */
 const STREAK_POPUP_MS = 6000;
 
+type BannerCard = "pending" | "lit";
+
+/** The learner's day (`Streak.today`) each card was last closed on, in this browser */
+type ClosedOn = Partial<Record<BannerCard, string>>;
+
+const CLOSED_KEY = "streak-banner-closed";
+
+function loadClosedOn(): ClosedOn {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "{}");
+    return saved && typeof saved === "object" ? (saved as ClosedOn) : {};
+  } catch {
+    // No storage (the server, or blocked) or a broken value: nothing closed
+    return {};
+  }
+}
+
+function saveClosedOn(closedOn: ClosedOn) {
+  try {
+    localStorage.setItem(CLOSED_KEY, JSON.stringify(closedOn));
+  } catch {
+    // Storage is blocked: the card stays closed on this lesson only
+  }
+}
+
 /** An animation delay, only while the card celebrates */
 const delayed = (ms: number, on: boolean): CSSProperties | undefined =>
   on ? { animationDelay: `${ms}ms` } : undefined;
@@ -277,7 +302,8 @@ function PendingCard({
  * Under a lesson's Previous / Next buttons (ODY-919). Until a lesson is
  * finished today it says what finishing one unlocks; then it celebrates
  * the day (ODY-950). `lessonCompleted` is this lesson, already finished.
- * Either card closes with its ×, for this lesson.
+ * Either card's × hides that card on every lesson until the learner's next
+ * day, in this browser.
  */
 export function StreakLessonBanner({
   lessonCompleted,
@@ -288,26 +314,34 @@ export function StreakLessonBanner({
   // Celebrate only when today lights while this banner is on screen, not on
   // every lesson the learner opens after that
   const [sawUnlit, setSawUnlit] = useState(false);
-  // A closed "before" card doesn't hide the celebration once today lights
-  const [closed, setClosed] = useState<"pending" | "lit" | null>(null);
+  // Read while mounting, so the next lesson doesn't flash a closed card. The
+  // server and hydration render nothing either way: the store has no streak
+  // until the header's effect fills it. A closed "before" card doesn't hide
+  // the celebration once today lights.
+  const [closedOn, setClosedOn] = useState<ClosedOn>(loadClosedOn);
   if (streak && !streak.litToday && !sawUnlit) setSawUnlit(true);
   if (!streak) return null;
-  const showing = streak.litToday ? "lit" : "pending";
+  const showing: BannerCard = streak.litToday ? "lit" : "pending";
+  const close = () => {
+    const next = { ...closedOn, [showing]: streak.today };
+    saveClosedOn(next);
+    setClosedOn(next);
+  };
 
   return (
     // One status region for both cards, so screen readers hear the change
     <div role="status" className="mb-12 flex justify-end">
-      {closed === showing ? null : streak.litToday ? (
+      {closedOn[showing] === streak.today ? null : streak.litToday ? (
         <LitCard
           current={streak.current}
           celebrate={sawUnlit}
-          onClose={() => setClosed("lit")}
+          onClose={close}
         />
       ) : (
         <PendingCard
           streak={streak}
           lessonCompleted={lessonCompleted}
-          onClose={() => setClosed("pending")}
+          onClose={close}
         />
       )}
     </div>

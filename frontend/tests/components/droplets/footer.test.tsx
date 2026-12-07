@@ -163,7 +163,7 @@ describe("DropletFooter", () => {
       render(<DropletFooter droplet={mockDroplet as any} />);
 
       expect(
-        screen.getByRole("button", { name: "Finish → Recap" }),
+        screen.getByRole("button", { name: "Finish droplet" }),
       ).toBeInTheDocument();
       expect(screen.queryByText("Next")).not.toBeInTheDocument();
     });
@@ -192,7 +192,7 @@ describe("DropletFooter", () => {
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
-      expect(screen.getByText("Finish → Recap")).toBeInTheDocument();
+      expect(screen.getByText("Finish droplet")).toBeInTheDocument();
     });
 
     it("shows Previous button from last lesson", () => {
@@ -216,94 +216,6 @@ describe("DropletFooter", () => {
       expect(
         screen.queryByText(/Answer all quiz questions/),
       ).not.toBeInTheDocument();
-    });
-  });
-
-  describe("Mark as complete", () => {
-    it("records the view through updateViewedLessons with all droplet lesson ids", async () => {
-      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-3");
-      (updateViewedLessons as jest.Mock).mockResolvedValue({
-        success: true,
-        alreadyViewed: false,
-      });
-      const mockRefresh = jest.fn();
-      (useRouter as jest.Mock).mockReturnValue({
-        push: mockPush,
-        refresh: mockRefresh,
-      });
-
-      render(
-        <DropletFooter
-          droplet={mockDroplet as any}
-          enrollmentId="42"
-          currentLessonId={3}
-          completedLessonIds={[1, 2]}
-        />,
-      );
-
-      fireEvent.click(screen.getByText("Mark as complete"));
-
-      await waitFor(() =>
-        expect(updateViewedLessons).toHaveBeenCalledWith("42", 3, [1, 2, 3]),
-      );
-      // The action's revalidateTag re-renders the route; no extra refresh.
-      expect(mockRefresh).not.toHaveBeenCalled();
-      // The banner lights in place, without a toast
-      await waitFor(() =>
-        expect(refreshStreakAfterLesson).toHaveBeenCalledWith({
-          announce: false,
-        }),
-      );
-    });
-  });
-
-  describe("Mark as complete failure", () => {
-    it("tells the user when the lesson can't be marked complete", async () => {
-      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
-      (updateViewedLessons as jest.Mock).mockResolvedValue({ success: false });
-      jest.spyOn(console, "error").mockImplementation(() => {});
-
-      render(
-        <DropletFooter
-          droplet={mockDroplet as any}
-          enrollmentId="42"
-          currentLessonId={1}
-        />,
-      );
-      fireEvent.click(screen.getByText("Mark as complete"));
-
-      await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith(
-          "Failed to mark lesson as complete",
-        ),
-      );
-    });
-
-    it("tells the user when the call itself fails instead of crashing the page", async () => {
-      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
-      // Network drop, or a redeploy removed the Server Action
-      (updateViewedLessons as jest.Mock).mockRejectedValue(
-        new Error("Failed to fetch"),
-      );
-      jest.spyOn(console, "error").mockImplementation(() => {});
-
-      render(
-        <DropletFooter
-          droplet={mockDroplet as any}
-          enrollmentId="42"
-          currentLessonId={1}
-        />,
-      );
-      fireEvent.click(screen.getByText("Mark as complete"));
-
-      await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith(
-          "Failed to mark lesson as complete",
-        ),
-      );
-      expect(
-        screen.getByRole("button", { name: "Mark as complete" }),
-      ).toBeEnabled();
     });
   });
 
@@ -346,7 +258,7 @@ describe("DropletFooter", () => {
         />,
       );
 
-      fireEvent.click(screen.getByText("Finish → Recap").closest("button")!);
+      fireEvent.click(screen.getByText("Finish droplet").closest("button")!);
       await waitFor(() => expect(updateViewedLessons).toHaveBeenCalled());
       expect(mockPush).not.toHaveBeenCalled();
       // Same pending feedback as "Mark as complete"
@@ -376,7 +288,7 @@ describe("DropletFooter", () => {
           currentLessonId={3}
         />,
       );
-      fireEvent.click(screen.getByText("Finish → Recap").closest("button")!);
+      fireEvent.click(screen.getByText("Finish droplet").closest("button")!);
 
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
@@ -400,7 +312,7 @@ describe("DropletFooter", () => {
           currentLessonId={3}
         />,
       );
-      fireEvent.click(screen.getByText("Finish → Recap").closest("button")!);
+      fireEvent.click(screen.getByText("Finish droplet").closest("button")!);
 
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
@@ -523,9 +435,7 @@ describe("DropletFooter", () => {
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
-      expect(
-        screen.getByText(/Complete all quizzes to proceed/),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Answer the check-in/)).toBeInTheDocument();
     });
 
     it("allows proceeding when all questions answered correctly", () => {
@@ -543,9 +453,7 @@ describe("DropletFooter", () => {
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
-      expect(
-        screen.queryByText(/Complete all quizzes to proceed/),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/Answer the check-in/)).not.toBeInTheDocument();
       expect(screen.getByText("Next")).toBeInTheDocument();
     });
 
@@ -572,9 +480,7 @@ describe("DropletFooter", () => {
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
-      expect(
-        screen.getByText(/Complete all quizzes to proceed/),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Answer the check-in/)).toBeInTheDocument();
     });
 
     it("blocks when question count doesn't match status count", () => {
@@ -595,9 +501,7 @@ describe("DropletFooter", () => {
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
-      expect(
-        screen.getByText(/Complete all quizzes to proceed/),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Answer the check-in/)).toBeInTheDocument();
     });
 
     it("checks for 'right' case-insensitively", () => {
@@ -614,9 +518,7 @@ describe("DropletFooter", () => {
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
-      expect(
-        screen.queryByText(/Complete all quizzes to proceed/),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/Answer the check-in/)).not.toBeInTheDocument();
     });
   });
 
@@ -655,7 +557,7 @@ describe("DropletFooter", () => {
       render(<DropletFooter droplet={singleLessonDroplet as any} />);
 
       expect(screen.getByText("Previous")).toBeInTheDocument();
-      expect(screen.getByText("Finish → Recap")).toBeInTheDocument();
+      expect(screen.getByText("Finish droplet")).toBeInTheDocument();
     });
   });
 
@@ -669,46 +571,157 @@ describe("DropletFooter", () => {
 
       expect(container.querySelector("svg")).toBeInTheDocument();
     });
+  });
 
-    it("renders lock icon when blocked", () => {
+  describe("One Next button", () => {
+    it("has no separate Mark as complete button", () => {
       (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
 
-      const question = document.createElement("div");
-      question.setAttribute("role", "question");
-      document.body.appendChild(question);
+      render(
+        <DropletFooter
+          droplet={mockDroplet as any}
+          enrollmentId="42"
+          currentLessonId={1}
+        />,
+      );
 
-      render(<DropletFooter droplet={mockDroplet as any} />);
+      expect(screen.queryByText(/Mark as complete/)).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /^Next/ })).toHaveLength(1);
+    });
 
-      expect(
-        screen.getByText(/Complete all quizzes to proceed/),
-      ).toBeInTheDocument();
+    it.each([
+      ["lesson-1", 1, "/d/test-droplet/lesson-2", "Next: Lesson 2"],
+      ["lesson-2", 2, "/d/test-droplet/lesson-3", "Next: Lesson 3"],
+    ])(
+      "from %s one click records the lesson and moves on",
+      async (slug, id, target, name) => {
+        (usePathname as jest.Mock).mockReturnValue(`/d/test-droplet/${slug}`);
+        (updateViewedLessons as jest.Mock).mockResolvedValue({
+          success: true,
+          alreadyViewed: false,
+        });
+
+        render(
+          <DropletFooter
+            droplet={mockDroplet as any}
+            enrollmentId="42"
+            currentLessonId={id}
+          />,
+        );
+        fireEvent.click(screen.getByRole("button", { name }));
+
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith(target));
+        expect(updateViewedLessons).toHaveBeenCalledWith("42", id, [1, 2, 3]);
+      },
+    );
+  });
+
+  describe("Finish droplet", () => {
+    it("completes the droplet through the same save and opens the recap", async () => {
+      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-3");
+      (updateViewedLessons as jest.Mock).mockResolvedValue({
+        success: true,
+        alreadyViewed: false,
+      });
+
+      render(
+        <DropletFooter
+          droplet={mockDroplet as any}
+          enrollmentId="42"
+          currentLessonId={3}
+          completedLessonIds={[1, 2]}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Finish droplet" }));
+
+      await waitFor(() =>
+        expect(mockPush).toHaveBeenCalledWith("/d/test-droplet/recap"),
+      );
+      expect(updateViewedLessons).toHaveBeenCalledWith("42", 3, [1, 2, 3]);
     });
   });
 
-  describe("Styling", () => {
-    it("applies correct styling to navigation buttons", () => {
-      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+  describe("Gated Next", () => {
+    const addCheckIn = (answered: boolean) => {
+      document.body.innerHTML = `
+        <section data-check-in tabindex="-1" aria-label="Check-in">
+          <div role="question"></div>
+          ${answered ? '<div role="status">Not Quite</div>' : ""}
+        </section>`;
+      const section = document.querySelector<HTMLElement>("[data-check-in]")!;
+      section.scrollIntoView = jest.fn();
+      return section;
+    };
 
-      render(<DropletFooter droplet={mockDroplet as any} />);
-
-      const nextButton = screen.getByText("Next").closest("button");
-      expect(nextButton).toHaveClass("bg-white");
-      expect(nextButton).toHaveClass("rounded-[8px]");
+    beforeEach(() => {
+      window.matchMedia = jest
+        .fn()
+        .mockReturnValue({ matches: false }) as unknown as typeof matchMedia;
     });
 
-    it("applies correct styling to blocked state", () => {
+    it("reads Answer the check-in and doesn't navigate or save", () => {
       (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      addCheckIn(false);
 
-      const question = document.createElement("div");
-      question.setAttribute("role", "question");
-      document.body.appendChild(question);
+      render(
+        <DropletFooter
+          droplet={mockDroplet as any}
+          enrollmentId="42"
+          currentLessonId={1}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Answer the check-in ↓" }),
+      );
+
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(updateViewedLessons).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Next/)).not.toBeInTheDocument();
+    });
+
+    it("scrolls to the check-in and focuses it", () => {
+      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const section = addCheckIn(false);
 
       render(<DropletFooter droplet={mockDroplet as any} />);
+      fireEvent.click(screen.getByText("Answer the check-in ↓"));
 
-      const blockedDiv = screen
-        .getByText(/Complete all quizzes to proceed/)
-        .closest("div");
-      expect(blockedDiv).toHaveClass("opacity-40");
+      expect(section.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
+      expect(section).toHaveFocus();
+    });
+
+    it("goes to the first check-in that still needs an answer", () => {
+      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      document.body.innerHTML = `
+        <section data-check-in tabindex="-1" id="done"><div role="question"></div><div role="status">That's Right!</div></section>
+        <section data-check-in tabindex="-1" id="open"><div role="question"></div></section>`;
+      document
+        .querySelectorAll<HTMLElement>("[data-check-in]")
+        .forEach((el) => (el.scrollIntoView = jest.fn()));
+
+      render(<DropletFooter droplet={mockDroplet as any} />);
+      fireEvent.click(screen.getByText("Answer the check-in ↓"));
+
+      expect(document.getElementById("open")).toHaveFocus();
+    });
+
+    it("uses instant scrolling when the user prefers reduced motion", () => {
+      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      window.matchMedia = jest
+        .fn()
+        .mockReturnValue({ matches: true }) as unknown as typeof matchMedia;
+      const section = addCheckIn(false);
+
+      render(<DropletFooter droplet={mockDroplet as any} />);
+      fireEvent.click(screen.getByText("Answer the check-in ↓"));
+
+      expect(section.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "auto",
+        block: "center",
+      });
     });
   });
 

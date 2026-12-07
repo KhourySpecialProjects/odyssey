@@ -13,10 +13,13 @@
  *   225    lessonViewCounts.get(lesson.id) ?? 0 in fallback scroll depth
  */
 
-import { getDropletAnalytics } from "../../lib/requests/droplet-analytics";
+import { callDropletAnalyticsAsAuthor as getDropletAnalytics } from "../helpers/droplet-analytics-call";
 import { fetchLessonScrollDepth } from "../../lib/requests/posthog";
 
-jest.mock("../../lib/requests/enrollment", () => ({
+jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
+jest.mock("@/lib/utils", () => ({ fetchAPI: jest.fn() }));
+
+jest.mock("../../lib/requests/enrollment-server", () => ({
   fetchEnrollmentMetadata: jest.fn(),
 }));
 
@@ -30,7 +33,7 @@ jest.mock("../../lib/requests/posthog", () => ({
 }));
 
 const { fetchEnrollmentMetadata: mockedFetchEnrollmentMetadata } =
-  jest.requireMock("../../lib/requests/enrollment");
+  jest.requireMock("../../lib/requests/enrollment-server");
 
 const mockedFetchLessonScrollDepth = jest.mocked(fetchLessonScrollDepth);
 

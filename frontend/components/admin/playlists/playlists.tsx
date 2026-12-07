@@ -1,5 +1,5 @@
 import { CreatePlaylist } from "./create-playlist";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { PlaylistClient } from "./playlist-client";
 
 export async function Playlists() {

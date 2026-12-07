@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { moveReviewsToLive } from './review-move';
+import { carryEnrollmentsToLive } from './enrollment-carry';
 import {
   planLessonSync,
   type LessonSyncPlan,
@@ -9,6 +10,7 @@ import {
 export const DROPLET_UID = 'api::droplet.droplet';
 export const LESSON_UID = 'api::lesson.lesson';
 export const ENROLLMENT_UID = 'api::enrollment.enrollment';
+export const OVERVIEW_SCAN_UID = 'api::overview-scan.overview-scan';
 
 /** Document Service populate for a lesson's blocks: one `on` fragment per dynamic-zone component. */
 export const LESSON_BLOCKS_POPULATE = {
@@ -74,7 +76,7 @@ export type PublishEditSummary = {
   enrollmentsMoved: number;
 };
 
-const lessonsPopulate = {
+export const lessonsPopulate = {
   sort: ['orderIndex:asc'],
   populate: { ...LESSON_BLOCKS_POPULATE, droplets: { fields: ['id'] } },
 };
@@ -263,7 +265,7 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
   counts: PublishEditSummary['lessons'] & { enrollmentsMoved: number };
 }> {
   assertInTransaction('applyPublishEdit');
-  const { draft, original, plan, enrollmentDocumentIds } = ctx;
+  const { draft, original, plan } = ctx;
   const liveDocumentId = new Map<number, string>(
     (original.lessons ?? []).map((l: Row) => [l.id, l.documentId]),
   );
@@ -313,12 +315,7 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
     }
   }
 
-  for (const documentId of enrollmentDocumentIds) {
-    await strapi.documents(ENROLLMENT_UID).update({
-      documentId,
-      data: { droplet: original.documentId } as any,
-    });
-  }
+  const enrollmentsMoved = await carryEnrollmentsToLive(ctx, lessonMap);
 
   return {
     lessonMap,
@@ -327,9 +324,26 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
       unchanged: plan.unchanged.length,
       created: plan.creates.length,
       deleted: plan.deletes.length,
-      enrollmentsMoved: enrollmentDocumentIds.length,
+      enrollmentsMoved,
     },
   };
+}
+
+/** Re-points the draft's overview scans at the original, so its scan history carries over. */
+export async function moveOverviewScansToLive(
+  ctx: PublishEditContext,
+): Promise<void> {
+  assertInTransaction('moveOverviewScansToLive');
+  const scans = await strapi.documents(OVERVIEW_SCAN_UID).findMany({
+    filters: { droplet: { id: ctx.draft.id } },
+    fields: ['id'],
+  });
+  for (const scan of scans) {
+    await strapi.documents(OVERVIEW_SCAN_UID).update({
+      documentId: scan.documentId,
+      data: { droplet: ctx.original.documentId } as any,
+    });
+  }
 }
 
 /** Deletes the draft's own lessons (never one shared with another droplet), then the draft. */
@@ -364,6 +378,7 @@ export async function publishEdit(input: {
     }
     const { lessonMap, counts } = await applyPublishEdit(ctx);
     await moveReviewsToLive(ctx, lessonMap);
+    await moveOverviewScansToLive(ctx);
     await deleteEditDraft(ctx);
     const { enrollmentsMoved, ...lessons } = counts;
     return {

@@ -11,7 +11,7 @@ export async function ArchivedVoyagesGrid() {
 
   const authorizedUser = await getCachedUser(user.email);
   if (!authorizedUser) return null;
-  const voyages = await getArchivedVoyagesForAuthor(authorizedUser.id);
+  const voyages = await getArchivedVoyagesForAuthor();
 
   if (!voyages || voyages.length === 0) {
     return (

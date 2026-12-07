@@ -33,6 +33,18 @@ const nextConfig = {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
   },
   reactStrictMode: true,
+  // Home moved from /activity to /home (ODY-1001); keep old links and bookmarks working.
+  // Temporary (307), so browsers don't remember it while the redesign is in flux.
+  async redirects() {
+    return [
+      { source: "/activity", destination: "/home", permanent: false },
+      {
+        source: "/activity/:path*",
+        destination: "/home/:path*",
+        permanent: false,
+      },
+    ];
+  },
   typescript: {
     // Warning: This allows production builds to successfully complete even if
     // your project has type errors.

@@ -3,10 +3,14 @@ import {
   UserMultiSelect,
   UserPickerButton,
 } from "@/components/ui/user-multi-select";
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import {
+  fetchUserCards,
+  searchAuthorizedUsers,
+} from "@/lib/requests/authorized-user";
 
 jest.mock("@/lib/requests/authorized-user", () => ({
-  fetchAuthorizedUsers: jest.fn(),
+  fetchUserCards: jest.fn(),
+  searchAuthorizedUsers: jest.fn(),
 }));
 
 const mockUsers = [
@@ -27,7 +31,7 @@ const mockUsers = [
 describe("UserMultiSelect", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (fetchAuthorizedUsers as jest.Mock).mockResolvedValue(mockUsers);
+    (fetchUserCards as jest.Mock).mockResolvedValue(mockUsers);
   });
 
   it("renders nothing when no users are selected", () => {
@@ -66,10 +70,17 @@ describe("UserMultiSelect", () => {
   });
 });
 
+function openAndSearch(term = "jo") {
+  fireEvent.click(screen.getByRole("combobox"));
+  fireEvent.change(screen.getByPlaceholderText("Search users..."), {
+    target: { value: term },
+  });
+}
+
 describe("UserPickerButton", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (fetchAuthorizedUsers as jest.Mock).mockResolvedValue(mockUsers);
+    (searchAuthorizedUsers as jest.Mock).mockResolvedValue(mockUsers);
   });
 
   it("renders the add button", () => {
@@ -80,7 +91,7 @@ describe("UserPickerButton", () => {
   it("opens popover and shows users", async () => {
     render(<UserPickerButton selectedIds={[]} onChange={() => {}} />);
 
-    fireEvent.click(screen.getByRole("combobox"));
+    openAndSearch();
 
     await waitFor(() => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
@@ -92,7 +103,7 @@ describe("UserPickerButton", () => {
     const handleChange = jest.fn();
     render(<UserPickerButton selectedIds={[]} onChange={handleChange} />);
 
-    fireEvent.click(screen.getByRole("combobox"));
+    openAndSearch();
 
     await waitFor(() => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
@@ -106,7 +117,7 @@ describe("UserPickerButton", () => {
     const handleChange = jest.fn();
     render(<UserPickerButton selectedIds={[1]} onChange={handleChange} />);
 
-    fireEvent.click(screen.getByRole("combobox"));
+    openAndSearch();
 
     await waitFor(() => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
@@ -120,7 +131,7 @@ describe("UserPickerButton", () => {
     const handleChange = jest.fn();
     render(<UserPickerButton selectedIds={[1]} onChange={handleChange} />);
 
-    fireEvent.click(screen.getByRole("combobox"));
+    openAndSearch();
 
     await waitFor(() => {
       expect(screen.getByText("Jane Smith")).toBeInTheDocument();
@@ -130,15 +141,25 @@ describe("UserPickerButton", () => {
     expect(handleChange).toHaveBeenCalledWith([1, 2]);
   });
 
-  it("shows empty state when no users match search", async () => {
+  it("searches on the server, not the whole directory", async () => {
+    render(<UserPickerButton selectedIds={[]} onChange={() => {}} />);
+    expect(searchAuthorizedUsers).not.toHaveBeenCalled();
+
+    openAndSearch("jo");
+
+    await waitFor(() =>
+      expect(searchAuthorizedUsers).toHaveBeenCalledWith("jo"),
+    );
+  });
+
+  it("shows empty state when the search finds nobody", async () => {
+    (searchAuthorizedUsers as jest.Mock).mockResolvedValue([]);
     render(<UserPickerButton selectedIds={[]} onChange={() => {}} />);
 
-    fireEvent.click(screen.getByRole("combobox"));
+    openAndSearch("NonexistentUser");
 
-    await waitFor(() => {
-      const searchInput = screen.getByPlaceholderText("Search users...");
-      fireEvent.change(searchInput, { target: { value: "NonexistentUser" } });
-      expect(screen.getByText("No users found.")).toBeInTheDocument();
-    });
+    await waitFor(() =>
+      expect(screen.getByText("No users found.")).toBeInTheDocument(),
+    );
   });
 });

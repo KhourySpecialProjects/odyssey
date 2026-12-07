@@ -1,77 +1,36 @@
 "use client";
 
 import { Group } from "@/types";
-import { useRouter } from "next/navigation";
-import { DropletDueDateBlock } from "./droplet-due-date-block";
-import { ContentSelector } from "./content-selector";
-import { PlaylistDueDateBlock } from "./playlist-due-date-block";
+import Link from "next/link";
 import { Button } from "../ui/button";
 import { ArrowLeft } from "lucide-react";
+import { DueDateTable } from "./due-date-table";
 
 interface GroupDueDateDashboardProps {
   existingGroup: Group;
-  searchParams?: { [key: string]: string | string[] | undefined };
+  /** Saved ISO due date per row key (see dueDateKey), read by the page */
+  initialDueDates: Record<string, string | null>;
+  /** Open "+ Assign" on arrival (`?assign=1`, from the group header) */
+  openAssign?: boolean;
 }
+
 export function GroupDueDateDashboard({
   existingGroup,
-  searchParams,
+  initialDueDates,
+  openAssign,
 }: GroupDueDateDashboardProps) {
-  const router = useRouter();
-  const tab = searchParams?.tab || "droplets";
-
-  const droplets = existingGroup?.droplets || [];
-  const playlists = existingGroup?.playlists || [];
-
-  const handleCancel = () => {
-    router.push(
-      existingGroup ? `/g/${existingGroup.slug}` : "/g/dashboard?tab=creator",
-    );
-  };
-
   return (
-    <div className="w-full">
-      <div className="mt-2 flex w-full flex-row justify-center">
-        <Button
-          onClick={handleCancel}
-          variant="outline"
-          className="dark:border dark:border-slate-500 dark:bg-slate-800 dark:text-white dark:hover:bg-white dark:hover:text-slate-800"
-        >
-          <ArrowLeft size={18} /> Back to my group
+    <div className="mt-6 w-full space-y-6">
+      <div className="flex justify-center">
+        <Button variant="outline" before={<ArrowLeft aria-hidden />} asChild>
+          <Link href={`/g/${existingGroup.slug}`}>Back to my group</Link>
         </Button>
       </div>
-
-      <ContentSelector />
-      <div className="mt-6 space-y-1">
-        {tab === "droplets" ? (
-          <>
-            {droplets
-              .sort((a, b) => {
-                if (b.name > a.name) return -1;
-                if (b.name < a.name) return 1;
-                return 0;
-              })
-              .map((droplet) => (
-                <DropletDueDateBlock
-                  key={droplet.id}
-                  existingGroup={existingGroup}
-                  currentDroplet={droplet}
-                />
-              ))}
-          </>
-        ) : tab === "playlists" ? (
-          <>
-            {playlists.map((playlist) => (
-              <PlaylistDueDateBlock
-                key={playlist.id}
-                existingGroup={existingGroup}
-                currentPlaylist={playlist}
-              />
-            ))}
-          </>
-        ) : (
-          <div />
-        )}
-      </div>
+      <DueDateTable
+        group={existingGroup}
+        initialDueDates={initialDueDates}
+        openAssign={openAssign}
+      />
     </div>
   );
 }

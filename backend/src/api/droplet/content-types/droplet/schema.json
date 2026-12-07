@@ -143,6 +143,14 @@
     "inReview": {
       "type": "boolean"
     },
+    "submittedAt": {
+      "type": "datetime"
+    },
+    "submittedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::authorized-user.authorized-user"
+    },
     "reviewRound": {
       "type": "integer",
       "default": 0,

@@ -70,7 +70,7 @@ export function ResultsStep({ picks, firstName, onLeave }: ResultsStepProps) {
           className="bg-onboarding hover:bg-onboarding/90 text-white"
           onClick={() => {
             onLeave();
-            router.push("/activity");
+            router.push("/home");
           }}
         >
           Go to my Activity
