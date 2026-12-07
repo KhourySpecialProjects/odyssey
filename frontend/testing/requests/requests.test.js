@@ -17,8 +17,10 @@ const {
 const { getLessonBySlug } = require("../../lib/requests/lesson");
 const {
   togglePlaylistEnrollment,
-  enrollInPlaylist,
 } = require("../../lib/requests/playlist-enrollment");
+const {
+  enrollInPlaylist,
+} = require("../../lib/requests/playlist-enrollment-server");
 const {
   getPlaylistById,
   getPlaylistBySlug,
@@ -28,17 +30,13 @@ const { getTags, getTagBySlug } = require("../../lib/requests/tag");
 const { getCurrentUser } = require("../../lib/auth/session");
 const {
   getAuthorizedUserByEmail,
-} = require("../../lib/requests/authorized-user");
+} = require("../../lib/requests/authorized-user-server");
 const { revalidateTag } = require("next/cache");
 
 const mockGroups = require("../mocks/groupsMock");
 
-jest.mock("../../lib/auth/require-role", () => ({
-  requireRole: jest.fn(async () => ({
-    ok: true,
-    user: { id: 1, email: "a@example.invalid", roles: ["System Admin"] },
-  })),
-}));
+jest.mock("../../lib/auth/require-role", () => ({ requireRole: jest.fn() }));
+const { requireRole } = require("../../lib/auth/require-role");
 
 // Read rights are covered in the droplet and lesson auth tests.
 jest.mock("../../lib/auth/droplet-read", () => ({
@@ -65,6 +63,11 @@ beforeEach(() => {
   process.env.STRAPI_ACCESS_TOKEN = "test-token";
   jest.spyOn(console, "error").mockImplementation(() => {});
   jest.spyOn(console, "warn").mockImplementation(() => {});
+  // A System Admin unless a describe signs in another way.
+  requireRole.mockImplementation(async () => ({
+    ok: true,
+    user: { id: 1, email: "a@example.invalid", roles: ["System Admin"] },
+  }));
 });
 
 afterEach(() => {
@@ -80,7 +83,7 @@ jest.mock("../../lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/authorized-user", () => ({
+jest.mock("../../lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -486,6 +489,16 @@ describe("getLessonBySlug", () => {
 });
 
 describe("Playlist enrollment tests", () => {
+  // The real gate reads the session and Strapi roles; here it only follows the
+  // getCurrentUser mock (the togglePlaylistEnrollment tests are user 12).
+  beforeEach(() => {
+    requireRole.mockImplementation(async () => {
+      const session = await getCurrentUser();
+      if (!session?.email) return { ok: false, error: "unauthenticated" };
+      return { ok: true, user: { id: 12, email: session.email, roles: [] } };
+    });
+  });
+
   describe("togglePlaylistEnrollment", () => {
     it("should toggle the current user's enrollment in the playlist", async () => {
       getCurrentUser.mockResolvedValueOnce({
@@ -629,7 +642,7 @@ describe("Playlist enrollment tests", () => {
 
       expect(result).toEqual({
         success: false,
-        error: "Failed to update enrollment",
+        error: "unauthenticated",
       });
     });
   });

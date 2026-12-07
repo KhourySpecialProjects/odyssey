@@ -31,7 +31,9 @@ jest.mock("@/lib/requests/notes", () => ({ createNote: jest.fn() }));
 jest.mock("@/lib/requests/mentor-feedback", () => ({
   saveMentorFeedback: jest.fn(),
 }));
-jest.mock("@/lib/requests/enrollment", () => ({ getEnrollByID: jest.fn() }));
+jest.mock("@/lib/requests/enrollment-server", () => ({
+  getEnrollByID: jest.fn(),
+}));
 jest.mock("@/lib/mentor/locate", () => ({
   showCitation: jest.fn(),
   noteYFor: jest.fn(() => 0),

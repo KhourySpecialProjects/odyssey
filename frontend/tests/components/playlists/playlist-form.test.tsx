@@ -648,10 +648,7 @@ describe("PlaylistForm", () => {
       fireEvent.click(shareButton);
 
       await waitFor(() => {
-        expect(createPlaylistAnnouncement).toHaveBeenCalledWith(
-          "Test Playlist",
-          1,
-        );
+        expect(createPlaylistAnnouncement).toHaveBeenCalledWith(1);
         expect(mockRouter.push).toHaveBeenCalledWith(
           "/my-content?tab=playlists",
         );

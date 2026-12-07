@@ -1,6 +1,6 @@
 import { fetchAccessRequests } from "@/lib/requests/data";
 import { AccessRequestBlock } from "./access-request";
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user-server";
 import { AuthorizedUser } from "@/types";
 
 export type AccessRequest = {

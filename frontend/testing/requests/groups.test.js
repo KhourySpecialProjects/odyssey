@@ -30,9 +30,13 @@ const {
   getAuthorizedUserByEmail,
   getAuthorizedUsersByEmails,
   createAuthorizedUser,
-} = require("../../lib/requests/authorized-user");
-const { createEnrollmentDirect } = require("../../lib/requests/enrollment");
-const { enrollInPlaylist } = require("../../lib/requests/playlist-enrollment");
+} = require("../../lib/requests/authorized-user-server");
+const {
+  createEnrollmentDirect,
+} = require("../../lib/requests/enrollment-server");
+const {
+  enrollInPlaylist,
+} = require("../../lib/requests/playlist-enrollment-server");
 const { revalidateTag } = require("next/cache");
 const {
   makeEmptyResponse,
@@ -78,18 +82,17 @@ jest.mock("../../lib/utils", () => ({
   fetchAPI: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/authorized-user", () => ({
+jest.mock("../../lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
   getAuthorizedUsersByEmails: jest.fn(),
   createAuthorizedUser: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/enrollment", () => ({
-  createEnrollmentFromEmail: jest.fn(),
+jest.mock("../../lib/requests/enrollment-server", () => ({
   createEnrollmentDirect: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/playlist-enrollment", () => ({
+jest.mock("../../lib/requests/playlist-enrollment-server", () => ({
   enrollInPlaylist: jest.fn(),
 }));
 

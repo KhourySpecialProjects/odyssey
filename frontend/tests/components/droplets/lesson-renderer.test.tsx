@@ -16,7 +16,7 @@ import {
 } from "@/lib/requests/highlights";
 import { createNote } from "@/lib/requests/notes";
 import { blockNoteIdToNumber } from "@/lib/blocknote/convert-blocks";
-import { getEnrollByID } from "@/lib/requests/enrollment";
+import { getEnrollByID } from "@/lib/requests/enrollment-server";
 import { toast } from "sonner";
 import { AuthorizedUser, Highlight, Lesson } from "@/types";
 
@@ -31,7 +31,7 @@ jest.mock("@/lib/requests/notes", () => ({
   createNote: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollByID: jest.fn(),
 }));
 

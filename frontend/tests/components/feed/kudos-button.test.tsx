@@ -60,11 +60,7 @@ describe("KudosButton", () => {
 
   it("renders button with initial state", () => {
     render(
-      <KudosButton
-        announcement={mockAnnouncement}
-        droplet={mockDroplet}
-        authUser={mockAuthUser}
-      />,
+      <KudosButton announcement={mockAnnouncement} authUser={mockAuthUser} />,
     );
     // Check for the button with proper aria-label
     expect(
@@ -84,7 +80,6 @@ describe("KudosButton", () => {
     render(
       <KudosButton
         announcement={announcementWithKudos}
-        droplet={mockDroplet}
         authUser={mockAuthUser}
       />,
     );
@@ -102,7 +97,6 @@ describe("KudosButton", () => {
     render(
       <KudosButton
         announcement={announcementWithUserKudos}
-        droplet={mockDroplet}
         authUser={mockAuthUser}
       />,
     );
@@ -117,11 +111,7 @@ describe("KudosButton", () => {
     jest.mocked(giveKudos).mockResolvedValue({ success: false });
 
     render(
-      <KudosButton
-        announcement={mockAnnouncement}
-        droplet={mockDroplet}
-        authUser={mockAuthUser}
-      />,
+      <KudosButton announcement={mockAnnouncement} authUser={mockAuthUser} />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Give kudos" }));
@@ -135,11 +125,7 @@ describe("KudosButton", () => {
     jest.mocked(giveKudos).mockResolvedValue({ success: true });
 
     render(
-      <KudosButton
-        announcement={mockAnnouncement}
-        droplet={mockDroplet}
-        authUser={mockAuthUser}
-      />,
+      <KudosButton announcement={mockAnnouncement} authUser={mockAuthUser} />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Give kudos" }));
@@ -158,7 +144,6 @@ describe("KudosButton", () => {
     render(
       <KudosButton
         announcement={announcementWithUserKudos}
-        droplet={mockDroplet}
         authUser={mockAuthUser}
       />,
     );
@@ -181,7 +166,6 @@ describe("KudosButton", () => {
       render(
         <KudosButton
           announcement={{ ...mockAnnouncement, kudosGiven: otherKudos(2) }}
-          droplet={mockDroplet}
           authUser={mockAuthUser}
         />,
       );
@@ -201,7 +185,6 @@ describe("KudosButton", () => {
       render(
         <KudosButton
           announcement={{ ...mockAnnouncement, kudosGiven: [] }}
-          droplet={mockDroplet}
           authUser={mockAuthUser}
         />,
       );
@@ -218,7 +201,6 @@ describe("KudosButton", () => {
       render(
         <KudosButton
           announcement={{ ...mockAnnouncement, kudosGiven: otherKudos(2) }}
-          droplet={mockDroplet}
           authUser={mockAuthUser}
         />,
       );
@@ -239,7 +221,6 @@ describe("KudosButton", () => {
       const { rerender } = render(
         <KudosButton
           announcement={{ ...mockAnnouncement, kudosGiven: otherKudos(2) }}
-          droplet={mockDroplet}
           authUser={mockAuthUser}
         />,
       );
@@ -252,7 +233,6 @@ describe("KudosButton", () => {
             id: 2,
             kudosGiven: otherKudos(5),
           }}
-          droplet={mockDroplet}
           authUser={mockAuthUser}
         />,
       );

@@ -1,7 +1,7 @@
 "use server";
 
 import { withAuth, type AuthUser } from "@/lib/auth/guards";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import {
   dayStartUtc,
   isSnoozeChoice,

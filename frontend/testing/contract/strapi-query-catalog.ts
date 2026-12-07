@@ -440,6 +440,7 @@ export const MODULE_PATHS: Record<string, string> = {
   analytics: "@/lib/requests/analytics",
   "authorized-user-roles": "@/lib/requests/authorized-user-roles",
   "authorized-user": "@/lib/requests/authorized-user",
+  "authorized-user-server": "@/lib/requests/authorized-user-server",
   cached: "@/lib/requests/cached",
   data: "@/lib/requests/data",
   dataset: "@/lib/requests/dataset",
@@ -465,6 +466,9 @@ export const MODULE_PATHS: Record<string, string> = {
   "quiz-attempts-recent": "@/lib/requests/quiz-attempts-recent",
   notes: "@/lib/requests/notes",
   "playlist-enrollment": "@/lib/requests/playlist-enrollment",
+  "playlist-enrollment-server": "@/lib/requests/playlist-enrollment-server",
+  "enrollment-server": "@/lib/requests/enrollment-server",
+  "voyage-enrollment-server": "@/lib/requests/voyage-enrollment-server",
   playlist: "@/lib/requests/playlist",
   "playlist-reads": "@/lib/requests/playlist-reads",
   posthog: "@/lib/requests/posthog",
@@ -485,7 +489,7 @@ export const MODULE_PATHS: Record<string, string> = {
 export const CAPTURED: Record<string, Call<never>[]> = {
   actions: defineModule<typeof import("@/lib/actions")>([
     call("fetchCreationRequests", (m) => m.fetchCreationRequests()),
-    call("fetchCreationRequestByUser", (m) => m.fetchCreationRequestByUser(1)),
+    call("fetchCreationRequestByUser", (m) => m.fetchCreationRequestByUser()),
   ]),
   options: defineModule<typeof import("@/lib/auth/options")>([
     call("authOptions", (m) =>
@@ -518,21 +522,24 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       m.getAuthorizedUserRoleIdByTitle(SLUG),
     ),
   ]),
-  "authorized-user": defineModule<
-    typeof import("@/lib/requests/authorized-user")
+  "authorized-user-server": defineModule<
+    typeof import("@/lib/requests/authorized-user-server")
   >([
     call("getAuthorizedUserByEmail", (m) => m.getAuthorizedUserByEmail(EMAIL)),
     call("getAuthorizedUsersByEmails", (m) =>
       m.getAuthorizedUsersByEmails([EMAIL]),
     ),
     call("fetchAuthorizedUsers", (m) => m.fetchAuthorizedUsers()),
-    call("searchAuthorizedUsers", (m) => m.searchAuthorizedUsers(SLUG)),
-    call("fetchAuthorizedUsersMetadata", (m) =>
-      m.fetchAuthorizedUsersMetadata(),
-    ),
+    call("countAuthorizedUsers", (m) => m.countAuthorizedUsers()),
     call("fetchContentCreators", (m) => m.fetchContentCreators()),
     call("fetchWebsiteCreators", (m) => m.fetchWebsiteCreators()),
     call("fetchIsAuthorizedUser", (m) => m.fetchIsAuthorizedUser(EMAIL)),
+  ]),
+  "authorized-user": defineModule<
+    typeof import("@/lib/requests/authorized-user")
+  >([
+    call("searchAuthorizedUsers", (m) => m.searchAuthorizedUsers(SLUG)),
+    call("fetchUserCards", (m) => m.fetchUserCards([1])),
     call("resolveEmailsToUserIds", (m) => m.resolveEmailsToUserIds([EMAIL])),
     call(
       "updateUserInfo",
@@ -602,11 +609,7 @@ export const CAPTURED: Record<string, Call<never>[]> = {
   ]),
   "droplet-analytics": defineModule<
     typeof import("@/lib/requests/droplet-analytics")
-  >([
-    call("getDropletAnalytics", (m) =>
-      m.getDropletAnalytics(1, [{ id: 1, name: "Sentinel" }]),
-    ),
-  ]),
+  >([call("getDropletAnalytics", (m) => m.getDropletAnalytics(1))]),
   droplet: defineModule<typeof import("@/lib/requests/droplet")>([
     call("getDroplets", (m) => m.getDroplets()),
     call("getDropletBySlug", (m) => m.getDropletBySlug(SLUG)),
@@ -686,7 +689,9 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       ]),
     ),
   ]),
-  enrollment: defineModule<typeof import("@/lib/requests/enrollment")>([
+  "enrollment-server": defineModule<
+    typeof import("@/lib/requests/enrollment-server")
+  >([
     call("getEnrollmentsByAuthorizedUser", (m) =>
       m.getEnrollmentsByAuthorizedUser(1),
     ),
@@ -701,6 +706,8 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       m.calculateDropletAverageRating(DROPLET),
     ),
     call("fetchEnrollmentMetadata", (m) => m.fetchEnrollmentMetadata()),
+  ]),
+  enrollment: defineModule<typeof import("@/lib/requests/enrollment")>([
     call(
       "createEnrollment",
       (m) => m.createEnrollment(DROPLET, [{ id: 1 }] as never),
@@ -731,14 +738,12 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getUnreadAnnouncementCount", (m) => m.getUnreadAnnouncementCount()),
     call("fetchUserAnnouncements", (m) => m.fetchUserAnnouncements(1, 1)),
     call("createFriendAnnouncement", (m) =>
-      m.createFriendAnnouncement(DROPLET, USER),
+      m.createFriendAnnouncement(DROPLET),
     ),
   ]),
   friends: defineModule<typeof import("@/lib/requests/friends")>([
     call("fetchFriends", (m) => m.fetchFriends(USER)),
     call("getSentRequestIds", (m) => m.getSentRequestIds(USER)),
-    call("fetchFriendshipsById", (m) => m.fetchFriendshipsById(1)),
-    call("fetchFriendshipsByUserIds", (m) => m.fetchFriendshipsByUserIds([1])),
     call("fetchSuggestionsById", (m) => m.fetchSuggestionsById(1)),
   ]),
   galleries: defineModule<typeof import("@/lib/requests/galleries")>([
@@ -1067,8 +1072,8 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       }),
     ),
   ]),
-  "voyage-enrollment": defineModule<
-    typeof import("@/lib/requests/voyage-enrollment")
+  "voyage-enrollment-server": defineModule<
+    typeof import("@/lib/requests/voyage-enrollment-server")
   >([
     call("getVoyageEnrollment", (m) => m.getVoyageEnrollment(1, 1)),
     call("getVoyageEnrollmentsByUser", (m) => m.getVoyageEnrollmentsByUser(1)),
@@ -1076,6 +1081,10 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       m.getVoyageEnrollmentsForGroupMembers([1], [1]),
     ),
     call("getVoyageNodeCompletions", (m) => m.getVoyageNodeCompletions(1, 1)),
+  ]),
+  "voyage-enrollment": defineModule<
+    typeof import("@/lib/requests/voyage-enrollment")
+  >([
     call(
       "claimNodeForUser",
       (m) => m.claimNodeForUser(1, 1),
@@ -1156,14 +1165,20 @@ export const SKIPPED: Record<string, Record<string, string>> = {
     deleteEnrollment: WRITE,
     recordMissingCompletion: WRITE,
     updateCompletionDate: WRITE,
+    getCompletedDropletsForUser:
+      "gate, then the getEnrollmentsByAuthorizedUser read captured under enrollment-server (ODY-507)",
+  },
+  "enrollment-server": {
     createEnrollmentDirect: WRITE,
+    enrollmentRef: "pure helper, no Strapi call",
+    putEnrollment: WRITE,
+    recordVoyageSteps: WRITE,
   },
   feed: {
-    createKudosAnnouncement: WRITE,
     createPlaylistAnnouncement: WRITE,
     createGroupAnnouncement: WRITE,
     createDropletAnnouncement: WRITE,
-    createSystemAnnouncement: WRITE,
+    createWelcomeAnnouncements: WRITE,
     createSystemBroadcast: WRITE,
     markAnnouncementRead: WRITE,
     markAnnouncementUnread: WRITE,
@@ -1211,6 +1226,8 @@ export const SKIPPED: Record<string, Record<string, string>> = {
   },
   "playlist-enrollment": {
     togglePlaylistEnrollment: WRITE,
+  },
+  "playlist-enrollment-server": {
     enrollInPlaylist: WRITE,
   },
   playlist: {
@@ -1261,12 +1278,19 @@ export const SKIPPED: Record<string, Record<string, string>> = {
   },
   "voyage-enrollment": {
     enrollInVoyage: WRITE,
-    enrollInVoyageDirect: WRITE,
     unenrollFromVoyage: WRITE,
     markVoyageNodeComplete: WRITE,
-    checkAndCompleteVoyageNode: WRITE,
-    checkDropletVoyageNode: WRITE,
     claimVoyageDropletNode: WRITE,
     unclaimVoyageDropletNode: WRITE,
+  },
+  "voyage-enrollment-server": {
+    enrollInVoyageDirect: WRITE,
+    checkAndCompleteVoyageNode: WRITE,
+    checkDropletVoyageNode: WRITE,
+    checkPlaylistVoyageNode: WRITE,
+    recordFinishedVoyageNodes: WRITE,
+    recordVoyageNodeCompletion: WRITE,
+    putCompletionPercentage: WRITE,
+    nodeDropletIds: "pure helper, no Strapi call",
   },
 };

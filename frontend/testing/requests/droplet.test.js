@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import {
   createDroplet,
   createNewTag,
@@ -19,7 +19,7 @@ import {
   getFavoritedDropletIds,
 } from "@/lib/requests/droplet";
 import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
-import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment";
+import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment-server";
 import { revalidateTag } from "next/cache";
 import { fetchAPI } from "@/lib/utils";
 import { CACHE_TAGS } from "@/lib/cache-tags";
@@ -91,7 +91,7 @@ jest.mock("next/cache", () => ({
   revalidateTag: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -103,7 +103,7 @@ jest.mock("@/lib/requests/lesson-delete", () => ({
   deleteLessonRecord: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentByUserAndDroplet: jest.fn(),
 }));
 

@@ -2,10 +2,12 @@ import {
   getAuthorizedUserByEmail,
   getAuthorizedUsersByEmails,
   fetchAuthorizedUsers,
-  fetchAuthorizedUsersMetadata,
+  countAuthorizedUsers,
   fetchIsAuthorizedUser,
   fetchContentCreators,
   fetchWebsiteCreators,
+} from "@/lib/requests/authorized-user-server";
+import {
   createAuthorizedUser,
   createBatchAuthorizedUsers,
   updateUserInfo,
@@ -446,64 +448,37 @@ describe("Authorized User Tests", () => {
     });
   });
 
-  describe("fetchAuthorizedUsersMetadata", () => {
-    it("should fetch users with metadata", async () => {
-      const mockResponse = {
-        data: [{ id: 1, attributes: { email: "test@test.com" } }],
-        meta: {
-          pagination: {
-            page: 1,
-            pageCount: 10,
-            pageSize: 25,
-            total: 250,
+  describe("countAuthorizedUsers", () => {
+    it.each([
+      [undefined, {}],
+      [
+        "2026-01-01T00:00:00.000Z",
+        { createdAt: { $lt: "2026-01-01T00:00:00.000Z" } },
+      ],
+    ])(
+      "counts users created before %s with a fixed query",
+      async (cutoff, filters) => {
+        mockedFetchAPI.mockResolvedValue({
+          data: [],
+          meta: { pagination: { total: 250 } },
+        });
+
+        expect(await countAuthorizedUsers(cutoff)).toBe(250);
+        expect(fetchAPI).toHaveBeenCalledWith("/authorized-users", {
+          urlParams: {
+            filters,
+            fields: ["id"],
+            pagination: { pageSize: 1, page: 1 },
           },
-        },
-      };
+          next: { tags: ["users"], revalidate: 900 },
+          flattenResponse: false,
+        });
+      },
+    );
 
-      mockedFetchAPI.mockResolvedValue(mockResponse);
-
-      const result = await fetchAuthorizedUsersMetadata();
-
-      expect(result).toEqual(mockResponse);
-      expect(fetchAPI).toHaveBeenCalledWith(
-        "/authorized-users",
-        expect.any(Object),
-      );
-    });
-
-    it("should use custom pagination", async () => {
-      mockedFetchAPI.mockResolvedValue({ data: [], meta: { pagination: {} } });
-
-      await fetchAuthorizedUsersMetadata({
-        pagination: { pageSize: 50, page: 2 },
-      });
-
-      expect(fetchAPI).toHaveBeenCalledWith("/authorized-users", {
-        urlParams: expect.objectContaining({
-          pagination: { pageSize: 50, page: 2 },
-        }),
-        next: { tags: ["users"], revalidate: 900 },
-        flattenResponse: false,
-      });
-    });
-
-    it("should handle errors", async () => {
-      mockedFetchAPI.mockRejectedValue(new Error("Fetch failed"));
-
-      await expect(fetchAuthorizedUsersMetadata()).rejects.toThrow(
-        "Error getting authorized users metadata",
-      );
-    });
-
-    it("should log error before rejecting", async () => {
-      const consoleError = jest.spyOn(console, "error");
-      mockedFetchAPI.mockRejectedValue(new Error("Fetch failed"));
-
-      await expect(fetchAuthorizedUsersMetadata()).rejects.toThrow();
-      expect(consoleError).toHaveBeenCalledWith(
-        "Error fetching authorized users metadata:",
-        expect.any(Error),
-      );
+    it("returns 0 when Strapi sends no total", async () => {
+      mockedFetchAPI.mockResolvedValue({});
+      expect(await countAuthorizedUsers()).toBe(0);
     });
   });
 
@@ -673,9 +648,13 @@ describe("Authorized User Tests", () => {
 
       const result = await fetchWebsiteCreators();
 
-      expect(result[0].email).toBe("sella.j@northeastern.edu");
-      expect(result[1].email).toBe("palmer.gi@northeastern.edu");
-      expect(result[2].email).toBe("chapman.w@northeastern.edu");
+      expect(result.map((c) => c.firstName)).toEqual([
+        "John",
+        "Gillian",
+        "Wesley",
+      ]);
+      // Public page: the email is only a sort key and never comes back
+      result.forEach((c) => expect(c).not.toHaveProperty("email"));
     });
 
     it("should read from the data cache under the authors tag", async () => {
@@ -716,7 +695,7 @@ describe("Authorized User Tests", () => {
 
       const result = await fetchWebsiteCreators();
 
-      expect(result[0].email).toBe("sella.j@northeastern.edu");
+      expect(result.map((c) => c.firstName)).toEqual(["John", "Unknown"]);
     });
 
     it("should handle fetch errors", async () => {

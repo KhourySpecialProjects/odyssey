@@ -6,7 +6,7 @@ import { LESSON_BLOCKS_POPULATE } from "@/lib/requests/lesson-populates";
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getCurrentUser: jest.fn() }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 jest.mock("@/lib/utils", () => ({

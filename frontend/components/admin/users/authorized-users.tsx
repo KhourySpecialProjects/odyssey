@@ -1,4 +1,4 @@
-import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user";
+import { fetchAuthorizedUsers } from "@/lib/requests/authorized-user-server";
 import { CreateUser } from "./create-user";
 import { AuthorizedUserClient } from "./authorized-user-client";
 

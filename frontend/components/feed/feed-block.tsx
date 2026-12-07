@@ -337,11 +337,7 @@ export function FeedBlock({
               </span>
             </div>
             <div className="flex flex-1 justify-end">
-              <KudosButton
-                authUser={authUser}
-                announcement={announcement}
-                droplet={announcement.droplet}
-              />
+              <KudosButton authUser={authUser} announcement={announcement} />
             </div>
           </div>
         );

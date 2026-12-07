@@ -14,7 +14,7 @@ import {
   getDropletForExport,
   getInReviewDroplets,
 } from "@/lib/requests/droplet";
-import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment";
+import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment-server";
 import { CONTENT_CREATING_ROLES } from "@/lib/auth/content-roles";
 import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
 import { requireRole } from "@/lib/auth/require-role";
@@ -40,11 +40,11 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentByUserAndDroplet: jest.fn(),
 }));
 

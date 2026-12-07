@@ -1,11 +1,14 @@
-import { getDropletAnalytics } from "../../lib/requests/droplet-analytics";
+import { callDropletAnalyticsAsAuthor as getDropletAnalytics } from "../helpers/droplet-analytics-call";
 
-jest.mock("../../lib/requests/enrollment", () => ({
+jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
+jest.mock("@/lib/utils", () => ({ fetchAPI: jest.fn() }));
+
+jest.mock("../../lib/requests/enrollment-server", () => ({
   fetchEnrollmentMetadata: jest.fn(),
 }));
 
 const { fetchEnrollmentMetadata } = jest.requireMock(
-  "../../lib/requests/enrollment",
+  "../../lib/requests/enrollment-server",
 );
 
 // Helper to build a raw enrollment object with optional rating

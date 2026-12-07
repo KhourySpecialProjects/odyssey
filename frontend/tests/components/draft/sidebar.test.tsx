@@ -300,7 +300,6 @@ describe("Sidebar", () => {
     // Verify announcement was created and navigation happened
     await waitFor(() => {
       expect(createDropletAnnouncement).toHaveBeenCalledWith(
-        mockPublishedDroplet.name,
         mockPublishedDroplet.id,
       );
       expect(mockRouter.push).toHaveBeenCalledWith("/my-content");

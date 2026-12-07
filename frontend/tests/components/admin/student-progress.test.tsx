@@ -1,18 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import { StudentProgress } from "@/components/admin/progress/student-progress";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
-import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
+import { getEnrollmentsForGroupMembers } from "@/lib/requests/enrollment-server";
 
 jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentsForGroupMembers: jest.fn(),
 }));
 
