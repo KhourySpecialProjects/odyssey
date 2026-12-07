@@ -3,6 +3,12 @@ import { USER_POPULATES } from "@/lib/requests/user-populates";
 import { getCachedUserSocial } from "@/lib/requests/cached";
 import { AuthorizedUser, Enrollment } from "@/types";
 import { hasDroplet } from "@/lib/enrollment-completion";
+import {
+  buildEarnedBadges,
+  type BadgeEnrollment,
+  type EarnedBadgeItem,
+} from "@/lib/badges/earned-list";
+import { readPickedBadges } from "@/lib/badges/read-picked";
 import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { fetchFriends } from "@/lib/requests/friends";
 import { fetchUserAnnouncements } from "@/lib/requests/feed";
@@ -47,26 +53,29 @@ export default async function PublicProfilePage({
     }
 
     // Fetch profile data
+    const enrollmentsPromise = getEnrollmentsByAuthorizedUser(userData.id, {
+      populate: {
+        viewedLessons: {
+          fields: ["id", "name", "slug"],
+        },
+        droplet: {
+          populate: {
+            lessons: {
+              fields: ["id", "name", "slug"],
+            },
+          },
+        },
+      },
+    });
     const [
       enrollments,
+      badges,
       friends,
       announcements,
       { currentUserData, currentUserCompletedIds },
     ] = await Promise.all([
-      getEnrollmentsByAuthorizedUser(userData.id, {
-        populate: {
-          viewedLessons: {
-            fields: ["id", "name", "slug"],
-          },
-          droplet: {
-            populate: {
-              lessons: {
-                fields: ["id", "name", "slug"],
-              },
-            },
-          },
-        },
-      }),
+      enrollmentsPromise,
+      enrollmentsPromise.then(readEarnedBadges),
       fetchFriends(userData),
       fetchUserAnnouncements(userData.id),
       viewerDataPromise,
@@ -76,6 +85,7 @@ export default async function PublicProfilePage({
       <ProfileContent
         userData={userData}
         enrollments={enrollments || []}
+        badges={badges}
         friends={friends || []}
         announcements={announcements || []}
         currentUserCompletedIds={currentUserCompletedIds}
@@ -144,5 +154,22 @@ async function getViewerData(
   } catch (error) {
     console.error("Error fetching current user data:", error);
     return empty;
+  }
+}
+
+/** The user's earned badges, or null when the badge read fails. Never throws. */
+async function readEarnedBadges(
+  enrollments: Enrollment[] | null,
+): Promise<EarnedBadgeItem[] | null> {
+  try {
+    const rows = (enrollments || []).filter(hasDroplet);
+    const ids = [...new Set(rows.map((e) => e.droplet.id))];
+    const picked = ids.length > 0 ? await readPickedBadges(ids) : [];
+    return (
+      picked && buildEarnedBadges(rows as unknown as BadgeEnrollment[], picked)
+    );
+  } catch (error) {
+    console.error("Error reading profile badges:", error);
+    return null;
   }
 }

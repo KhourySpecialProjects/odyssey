@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DropletBadge } from "@/components/badges/droplet-badge";
+import { EarnedBadgeGrid } from "@/components/badges/earned-badge-grid";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import {
@@ -10,16 +10,13 @@ import {
   type BadgeEnrollment,
 } from "@/lib/badges/earned-list";
 import { CACHE_TAGS } from "@/lib/cache-tags";
-import { getPickedBadges } from "@/lib/requests/droplet-badge";
+import { readPickedBadges } from "@/lib/badges/read-picked";
 import { fetchAllPages } from "@/lib/strapi-pagination";
-import type { PickedBadge } from "@/types/droplet-badge";
 
 export const metadata: Metadata = {
   title: "Badges",
   description: "Every badge you have earned.",
 };
-
-const PICKED_LIMIT = 100;
 
 function readEnrollments(userId: number) {
   return fetchAllPages<BadgeEnrollment>(
@@ -51,20 +48,6 @@ function readEnrollments(userId: number) {
   );
 }
 
-/** The picked badges of these droplets, 100 ids at a time; null when any read fails. */
-async function readBadges(dropletIds: number[]): Promise<PickedBadge[] | null> {
-  const badges: PickedBadge[] = [];
-  for (let i = 0; i < dropletIds.length; i += PICKED_LIMIT) {
-    const result = await getPickedBadges(dropletIds.slice(i, i + PICKED_LIMIT));
-    if (!result.ok) {
-      console.error("Badges tab read failed:", result.error);
-      return null;
-    }
-    badges.push(...result.data);
-  }
-  return badges;
-}
-
 export default async function BadgesPage() {
   const user = await getCurrentUser();
   const userId = await getAuthorizedUserId(user);
@@ -74,7 +57,7 @@ export default async function BadgesPage() {
   const ids = [
     ...new Set(enrollments.flatMap((e) => (e.droplet ? [e.droplet.id] : []))),
   ];
-  const badges = ids.length > 0 ? await readBadges(ids) : [];
+  const badges = ids.length > 0 ? await readPickedBadges(ids) : [];
   if (!badges) {
     return (
       <p role="alert" className="text-muted-foreground text-sm">
@@ -100,36 +83,7 @@ export default async function BadgesPage() {
       <p className="text-foreground mb-4 text-sm font-medium">
         {badgeCountLabel(earned.length)}
       </p>
-      <ul className="grid grid-cols-2 gap-6 md:grid-cols-3 xl:grid-cols-4">
-        {earned.map((item) => (
-          <li key={item.dropletId}>
-            <Link
-              href={`/d/${item.slug}`}
-              className="flex flex-col items-center gap-2 text-center"
-            >
-              <DropletBadge
-                size="md"
-                title={item.title}
-                emblemSvg={item.emblemSvg}
-              />
-              <span className="text-foreground text-sm font-medium">
-                {item.name}
-              </span>
-              {item.finishedAt && (
-                <time
-                  dateTime={item.finishedAt}
-                  className="text-muted-foreground text-xs"
-                >
-                  {new Date(item.finishedAt).toLocaleDateString("en-US", {
-                    dateStyle: "medium",
-                    timeZone: "UTC",
-                  })}
-                </time>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <EarnedBadgeGrid items={earned} />
     </section>
   );
 }

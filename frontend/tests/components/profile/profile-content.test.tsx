@@ -28,6 +28,10 @@ jest.mock("next/link", () => {
   };
 });
 
+jest.mock("@/components/badges/droplet-badge", () => ({
+  DropletBadge: ({ title }: { title: string }) => <span>{title}</span>,
+}));
+
 // Mock DOMPurify
 jest.mock("dompurify", () => ({
   sanitize: (html: string) => html,
@@ -146,6 +150,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -162,6 +167,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -187,6 +193,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -207,6 +214,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -225,6 +233,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -245,6 +254,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -268,6 +278,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={userWithFullUrls}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -297,6 +308,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={userWithoutSocial}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -320,6 +332,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -349,6 +362,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -375,6 +389,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -395,6 +410,7 @@ describe("ProfileContent - Additional Coverage", () => {
         <ProfileContent
           userData={mockUserData}
           enrollments={mockEnrollments}
+          badges={[]}
           friends={mockFriends}
           announcements={mockAnnouncements}
           currentUserCompletedIds={[]}
@@ -416,6 +432,7 @@ describe("ProfileContent - Additional Coverage", () => {
           <ProfileContent
             userData={mockUserData}
             enrollments={mockEnrollments}
+            badges={[]}
             friends={mockFriends}
             announcements={mockAnnouncements}
             currentUserCompletedIds={[]}
@@ -466,6 +483,7 @@ describe("ProfileContent - Additional Coverage", () => {
           <ProfileContent
             userData={mockUserData}
             enrollments={multipleEnrollments}
+            badges={[]}
             friends={mockFriends}
             announcements={mockAnnouncements}
             currentUserCompletedIds={[]}
@@ -506,6 +524,7 @@ describe("ProfileContent - Additional Coverage", () => {
           <ProfileContent
             userData={userWithMultipleDroplets}
             enrollments={mockEnrollments}
+            badges={[]}
             friends={mockFriends}
             announcements={mockAnnouncements}
             currentUserCompletedIds={[]}
@@ -554,6 +573,7 @@ describe("ProfileContent - Additional Coverage", () => {
             <ProfileContent
               userData={mockUserData}
               enrollments={mixedEnrollments}
+              badges={[]}
               friends={mockFriends}
               announcements={mockAnnouncements}
               currentUserCompletedIds={[]}
@@ -578,6 +598,7 @@ describe("ProfileContent - Additional Coverage", () => {
             <ProfileContent
               userData={mockUserData}
               enrollments={mockEnrollments}
+              badges={[]}
               friends={mockFriends}
               announcements={mockAnnouncements}
               currentUserCompletedIds={[]}
@@ -628,6 +649,7 @@ describe("ProfileContent - Additional Coverage", () => {
               <ProfileContent
                 userData={mockUserData}
                 enrollments={partialEnrollments}
+                badges={[]}
                 friends={mockFriends}
                 announcements={mockAnnouncements}
                 currentUserCompletedIds={[]}
@@ -659,6 +681,7 @@ describe("ProfileContent - Additional Coverage", () => {
               <ProfileContent
                 userData={dropletWithoutRating}
                 enrollments={mockEnrollments}
+                badges={[]}
                 friends={mockFriends}
                 announcements={mockAnnouncements}
                 currentUserCompletedIds={[]}
@@ -684,6 +707,7 @@ describe("ProfileContent - Additional Coverage", () => {
               <ProfileContent
                 userData={mockUserData}
                 enrollments={[dropletWithPartialRating]}
+                badges={[]}
                 friends={mockFriends}
                 announcements={mockAnnouncements}
                 currentUserCompletedIds={[]}
@@ -701,5 +725,79 @@ describe("ProfileContent - Additional Coverage", () => {
         });
       });
     });
+  });
+});
+
+describe("ProfileContent - Badges tab", () => {
+  const user = {
+    id: 1,
+    email: "a@northeastern.edu",
+    firstName: "Ann",
+    lastName: "Lee",
+    droplets: [],
+    friendships: [],
+    sent_requests: [],
+  } as unknown as AuthorizedUser;
+  const item = (id: number, finishedAt: string) => ({
+    dropletId: id,
+    name: `Droplet ${id}`,
+    slug: `d-${id}`,
+    title: `Badge ${id}`,
+    emblemSvg: "<svg/>",
+    finishedAt,
+  });
+  const show = (
+    badges: ReturnType<typeof item>[] | null,
+    own: boolean,
+    tab = "badges",
+  ) => {
+    mockGetSearchParam.mockImplementation((k) => (k === "tab" ? tab : null));
+    render(
+      <ProfileContent
+        userData={user}
+        enrollments={[]}
+        badges={badges}
+        friends={[]}
+        currentUserCompletedIds={[]}
+        isViewingOwnProfile={own}
+        currentUser={null}
+      />,
+    );
+  };
+  afterEach(() => mockGetSearchParam.mockImplementation(() => null));
+
+  it("shows the count and links for a visitor", () => {
+    show([item(2, "2026-03-09T12:00:00.000Z"), item(1, "2026-01-05")], false);
+    expect(screen.getByText("Badges (2)")).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("link")
+        .map((l) => l.getAttribute("href"))
+        .filter((h) => h?.startsWith("/d/")),
+    ).toEqual(["/d/d-2", "/d/d-1"]);
+    expect(screen.getByText("Mar 9, 2026")).toBeInTheDocument();
+  });
+
+  it("keeps the tab for a visitor with none", () => {
+    show([], false);
+    expect(screen.getByText("Badges (0)")).toBeInTheDocument();
+    expect(screen.getByText("No badges yet")).toBeInTheDocument();
+  });
+
+  it("shows the owner the empty state and an Explore link", () => {
+    show([], true);
+    expect(
+      screen.getByText(/Finish a droplet to earn your first badge/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Explore droplets").closest("a")).toHaveAttribute(
+      "href",
+      "/explore",
+    );
+  });
+
+  it("shows an error when the read failed", () => {
+    show(null, false);
+    expect(screen.getByRole("alert")).toHaveTextContent("Badges couldn't load");
+    expect(screen.getByText("Badges (0)")).toBeInTheDocument();
   });
 });
