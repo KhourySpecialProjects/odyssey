@@ -469,6 +469,7 @@ export const MODULE_PATHS: Record<string, string> = {
   "playlist-enrollment-server": "@/lib/requests/playlist-enrollment-server",
   "enrollment-server": "@/lib/requests/enrollment-server",
   "voyage-enrollment-server": "@/lib/requests/voyage-enrollment-server",
+  "voyage-explore-server": "@/lib/requests/voyage-explore-server",
   playlist: "@/lib/requests/playlist",
   "playlist-reads": "@/lib/requests/playlist-reads",
   posthog: "@/lib/requests/posthog",
@@ -1088,6 +1089,14 @@ export const CAPTURED: Record<string, Call<never>[]> = {
       m.getVoyageEnrollmentsForGroupMembers([1], [1]),
     ),
     call("getVoyageNodeCompletions", (m) => m.getVoyageNodeCompletions(1, 1)),
+  ]),
+  "voyage-explore-server": defineModule<
+    typeof import("@/lib/requests/voyage-explore-server")
+  >([
+    call("getExploreVoyages", (m) => m.getExploreVoyages()),
+    call("getUserCompletedVoyageNodeIds", (m) =>
+      m.getUserCompletedVoyageNodeIds(1),
+    ),
   ]),
   "voyage-enrollment": defineModule<
     typeof import("@/lib/requests/voyage-enrollment")

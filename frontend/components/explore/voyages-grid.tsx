@@ -1,8 +1,9 @@
 "use client";
 
 import { Voyage } from "@/types";
+import { useMemo } from "react";
 import { IconMap } from "@tabler/icons-react";
-import { VoyageCard } from "@/components/voyages/voyage-card";
+import { VoyageContentCard } from "./voyage-content-card";
 import { ResultCount } from "@/components/explore/result-count";
 import { NoResults } from "@/components/explore/no-results";
 import { useSearch } from "@/contexts/SearchContext";
@@ -11,10 +12,19 @@ import { playlistSorting } from "@/lib/globals";
 
 interface VoyagesGridProps {
   voyages: Voyage[];
+  /** Voyage-node ids the learner has completed. */
+  completedNodeIds?: number[];
 }
 
 /** Voyages use the same toolbar as the other tabs: search by name, A–Z or Z–A. */
-export function VoyagesGrid({ voyages }: VoyagesGridProps) {
+export function VoyagesGrid({
+  voyages,
+  completedNodeIds = [],
+}: VoyagesGridProps) {
+  const completed = useMemo(
+    () => new Set(completedNodeIds),
+    [completedNodeIds],
+  );
   const { searchQuery } = useSearch();
   const sortKey = useSortKey("name:asc", playlistSorting);
   const shown = (voyages ?? [])
@@ -43,11 +53,15 @@ export function VoyagesGrid({ voyages }: VoyagesGridProps) {
   return (
     <>
       <ResultCount count={shown.length} type="voyages" />
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-4 grid grid-flow-row auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((voyage) => (
-          <VoyageCard key={voyage.id} voyage={voyage} />
+          <VoyageContentCard
+            key={voyage.id}
+            voyage={voyage}
+            completedNodeIds={completed}
+          />
         ))}
-      </div>
+      </ul>
     </>
   );
 }

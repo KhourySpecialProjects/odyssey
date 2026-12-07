@@ -84,7 +84,7 @@ export function CardTitleLink({
   );
 }
 
-const FOCUS_ICONS: Record<string, LucideIcon> = {
+export const FOCUS_ICONS: Record<string, LucideIcon> = {
   technical: Code,
   professional: Briefcase,
   personal: Sprout,
