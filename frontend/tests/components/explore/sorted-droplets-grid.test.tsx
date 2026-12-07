@@ -4,6 +4,7 @@ import { SortedDropletsGrid } from "@/components/explore/sorted-droplets-grid";
 import type { Droplet } from "@/types";
 
 jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push: jest.fn() }),
   usePathname: () => "/explore",
   useSearchParams: jest.fn(),
 }));
@@ -45,6 +46,8 @@ const renderGrid = (query: string) => {
 
 const shownNames = () =>
   screen.getAllByRole("listitem").map((li) => li.textContent);
+
+const countText = () => document.querySelector("p[aria-live]")?.textContent;
 
 describe("SortedDropletsGrid paging (ODY-865)", () => {
   let pushStateSpy: jest.SpyInstance;
@@ -92,5 +95,16 @@ describe("SortedDropletsGrid paging (ODY-865)", () => {
     mockSearchQuery = query;
     renderGrid("page=2");
     expect(shownNames()).toEqual(expected);
+  });
+
+  it.each<[string, string, string]>([
+    ["all droplets across pages", "", "20 droplets"],
+    ["the searched total", "Droplet 1", "11 droplets"],
+    ["a singular", "Droplet 5", "1 droplet"],
+    ["zero", "zzz", "0 droplets"],
+  ])("counts %s", (_label, query, expected) => {
+    mockSearchQuery = query;
+    renderGrid("");
+    expect(countText()).toBe(expected);
   });
 });

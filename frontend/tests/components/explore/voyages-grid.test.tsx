@@ -28,10 +28,12 @@ const renderGrid = (query = "", search = "") => {
 };
 const shown = () => screen.queryAllByRole("article").map((a) => a.textContent);
 
+const countText = () => document.querySelector("p[aria-live]")?.textContent;
+
 describe("VoyagesGrid", () => {
   it.each([
-    ["A-Z by default", "", ["Alpha", "Beta", "Gamma"]],
-    ["Z-A from the URL", "sort=name:desc", ["Gamma", "Beta", "Alpha"]],
+    ["A–Z by default", "", ["Alpha", "Beta", "Gamma"]],
+    ["Z–A from the URL", "sort=name:desc", ["Gamma", "Beta", "Alpha"]],
   ])("sorts %s", (_label, query, expected) => {
     renderGrid(query);
     expect(shown()).toEqual(expected);
@@ -46,5 +48,14 @@ describe("VoyagesGrid", () => {
     renderGrid("", "zzz");
     expect(shown()).toEqual([]);
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeVisible();
+  });
+
+  it.each([
+    ["", "3 voyages"],
+    ["ga", "1 voyage"],
+    ["zzz", "0 voyages"],
+  ])("counts the shown voyages for search %p", (search, expected) => {
+    renderGrid("", search);
+    expect(countText()).toBe(expected);
   });
 });

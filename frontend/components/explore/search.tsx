@@ -1,14 +1,38 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useSearch } from "@/contexts/SearchContext";
 import { SearchBar } from "@/components/admin/search-bar";
+
+const PLACEHOLDERS: Record<string, string> = {
+  droplets: "Search droplets",
+  playlists: "Search playlists",
+  voyages: "Search voyages",
+};
+
+// Typing a "/" in these must stay a "/"
+const TYPING_TARGET = "input, textarea, select, [contenteditable]";
 
 export function Search() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { searchQuery, setSearchQuery } = useSearch();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const contentType = searchParams.get("contentType") ?? "droplets";
+
+  // "/" jumps to the search field, like on GitHub
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as Element | null;
+      if (target?.closest?.(TYPING_TARGET)) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -50,11 +74,23 @@ export function Search() {
 
   return (
     <SearchBar
-      placeholder="Search..."
+      ref={inputRef}
+      placeholder={PLACEHOLDERS[contentType] ?? PLACEHOLDERS.droplets}
       value={searchQuery}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full md:w-[560px]"
-      inputClassName="h-9"
+      aria-keyshortcuts="/"
+      className="w-full md:max-w-[560px] md:flex-1"
+      inputClassName="h-9 pr-9"
+      end={
+        searchQuery ? null : (
+          <kbd
+            aria-hidden="true"
+            className="text-muted pointer-events-none absolute right-3 rounded border px-1.5 font-mono text-xs"
+          >
+            /
+          </kbd>
+        )
+      }
     />
   );
 }

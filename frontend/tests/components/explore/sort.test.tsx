@@ -12,7 +12,7 @@ jest.mock("next/navigation", () => ({
 describe("Sort", () => {
   const mockOptions = [
     {
-      label: "Name A-Z",
+      label: "A–Z",
       slug: "name:asc",
       sortKey: "name:asc" as
         | "name:asc"
@@ -25,7 +25,7 @@ describe("Sort", () => {
         | "rating:desc",
     },
     {
-      label: "Name Z-A",
+      label: "Z–A",
       slug: "name:desc",
       sortKey: "name:asc" as
         | "name:asc"
@@ -48,13 +48,13 @@ describe("Sort", () => {
 
   it("renders sort button with default option", () => {
     render(<Sort options={mockOptions} defaultValue={defaultValue} />);
-    expect(screen.getByText("Name A-Z")).toBeInTheDocument();
+    expect(screen.getByRole("button")).toHaveTextContent("Sort: A–Z");
   });
 
-  it("shows options when clicked", () => {
+  it("shows options when clicked", async () => {
     render(<Sort options={mockOptions} defaultValue={defaultValue} />);
-    fireEvent.click(screen.getByRole("button"));
-    expect(screen.getByText("Name A-Z")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("menuitemradio", { name: "Z–A" })).toBeVisible();
   });
 
   const mockDefaultValue = {
@@ -85,7 +85,7 @@ describe("Sort", () => {
     await userEvent.click(screen.getByRole("button"));
 
     const pushStateSpy = jest.spyOn(window.history, "pushState");
-    await userEvent.click(screen.getByText("Name Z-A"));
+    await userEvent.click(screen.getByText("Z–A"));
 
     // Sorting is client-side: the URL updates without a server navigation.
     expect(pushStateSpy).toHaveBeenCalledWith(
@@ -106,7 +106,7 @@ describe("Sort", () => {
 
     render(<Sort options={mockOptions} defaultValue={defaultValue} />);
     await userEvent.click(screen.getByRole("button"));
-    await userEvent.click(screen.getByText("Name A-Z"));
+    await userEvent.click(screen.getByText("A–Z"));
 
     expect(pushStateSpy).toHaveBeenCalledWith(
       null,
@@ -125,7 +125,7 @@ describe("Sort", () => {
 
     render(<Sort options={mockOptions} defaultValue={defaultValue} />);
     await userEvent.click(screen.getByRole("button"));
-    await userEvent.click(screen.getByText("Name Z-A"));
+    await userEvent.click(screen.getByText("Z–A"));
 
     expect(pushStateSpy).toHaveBeenCalledWith(
       null,

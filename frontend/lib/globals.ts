@@ -73,7 +73,7 @@ export type FilterOption = {
 export const DROPLET_FILTERS = [
   {
     name: "focusArea",
-    label: "Focus Area",
+    label: "Focus area",
     options: [
       {
         label: "Personal",
@@ -133,8 +133,8 @@ export type SortFilterItem = {
 };
 
 export const sorting: SortFilterItem[] = [
-  { label: "A-Z", slug: "name:asc", sortKey: "name:asc" },
-  { label: "Z-A", slug: "name:desc", sortKey: "name:desc" },
+  { label: "A–Z", slug: "name:asc", sortKey: "name:asc" },
+  { label: "Z–A", slug: "name:desc", sortKey: "name:desc" },
   {
     label: "Most Complete",
     slug: "completion:desc",
@@ -168,8 +168,8 @@ export const sorting: SortFilterItem[] = [
 ];
 
 export const playlistSorting: SortFilterItem[] = [
-  { label: "A-Z", slug: "name:asc", sortKey: "name:asc" },
-  { label: "Z-A", slug: "name:desc", sortKey: "name:desc" },
+  { label: "A–Z", slug: "name:asc", sortKey: "name:asc" },
+  { label: "Z–A", slug: "name:desc", sortKey: "name:desc" },
 ];
 
 export const defaultSort: SortFilterItem = sorting[0];

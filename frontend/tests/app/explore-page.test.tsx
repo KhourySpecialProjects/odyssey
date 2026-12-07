@@ -52,6 +52,16 @@ describe("Explore page content type", () => {
     (getVoyages as jest.Mock).mockResolvedValue([]);
   });
 
+  it("shows the plain header and subtitle", async () => {
+    await renderPage({});
+    expect(screen.getByRole("heading", { name: "Explore" })).toBeVisible();
+    expect(
+      screen.getByText(
+        "Discover droplets, playlists and voyages from across Khoury College.",
+      ),
+    ).toBeVisible();
+  });
+
   it("falls back to droplets for an unknown contentType", async () => {
     await renderPage({ contentType: "bogus" });
 

@@ -165,11 +165,11 @@ export default async function ExplorePage({
     <ExploreSearchProvider>
       <div className="mx-auto w-full max-w-7xl px-4 py-4 md:px-[56px] md:py-8">
         <div className="mb-6">
-          <h1 className="text-4xl leading-tight font-semibold text-black dark:text-white">
+          <h1 className="text-ink text-4xl leading-tight font-semibold tracking-tight">
             Explore
           </h1>
-          <p className="mt-3 text-sm text-[#475569] md:text-xl dark:text-slate-400">
-            Discover Droplets, Playlists, and Voyages
+          <p className="text-muted mt-3 text-sm md:text-xl">
+            Discover droplets, playlists and voyages from across Khoury College.
           </p>
         </div>
 

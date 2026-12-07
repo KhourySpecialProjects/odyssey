@@ -9,6 +9,7 @@ import { useSortKey } from "@/hooks/use-sort-key";
 import { useUrlPage } from "@/hooks/use-url-page";
 import { sortPlaylists } from "@/lib/playlist-sort";
 import { IconLayoutList } from "@tabler/icons-react";
+import { ResultCount } from "@/components/explore/result-count";
 import { NoResults } from "@/components/explore/no-results";
 
 const ITEMS_PER_PAGE = 9;
@@ -46,17 +47,21 @@ export function SortedPlaylistsGrid({
 
   if (filteredPlaylists.length === 0) {
     return (
-      <NoResults
-        icon={<IconLayoutList className="text-muted h-7 w-7" stroke={1.5} />}
-        title="No playlists found"
-        message="There are no playlists that match your search."
-      />
+      <>
+        <ResultCount count={0} type="playlists" />
+        <NoResults
+          icon={<IconLayoutList className="text-muted h-7 w-7" stroke={1.5} />}
+          title="No playlists found"
+          message="There are no playlists that match your search."
+        />
+      </>
     );
   }
 
   return (
     <section>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <ResultCount count={filteredPlaylists.length} type="playlists" />
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {paginatedPlaylists.map((playlist) => (
           <PlaylistCard
             key={playlist.id}
