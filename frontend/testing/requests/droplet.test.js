@@ -951,7 +951,7 @@ describe("Droplet API Functions", () => {
         { id: 1, dropletsFavorited: [{ id: 10 }, { id: 20 }] },
       ]);
 
-      const ids = await getFavoritedDropletIds(1);
+      const ids = await getFavoritedDropletIds();
 
       expect(ids).toEqual([10, 20]);
       expect(fetchAPI).toHaveBeenCalledWith(
@@ -968,12 +968,12 @@ describe("Droplet API Functions", () => {
 
     it("returns an empty list when the user has no favorites", async () => {
       fetchAPI.mockResolvedValueOnce([{ id: 1 }]);
-      expect(await getFavoritedDropletIds(1)).toEqual([]);
+      expect(await getFavoritedDropletIds()).toEqual([]);
     });
 
     it("returns an empty list when the user is not found", async () => {
       fetchAPI.mockResolvedValueOnce([]);
-      expect(await getFavoritedDropletIds(1)).toEqual([]);
+      expect(await getFavoritedDropletIds()).toEqual([]);
     });
   });
 

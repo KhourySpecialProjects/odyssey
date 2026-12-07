@@ -632,7 +632,7 @@ export const CAPTURED: Record<string, Call<never>[]> = {
     call("getDraftDroplets", (m) => m.getDraftDroplets()),
     call("getInReviewDroplets", (m) => m.getInReviewDroplets()),
     call("getRandomFunFactDroplet", (m) => m.getRandomFunFactDroplet()),
-    call("getFavoritedDropletIds", (m) => m.getFavoritedDropletIds(1)),
+    call("getFavoritedDropletIds", (m) => m.getFavoritedDropletIds()),
     call(
       "updateDroplet",
       (m) =>

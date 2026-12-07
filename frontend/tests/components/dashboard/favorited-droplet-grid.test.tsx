@@ -55,7 +55,7 @@ describe("FavoriteDropletsGrid", () => {
     render(await FavoriteDropletsGrid({}));
 
     expect(screen.getByText("Droplet 5: 0%")).toBeInTheDocument();
-    expect(getFavoritedDropletIds).toHaveBeenCalledWith(7);
+    expect(getFavoritedDropletIds).toHaveBeenCalledWith();
     expect(getDroplets).toHaveBeenCalledWith(
       expect.objectContaining({ filters: { id: { $in: [5] } } }),
     );

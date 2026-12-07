@@ -39,7 +39,6 @@ export const PENDING_AUTH: Record<string, `ODY-${number}`> = {
   "lib/requests/droplet.ts#getDropletById": "ODY-504",
   "lib/requests/droplet.ts#getDropletBySlug": "ODY-504",
   "lib/requests/droplet.ts#getDroplets": "ODY-504",
-  "lib/requests/droplet.ts#getFavoritedDropletIds": "ODY-504",
   "lib/requests/droplet.ts#getInReviewDroplets": "ODY-504",
   "lib/requests/droplet.ts#getRandomFunFactDroplet": "ODY-504",
   "lib/requests/droplet.ts#updateDropletAverageRating": "ODY-504",

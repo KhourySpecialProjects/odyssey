@@ -1336,13 +1336,14 @@ export async function publishDraftToOriginal(
 }
 
 /**
- * Gets the ids of the Droplets a user has favorited.
- * @param userId The authorized user's id.
- * @returns The favorited Droplet ids.
+ * Gets the ids of the Droplets the caller has favorited.
+ * @returns The caller's favorited Droplet ids.
  */
-export async function getFavoritedDropletIds(
-  userId: number,
-): Promise<number[]> {
+export async function getFavoritedDropletIds(): Promise<number[]> {
+  // Always the caller's own favorites, never a client-supplied user id.
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const userId = gate.user.id;
   const [user] = await fetchAPI<{ dropletsFavorited?: { id: number }[] }[]>(
     "/authorized-users",
     {

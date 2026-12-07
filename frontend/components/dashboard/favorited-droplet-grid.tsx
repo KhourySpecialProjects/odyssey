@@ -23,7 +23,7 @@ export async function FavoriteDropletsGrid({ sortKey }: { sortKey?: string }) {
   // Favorites live on the droplet relation, not on enrollments, so a droplet
   // favorited without enrolling still appears. Enrollments only add progress.
   const [favoritedIds, enrollments] = await Promise.all([
-    getFavoritedDropletIds(userId),
+    getFavoritedDropletIds(),
     getCachedEnrollmentsFavorites(userId),
   ]);
 

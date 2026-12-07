@@ -42,7 +42,7 @@ export async function DropletsGrid({
     [enrollments, dueDates, favoritedDropletIds] = await Promise.all([
       getCachedEnrollmentsWithLessonIds(userId),
       getUserDueDates(userId),
-      getFavoritedDropletIds(userId),
+      getFavoritedDropletIds(),
     ]);
 
     const withDroplet = enrollments.filter(hasDroplet);
