@@ -46,9 +46,12 @@ export const TD = "px-4 py-3 align-middle max-sm:block max-sm:px-4 max-sm:py-1";
 export function ReviewQueueTable({
   drafts,
   now = new Date(),
+  labelledBy,
 }: {
   drafts: Droplet[];
   now?: Date;
+  /** Id of the heading that names this table. */
+  labelledBy?: string;
 }) {
   const rows = [...drafts].sort(
     (a, b) => time(submittedIso(b)) - time(submittedIso(a)),
@@ -56,7 +59,10 @@ export function ReviewQueueTable({
 
   return (
     <div className="bg-raised overflow-x-auto rounded-xl border">
-      <table className="w-full border-collapse text-sm">
+      <table
+        aria-labelledby={labelledBy}
+        className="w-full border-collapse text-sm"
+      >
         <thead className="max-sm:hidden">
           <tr>
             <th scope="col" className={TH}>

@@ -67,7 +67,10 @@ export default async function CreateRoute() {
             />
           ) : (
             <Suspense fallback={<ReviewQueueSkeleton />}>
-              <ReviewQueueTable drafts={drafts} />
+              <ReviewQueueTable
+                drafts={drafts}
+                labelledBy="review-queue-heading"
+              />
             </Suspense>
           )}
         </section>
