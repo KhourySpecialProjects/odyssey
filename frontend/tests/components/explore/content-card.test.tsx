@@ -51,6 +51,14 @@ describe("DropletContentCard", () => {
     expect(screen.getByTestId("card-cover")).toHaveClass("cov-technical-skill");
   });
 
+  it("rings the island's white badge disc in badge blue", () => {
+    renderCard();
+    expect(screen.getByTestId("badge-disc")).toHaveAttribute(
+      "stroke",
+      "#2d7597",
+    );
+  });
+
   it("falls back to a focus-area icon without a badge", () => {
     renderCard();
     expect(screen.getByTestId("card-focus-icon")).toBeInTheDocument();
