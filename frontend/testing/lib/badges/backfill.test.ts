@@ -99,11 +99,12 @@ describe("selectTargets", () => {
   });
 
   it.each([
-    [undefined, 9],
-    [3, 3],
-  ])("selects with asUser %s as user %s", (asUser, userId) => {
+    [undefined, 9, [{ id: 9 }]],
+    [3, 9, [{ id: 9 }]],
+    [3, 3, []],
+  ])("with asUser %s and authors %j picks user %s", (asUser, userId, authors) => {
     const { targets } = selectTargets(
-      [droplet({ isHidden: null, inReview: null })],
+      [droplet({ isHidden: null, inReview: null, authorized_users: authors })],
       { requestedIds: [], pickedIds: new Set(), asUser },
     );
     expect(targets.map((t) => t.userId)).toEqual([userId]);
@@ -333,6 +334,13 @@ describe("resolvePicks", () => {
         { user: undefined },
       ).toPick,
     ).toEqual([{ dropletId: 1, optionId: 11, userId: 9 }]);
+  });
+
+  it("uses --as-user only when no user was recorded", () => {
+    expect(run([[2, 1]], { user: 5 }).toPick).toEqual([
+      { dropletId: 2, optionId: 20, userId: 5 },
+    ]);
+    expect(run([[1, 1]], { user: 5 }).toPick[0].userId).toBe(9);
   });
 
   it.each([

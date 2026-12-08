@@ -41,11 +41,12 @@ import { badgeCss, renderPreview, type PreviewResult } from "./render";
 
 const HELP = `Usage: backfill.ts generate [--droplet <id> ...] [--limit <n>] [--as-user <id>]
                             [--regenerate] [--dry-run] [--yes] [--concurrency <1-4>]
-Saves badge options for published droplets with no badge, then writes review.html
+Saves badge options for published droplets with no badge (--as-user is the
+creator for droplets with no author), then writes review.html
 and picks.txt to scripts/badges/runs/backfill-<host>/. Picks nothing.
 
        backfill.ts pick [--as-user <id>] [--dry-run] [--yes]
-Reads picks.txt from the same directory and picks the chosen badge for each droplet.`;
+(--as-user is used only for droplets with no recorded user.) Reads picks.txt from the same directory and picks the chosen badge for each droplet.`;
 
 const CHUNK = 100;
 const DEADLINE_MS = 90_000;

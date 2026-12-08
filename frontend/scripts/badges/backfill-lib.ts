@@ -119,7 +119,7 @@ export function selectTargets(
   for (const id of opts.requestedIds)
     if (!found.has(id)) skipped.push({ id, reason: "not_found" });
   for (const row of rows) {
-    const userId = opts.asUser ?? row.authorized_users?.[0]?.id;
+    const userId = row.authorized_users?.[0]?.id ?? opts.asUser;
     const reason: SkipReason | null =
       row.status !== "published"
         ? "not_published"
@@ -285,7 +285,7 @@ export function checkPicks(
       errors.set(id, `${at}: not waiting for a pick in this run directory`);
     else if (choice !== "skip" && (choice < 1 || choice > ids.length))
       errors.set(id, `${at}: option ${choice} is not 1 to ${ids.length}`);
-    else if (choice !== "skip" && (asUser ?? entry.userId) === undefined)
+    else if (choice !== "skip" && (entry.userId ?? asUser) === undefined)
       errors.set(id, `${at}: no user recorded; pass --as-user`);
   }
   return errors;
@@ -321,7 +321,7 @@ export function resolvePicks(
       toPick.push({
         dropletId: id,
         optionId: ids[choice - 1],
-        userId: (asUser ?? entry.userId) as number,
+        userId: (entry.userId ?? asUser) as number,
       });
   }
   for (const [id, entry] of Object.entries(state.droplets))

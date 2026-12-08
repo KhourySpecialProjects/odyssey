@@ -34,8 +34,8 @@ Eligible: `status = published`, not hidden, not a draft copy
 (`originalDropletId` null), not in review and no picked badge. Every other
 droplet is reported as skipped with its reason.
 
-Flags: `--droplet <id>`, `--limit <n>`, `--as-user <id>` (the user saved as the
-creator; default is the droplet's first author), `--regenerate`, `--dry-run`,
+Flags: `--droplet <id>`, `--limit <n>`, `--as-user <id>` (the creator saved for droplets
+with no author; a droplet with an author keeps its first author), `--regenerate`, `--dry-run`,
 `--yes` (skips the cost prompt), `--concurrency <1-4>` (default 2). Needs
 `ANTHROPIC_API_KEY` (not for `--dry-run`), `NEXT_PUBLIC_STRAPI_API_URL` and
 `STRAPI_ACCESS_TOKEN`.
@@ -80,8 +80,8 @@ the line number. Right before picking it re-reads every listed droplet and
 skips, with a reason, any that is now in review, hidden, unpublished, a draft
 copy, already picked or whose options changed since `review.html` was written.
 It picks one droplet at a time and records each in `state.json`, so a re-run
-never picks a droplet twice. Flags: `--as-user <id>` (default is the user
-saved with the options), `--dry-run`, `--yes` (skips the prompt).
+never picks a droplet twice. Flags: `--as-user <id>` (used only for
+droplets with no recorded user), `--dry-run`, `--yes` (skips the prompt).
 
 Picking makes the chosen option the droplet's badge. There is no reset route:
 undo is only by deleting the row in the Strapi admin (System Admin). Students
