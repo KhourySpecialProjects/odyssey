@@ -50,7 +50,7 @@ export function AdminTable({
 
       {/* Desktop table */}
       <div className={mobileCards ? "hidden md:block" : ""}>
-        <div className="overflow-hidden rounded-[8px] border border-[#D0D5DD] dark:border-slate-700">
+        <div className="overflow-hidden rounded-lg border border-[#D0D5DD] dark:border-slate-700">
           <table className="w-full table-fixed">
             <colgroup>
               {columns.map((col, i) => (

@@ -62,7 +62,7 @@ export function AdminLoadingOverlay({
             <div className="h-10 w-[80px] animate-pulse rounded-md bg-slate-200 dark:bg-slate-700" />
           </div>
         </div>
-        <div className="overflow-hidden rounded-[8px] border-2 border-[rgba(0,0,0,0.05)] dark:border-slate-700">
+        <div className="overflow-hidden rounded-lg border-2 border-[rgba(0,0,0,0.05)] dark:border-slate-700">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}

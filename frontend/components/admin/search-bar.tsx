@@ -54,7 +54,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
           placeholder={placeholder}
           aria-keyshortcuts={keyShortcuts}
           className={cn(
-            "h-10 w-full rounded-[30px] border border-[#D0D5DD] bg-white dark:border-slate-700 dark:bg-slate-800",
+            "h-10 w-full rounded-full border border-[#D0D5DD] bg-white dark:border-slate-700 dark:bg-slate-800",
             "pr-2 pl-9",
             "text-sm text-slate-900 placeholder:font-normal placeholder:text-[#667085] dark:text-white dark:placeholder:text-slate-500",
             inputClassName,

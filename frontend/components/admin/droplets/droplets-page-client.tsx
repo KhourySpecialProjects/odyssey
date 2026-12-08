@@ -150,7 +150,7 @@ function TagsCell({ tags }: { tags: { id: number; name: string }[] }) {
             key={tag.id}
             variant="outline"
             className={cn(
-              "rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
+              "rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
               colors.bg,
               colors.text,
             )}
@@ -214,7 +214,7 @@ function DropletTableRow({ droplet }: { droplet: Droplet }) {
           <Badge
             variant="outline"
             className={cn(
-              "rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
+              "rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
               typeColors.bg,
               typeColors.text,
             )}
@@ -232,7 +232,7 @@ function DropletTableRow({ droplet }: { droplet: Droplet }) {
                 <Badge
                   variant="outline"
                   className={cn(
-                    "rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium whitespace-nowrap",
+                    "rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium whitespace-nowrap",
                     focusColors.bg,
                     focusColors.text,
                   )}

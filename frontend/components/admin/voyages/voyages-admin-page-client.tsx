@@ -120,7 +120,7 @@ function VoyageTableRow({
           <Badge
             variant="outline"
             className={cn(
-              "rounded-[16px] px-[9px] py-[4px] text-sm leading-[18px] font-medium",
+              "rounded-2xl px-[9px] py-[4px] text-sm leading-[18px] font-medium",
               statusConfig.className,
             )}
           >

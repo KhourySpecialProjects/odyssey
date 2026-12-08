@@ -118,7 +118,7 @@ function GroupTableRow({ group }: { group: Group }) {
           <Badge
             variant="outline"
             className={cn(
-              "rounded-[16px] border-0 bg-[#f2f4f7] px-[9px] py-[4px] text-sm leading-[18px] font-medium text-[#60646c]",
+              "rounded-2xl border-0 bg-[#f2f4f7] px-[9px] py-[4px] text-sm leading-[18px] font-medium text-[#60646c]",
             )}
           >
             {group.semester}
