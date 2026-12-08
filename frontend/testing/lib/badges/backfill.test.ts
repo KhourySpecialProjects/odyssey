@@ -1,8 +1,10 @@
 import {
   emptyState,
   parseBackfillArgv,
+  parsePicks,
   planGeneration,
   renderPicks,
+  resolvePicks,
   reviewIneligible,
   runDirName,
   runPool,
@@ -235,5 +237,132 @@ describe("runPool", () => {
     });
     expect(max).toBe(2);
     expect(done).toBe(6);
+  });
+});
+
+describe("parsePicks", () => {
+  it("reads choices, skips comments and blank lines", () => {
+    const { picks, errors } = parsePicks(
+      "# header\n\n1 2  # Name (3 options)\n  7 skip\n",
+    );
+    expect(errors).toEqual([]);
+    expect([...picks]).toEqual([
+      [1, 2],
+      [7, "skip"],
+    ]);
+  });
+
+  it.each([
+    ["bad syntax", "1 two", "line 1"],
+    ["missing choice", "\n5", "line 2"],
+    ["duplicate id", "1 1\n1 2", "line 2: droplet 1 is listed twice"],
+  ])("reports %s with the line number", (_l, text, message) => {
+    expect(parsePicks(text).errors.join("\n")).toContain(message);
+  });
+
+  it("round-trips renderPicks defaults", () => {
+    const entries = [1, 2].map((id) => ({
+      id,
+      name: `N${id}`,
+      optionCount: 3,
+      changed: false,
+      source: "generated" as const,
+    }));
+    const { picks, errors } = parsePicks(renderPicks(entries, new Map()));
+    expect(errors).toEqual([]);
+    expect([...picks]).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+  });
+});
+
+describe("resolvePicks", () => {
+  const state = (): RunState => ({
+    ...emptyState("http://x"),
+    droplets: {
+      "1": {
+        status: "options",
+        userId: 9,
+        reviewOptionIds: [10, 11, 12],
+        updatedAt: "",
+      },
+      "2": { status: "options", reviewOptionIds: [20], updatedAt: "" },
+      "3": { status: "picked", updatedAt: "" },
+    },
+  });
+  const fresh = new Map([
+    [1, [10, 11, 12]],
+    [2, [20]],
+  ]);
+  const run = (
+    picks: [number, Choice][],
+    over: {
+      fresh?: Map<number, number[]>;
+      picked?: number[];
+      bad?: [number, "hidden"][];
+      user?: number;
+    } = {},
+  ) =>
+    resolvePicks(
+      new Map(picks),
+      state(),
+      over.fresh ?? fresh,
+      new Set(over.picked),
+      new Map(over.bad),
+      over.user,
+    );
+
+  it("maps choice 2 to the second reviewed option", () => {
+    expect(
+      run(
+        [
+          [1, 2],
+          [2, "skip"],
+        ],
+        { user: undefined },
+      ).toPick,
+    ).toEqual([{ dropletId: 1, optionId: 11, userId: 9 }]);
+  });
+
+  it.each([
+    ["unknown droplet", [[5, 1]], "not waiting"],
+    ["option too high", [[1, 4]], "option 4 is not 1 to 3"],
+    ["option zero", [[1, 0]], "option 0"],
+    ["no user", [[2, 1]], "no user recorded"],
+  ] as [string, [number, Choice][], string][])(
+    "errors on %s",
+    (_l, picks, msg) => {
+      expect(run(picks).errors.join()).toContain(msg);
+    },
+  );
+
+  it.each([
+    ["skip", [[1, "skip"]], {}, "skipped_by_admin"],
+    ["already picked in Strapi", [[1, 1]], { picked: [1] }, "already_picked"],
+    ["picked in an earlier run", [[3, 1]], {}, "already_picked"],
+    [
+      "options changed",
+      [[1, 1]],
+      { fresh: new Map([[1, [10, 11, 13]]]) },
+      "options_changed",
+    ],
+    ["no fresh options", [[1, 1]], { fresh: new Map() }, "options_changed"],
+    ["now ineligible", [[1, 1]], { bad: [[1, "hidden"]] }, "hidden"],
+  ] as [string, [number, Choice][], Parameters<typeof run>[1], string][])(
+    "skips %s",
+    (_l, picks, over, reason) => {
+      const out = run(picks, over);
+      expect(out.errors).toEqual([]);
+      expect(out.toPick).toEqual([]);
+      expect(out.skipped).toContainEqual({ id: picks[0][0], reason });
+    },
+  );
+
+  it("skips a state droplet missing from the file as not_listed", () => {
+    expect(run([[1, 1]]).skipped).toContainEqual({
+      id: 2,
+      reason: "not_listed",
+    });
   });
 });
