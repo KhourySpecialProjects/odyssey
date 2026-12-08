@@ -63,11 +63,12 @@ export function CompletedDropletBlock({
       <DialogContent className="max-w-[512px] gap-4 rounded-xl border-[#e2e8f0] bg-white p-8 sm:rounded-xl dark:border-slate-500 dark:bg-zinc-950">
         <div className="flex flex-col items-center gap-1.5 text-center">
           {badge && (
+            // md is the largest that fits ~700px tall; narrower on phones. Zoom-in matches the Recap reveal.
             <DropletBadge
               title={badge.title}
               emblemSvg={badge.emblemSvg}
-              size="sm"
-              className="mb-2"
+              size="md"
+              className="animate-in fade-in-0 zoom-in-50 mb-2 w-28 duration-700 ease-out motion-reduce:animate-none sm:w-36"
             />
           )}
           <DialogTitle className="text-2xl font-bold text-[#0f172a] dark:text-white">
@@ -76,6 +77,11 @@ export function CompletedDropletBlock({
           <DialogDescription className="text-base text-slate-700 dark:text-slate-300">
             Congratulations on completing &ldquo;{droplet.name}&rdquo;.
           </DialogDescription>
+          {badge && (
+            <p className="text-sm font-medium text-slate-500 italic dark:text-slate-400">
+              You earned the &ldquo;{badge.title}&rdquo; badge.
+            </p>
+          )}
         </div>
 
         {upNext && <UpNext pick={upNext} onStarted={markSeen} />}
