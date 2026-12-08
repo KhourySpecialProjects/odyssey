@@ -7,9 +7,7 @@ Needs ANTHROPIC_API_KEY, NEXT_PUBLIC_STRAPI_API_URL and STRAPI_ACCESS_TOKEN.
 */
 import fs from "node:fs";
 import path from "node:path";
-import readline from "node:readline/promises";
-import { estimateCost } from "@/lib/ai-review/models";
-import { BADGE_MODEL, type BadgeDroplet } from "@/lib/badges/prompt";
+import { type BadgeDroplet } from "@/lib/badges/prompt";
 import { fetchAPI } from "@/lib/utils";
 import {
   badgeCss,
@@ -17,6 +15,7 @@ import {
   renderPreview,
   type PreviewResult,
 } from "./render";
+import { confirmSpend } from "./cli";
 
 const HELP = `Usage: preview.ts (--droplet <id> [--droplet <id> ...] | --sample <n>) [--yes]
 Writes scripts/badges/runs/<date>-badges/preview.html. Saves nothing to Strapi.`;
@@ -81,26 +80,6 @@ async function loadDroplets(
   const byId = new Map<number, Raw>();
   for (const row of rows) if (!byId.has(row.id)) byId.set(row.id, row);
   return [...byId.values()].map(toDroplet);
-}
-
-async function confirmSpend(count: number, yes: boolean): Promise<boolean> {
-  // 4 calls per droplet (ideas + 3 draws); up to 8 with an ideas retry and 3 redraws
-  const cost = (calls: number) =>
-    estimateCost(Array(count * calls).fill(6000), "claude-sonnet-5-5", {
-      batch: false,
-      outputTokensEach: 800,
-    }).toFixed(2);
-  console.log(
-    `${count} droplets, about ${count * 4} calls to ${BADGE_MODEL} (up to ${count * 8} with retries). Rough cost: $${cost(4)}, at most $${cost(8)}.`,
-  );
-  if (yes || !count) return true;
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-  const answer = await rl.question("Send them? Type yes to continue: ");
-  rl.close();
-  return answer.trim().toLowerCase() === "yes";
 }
 
 async function main() {
