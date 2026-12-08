@@ -294,11 +294,7 @@ export function FeedBlock({
         meta={<FeedTime value={announcement.firstCreated} zone={zone} />}
         actions={
           announcement.type === "friend" && announcement.droplet ? (
-            <KudosButton
-              authUser={authUser}
-              announcement={announcement}
-              droplet={announcement.droplet}
-            />
+            <KudosButton authUser={authUser} announcement={announcement} />
           ) : undefined
         }
         onMarkRead={onMarkRead && (() => onMarkRead(announcement.id))}
@@ -331,6 +327,7 @@ export function FeedBlock({
               </h2>
               <button
                 onClick={() => setPlaylistPopupOpen(false)}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               >
                 <svg
@@ -380,6 +377,7 @@ export function FeedBlock({
               </h2>
               <button
                 onClick={() => setDropletPopupOpen(false)}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               >
                 <svg
@@ -429,6 +427,7 @@ export function FeedBlock({
               </h2>
               <button
                 onClick={() => setGroupPopupOpen(false)}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               >
                 <svg

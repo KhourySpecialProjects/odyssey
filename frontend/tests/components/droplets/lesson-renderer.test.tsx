@@ -15,8 +15,9 @@ import {
   updateHighlight,
 } from "@/lib/requests/highlights";
 import { blockNoteIdToNumber } from "@/lib/blocknote/convert-blocks";
-import { getEnrollByID } from "@/lib/requests/enrollment";
+import { getEnrollByID } from "@/lib/requests/enrollment-server";
 import { toast } from "sonner";
+import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 import { AuthorizedUser, Highlight, Lesson } from "@/types";
 import { useNoteLinkStore } from "@/stores/note-link-store";
 
@@ -42,7 +43,7 @@ jest.mock("@/components/droplets/lessons/note-taking/lesson-notes", () => ({
   }),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollByID: jest.fn(),
 }));
 
@@ -375,6 +376,40 @@ describe("LessonRenderer (viewer)", () => {
 
       expect(first.querySelector(".lesson-highlight")).toBeNull();
       expect(toast.error).toHaveBeenCalledWith("Failed to save highlight");
+    });
+
+    it("announces an auto-save once: the mode saves without a toast, the toolbar still toasts", async () => {
+      const originalPointerEvent = window.PointerEvent;
+      window.PointerEvent = class extends MouseEvent {
+        pointerType: string;
+        constructor(type: string, init: PointerEventInit = {}) {
+          super(type, init);
+          this.pointerType = init.pointerType ?? "";
+        }
+      } as typeof PointerEvent;
+      try {
+        const { container } = render(<LessonRenderer {...props} />);
+        const [first] = blocks(container);
+
+        act(() => useHighlightModeStore.setState({ on: true }));
+        fireEvent.pointerDown(first, { pointerType: "mouse", button: 0 });
+        selectText(first, "SQL");
+        fireEvent.pointerUp(document, { pointerType: "mouse" });
+        await waitFor(() => expect(createHighlight).toHaveBeenCalledTimes(1));
+        await screen.findByRole("button", { name: "Undo highlight" });
+        expect(toast.success).not.toHaveBeenCalled();
+
+        act(() => useHighlightModeStore.setState({ on: false }));
+        selectText(first, "today");
+        await screen.findByRole("toolbar");
+        fireEvent.click(button("Highlight Green"));
+        await waitFor(() =>
+          expect(toast.success).toHaveBeenCalledWith("Highlight saved"),
+        );
+      } finally {
+        act(() => useHighlightModeStore.setState({ on: false }));
+        window.PointerEvent = originalPointerEvent;
+      }
     });
   });
 

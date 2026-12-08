@@ -41,6 +41,24 @@ describe("Tabs", () => {
     expect(screen.queryByText("Panel A")).not.toBeInTheDocument();
   });
 
+  // Radix keeps an empty `hidden` div; a caller's `flex` would otherwise show it
+  it("hides inactive panels even when contentClassName sets display", () => {
+    const { container } = render(
+      <Tabs
+        aria-label="Sections"
+        items={items}
+        contentClassName="flex-1 flex"
+      />,
+    );
+    const inactive = container.querySelectorAll(
+      '[role=tabpanel][data-state="inactive"]',
+    );
+    expect(inactive).toHaveLength(2);
+    inactive.forEach((panel) =>
+      expect(panel).toHaveClass("data-[state=inactive]:hidden"),
+    );
+  });
+
   it("moves selection with arrow keys, Home and End, skipping disabled", async () => {
     const user = userEvent.setup();
     render(<Tabs aria-label="Sections" items={items} />);

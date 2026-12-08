@@ -33,9 +33,9 @@ import {
   getCachedVoyageEnrollment,
   getCachedVoyageEnrollmentsByUser,
 } from "@/lib/requests/cached";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment";
+import { getEnrollmentsByAuthorizedUser } from "@/lib/requests/enrollment-server";
 import { getUserGroups, getUserDueDates } from "@/lib/requests/groups";
 import { getLessonBySlug } from "@/lib/requests/lesson";
 import { getDropletBySlug, getDroplets } from "@/lib/requests/droplet";
@@ -43,14 +43,14 @@ import { SLIDE_BREAK_MARKER } from "@/lib/blocknote/slide-break";
 import {
   getVoyageEnrollment,
   getVoyageEnrollmentsByUser,
-} from "@/lib/requests/voyage-enrollment";
+} from "@/lib/requests/voyage-enrollment-server";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
 
 // ─── module mocks ────────────────────────────────────────────────────────────
 // Every module that cached.ts imports must be mocked to avoid real network calls.
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -58,7 +58,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn().mockResolvedValue(undefined),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentsByAuthorizedUser: jest.fn(),
 }));
 
@@ -76,7 +76,7 @@ jest.mock("@/lib/requests/droplet", () => ({
   getDroplets: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/voyage-enrollment", () => ({
+jest.mock("@/lib/requests/voyage-enrollment-server", () => ({
   getVoyageEnrollment: jest.fn(),
   getVoyageEnrollmentsByUser: jest.fn(),
 }));
@@ -370,10 +370,10 @@ describe("cached.ts — getCachedUserGroups", () => {
     mockedGetUserGroups.mockResolvedValue(MOCK_GROUPS);
   });
 
-  it("delegates to getUserGroups with authorizedUserId", async () => {
+  it("delegates to getUserGroups (the session user, no id)", async () => {
     const result = await getCachedUserGroups(42);
 
-    expect(mockedGetUserGroups).toHaveBeenCalledWith(42);
+    expect(mockedGetUserGroups).toHaveBeenCalledWith();
     expect(result).toEqual(MOCK_GROUPS);
   });
 
@@ -392,10 +392,10 @@ describe("cached.ts — getCachedUserDueDates", () => {
     mockedGetUserDueDates.mockResolvedValue(MOCK_DUE_DATES);
   });
 
-  it("delegates to getUserDueDates with authorizedUserId", async () => {
+  it("delegates to getUserDueDates (the session user, no id)", async () => {
     const result = await getCachedUserDueDates(42);
 
-    expect(mockedGetUserDueDates).toHaveBeenCalledWith(42);
+    expect(mockedGetUserDueDates).toHaveBeenCalledWith();
     expect(result).toEqual(MOCK_DUE_DATES);
   });
 });

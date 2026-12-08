@@ -1,9 +1,6 @@
 // Mock next-auth and session before importing the module under test
-jest.mock("next-auth/next", () => ({
-  getServerSession: jest.fn(),
-}));
-jest.mock("next/headers", () => ({
-  cookies: jest.fn().mockResolvedValue({ get: jest.fn() }),
+jest.mock("@/lib/auth/require-role", () => ({
+  requireRole: jest.fn(),
 }));
 jest.mock("@anthropic-ai/sdk");
 jest.mock("../rate-limiter", () => ({
@@ -12,19 +9,21 @@ jest.mock("../rate-limiter", () => ({
     jest.requireActual("../rate-limiter").formatRateLimitError,
 }));
 
-import { getServerSession } from "next-auth/next";
+import { requireRole } from "@/lib/auth/require-role";
+import { authFixtures } from "@/testing/helpers/server-action-auth";
 import Anthropic from "@anthropic-ai/sdk";
 import { checkRateLimit } from "../rate-limiter";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 
 // Helper: set up a logged-in user session
 function mockUser(email = "creator@test.com") {
-  (getServerSession as jest.Mock).mockResolvedValue({
-    user: {
+  jest.mocked(requireRole).mockResolvedValue(
+    authFixtures.as({
+      id: 1,
       email,
       roles: [AuthorizedUserRoleTitle.ContentCreator],
-    },
-  });
+    }),
+  );
 }
 
 // Helper: set Anthropic to return a given text response
@@ -43,7 +42,7 @@ beforeEach(() => {
   // Default: rate limit allows
   (checkRateLimit as jest.Mock).mockReturnValue({ allowed: true });
   // Default: no session (tests override as needed)
-  (getServerSession as jest.Mock).mockResolvedValue(null);
+  jest.mocked(requireRole).mockResolvedValue(authFixtures.loggedOut());
 });
 
 describe("customPromptAI", () => {

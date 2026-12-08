@@ -425,7 +425,7 @@ describe("GroupCard", () => {
       await waitFor(() => {
         expect(setGroupArchivedForMe).toHaveBeenCalledWith(1, true);
         expect(toast.success).toHaveBeenCalledWith(
-          "Test Group archived. Find it in the Archived tab.",
+          "Test Group archived. Find it under Show archived.",
         );
       });
     });

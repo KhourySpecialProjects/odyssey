@@ -131,6 +131,7 @@ const config: Config = {
           ),
           "island",
         ),
+        cov: group(["sea", "shallow", "land", "core", "ink"], "cov"),
         avatar: Object.fromEntries(
           ["brand", "indigo", "emerald", "amber"].flatMap((c) => [
             [`${c}-bg`, full(`avatar-${c}-bg`)],
@@ -230,12 +231,82 @@ const config: Config = {
           "85%": { transform: "translateY(-7px) rotate(0.6deg)" },
           "100%": { transform: "translateY(0) rotate(0deg)" },
         },
+        // The lit streak card's celebration (ODY-950). Each plays once; nothing loops.
+        // The glow swells, then settles at the opacity-60 it keeps.
+        "glow-bloom": {
+          "0%": { opacity: "0", transform: "scale(0.5)" },
+          "50%": { opacity: "1", transform: "scale(1.3)" },
+          "100%": { opacity: "0.6", transform: "scale(1)" },
+        },
+        "treasure-pop": {
+          "0%": { opacity: "0", transform: "scale(0) rotate(-25deg)" },
+          "60%": { opacity: "1", transform: "scale(1.2) rotate(8deg)" },
+          "80%": { transform: "scale(0.95) rotate(-3deg)" },
+          "100%": { opacity: "1", transform: "scale(1) rotate(0deg)" },
+        },
+        "ring-burst": {
+          "0%": { opacity: "0.9", transform: "scale(0.5)" },
+          "100%": { opacity: "0", transform: "scale(2.2)" },
+        },
+        // Each sparkle sets --sparkle-x and --sparkle-y, where it flies to
+        "sparkle-burst": {
+          "0%": { opacity: "0", transform: "translate(0, 0) scale(0)" },
+          "20%": { opacity: "1" },
+          "100%": {
+            opacity: "0",
+            transform:
+              "translate(var(--sparkle-x), var(--sparkle-y)) scale(1) rotate(90deg)",
+          },
+        },
+        "number-roll": {
+          "0%": { opacity: "0", transform: "translateY(60%) scale(0.6)" },
+          "60%": { opacity: "1", transform: "translateY(-8%) scale(1.15)" },
+          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
+        "float-up": {
+          "0%": { opacity: "0", transform: "translateY(4px)" },
+          "30%": { opacity: "1" },
+          "100%": { opacity: "0", transform: "translateY(-28px)" },
+        },
+        shine: {
+          "0%": { transform: "translateX(-100%) skewX(-20deg)" },
+          "100%": { transform: "translateX(400%) skewX(-20deg)" },
+        },
+        // The header's streak pill as it turns gold: a bounce with a gold flash
+        "pill-pop": {
+          "0%": {
+            transform: "scale(1)",
+            boxShadow: "0 0 0 0 rgb(251 191 36 / 0.7)",
+          },
+          "30%": {
+            transform: "scale(1.2)",
+            boxShadow: "0 0 18px 6px rgb(251 191 36 / 0.55)",
+          },
+          "60%": { transform: "scale(0.96)" },
+          "100%": {
+            transform: "scale(1)",
+            boxShadow: "0 0 0 0 rgb(251 191 36 / 0)",
+          },
+        },
+        "pill-ring": {
+          "0%": { opacity: "0.8", transform: "scale(1)" },
+          "100%": { opacity: "0", transform: "scale(1.5)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         border: "border 2s linear infinite",
         sail: "sail 6s ease-in-out infinite",
+        "glow-bloom": "glow-bloom 1.2s ease-out",
+        "treasure-pop": "treasure-pop 0.7s ease-out both",
+        "ring-burst": "ring-burst 0.8s ease-out both",
+        "sparkle-burst": "sparkle-burst 0.9s ease-out both",
+        "number-roll": "number-roll 0.5s ease-out both",
+        "float-up": "float-up 1s ease-out both",
+        shine: "shine 1s ease-in-out both",
+        "pill-pop": "pill-pop 0.8s ease-out",
+        "pill-ring": "pill-ring 0.9s ease-out both",
       },
     },
   },

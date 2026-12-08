@@ -11,7 +11,7 @@ import {
 } from "@/types";
 
 // Mock the enrollment requests
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentsByAuthorizedUser: jest.fn().mockResolvedValue([]),
 }));
 

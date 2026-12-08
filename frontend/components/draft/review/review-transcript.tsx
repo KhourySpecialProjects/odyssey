@@ -3,22 +3,18 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { AiFinding, Droplet, User } from "@/types";
+import type { AiFinding, Droplet } from "@/types";
 import type { ReviewPanelData } from "@/lib/requests/reviews";
 import { startAiScoring } from "@/lib/requests/ai-scoring";
 import {
   START_FAILED,
   startErrorMessage,
 } from "@/lib/review-panel/ai-messages";
-import { ReviewDecision } from "./review-decision";
-import { useReviewChanges } from "./review-changes-context";
-import { useReviewProgress } from "./review-progress-context";
 import { useDismissedFindings } from "@/hooks/use-dismissed-findings";
 import { useReviewScores } from "@/hooks/use-review-scores";
 import { useSummaryNote } from "@/hooks/use-summary-note";
 import {
   cardStatus,
-  overallConfirmed,
   visibleFindings,
   type PanelScore,
 } from "@/lib/review-panel/model";
@@ -45,18 +41,14 @@ type TranscriptDroplet = Pick<
   | "originalDropletId"
 >;
 
-/** The panel with its scores, dismissals, summary note and footer actions wired (ODY-805) */
+/** The panel with its scores, dismissals, summary note and the Pre-publish checks link (ODY-805) */
 export function ReviewTranscript({
   droplet,
-  user,
-  isAuthor,
   panel,
   onScoresChange,
   meta,
 }: {
   droplet: TranscriptDroplet;
-  user: Pick<User, "roles">;
-  isAuthor: boolean;
   /** Null when the scores didn't load: the footer still shows */
   panel: ReviewPanelData | null;
   /** Tells the shell the live scores, for the sidebar dots */
@@ -142,42 +134,9 @@ export function ReviewTranscript({
   const lessonGone = (f: AiFinding) =>
     f.lessonId !== null && !lessons.some((l) => l.id === f.lessonId);
 
-  const confirmed = !!panel && overallConfirmed(panel.criteria, scores);
-  const anyScores = scores.some((s) => s.value !== null || s.aiValue !== null);
-  const disabledReason = !panel
-    ? "Couldn't load scores. Reload to try again."
-    : confirmed
-      ? undefined
-      : anyScores
-        ? "Confirm the Overall Score to publish. Request changes shares only scores you've confirmed."
-        : "Score with AI, then confirm the scores to publish. You can send comments at any time.";
-  const help =
-    disabledReason ??
-    "Approve & publish makes the droplet live. Request changes returns it to the authors with your comments and confirmed scores.";
-  const helpId = useId();
-  const changes = useReviewChanges();
-  const progress = useReviewProgress();
-
   const footer = (
     <footer className="shrink-0 border-t border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-      <p id={helpId} className="sr-only">
-        {help}
-      </p>
-      <ReviewDecision
-        droplet={droplet}
-        user={user}
-        isAuthor={isAuthor}
-        disabledReason={disabledReason}
-        disabledReasonId={helpId}
-        initialNote={note}
-        changes={changes}
-        viewed={
-          progress
-            ? { viewed: progress.viewedCount, total: progress.total }
-            : undefined
-        }
-      />
-      <ScanLink slug={droplet.slug} className="mt-2" />
+      <ScanLink slug={droplet.slug} />
     </footer>
   );
 

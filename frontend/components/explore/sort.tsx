@@ -17,9 +17,11 @@ import { usePathname, useSearchParams } from "next/navigation";
 export function Sort({
   options,
   defaultValue,
+  className,
 }: {
   options: SortFilterItem[];
   defaultValue: SortFilterItem;
+  className?: string;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -42,9 +44,10 @@ export function Sort({
         <Button
           variant="outline"
           size="sm"
+          className={className}
           before={<ArrowUpDownIcon className="h-4 w-4" aria-hidden />}
         >
-          {options.find((item) => item.slug === selectedValue)?.label}
+          Sort: {options.find((item) => item.slug === selectedValue)?.label}
         </Button>
       </DropdownMenuTrigger>
 

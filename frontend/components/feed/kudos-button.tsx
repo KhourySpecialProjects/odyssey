@@ -1,6 +1,6 @@
 "use client";
 
-import { Announcement, AuthorizedUser, Droplet } from "@/types";
+import { Announcement, AuthorizedUser } from "@/types";
 import { Button } from "../ui/button";
 import { giveKudos } from "@/lib/kudos";
 import { ThumbsUp } from "lucide-react";
@@ -10,11 +10,9 @@ import { cn } from "@/lib/utils";
 
 export function KudosButton({
   announcement,
-  droplet,
   authUser,
 }: {
   announcement: Announcement;
-  droplet: Droplet;
   authUser: AuthorizedUser;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -35,7 +33,7 @@ export function KudosButton({
 
   const handleClick = () => {
     startTransition(async () => {
-      const result = await giveKudos(announcement.id, droplet);
+      const result = await giveKudos(announcement.id);
       if (result.success) {
         toast.success("Kudos given!");
         if (!kudosGiven) setKudosCount((count) => count + 1);

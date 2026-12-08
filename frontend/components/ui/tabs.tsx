@@ -84,7 +84,8 @@ export function Tabs({
         <TabsPrimitive.Content
           key={item.value}
           value={item.value}
-          className={contentClassName}
+          // Radix leaves an empty `hidden` panel; a `flex` class would show it
+          className={cn(contentClassName, "data-[state=inactive]:hidden")}
         >
           {item.content}
         </TabsPrimitive.Content>

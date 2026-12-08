@@ -150,6 +150,7 @@ export function DatasetUpload({ dropletId, datasets }: DatasetUploadProps) {
       // 1. Upload the file to S3
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("dropletId", String(dropletId));
 
       const uploadResult = await uploadDataset(formData);
 
@@ -169,7 +170,7 @@ export function DatasetUpload({ dropletId, datasets }: DatasetUploadProps) {
       });
 
       if (!createResult.ok || !createResult.data) {
-        await deleteDatasetFile(uploadResult.url).catch(() => {});
+        await deleteDatasetFile(uploadResult.url, dropletId).catch(() => {});
         toast.error(
           createResult.error ?? "Failed to save dataset. Please try again.",
         );

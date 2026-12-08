@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { DROPLET_TYPES } from "@/lib/droplet-categories";
 import { DROPLET_FILTERS } from "@/lib/globals";
 import { NewDropletSchema } from "@/lib/validations/droplet";
-import { createDroplet } from "@/lib/requests/droplet";
+import { createDroplet, findDropletByName } from "@/lib/requests/droplet";
 
 const FORM_ID = "new-droplet-form";
 const DUPLICATE_MESSAGE =
@@ -39,6 +40,10 @@ export function NewDropletDialog({
   const [name, setName] = useState("");
   const [type, setType] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [existing, setExisting] = useState<{
+    slug: string;
+    name: string;
+  } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -49,14 +54,33 @@ export function NewDropletDialog({
     setName("");
     setType("");
     setErrors({});
+    setExisting(null);
     setFormError(null);
     setPending(false);
   }, [open]);
+
+  // Explain who holds the name; any lookup failure keeps the generic message.
+  async function describeDuplicate(dropletName: string) {
+    try {
+      const found = await findDropletByName(dropletName);
+      if (found && !found.isDraft && found.slug) {
+        setExisting({ slug: found.slug, name: dropletName });
+        return "A published droplet with this name already exists.";
+      }
+      if (found?.isDraft) {
+        return `A droplet with this name is in progress. Contact ${found.authorName ?? "the author"} to become a co-author.`;
+      }
+    } catch {
+      // fall through to the generic message
+    }
+    return DUPLICATE_MESSAGE;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (pending) return;
     setFormError(null);
+    setExisting(null);
 
     const parsed = NewDropletSchema.safeParse({
       name,
@@ -79,7 +103,7 @@ export function NewDropletDialog({
         return;
       }
       if (res.error?.includes("This attribute must be unique (name)")) {
-        setErrors({ name: DUPLICATE_MESSAGE });
+        setErrors({ name: await describeDuplicate(parsed.data.name) });
         nameRef.current?.focus();
       } else {
         setFormError(res.error ?? "Could not create the droplet.");
@@ -140,6 +164,7 @@ export function NewDropletDialog({
             aria-describedby={nameError ? "new-droplet-name-error" : undefined}
             onChange={(e) => {
               setName(e.target.value);
+              setExisting(null);
               setErrors((prev) => ({ ...prev, name: undefined }));
               setFormError(null);
             }}
@@ -150,6 +175,17 @@ export function NewDropletDialog({
               className="text-sm text-red-600 dark:text-red-400"
             >
               {nameError}
+              {existing && (
+                <>
+                  {" "}
+                  <Link
+                    href={`/d/${existing.slug}`}
+                    className="underline hover:no-underline"
+                  >
+                    View &quot;{existing.name}&quot;
+                  </Link>
+                </>
+              )}
             </p>
           )}
         </div>

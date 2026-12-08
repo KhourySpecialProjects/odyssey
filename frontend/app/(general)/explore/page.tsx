@@ -19,10 +19,11 @@ import { ContentTypeSelector } from "@/components/explore/content-type-selector"
 import { PlaylistsGrid } from "@/components/explore/playlists-grid";
 import { VoyagesGrid } from "@/components/explore/voyages-grid";
 import { getDroplets } from "@/lib/requests/droplet";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getVoyages } from "@/lib/requests/voyage";
 import { ExploreSearchProvider } from "@/components/explore/explore-search-provider";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
+import { getEmblemUrls } from "@/lib/badges/explore-emblems";
 
 // Fields read by DropletTile / SortedDropletsGrid. Keep in sync with those
 // components; full lesson content is never needed for tiles.
@@ -38,7 +39,7 @@ const DROPLET_TILE_FIELDS = [
   "createdAt",
 ];
 const DROPLET_TILE_POPULATE = {
-  lessons: { fields: ["id"] },
+  lessons: { fields: ["id", "name", "slug", "orderIndex"] },
   tags: { fields: ["name", "slug"] },
   authorized_users: USER_POPULATES.authorName,
 };
@@ -150,6 +151,9 @@ export default async function ExplorePage({
         : [],
       onDroplets ? getTagFacet() : null,
     ]);
+  const emblemUrls = onDroplets
+    ? await getEmblemUrls(droplets.map((d) => d.id))
+    : {};
   const facets = withFacetCounts(
     [...DROPLET_FILTERS, ...(tagFacet ? [tagFacet] : [])],
     facetSource as FacetItem[],
@@ -165,11 +169,11 @@ export default async function ExplorePage({
     <ExploreSearchProvider>
       <div className="mx-auto w-full max-w-7xl px-4 py-4 md:px-[56px] md:py-8">
         <div className="mb-6">
-          <h1 className="text-4xl leading-tight font-semibold text-black dark:text-white">
+          <h1 className="text-ink text-4xl leading-tight font-semibold tracking-tight">
             Explore
           </h1>
-          <p className="mt-3 text-sm text-[#475569] md:text-xl dark:text-slate-400">
-            Discover Droplets, Playlists, and Voyages
+          <p className="text-muted mt-3 text-sm md:text-xl">
+            Discover droplets, playlists and voyages from across Khoury College.
           </p>
         </div>
 
@@ -185,13 +189,18 @@ export default async function ExplorePage({
           <ExploreToolbar
             facets={onDroplets ? facets : []}
             sortOptions={onDroplets ? sorting : playlistSorting}
+            resultCount={droplets.length}
           />
         </div>
 
         <div>
           {contentType === "droplets" ? (
             <Suspense fallback={<DropletsSkeleton />}>
-              <DropletsGrid droplets={droplets} sortKey={sortKey} />
+              <DropletsGrid
+                droplets={droplets}
+                sortKey={sortKey}
+                emblemUrls={emblemUrls}
+              />
             </Suspense>
           ) : contentType === "voyages" ? (
             <Suspense fallback={<DropletsSkeleton />}>

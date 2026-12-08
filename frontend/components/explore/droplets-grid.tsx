@@ -22,10 +22,12 @@ export async function DropletsGrid({
   sortKey,
   completion,
   droplets,
+  emblemUrls,
 }: {
   sortKey?: string;
   completion?: boolean;
   droplets: Droplet[];
+  emblemUrls?: Record<number, string>;
 }) {
   const user = await getCurrentUser();
   let enrolledDropletIds: number[] = [];
@@ -42,8 +44,8 @@ export async function DropletsGrid({
     currentUserId = userId;
     [enrollments, dueDates, favoritedDropletIds] = await Promise.all([
       getCachedEnrollmentsWithLessonIds(userId),
-      getUserDueDates(userId),
-      getFavoritedDropletIds(userId),
+      getUserDueDates(),
+      getFavoritedDropletIds(),
     ]);
 
     const withDroplet = enrollments.filter(hasDroplet);
@@ -130,6 +132,8 @@ export async function DropletsGrid({
       archivedDropletIds={archivedDropletIds}
       favoritedDropletIds={favoritedDropletIds}
       currentUserId={currentUserId}
+      emblemUrls={emblemUrls}
+      signedIn={!!userId}
     />
   );
 }

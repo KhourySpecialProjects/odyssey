@@ -8,7 +8,6 @@ import {
   assignDropletDueDate,
   assignPlaylistDueDate,
   enrollUsers,
-  getGroupByID,
   updateGroup,
 } from "@/lib/requests/groups";
 import type { Group } from "@/types";
@@ -22,7 +21,6 @@ jest.mock("@/lib/requests/groups", () => ({
   assignPlaylistDueDate: jest.fn(),
   updateGroup: jest.fn(),
   enrollUsers: jest.fn(),
-  getGroupByID: jest.fn(),
 }));
 // The dialog has its own tests; here it just hands back two picks
 const mockPicks = [
@@ -77,8 +75,12 @@ beforeEach(() => {
   jest.mocked(useRouter).mockReturnValue({ refresh } as never);
   jest.mocked(assignDropletDueDate).mockResolvedValue({ success: true });
   jest.mocked(assignPlaylistDueDate).mockResolvedValue({ success: true });
-  jest.mocked(updateGroup).mockResolvedValue(group);
-  jest.mocked(getGroupByID).mockResolvedValue(group);
+  jest
+    .mocked(updateGroup)
+    .mockResolvedValue({ ok: true, error: null, data: group });
+  jest
+    .mocked(enrollUsers)
+    .mockResolvedValue({ ok: true, error: null, data: null });
 });
 
 describe("DueDateTable (ODY-1002)", () => {
@@ -115,11 +117,15 @@ describe("DueDateTable (ODY-1002)", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(assignDropletDueDate).toHaveBeenCalledWith(null, group, droplet);
+    expect(assignDropletDueDate).toHaveBeenCalledWith(
+      null,
+      group.id,
+      droplet.id,
+    );
     expect(assignPlaylistDueDate).toHaveBeenCalledWith(
       expect.stringMatching(/^2026-12-12T17:00/),
-      group,
-      playlist,
+      group.id,
+      playlist.id,
     );
     await waitFor(() =>
       expect(screen.getByText("All due dates saved")).toBeInTheDocument(),
@@ -194,11 +200,11 @@ describe("DueDateTable + Assign (ODY-1010)", () => {
       droplets: [{ id: 4 }, { id: 5 }],
       playlists: [{ id: 4 }, { id: 6 }],
     });
-    expect(enrollUsers).toHaveBeenCalledWith(group);
+    expect(enrollUsers).toHaveBeenCalledWith(group.id);
     expect(assignDropletDueDate).toHaveBeenCalledWith(
       expect.stringMatching(/^2026-12-12T17:00/),
-      group,
-      mockPicks[0].item,
+      group.id,
+      mockPicks[0].item.id,
     );
     expect(assignPlaylistDueDate).not.toHaveBeenCalled(); // Career has no date
     await waitFor(() =>

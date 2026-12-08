@@ -1,12 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import ExplorePage from "@/app/(general)/explore/page";
 import { getDroplets } from "@/lib/requests/droplet";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getVoyages } from "@/lib/requests/voyage";
 
 jest.mock("@/lib/requests/droplet", () => ({ getDroplets: jest.fn() }));
-jest.mock("@/lib/requests/playlist", () => ({ getPlaylists: jest.fn() }));
+jest.mock("@/lib/requests/playlist-reads", () => ({ getPlaylists: jest.fn() }));
 jest.mock("@/lib/requests/voyage", () => ({ getVoyages: jest.fn() }));
+jest.mock("@/lib/badges/explore-emblems", () => ({
+  getEmblemUrls: jest.fn().mockResolvedValue({}),
+}));
 
 jest.mock("@/components/explore/droplets-grid", () => ({
   DropletsGrid: ({ droplets }: { droplets: unknown[] }) => (
@@ -50,6 +53,16 @@ describe("Explore page content type", () => {
     (getDroplets as jest.Mock).mockResolvedValue([{ id: 1 }, { id: 2 }]);
     (getPlaylists as jest.Mock).mockResolvedValue([{ id: 7 }]);
     (getVoyages as jest.Mock).mockResolvedValue([]);
+  });
+
+  it("shows the plain header and subtitle", async () => {
+    await renderPage({});
+    expect(screen.getByRole("heading", { name: "Explore" })).toBeVisible();
+    expect(
+      screen.getByText(
+        "Discover droplets, playlists and voyages from across Khoury College.",
+      ),
+    ).toBeVisible();
   });
 
   it("falls back to droplets for an unknown contentType", async () => {

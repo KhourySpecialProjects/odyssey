@@ -113,7 +113,7 @@ function byOrder(a: SyncableLesson, b: SyncableLesson): number {
 }
 
 /** A v2 lesson takes its content from blocksV2 only when it has some; anything else uses blocks. */
-function usesBlocksV2(lesson: SyncableLesson): boolean {
+export function usesBlocksV2(lesson: SyncableLesson): boolean {
   return (lesson.blocksVersion ?? 'v1') === 'v2' && lesson.blocksV2 != null;
 }
 

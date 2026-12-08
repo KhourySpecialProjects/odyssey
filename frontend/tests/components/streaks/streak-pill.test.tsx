@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { StreakPill } from "@/components/streaks/streak-pill";
@@ -53,15 +53,33 @@ describe("StreakPill", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what's next once today is lit", async () => {
+  it.each([
+    ["lights while the page is open", false, true],
+    ["was already lit when the page opened", true, false],
+  ])("lights up with a burst only when today %s", (_, litAtFirst, burst) => {
+    const { container } = render(
+      <StreakPill streak={makeStreak({ litToday: litAtFirst })} />,
+    );
+    act(() =>
+      useStreakStore.setState({
+        streak: makeStreak({ current: 24, litToday: true }),
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: /24-day streak/ }),
+    ).toBeInTheDocument();
+    expect(!!container.querySelector(".animate-pill-pop")).toBe(burst);
+  });
+
+  it("has no message under the icon once today is lit", async () => {
     render(<StreakPill streak={makeStreak({ litToday: true })} />);
 
     const panel = await open(/23-day streak/);
+    expect(within(panel).getByText("Tied Sack")).toBeInTheDocument();
     expect(
-      within(panel).getByText(
-        "Spilling Sack in 1 day. Finish a lesson each day to get there.",
-      ),
-    ).toBeInTheDocument();
+      within(panel).queryByText(/Finish a lesson/),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a learner with no streak how to start one", async () => {

@@ -2,11 +2,11 @@
 import { GET, POST } from "@/app/api/dev/reminders/route";
 import { requireRole } from "@/lib/auth/require-role";
 import { runReminderCheck } from "@/lib/reminders";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 
 jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
 jest.mock("@/lib/reminders", () => ({ runReminderCheck: jest.fn() }));
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 

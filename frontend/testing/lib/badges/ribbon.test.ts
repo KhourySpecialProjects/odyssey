@@ -10,6 +10,7 @@ describe("ribbonTitle", () => {
     [LONG, "Relational Database Design", "Relational Database Design"],
     [LONG, null, "An Introduction to Relational Database"],
     ["x".repeat(45), null, "x".repeat(40)],
+    ["x".repeat(39) + "😀abc", null, "x".repeat(39)],
   ])("%j with short title %j -> %j", (name, short, expected) => {
     expect(ribbonTitle(name, short)).toBe(expected);
   });
@@ -26,6 +27,20 @@ describe("isShortTitleFor", () => {
     ["Relational ".repeat(5), false],
   ])("%j -> %s", (short, expected) => {
     expect(isShortTitleFor(short, LONG)).toBe(expected);
+  });
+
+  const CSHARP = "An Introduction to C# Programming and Memory Management";
+  it.each([
+    ["C# Programming", CSHARP, true],
+    ["C++ Programming", CSHARP, false],
+    ["C Programming", CSHARP, false],
+    [
+      "C++ Templates",
+      "A Gentle Introduction to C++ Templates and Generics",
+      true,
+    ],
+  ])("keeps + and #: %j for %j -> %s", (short, name, expected) => {
+    expect(isShortTitleFor(short, name)).toBe(expected);
   });
 });
 

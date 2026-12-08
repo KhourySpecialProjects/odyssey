@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { moveReviewsToLive } from './review-move';
+import { carryEnrollmentsToLive } from './enrollment-carry';
 import {
   planLessonSync,
+  usesBlocksV2,
   type LessonSyncPlan,
   type SyncableLesson,
 } from './lesson-sync';
@@ -9,6 +11,9 @@ import {
 export const DROPLET_UID = 'api::droplet.droplet';
 export const LESSON_UID = 'api::lesson.lesson';
 export const ENROLLMENT_UID = 'api::enrollment.enrollment';
+export const OVERVIEW_SCAN_UID = 'api::overview-scan.overview-scan';
+export const DISMISSAL_UID =
+  'api::overview-scan-dismissal.overview-scan-dismissal';
 
 /** Document Service populate for a lesson's blocks: one `on` fragment per dynamic-zone component. */
 export const LESSON_BLOCKS_POPULATE = {
@@ -87,6 +92,32 @@ export async function lockDroplet(id: number): Promise<void> {
     .where({ id })
     .forUpdate()
     .first()
+    .execute();
+}
+
+/**
+ * Locks lesson rows until the transaction ends (no-op on SQLite). Ids are
+ * locked in ascending order so two deleters can't deadlock.
+ *
+ * Why this closes the delete/connect race on Postgres: the droplet-lesson
+ * join table has a foreign key on its lesson column to the lessons table
+ * (@strapi/database dist/metadata/relations.js, createJoinTable, the
+ * `foreignKeys` entry with `referencedTable: targetMeta.tableName`, ~lines
+ * 398-421, ON DELETE CASCADE; verified on 5.56.0). Inserting a link row takes
+ * FOR KEY SHARE on the referenced lessons row, which conflicts with FOR
+ * UPDATE, so a concurrent connect waits until this transaction commits and
+ * then fails cleanly if the lesson is gone.
+ */
+export async function lockLessons(ids: number[]): Promise<void> {
+  assertInTransaction('lockLessons');
+  if (ids.length === 0) return;
+  const sorted = [...ids].sort((a, b) => a - b);
+  await strapi.db
+    .queryBuilder(LESSON_UID)
+    .select(['id'])
+    .where({ id: { $in: sorted } })
+    .orderBy({ id: 'asc' })
+    .forUpdate()
     .execute();
 }
 
@@ -237,7 +268,7 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
   counts: PublishEditSummary['lessons'] & { enrollmentsMoved: number };
 }> {
   assertInTransaction('applyPublishEdit');
-  const { draft, original, plan, enrollmentDocumentIds } = ctx;
+  const { draft, original, plan } = ctx;
   const liveDocumentId = new Map<number, string>(
     (original.lessons ?? []).map((l: Row) => [l.id, l.documentId]),
   );
@@ -287,12 +318,7 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
     }
   }
 
-  for (const documentId of enrollmentDocumentIds) {
-    await strapi.documents(ENROLLMENT_UID).update({
-      documentId,
-      data: { droplet: original.documentId } as any,
-    });
-  }
+  const enrollmentsMoved = await carryEnrollmentsToLive(ctx, lessonMap);
 
   return {
     lessonMap,
@@ -301,9 +327,144 @@ export async function applyPublishEdit(ctx: PublishEditContext): Promise<{
       unchanged: plan.unchanged.length,
       created: plan.creates.length,
       deleted: plan.deletes.length,
-      enrollmentsMoved: enrollmentDocumentIds.length,
+      enrollmentsMoved,
     },
   };
+}
+
+/** Where a scan flag sits: a lesson id (or "droplet") and a block id. */
+export type FlagLocation = { partId: string; blockId: string | null };
+
+/** The scan's id for a v1 block, matching the frontend snapshot. */
+const v1BlockId = (block: Row, index: number): string =>
+  String(block?.id ?? `block-${index + 1}`);
+
+/**
+ * Maps a draft flag's location to the live droplet's: the live lesson id, and for v1 lessons
+ * the live block at the same position (v1 writes give blocks new ids). The droplet page and
+ * v2 block ids are the same on both sides.
+ */
+export async function liveFlagLocations(
+  ctx: PublishEditContext,
+  lessonMap: Map<number, number>,
+): Promise<(location: FlagLocation) => FlagLocation> {
+  const draftLessons = new Map<number, Row>(
+    ctx.draftLessons.map((l) => [Number(l.id), l]),
+  );
+  const liveLessons = new Map<number, Row>(
+    (
+      (await strapi.documents(LESSON_UID).findMany({
+        filters: { id: { $in: [...new Set(lessonMap.values())] } },
+        fields: ['id'],
+        populate: LESSON_BLOCKS_POPULATE,
+      } as any)) as Row[]
+    ).map((l) => [Number(l.id), l]),
+  );
+
+  return ({ partId, blockId }) => {
+    const draftLesson = draftLessons.get(Number(partId));
+    const liveId = lessonMap.get(Number(partId));
+    if (partId === 'droplet' || !draftLesson || liveId === undefined) {
+      return { partId, blockId };
+    }
+    let liveBlockId = blockId;
+    if (blockId != null && !usesBlocksV2(draftLesson as SyncableLesson)) {
+      const index = (draftLesson.blocks ?? []).findIndex(
+        (b: Row, i: number) => v1BlockId(b, i) === blockId,
+      );
+      const liveBlock = liveLessons.get(liveId)?.blocks?.[index];
+      if (index !== -1 && liveBlock) liveBlockId = v1BlockId(liveBlock, index);
+    }
+    return { partId: String(liveId), blockId: liveBlockId };
+  };
+}
+
+/** A scan's saved results with every flag moved to its live location. */
+function resultsAtLive(
+  results: unknown,
+  toLive: (location: FlagLocation) => FlagLocation,
+): unknown {
+  if (!Array.isArray(results)) return results;
+  return results.map((check: Row) => ({
+    ...check,
+    rules: (check.rules ?? []).map((rule: Row) => ({
+      ...rule,
+      flags: (rule.flags ?? []).map((flag: Row) => ({
+        ...flag,
+        ...toLive({ partId: flag.partId, blockId: flag.blockId ?? null }),
+      })),
+    })),
+  }));
+}
+
+/**
+ * Re-points the draft's overview scans at the original, so its scan history carries over.
+ * Their flags move to the live lessons and blocks, so dismissals still match them.
+ */
+export async function moveOverviewScansToLive(
+  ctx: PublishEditContext,
+  toLive: (location: FlagLocation) => FlagLocation,
+): Promise<void> {
+  assertInTransaction('moveOverviewScansToLive');
+  const scans = await strapi.documents(OVERVIEW_SCAN_UID).findMany({
+    filters: { droplet: { id: ctx.draft.id } },
+    fields: ['id', 'results'],
+  });
+  for (const scan of scans) {
+    await strapi.documents(OVERVIEW_SCAN_UID).update({
+      documentId: scan.documentId,
+      data: {
+        droplet: ctx.original.documentId,
+        results: resultsAtLive(scan.results, toLive),
+      } as any,
+    });
+  }
+}
+
+/** A flag's identity, as the frontend's flagKeyId: check, rule, part, block and message. */
+const dismissalKey = (d: Row): string =>
+  JSON.stringify([d.checkId, d.ruleId, d.partId, d.blockId ?? null, d.message]);
+
+/**
+ * Re-points the draft's scan dismissals at the original, moved to the live lessons and
+ * blocks, so a flag dismissed while editing stays dismissed. If the original already
+ * dismissed the same flag, its row wins and the draft's duplicate is deleted.
+ */
+export async function moveDismissalsToLive(
+  ctx: PublishEditContext,
+  toLive: (location: FlagLocation) => FlagLocation,
+): Promise<void> {
+  assertInTransaction('moveDismissalsToLive');
+  const fields = ['checkId', 'ruleId', 'partId', 'blockId', 'message'] as const;
+  const draftRows = await strapi.documents(DISMISSAL_UID).findMany({
+    filters: { droplet: { id: ctx.draft.id } },
+    fields: [...fields],
+  });
+  if (draftRows.length === 0) return;
+
+  const liveRows = await strapi.documents(DISMISSAL_UID).findMany({
+    filters: { droplet: { id: ctx.original.id } },
+    fields: [...fields],
+  });
+  const seen = new Set(liveRows.map(dismissalKey));
+  for (const row of draftRows) {
+    const location = toLive({
+      partId: row.partId,
+      blockId: row.blockId ?? null,
+    });
+    const key = dismissalKey({ ...row, ...location });
+    if (seen.has(key)) {
+      await strapi
+        .documents(DISMISSAL_UID)
+        .delete({ documentId: row.documentId });
+      continue;
+    }
+    seen.add(key);
+    await strapi.documents(DISMISSAL_UID).update({
+      documentId: row.documentId,
+      data: { droplet: ctx.original.documentId, ...location } as any,
+    });
+  }
 }
 
 /** Deletes the draft's own lessons (never one shared with another droplet), then the draft. */
@@ -338,6 +499,9 @@ export async function publishEdit(input: {
     }
     const { lessonMap, counts } = await applyPublishEdit(ctx);
     await moveReviewsToLive(ctx, lessonMap);
+    const toLive = await liveFlagLocations(ctx, lessonMap);
+    await moveOverviewScansToLive(ctx, toLive);
+    await moveDismissalsToLive(ctx, toLive);
     await deleteEditDraft(ctx);
     const { enrollmentsMoved, ...lessons } = counts;
     return {

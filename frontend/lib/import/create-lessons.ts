@@ -54,6 +54,7 @@ export async function createLessonsFromImport(
             const compressed = await compressImage(img.blob);
             const formData = new FormData();
             formData.append("image", compressed, img.fileName);
+            formData.append("dropletId", String(dropletId));
             const result = await uploadImage(formData);
             if (result.ok && result.url) {
               return { id, url: result.url };

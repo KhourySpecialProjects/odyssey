@@ -29,7 +29,11 @@ import { ReviewProgressProvider } from "./review/review-progress-context";
 import { ReviewChangesProvider } from "./review/review-changes-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
-import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
+import {
+  lessonDots,
+  publishBlockedReason,
+  type PanelScore,
+} from "@/lib/review-panel/model";
 import type { BadgeInfo } from "@/types/droplet-badge";
 import type { ReviewPanelData } from "@/lib/requests/reviews";
 
@@ -85,7 +89,7 @@ function ReviewFrame({
   expanded: boolean;
   reviewing: boolean;
   panelMode: "open" | "rail";
-  mainRef: RefObject<HTMLElement | null>;
+  mainRef: RefObject<HTMLDivElement | null>;
   onOpen: () => void;
   onCollapse: () => void;
   transcript: ReactNode;
@@ -99,7 +103,7 @@ function ReviewFrame({
   );
   return (
     <>
-      <main
+      <div
         data-review-panel={reviewing ? panelMode : undefined}
         ref={mainRef}
         style={
@@ -118,7 +122,7 @@ function ReviewFrame({
         )}
       >
         {children}
-      </main>
+      </div>
       {reviewing && (
         <ReviewPanelDock
           mode={panelMode}
@@ -219,7 +223,7 @@ export function DraftLayoutShell({
   const drawerOpen = ready && reviewing && panelMode === "open" && !isXl;
 
   // Set on the DOM node: the React 19 runtime Next bundles treats `inert=""` as false
-  const mainRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     mainRef.current?.toggleAttribute("inert", drawerOpen);
   }, [drawerOpen]);
@@ -289,8 +293,6 @@ export function DraftLayoutShell({
                     transcript={
                       <ReviewTranscript
                         droplet={droplet}
-                        user={user}
-                        isAuthor={isAuthor}
                         panel={reviewPanel}
                         meta={reviewMeta}
                         onScoresChange={setLiveScores}
@@ -310,6 +312,10 @@ export function DraftLayoutShell({
                         reviewId={reviewPanel?.review?.id}
                         user={user}
                         isAuthor={isAuthor}
+                        disabledReason={publishBlockedReason(
+                          reviewPanel?.criteria ?? null,
+                          liveScores ?? reviewPanel?.scores ?? [],
+                        )}
                       />
                     )}
                   </ReviewFrame>

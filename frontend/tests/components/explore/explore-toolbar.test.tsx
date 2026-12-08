@@ -47,9 +47,18 @@ describe("ExploreToolbar", () => {
 
   it("renders the same bar on every tab: search, sort, and whatever facets the tab has", () => {
     renderToolbar("", { facets: [] });
-    expect(screen.getByPlaceholderText("Search...")).toBeVisible();
-    expect(screen.getByRole("button", { name: "A-Z" })).toBeVisible();
+    expect(screen.getByPlaceholderText("Search droplets")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sort: A–Z" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Focus Area/ })).toBeNull();
+  });
+
+  it("puts Sort after the facets", () => {
+    renderToolbar();
+    const sort = screen.getByRole("button", { name: "Sort: A–Z" });
+    const facet = screen.getByRole("button", { name: /Focus Area/ });
+    expect(
+      facet.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("reads the chosen filters from the URL as chips", () => {
@@ -92,7 +101,7 @@ describe("ExploreToolbar", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Remove filter Search: recursion" }),
     );
-    expect(screen.getByPlaceholderText("Search...")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Search droplets")).toHaveValue("");
   });
 
   it("shows no chips or Clear all when nothing is chosen", () => {
@@ -107,7 +116,7 @@ describe("ExploreToolbar", () => {
         <ExploreToolbar facets={[]} sortOptions={playlistSorting} />
       </SearchProvider>,
     );
-    expect(screen.getByRole("button", { name: "A-Z" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sort: A–Z" })).toBeVisible();
   });
 });
 

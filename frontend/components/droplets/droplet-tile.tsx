@@ -140,7 +140,7 @@ export function DropletTile({
     try {
       const result = creatorArchive
         ? await setDropletHidden(droplet.id, !isArchived)
-        : await archiveDroplet(droplet, isArchived ? false : true);
+        : await archiveDroplet(droplet.id, isArchived ? false : true);
       if (result.success) {
         toast.success(
           isArchived
@@ -163,7 +163,7 @@ export function DropletTile({
     const newFavoriteState = !isFavorited;
 
     try {
-      const result = await favoriteDroplet(droplet, newFavoriteState);
+      const result = await favoriteDroplet(droplet.id, newFavoriteState);
 
       if (result.success) {
         setIsFavorited((prev) => !prev);
@@ -188,6 +188,7 @@ export function DropletTile({
       <li className="rounded-md border border-slate-200 bg-slate-50 transition-colors hover:border-slate-300 dark:bg-slate-800">
         <Link
           className="relative inline-flex h-full w-full p-2"
+          draggable={false}
           href={`/d/${droplet.slug}`}
         >
           <div className="flex flex-col items-center justify-center gap-1 text-center">
@@ -205,6 +206,7 @@ export function DropletTile({
       <li className="rounded-md border border-slate-200 bg-slate-50 transition-colors hover:border-slate-300 dark:border-slate-500 dark:bg-slate-800">
         <Link
           className="relative inline-flex h-full w-full p-6"
+          draggable={false}
           href={
             (droplet.status == "draft" ? `/draft` : "") + `/d/${droplet.slug}`
           }
@@ -221,13 +223,15 @@ export function DropletTile({
 
   return (
     <Link
+      draggable={false}
+      className="block h-full"
       href={
         href ??
         (droplet.status == "draft" ? `/draft` : "") + `/d/${droplet.slug}`
       }
     >
-      <li className="h-full overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] p-2 transition-colors hover:border-slate-300 dark:border-slate-500 dark:bg-slate-800">
-        <div className="flex h-full flex-col justify-between gap-3 p-4">
+      <li className="flex h-full flex-col overflow-hidden rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] p-2 transition-colors hover:border-slate-300 dark:border-slate-500 dark:bg-slate-800">
+        <div className="flex flex-1 flex-col gap-3 p-4">
           <div className="space-y-3">
             <div className="flex flex-none flex-row flex-wrap gap-1.5">
               {droplet.status == "draft" ? (
@@ -320,7 +324,7 @@ export function DropletTile({
               )}
             </div>
             <div className="flex flex-col justify-center gap-1">
-              <span className="block w-full place-self-end text-3xl font-black text-slate-950 dark:text-slate-300">
+              <span className="line-clamp-2 w-full place-self-end text-3xl font-black text-slate-950 dark:text-slate-300">
                 {droplet.name}
               </span>
 
@@ -379,7 +383,12 @@ export function DropletTile({
             </div>
           )}
 
-          <div className="flex w-full flex-nowrap items-center justify-between gap-2">
+          <div
+            className={cn(
+              "flex w-full flex-nowrap items-center justify-between gap-2",
+              !hasRating && "mt-auto",
+            )}
+          >
             <div className="flex min-w-0 items-center gap-2">
               {bylineText}
               {showCreatedDate && droplet.createdAt && (

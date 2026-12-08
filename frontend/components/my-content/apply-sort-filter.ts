@@ -1,4 +1,5 @@
 import { Droplet, Playlist, Voyage } from "@/types";
+import { draftStatus, type DraftStatus } from "@/lib/draft-status";
 
 type WithName = { name: string };
 type WithDates = { createdAt?: string; updatedAt?: string };
@@ -148,4 +149,30 @@ export function voyageMatchesFilters(
   }
 
   return true;
+}
+
+/** The Create-list status of each kind of item (playlists: public = published). */
+export function dropletCreatorStatus(droplet: Droplet): DraftStatus {
+  return draftStatus({
+    status: droplet.status,
+    inReview: droplet.inReview,
+    originalDropletId: droplet.originalDropletId,
+    changesRequested: !!droplet.changesRequested && !droplet.inReview,
+  });
+}
+
+export function playlistCreatorStatus(playlist: Playlist): DraftStatus {
+  return playlist.isPublic ? "published" : "draft";
+}
+
+export function voyageCreatorStatus(voyage: Voyage): DraftStatus {
+  return voyage.status === "published" ? "published" : "draft";
+}
+
+/** `all` matches everything. */
+export function matchesStatusSegment(
+  status: DraftStatus,
+  segment: string,
+): boolean {
+  return segment === "all" || status === segment;
 }

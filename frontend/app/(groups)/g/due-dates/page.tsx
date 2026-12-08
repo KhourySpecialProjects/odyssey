@@ -24,7 +24,7 @@ async function readDueDates(
   ];
   const entries = await Promise.all(
     items.map(async ([kind, item]) => {
-      const row = await getGroupDueDate(item, group);
+      const row = await getGroupDueDate(item, group.id);
       const date = row && "dueDate" in row && row.dueDate;
       return [dueDateKey(kind, item.id), date ? String(date) : null] as const;
     }),

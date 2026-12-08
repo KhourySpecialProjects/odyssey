@@ -14,6 +14,13 @@ import {
   getCachedUser,
 } from "@/lib/requests/cached";
 import { getLessonBySlug } from "@/lib/requests/lesson";
+import Anthropic from "@anthropic-ai/sdk";
+import { requireRole } from "@/lib/auth/require-role";
+import { checkDropletContentWrite } from "@/lib/auth/review-freeze";
+import { checkRateLimit } from "@/lib/import/rate-limiter";
+import { updateDropletFunFact } from "@/lib/requests/droplet";
+import { FunFactEditor } from "@/components/draft/metadata/fun-fact-editor";
+import { REVIEW_FROZEN_ERROR, REVIEW_FROZEN_MESSAGE } from "@/lib/review-roles";
 import { getReviewChanges, getReviewPanel } from "@/lib/requests/reviews";
 import { getTags } from "@/lib/requests/tag";
 import { DraftLayoutShell } from "@/components/draft/draft-layout-shell";
@@ -67,6 +74,11 @@ jest.mock("@/lib/import/rate-limiter", () => ({
 }));
 
 jest.mock("@anthropic-ai/sdk", () => jest.fn());
+
+jest.mock("@/lib/auth/require-role", () => ({ requireRole: jest.fn() }));
+jest.mock("@/lib/auth/review-freeze", () => ({
+  checkDropletContentWrite: jest.fn(),
+}));
 
 jest.mock("next/navigation", () => ({
   notFound: jest.fn(() => "NOT_FOUND"),
@@ -138,7 +150,7 @@ jest.mock("@/components/draft/metadata/authors", () => ({
   Authors: () => null,
 }));
 jest.mock("@/components/draft/metadata/fun-fact-editor", () => ({
-  FunFactEditor: () => null,
+  FunFactEditor: jest.fn(() => null),
 }));
 jest.mock("@/components/draft/metadata/datasets/datasets", () => ({
   Datasets: () => null,
@@ -675,5 +687,81 @@ describe("draft lesson page", () => {
     render(element as React.ReactElement);
 
     expect(mockedLessonRenderer.mock.calls[0][0].initialReviewMode).toBe(mode);
+  });
+});
+
+describe("draft droplet overview page: generateFunFact", () => {
+  const create = jest.fn();
+  const author = {
+    ok: true as const,
+    user: { id: 7, email: "a@x.edu", roles: [AuthorizedUserRoleTitle.User] },
+  };
+
+  async function generateFunFact() {
+    const element = await DraftOverviewPage({
+      params: params({ slug: "python-basics" }),
+    });
+    render(element as React.ReactElement);
+    const props = jest.mocked(FunFactEditor).mock.calls[0][0];
+    return props.generateFact as () => Promise<string>;
+  }
+
+  beforeEach(() => {
+    create.mockResolvedValue({ content: [{ type: "text", text: "A fact." }] });
+    jest
+      .mocked(Anthropic)
+      .mockImplementation(() => ({ messages: { create } }) as never);
+    jest.mocked(requireRole).mockResolvedValue(author);
+    jest.mocked(checkDropletContentWrite).mockResolvedValue({ ok: true });
+    jest.mocked(updateDropletFunFact).mockResolvedValue({ success: true });
+  });
+
+  it.each([
+    [
+      "signed out",
+      () =>
+        jest
+          .mocked(requireRole)
+          .mockResolvedValue({ ok: false, error: "unauthenticated" }),
+      "Failed to save the fun fact.",
+    ],
+    [
+      "not an author",
+      () =>
+        jest
+          .mocked(checkDropletContentWrite)
+          .mockResolvedValue({ ok: false, error: "forbidden" }),
+      "Failed to save the fun fact.",
+    ],
+    [
+      "in review",
+      () =>
+        jest
+          .mocked(checkDropletContentWrite)
+          .mockResolvedValue({ ok: false, error: REVIEW_FROZEN_ERROR }),
+      REVIEW_FROZEN_MESSAGE,
+    ],
+  ])("refuses %s before calling Anthropic", async (_, deny, message) => {
+    deny();
+    const generate = await generateFunFact();
+
+    await expect(generate()).rejects.toThrow(message);
+
+    expect(Anthropic).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(updateDropletFunFact).not.toHaveBeenCalled();
+  });
+
+  it("lets an author through, rate limited by the gate's user", async () => {
+    const generate = await generateFunFact();
+
+    await expect(generate()).resolves.toBe("A fact.");
+
+    expect(checkDropletContentWrite).toHaveBeenCalledWith(author.user, 5);
+    expect(checkRateLimit).toHaveBeenCalledWith(
+      "a@x.edu",
+      author.user.roles,
+      "fun-fact",
+    );
   });
 });

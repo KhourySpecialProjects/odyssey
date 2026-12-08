@@ -172,14 +172,14 @@ describe("parseMarkdownToBlockNote — additional coverage", () => {
   // ── Inline styles — strikethrough, code, underline ──────────────────────
 
   describe("inline strikethrough, code, and underline", () => {
-    it("parses ~~strikethrough~~ text", () => {
+    it("keeps ~~strikethrough~~ text but drops the style the editor lacks", () => {
       const markdown = "~~strike this~~";
       const result = parseMarkdownToBlockNote(markdown);
       const content = result.blocks[0].content as Array<{
         type: string;
         styles: Record<string, boolean>;
       }>;
-      expect(content[0].styles.strike).toBe(true);
+      expect(content[0]).toMatchObject({ text: "strike this", styles: {} });
     });
 
     it("parses `inline code` text", () => {
@@ -193,15 +193,17 @@ describe("parseMarkdownToBlockNote — additional coverage", () => {
       expect(codeSeg).toBeDefined();
     });
 
-    it("parses <u>underline</u> text", () => {
+    it("keeps <u>underline</u> text but drops the style the editor lacks", () => {
       const markdown = "This is <u>underlined</u> text";
       const result = parseMarkdownToBlockNote(markdown);
       const content = result.blocks[0].content as Array<{
         type: string;
         styles: Record<string, boolean>;
       }>;
-      const underSeg = content.find((c) => c.styles.underline);
-      expect(underSeg).toBeDefined();
+      expect(content.find((c) => c.styles.underline)).toBeUndefined();
+      expect(content.map((c) => (c as { text?: string }).text).join("")).toBe(
+        "This is underlined text",
+      );
     });
 
     it("handles mixed bold and italic separately", () => {

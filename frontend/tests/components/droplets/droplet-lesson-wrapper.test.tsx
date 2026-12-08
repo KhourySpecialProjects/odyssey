@@ -590,4 +590,24 @@ describe("DropletLessonWrapper", () => {
       });
     });
   });
+
+  describe("highlight mode control", () => {
+    it("is in the Notes toolbar row beside New note", () => {
+      window.localStorage.setItem("odyssey:notes-panel", "open");
+      render(<DropletLessonWrapper {...props} />);
+      const row = screen.getByRole("button", {
+        name: "New note",
+      }).parentElement;
+      expect(row).toContainElement(
+        screen.getByRole("switch", { name: "Highlight mode" }),
+      );
+    });
+
+    it("is left out for authors", () => {
+      window.localStorage.setItem("odyssey:notes-panel", "open");
+      render(<DropletLessonWrapper {...props} author />);
+      expect(screen.getByRole("button", { name: "New note" })).toBeVisible();
+      expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    });
+  });
 });

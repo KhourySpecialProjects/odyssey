@@ -2,32 +2,16 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { getCachedUserGroups } from "@/lib/requests/cached";
 import { Group } from "@/types";
-import { GroupsSelector } from "./group-selector";
+import { GroupsActions } from "./group-selector";
 import { redirect } from "next/navigation";
 import { PaginatedGroupsGrid } from "./paginated-groups-grid";
-import { IconUsers, IconArchive } from "@tabler/icons-react";
-import { EmptyState } from "@/components/ui/empty-state";
-import {
-  getGroupArchiveState,
-  getHighestGroupRole,
-  GroupArchiveState,
-} from "@/lib/group-archive";
+import { getGroupArchiveState, GroupArchiveState } from "@/lib/group-archive";
 
 type GroupWithRole = {
   group: Group;
   role: "creator" | "admin" | "manager" | "member";
   archiveState: GroupArchiveState;
 };
-
-const VALID_TABS = [
-  "member",
-  "admin",
-  "manager",
-  "creator",
-  "archived",
-  "favorites",
-] as const;
-type ValidTab = (typeof VALID_TABS)[number];
 
 type Props = {
   searchParams:
@@ -40,13 +24,6 @@ export default async function GroupsPage({ searchParams }: Props) {
   if (!params) {
     redirect("/dashboard");
   }
-  const rawTab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
-  // An unknown ?tab= value falls back to "member" instead of throwing when
-  // indexing groupsByRole/roleMessages below.
-  const tab: ValidTab = VALID_TABS.includes(rawTab as ValidTab)
-    ? (rawTab as ValidTab)
-    : "member";
-
   const user = await getCurrentUser();
   if (!user || !user.email) {
     redirect("/unauthorized");
@@ -58,130 +35,49 @@ export default async function GroupsPage({ searchParams }: Props) {
   }
 
   const allGroups = await getCachedUserGroups(userId);
-  const groupsByRole: Record<string, GroupWithRole[]> = {
-    creator: [],
-    admin: [],
-    manager: [],
-    member: [],
-  };
+  const lead: GroupWithRole[] = [];
+  const joined: GroupWithRole[] = [];
   const archived: GroupWithRole[] = [];
 
   allGroups.forEach((group) => {
     const archiveState = getGroupArchiveState(group, userId);
+    const isCreator = group.creator?.id === userId;
+    const isAdmin = group.admins?.some((a) => a.id === userId) ?? false;
+    const isManager = group.managers?.some((m) => m.id === userId) ?? false;
+    const role: GroupWithRole["role"] = isCreator
+      ? "creator"
+      : isAdmin
+        ? "admin"
+        : isManager
+          ? "manager"
+          : "member";
+    const entry = { group, role, archiveState };
 
     if (archiveState.isEffectivelyArchived) {
-      const role = getHighestGroupRole(group, userId) ?? "member";
-      archived.push({ group, role, archiveState });
-      return;
-    }
-
-    if (group.creator?.id === userId) {
-      groupsByRole.creator.push({ group, role: "creator", archiveState });
-    }
-    if (group.admins?.some((admin) => admin.id === userId)) {
-      groupsByRole.admin.push({ group, role: "admin", archiveState });
-    }
-    if (group.managers?.some((manager) => manager.id === userId)) {
-      groupsByRole.manager.push({ group, role: "manager", archiveState });
-    }
-    if (group.members?.some((member) => member.id === userId)) {
-      groupsByRole.member.push({ group, role: "member", archiveState });
+      archived.push(entry);
+    } else if (isCreator || isAdmin) {
+      // Led and joined appears once, under lead.
+      lead.push(entry);
+    } else {
+      joined.push(entry);
     }
   });
 
-  const roleColors = {
-    creator: "bg-accent-soft text-accent-strong hover:bg-accent-soft",
-    admin:
-      "bg-yellow-100 text-yellow-800 dark:hover:bg-yellow-100 hover:bg-yellow-100",
-    manager:
-      "bg-blue-100 text-blue-800 dark:hover:bg-blue-100 hover:bg-blue-100",
-    member:
-      "bg-green-100 text-green-800 dark:hover:bg-green-100 hover:bg-green-100",
-  };
-
-  const roleMessages = {
-    creator: "You haven't created any groups yet.",
-    admin: "You aren't an administrator of any groups.",
-    manager: "You aren't a manager of any groups.",
-    member:
-      "You're not in any active groups. Archived groups are in the Archived tab.",
-    favorites: "You haven't added any groups to favorites yet.",
-    archived: "You don't have any archived groups.",
-  };
-
-  const activeList = groupsByRole[tab as keyof typeof groupsByRole];
-  const groupsToRender: GroupWithRole[] =
-    tab === "archived" ? archived : activeList ?? [];
-
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-4 md:px-[56px] md:py-8">
-      <div className="mb-6">
-        <h1 className="text-4xl leading-tight font-semibold text-black dark:text-white">
-          Groups
-        </h1>
-        <p className="mt-3 text-sm text-[#475569] md:text-xl dark:text-slate-400">
-          View and manage your group information
-        </p>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-ink text-4xl leading-tight font-semibold tracking-tight">
+            Groups
+          </h1>
+          <p className="text-muted mt-2 text-base">
+            Courses and clubs that share droplets, due dates and progress.
+          </p>
+        </div>
+        <GroupsActions />
       </div>
 
-      <div className="mb-6">
-        <GroupsSelector />
-      </div>
-
-      <div>
-        {tab === "favorites" ? (
-          <EmptyState
-            icon={
-              <IconUsers
-                className="h-7 w-7 text-[#475569] dark:text-slate-400"
-                stroke={1.5}
-              />
-            }
-            title="Favorites coming soon"
-            message="The ability to favorite groups will be available in a future update."
-          />
-        ) : tab === "creator" && groupsByRole.creator.length === 0 ? (
-          <EmptyState
-            icon={
-              <IconUsers
-                className="h-7 w-7 text-[#475569] dark:text-slate-400"
-                stroke={1.5}
-              />
-            }
-            title="No groups here"
-            message={roleMessages.creator}
-          />
-        ) : (
-          <div>
-            {groupsToRender.length > 0 ? (
-              <PaginatedGroupsGrid
-                // Remount on tab change so the page resets to 1.
-                key={String(tab)}
-                groups={groupsToRender}
-                roleColors={roleColors}
-              />
-            ) : (
-              <EmptyState
-                icon={
-                  tab === "archived" ? (
-                    <IconArchive
-                      className="h-7 w-7 text-[#475569] dark:text-slate-400"
-                      stroke={1.5}
-                    />
-                  ) : (
-                    <IconUsers
-                      className="h-7 w-7 text-[#475569] dark:text-slate-400"
-                      stroke={1.5}
-                    />
-                  )
-                }
-                title="No groups here"
-                message={roleMessages[tab as keyof typeof roleMessages]}
-              />
-            )}
-          </div>
-        )}
-      </div>
+      <PaginatedGroupsGrid lead={lead} joined={joined} archived={archived} />
     </div>
   );
 }

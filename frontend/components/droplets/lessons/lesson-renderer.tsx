@@ -259,6 +259,7 @@ export function LessonRenderer({
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- analytics only: lesson.name changes together with lesson.id, which is already a dependency
   }, [lesson.id, droplet.id, enrollmentId, authUser?.id]);
 
   if (gate === "enroll") {
@@ -282,14 +283,18 @@ export function LessonRenderer({
 
   const handleHighlight = async (
     requests: HighlightRequest[],
-    { withNote = false }: { withNote?: boolean } = {},
+    {
+      withNote = false,
+      silent = false,
+    }: { withNote?: boolean; silent?: boolean } = {},
   ): Promise<(Highlight | null)[]> => {
     const saved = await Promise.all(
       requests.map(({ draft, merge }) =>
         merge ? mergeHighlight(draft, merge) : saveHighlight(draft),
       ),
     );
-    if (!withNote && saved.every(Boolean)) toast.success("Highlight saved");
+    if (!withNote && !silent && saved.every(Boolean))
+      toast.success("Highlight saved");
     return saved;
   };
 
@@ -485,6 +490,7 @@ export function LessonRenderer({
         mentorAvailable={mentorAvailable}
         hasNotes={!!enrollmentId}
         canHighlight={!!(enrollmentId || author)}
+        highlightMode={!!enrollmentId && !author}
       />
       {lessonPosition && (
         <p className="text-muted mb-3 text-sm font-medium">

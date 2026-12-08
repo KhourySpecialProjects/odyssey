@@ -14,7 +14,7 @@ import {
   createNote,
   updateNoteContent,
 } from "@/lib/requests/notes";
-import { getEnrollByID } from "@/lib/requests/enrollment";
+import { getEnrollByID } from "@/lib/requests/enrollment-server";
 import { NotesBar } from "@/components/droplets/lessons/note-taking/notes-bar";
 import {
   LessonNotesProvider,
@@ -26,7 +26,9 @@ import type { PlacedHighlight } from "@/lib/highlight-placement";
 import { DropletStatus, DropletType, FocusArea, Lesson, Tag } from "@/types";
 
 jest.mock("@/lib/requests/notes");
-jest.mock("@/lib/requests/enrollment");
+jest.mock("@/lib/requests/enrollment-server", () => ({
+  getEnrollByID: jest.fn(),
+}));
 
 // The real editor needs Tiptap and layout
 jest.mock("next/dynamic", () => () => {
