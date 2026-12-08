@@ -102,7 +102,10 @@ export function Header({
         hidden && "max-md:-translate-y-full",
       )}
     >
-      {/* Figma: 64px tall. Full width, so the logo sits at the left edge */}
+      {/* Figma: 64px tall. Full width, so the logo sits at the left edge. On
+          lg the logo and the right-hand buttons are two equal columns, so the
+          links between them are centered; a column grows past its half only
+          when its buttons need the room, so nothing overlaps. */}
       <div className="flex h-16 items-center gap-3 px-4 lg:px-6">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
@@ -201,13 +204,15 @@ export function Header({
           </SheetContent>
         </Sheet>
 
-        <HomeLogo />
+        <div className="flex flex-1 basis-0">
+          <HomeLogo />
+        </div>
 
-        <nav aria-label="Main" className="hidden self-stretch lg:ml-7 lg:flex">
+        <nav aria-label="Main" className="hidden self-stretch lg:flex">
           <NavLinks items={mainNav} counts={counts} />
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex flex-1 basis-0 items-center justify-end gap-2">
           <HeaderSearch links={mainNav} />
           {user ? (
             <>
