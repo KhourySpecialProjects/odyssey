@@ -20,7 +20,7 @@ const renderCard = (
     <ul>
       <ReminderCard
         announcement={announcement(r)}
-        timestamp="11/12/2026, 9:00 AM"
+        zone="America/New_York"
         {...props}
       />
     </ul>,
@@ -42,7 +42,10 @@ describe("ReminderCard", () => {
       "href",
       "/d/git/branching",
     );
-    expect(screen.getByText("11/12/2026, 9:00 AM")).toBeInTheDocument();
+    // The mock was created just now (ODY-1031 relative times)
+    expect(
+      screen.getByText(/^Today, \d{1,2}:\d{2} [AP]M$/),
+    ).toBeInTheDocument();
   });
 
   it("offers Start lesson 1 when nothing is viewed", () => {

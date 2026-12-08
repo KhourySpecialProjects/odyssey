@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnnouncementType, Announcement, AuthorizedUser } from "@/types";
 import { FeedBlock } from "./feed-block";
-import { useStreakFeedCard } from "@/components/streaks/streak-feed-card";
+import {
+  useStreakFeedCard,
+  useStreakUnread,
+} from "@/components/streaks/streak-feed-card";
 import {
   type FeedPage,
   fetchAnnouncements,
@@ -11,8 +14,12 @@ import {
   markAnnouncementRead,
   markAnnouncementUnread,
 } from "@/lib/requests/feed";
-import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { CheckCheck, Inbox, ListFilter } from "lucide-react";
+import { Tabs } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { feedListClass } from "./feed-row";
 import { FILTER_VALUES, toFeedRoles } from "./feed-filter-params";
 import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 import {
@@ -85,6 +92,16 @@ export function FeedClient({
   // Where focus goes once a removed card unmounts (an element, or the list)
   const focusAfterRemoval = useRef<HTMLElement | "list" | null>(null);
   const streakCard = useStreakFeedCard(authUser.id, tab, currentPage === 1);
+  // The Unread tab's count is the sidebar badge's: the filters' unread
+  // announcements (or the layout's count before any change), plus the streak.
+  const unreadAnnouncements = useFeedUnreadStore(
+    (s) => s.feedCount ?? s.serverCount,
+  );
+  const streakUnread = useStreakUnread(authUser.id);
+  const unreadCount =
+    unreadAnnouncements === null
+      ? undefined
+      : Math.max(0, unreadAnnouncements) + (streakUnread ? 1 : 0);
 
   // Compared by value so a re-created array doesn't refetch. Resetting the
   // page here (not in an effect) avoids fetching the old page for new filters.
@@ -315,89 +332,121 @@ export function FeedClient({
     setRefresh((r) => ({ key: r.key + 1, silent: true }));
   };
 
-  const tabButtonClass = (active: boolean) =>
-    cn(
-      "flex-1 border-b-2 px-4 py-2 text-sm font-medium transition-colors",
-      active
-        ? "border-[#2D7597] text-[#2D7597]"
-        : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
+  const emptyState =
+    roles.length === 0 ? (
+      <EmptyState
+        icon={<ListFilter className="text-muted size-6" aria-hidden="true" />}
+        title="No types selected"
+        message="Turn on a filter above to see its activity."
+      />
+    ) : tab === "unread" ? (
+      <EmptyState
+        icon={<CheckCheck className="text-muted size-6" aria-hidden="true" />}
+        title="You're all caught up"
+        message="New activity from your droplets, groups and friends shows up here."
+      />
+    ) : (
+      <EmptyState
+        icon={<Inbox className="text-muted size-6" aria-hidden="true" />}
+        title="Nothing read yet"
+        message="Activity you mark as read moves here."
+      />
     );
+
+  const list = (
+    <div
+      ref={scrollRef}
+      tabIndex={-1}
+      className="h-full overflow-y-auto outline-none"
+    >
+      {isLoading ? (
+        <ul
+          aria-busy="true"
+          aria-label="Loading activity"
+          data-testid="feed-loading"
+          className={feedListClass}
+        >
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="flex gap-3 px-5 py-3.5">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-2 py-0.5">
+                <Skeleton className="h-3.5 w-3/4" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : announcements.length > 0 || streakCard ? (
+        <ul
+          aria-label={tab === "unread" ? "Unread activity" : "Read activity"}
+          className={feedListClass}
+        >
+          {streakCard}
+          {announcements.map((post) => (
+            <FeedBlock
+              key={post.id}
+              announcement={post}
+              authUser={authUser}
+              onMarkRead={tab === "unread" ? handleMarkRead : undefined}
+              onMarkUnread={tab === "read" ? handleMarkUnread : undefined}
+              onRemindLater={tab === "unread" ? handleRemindLater : undefined}
+            />
+          ))}
+        </ul>
+      ) : (
+        emptyState
+      )}
+    </div>
+  );
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex border-b border-neutral-200 dark:border-neutral-700">
-        <button
-          type="button"
-          className={tabButtonClass(tab === "unread")}
-          onClick={() => selectTab("unread")}
-        >
-          Unread
-        </button>
-        <button
-          type="button"
-          className={tabButtonClass(tab === "read")}
-          onClick={() => selectTab("read")}
-        >
-          Read
-        </button>
-      </div>
-
-      <div
-        ref={scrollRef}
-        tabIndex={-1}
-        className="min-h-0 flex-1 overflow-y-auto outline-none"
-      >
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <div
-              data-testid="loading-spinner"
-              className="h-6 w-6 animate-spin rounded-full border-4 border-slate-500 border-t-transparent"
-              style={{ borderStyle: "dotted", borderTopStyle: "solid" }}
-            />
-          </div>
-        ) : announcements.length > 0 || streakCard ? (
-          <ul className="grid grid-cols-1 gap-3 p-1">
-            {streakCard}
-            {announcements.map((post) => (
-              <FeedBlock
-                key={post.id}
-                announcement={post}
-                authUser={authUser}
-                onMarkRead={tab === "unread" ? handleMarkRead : undefined}
-                onMarkUnread={tab === "read" ? handleMarkUnread : undefined}
-                onRemindLater={tab === "unread" ? handleRemindLater : undefined}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className="py-8 text-center text-slate-500">
-            {tab === "unread"
-              ? "No unread announcements"
-              : "No read announcements"}
-          </p>
-        )}
-      </div>
+      <Tabs
+        aria-label="Activity"
+        value={tab}
+        onValueChange={(next) => selectTab(next as Tab)}
+        className="flex min-h-0 flex-1 flex-col"
+        contentClassName="mt-3 min-h-0 flex-1"
+        items={[
+          {
+            value: "unread",
+            label: "Unread",
+            count: unreadCount || undefined,
+            content: tab === "unread" ? list : null,
+          },
+          {
+            value: "read",
+            label: "Read",
+            content: tab === "read" ? list : null,
+          },
+        ]}
+      />
 
       {totalPages > 1 ? (
-        <div className="flex items-center justify-center gap-4 border-t border-neutral-200 py-3 dark:border-neutral-700">
+        <nav
+          aria-label="Activity pages"
+          className="text-ui flex items-center justify-center gap-4 pt-3"
+        >
           <button
+            type="button"
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="text-sm font-medium text-[#344054] disabled:opacity-40 dark:text-slate-300"
+            className="text-fg hover:text-accent-text focus-visible:outline-focus disabled:hover:text-fg rounded-sm font-medium focus-visible:outline focus-visible:outline-2 disabled:opacity-40"
           >
             ‹ Prev
           </button>
-          <span className="text-sm text-[#667085] dark:text-slate-400">
+          <span className="text-muted tabular-nums">
             {currentPage} of {totalPages}
           </span>
           <button
+            type="button"
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="text-sm font-medium text-[#2D7597] disabled:opacity-40"
+            className="text-accent-text hover:text-accent-text-hover focus-visible:outline-focus rounded-sm font-medium focus-visible:outline focus-visible:outline-2 disabled:opacity-40"
           >
             Next ›
           </button>
-        </div>
+        </nav>
       ) : null}
     </div>
   );

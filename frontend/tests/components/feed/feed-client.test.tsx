@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FeedClient } from "@/components/feed/feed-client";
@@ -109,16 +110,11 @@ describe("FeedClient", () => {
     pagination: { page, pageSize: 25, pageCount, total: announcements.length },
   });
 
-  it("renders initial loading state", () => {
+  it("renders initial loading state as skeleton rows (ODY-1031)", () => {
     render(<FeedClient selectedRoles={["droplet"]} authUser={mockAuthUser} />);
-    const loadingSpinner = screen.getByTestId("loading-spinner");
-    expect(loadingSpinner).toHaveClass(
-      "w-6 h-6 border-4 border-slate-500 border-t-transparent rounded-full animate-spin",
-    );
-    expect(loadingSpinner).toHaveStyle({
-      borderStyle: "dotted",
-      borderTopStyle: "solid",
-    });
+    const loading = screen.getByTestId("feed-loading");
+    expect(loading).toHaveAttribute("aria-busy", "true");
+    expect(loading.querySelectorAll("li")).toHaveLength(3);
   });
 
   it("loads and displays initial announcements", async () => {
@@ -221,7 +217,7 @@ describe("FeedClient", () => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
-    expect(screen.getByText("No unread announcements")).toBeInTheDocument();
+    expect(screen.getByText("You're all caught up")).toBeInTheDocument();
 
     consoleSpy.mockRestore();
   });
@@ -242,7 +238,7 @@ describe("FeedClient", () => {
       );
 
       expect(screen.getByText("Announcement 0")).toBeInTheDocument();
-      expect(screen.queryByTestId("loading-spinner")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
       expect(screen.getByText("1 of 3")).toBeInTheDocument();
       await act(async () => {});
       expect(fetchAnnouncements).not.toHaveBeenCalled();
@@ -325,7 +321,7 @@ describe("FeedClient", () => {
       fireEvent.click(screen.getByText("Next ›"));
       await screen.findByText("Announcement 25");
 
-      fireEvent.click(screen.getByRole("button", { name: "Read" }));
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Read" }));
 
       expect(await screen.findByText("Announcement 100")).toBeInTheDocument();
       // One fetch for the tab change (page reset to 1), not one per state change
@@ -372,8 +368,8 @@ describe("FeedClient", () => {
     it("shows the empty state without fetching when no roles are selected", async () => {
       render(<FeedClient selectedRoles={[]} authUser={mockAuthUser} />);
 
-      expect(screen.getByText("No unread announcements")).toBeInTheDocument();
-      expect(screen.queryByTestId("loading-spinner")).not.toBeInTheDocument();
+      expect(screen.getByText("No types selected")).toBeInTheDocument();
+      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
       await act(async () => {});
       expect(fetchAnnouncements).not.toHaveBeenCalled();
     });
@@ -386,7 +382,7 @@ describe("FeedClient", () => {
 
       expect(screen.getByText(/unlocked Spilling Sack!/)).toBeInTheDocument();
       expect(
-        screen.queryByText("No unread announcements"),
+        screen.queryByText("You're all caught up"),
       ).not.toBeInTheDocument();
       useStreakStore.setState({ streak: null });
       localStorage.clear();
@@ -422,7 +418,7 @@ describe("FeedClient", () => {
         }),
       );
       // Background refresh: the remaining list stays up, no spinner
-      expect(screen.queryByTestId("loading-spinner")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
       expect(screen.getByText("Announcement 1")).toBeInTheDocument();
 
       // The next page's first item moves up into this page
@@ -501,7 +497,7 @@ describe("FeedClient", () => {
         screen.getAllByRole("button", { name: "Mark as read" })[0],
       );
 
-      expect(await screen.findByTestId("loading-spinner")).toBeInTheDocument();
+      expect(await screen.findByTestId("feed-loading")).toBeInTheDocument();
       expect(toast.error).toHaveBeenCalledWith("Failed to mark as read");
       expect(fetchAnnouncements).toHaveBeenCalledWith(1, ["droplet"], {
         archived: false,
@@ -622,6 +618,26 @@ describe("FeedClient", () => {
 
     beforeEach(() => useFeedUnreadStore.setState({ serverCount: 5 }));
 
+    it("shows the badge's count on the Unread tab, the streak included (ODY-1031)", async () => {
+      const unreadTab = () => screen.getByRole("tab", { name: /^Unread/ });
+      (getUnreadAnnouncementCount as jest.Mock).mockResolvedValue(2);
+      renderFeed();
+      await waitFor(() =>
+        expect(within(unreadTab()).getByText("2")).toBeVisible(),
+      );
+
+      useStreakStore.setState({
+        streak: makeStreak({ current: 24, litToday: true }),
+      });
+      await waitFor(() =>
+        expect(within(unreadTab()).getByText("3")).toBeVisible(),
+      );
+      useStreakStore.setState({ streak: null });
+
+      act(() => useFeedUnreadStore.getState().setFeedCount(0));
+      expect(within(unreadTab()).queryByText("0")).not.toBeInTheDocument();
+    });
+
     it("counts the selected filters, and goes back to the layout's count on unmount", async () => {
       (getUnreadAnnouncementCount as jest.Mock).mockResolvedValue(2);
       const { unmount } = renderFeed();
@@ -715,7 +731,7 @@ describe("FeedClient", () => {
       });
       renderFeed();
       // Switch tabs before the filtered count lands: it must still arrive
-      fireEvent.click(screen.getByRole("button", { name: "Read" }));
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Read" }));
       await waitFor(() => expect(feedCount()).toBe(3));
       recount.mockReturnValue(new Promise(() => {}));
 
@@ -784,7 +800,7 @@ describe("FeedClient", () => {
       await renderLoaded(new Promise(() => {}));
 
       await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalledTimes(2));
-      expect(screen.queryByTestId("loading-spinner")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
       expect(screen.getByText("Announcement 0")).toBeInTheDocument();
       await waitFor(() =>
         expect(getUnreadAnnouncementCount).toHaveBeenCalledTimes(2),
@@ -815,7 +831,7 @@ describe("FeedClient", () => {
       await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalledTimes(1));
       await act(async () => {});
       expect(fetchAnnouncements).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTestId("loading-spinner")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
       expect(screen.getByText("Announcement 0")).toBeInTheDocument();
       await waitFor(() =>
         expect(getUnreadAnnouncementCount).toHaveBeenCalledTimes(2),
@@ -871,7 +887,7 @@ describe("FeedClient", () => {
         (fetchAnnouncements as jest.Mock).mockResolvedValue(
           mockPage([reminderCard()]),
         );
-        fireEvent.click(screen.getByRole("button", { name: /^Read/ }));
+        fireEvent.mouseDown(screen.getByRole("tab", { name: /^Read/ }));
         await screen.findByText("Git");
       }
       // Hold the recount so the optimistic value stays visible
@@ -959,7 +975,7 @@ describe("FeedClient", () => {
       expect(undoReminder).toHaveBeenCalledWith(7);
       expect(feedCount()).toBe(1);
       expect(fetchAnnouncements).toHaveBeenCalledTimes(callsBefore + 1);
-      expect(screen.queryByTestId("loading-spinner")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
     });
 
     it("does not touch the badge when Undo finishes after the feed unmounted", async () => {
@@ -1008,9 +1024,7 @@ describe("FeedClient", () => {
         expect(toast.success).not.toHaveBeenCalled();
         await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalled());
         await waitFor(() =>
-          expect(
-            screen.queryByTestId("loading-spinner"),
-          ).not.toBeInTheDocument(),
+          expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument(),
         );
       },
     );
@@ -1096,7 +1110,9 @@ describe("FeedClient", () => {
       );
       await waitFor(() =>
         expect(
-          screen.getByRole("button", { name: "Mark as read" }),
+          screen
+            .getByRole("listitem")
+            .querySelector<HTMLElement>("a[href], button:not(:disabled)"),
         ).toHaveFocus(),
       );
     });
@@ -1107,12 +1123,12 @@ describe("FeedClient", () => {
         error: null,
         data: { until: "x", dateLabel: "Mon, Nov 16" },
       });
-      const view = await renderFeed();
+      await renderFeed();
 
       await choose("Tomorrow");
 
       await waitFor(() =>
-        expect(view.container.querySelector("[tabindex='-1']")).toHaveFocus(),
+        expect(screen.getByRole("tabpanel").firstElementChild).toHaveFocus(),
       );
     });
 
@@ -1134,7 +1150,7 @@ describe("FeedClient", () => {
       />,
     );
 
-    expect(screen.getByTestId("loading-spinner")).toBeInTheDocument();
+    expect(screen.getByTestId("feed-loading")).toBeInTheDocument();
     await act(async () => {});
     expect(fetchAnnouncements).not.toHaveBeenCalled();
     expect(checkMyReminder).not.toHaveBeenCalled();

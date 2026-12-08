@@ -26,7 +26,7 @@ const TABS = [
   { href: "/home/favorited", label: "My Favorited", Icon: IconHeart },
   {
     href: "/home/mentor-chats",
-    label: "Mentor chats",
+    label: "Mentor Chats",
     Icon: IconMessageChatbot,
   },
   { href: "/home/archived", label: "Archived", Icon: IconArchive },

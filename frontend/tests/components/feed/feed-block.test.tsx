@@ -74,10 +74,10 @@ describe("FeedBlock", () => {
     authorized_user: mockUser,
   } as any;
 
-  it("formats date correctly", () => {
+  it("shows an older date as month, day and year (ODY-1031)", () => {
     render(<FeedBlock announcement={mockAnnouncement} authUser={mockUser} />);
     expect(
-      screen.getByText(/\d{1,2}\/\d{1,2}\/\d{4}, \d{1,2}:\d{2} [AP]M/),
+      screen.getByText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/),
     ).toBeInTheDocument();
   });
   const mockOtherUser = {
@@ -136,85 +136,48 @@ describe("FeedBlock", () => {
           authUser={mockUser}
         />,
       );
-      expect(screen.getByText(/1\/15\/2024/)).toBeInTheDocument();
+      expect(screen.getByText("Jan 15, 2024")).toBeInTheDocument();
     });
   });
 
-  describe("Announcement Types - Background Colors", () => {
-    it("renders correct background color for droplet type", () => {
+  describe("One list row per announcement, colour-coded by type (ODY-1031)", () => {
+    it.each([
+      ["droplet", "border-l-sky-500"],
+      ["playlist", "border-l-emerald-500"],
+      ["group", "border-l-purple-500"],
+      ["friend", "border-l-amber-500"],
+      ["kudos", "border-l-fuchsia-500"],
+      ["system", "border-l-slate-400"],
+    ])(
+      "gives a %s row its type's stripe, like the old cards",
+      (type, stripe) => {
+        render(
+          <FeedBlock
+            announcement={{
+              ...mockDropletAnnouncement,
+              type,
+              playlist: mockPlaylist,
+              group: { ...mockGroup, groupName: "Test Group" },
+            }}
+            authUser={mockUser}
+          />,
+        );
+        const row = screen.getByRole("listitem");
+        expect(row).toHaveClass("border-l-4", stripe);
+        // A row in the list, not a rounded card of its own
+        expect(row.className).not.toMatch(/(^|\s)rounded-/);
+      },
+    );
+
+    it("drops the type and name header above the sentence", () => {
       render(
         <FeedBlock
           announcement={mockDropletAnnouncement}
           authUser={mockUser}
         />,
       );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("bg-sky-500/5");
-    });
-
-    it("renders correct background color for playlist type", () => {
-      const playlistAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "playlist" as const,
-        playlist: mockPlaylist,
-      };
-      render(
-        <FeedBlock announcement={playlistAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("bg-emerald-500/5");
-    });
-
-    it("renders correct background color for group type", () => {
-      const groupAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "group" as const,
-        group: mockGroup,
-      };
-      render(
-        <FeedBlock announcement={groupAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("bg-purple-500/5");
-    });
-
-    it("renders correct background color for friend type", () => {
-      const friendAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "friend" as const,
-        content: "John has just finished React Basics",
-      };
-      render(
-        <FeedBlock announcement={friendAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("bg-amber-500/5");
-    });
-
-    it("renders correct background color for kudos type", () => {
-      const kudosAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "kudos" as const,
-        content: "Jane has given you kudos for completing React Basics",
-      };
-      render(
-        <FeedBlock announcement={kudosAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("bg-fuchsia-500/5");
-    });
-
-    it("renders correct background color for system type", () => {
-      const systemAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "system" as const,
-        content: "System maintenance scheduled",
-      };
-      render(
-        <FeedBlock announcement={systemAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("bg-slate-500/5");
+      expect(screen.queryByText("Droplet")).not.toBeInTheDocument();
+      expect(screen.getAllByText("Test Droplet")).toHaveLength(1);
     });
   });
 
@@ -229,7 +192,7 @@ describe("FeedBlock", () => {
       expect(container.querySelector(".lucide-droplet")).toBeInTheDocument();
     });
 
-    it("renders playlist icon for playlist type", () => {
+    it("renders the layers icon for playlist type", () => {
       const playlistAnnouncement = {
         ...mockDropletAnnouncement,
         type: "playlist" as const,
@@ -238,7 +201,7 @@ describe("FeedBlock", () => {
       const { container } = render(
         <FeedBlock announcement={playlistAnnouncement} authUser={mockUser} />,
       );
-      expect(container.querySelector(".lucide-list-video")).toBeInTheDocument();
+      expect(container.querySelector(".lucide-layers")).toBeInTheDocument();
     });
 
     it("renders group icon for group type", () => {
@@ -255,7 +218,7 @@ describe("FeedBlock", () => {
       ).toBeInTheDocument();
     });
 
-    it("renders handshake icon for friend type", () => {
+    it("leads a friend announcement with their initials", () => {
       const friendAnnouncement = {
         ...mockDropletAnnouncement,
         type: "friend" as const,
@@ -263,10 +226,14 @@ describe("FeedBlock", () => {
       const { container } = render(
         <FeedBlock announcement={friendAnnouncement} authUser={mockUser} />,
       );
-      expect(container.querySelector(".lucide-handshake")).toBeInTheDocument();
+      // About a person, so the row leads with their initials, not an icon
+      expect(screen.getByText("JS")).toBeInTheDocument();
+      expect(
+        container.querySelector(".lucide-handshake"),
+      ).not.toBeInTheDocument();
     });
 
-    it("renders party popper icon for kudos type", () => {
+    it("leads a kudos announcement with their initials", () => {
       const kudosAnnouncement = {
         ...mockDropletAnnouncement,
         type: "kudos" as const,
@@ -275,12 +242,13 @@ describe("FeedBlock", () => {
       const { container } = render(
         <FeedBlock announcement={kudosAnnouncement} authUser={mockUser} />,
       );
+      expect(screen.getByText("JS")).toBeInTheDocument();
       expect(
         container.querySelector(".lucide-party-popper"),
-      ).toBeInTheDocument();
+      ).not.toBeInTheDocument();
     });
 
-    it("renders info icon for system type", () => {
+    it("renders the megaphone icon for system type", () => {
       const systemAnnouncement = {
         ...mockDropletAnnouncement,
         type: "system" as const,
@@ -288,7 +256,7 @@ describe("FeedBlock", () => {
       const { container } = render(
         <FeedBlock announcement={systemAnnouncement} authUser={mockUser} />,
       );
-      expect(container.querySelector(".lucide-info")).toBeInTheDocument();
+      expect(container.querySelector(".lucide-megaphone")).toBeInTheDocument();
     });
   });
 
@@ -359,13 +327,8 @@ describe("FeedBlock", () => {
         <FeedBlock announcement={kudosAnnouncement} authUser={mockUser} />,
       );
 
-      const nameElement = screen
-        .getAllByText("Jane Smith")
-        .find((el) => el.classList.contains("cursor-pointer"));
-      expect(nameElement).toBeDefined();
-
-      fireEvent.click(nameElement!);
-      expect(nameElement).toHaveClass("cursor-pointer");
+      fireEvent.click(screen.getByRole("button", { name: "Jane Smith" }));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
     });
 
     it("renders clickable name with hover underline for kudos", () => {
@@ -410,8 +373,10 @@ describe("FeedBlock", () => {
         <FeedBlock announcement={friendAnnouncement} authUser={mockUser} />,
       );
 
-      // KudosButton should be rendered
-      expect(container.querySelector(".flex.justify-end")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Give kudos" }),
+      ).toBeInTheDocument();
+      expect(container).toBeTruthy();
     });
 
     it("opens profile dialog when clicking on name in friend announcement", async () => {
@@ -425,12 +390,8 @@ describe("FeedBlock", () => {
         <FeedBlock announcement={friendAnnouncement} authUser={mockUser} />,
       );
 
-      const nameElement = screen.getByText("Jane");
-
-      // Use fireEvent to avoid pointer-events issue
-      fireEvent.click(nameElement);
-
-      expect(nameElement).toHaveClass("cursor-pointer");
+      fireEvent.click(screen.getByRole("button", { name: "Jane" }));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
     });
 
     it("handles friend content with 'completed' keyword", () => {
@@ -466,166 +427,43 @@ describe("FeedBlock", () => {
     });
   });
 
-  describe("Date Formatting", () => {
-    it("formats date correctly", () => {
+  describe("Date Formatting (ODY-1031)", () => {
+    // The label rules are in tests/lib/feed-time.test.ts
+    const at = (firstCreated: unknown) =>
       render(
         <FeedBlock
-          announcement={mockDropletAnnouncement}
-          authUser={mockUser}
-        />,
-      );
-      expect(
-        screen.getByText(/\d{1,2}\/\d{1,2}\/\d{4}, \d{1,2}:\d{2} [AP]M/),
-      ).toBeInTheDocument();
-    });
-
-    it("handles Date object input", () => {
-      const announcement = {
-        ...mockDropletAnnouncement,
-        firstCreated: new Date("2024-06-15T14:30:00"),
-      };
-      render(<FeedBlock announcement={announcement} authUser={mockUser} />);
-      expect(screen.getByText(/6\/15\/2024/)).toBeInTheDocument();
-    });
-
-    it("handles string date input", () => {
-      const announcement = {
-        ...mockDropletAnnouncement,
-        firstCreated: "2024-03-20T09:15:00" as any,
-      };
-      render(<FeedBlock announcement={announcement} authUser={mockUser} />);
-      expect(screen.getByText(/3\/20\/2024/)).toBeInTheDocument();
-    });
-
-    it("handles invalid date input gracefully", () => {
-      const invalidAnnouncement = {
-        ...mockDropletAnnouncement,
-        firstCreated: "invalid-date" as any,
-      };
-      const { container } = render(
-        <FeedBlock announcement={invalidAnnouncement} authUser={mockUser} />,
-      );
-
-      // Invalid date returns empty string, doesn't throw error
-      const dateElement = container.querySelector(".text-left.text-sm");
-      expect(dateElement?.textContent).toBe("");
-    });
-
-    it("returns empty string for undefined date", () => {
-      const undefinedDateAnnouncement = {
-        ...mockDropletAnnouncement,
-        firstCreated: undefined,
-      };
-      const { container } = render(
-        <FeedBlock
-          announcement={undefinedDateAnnouncement}
+          announcement={{ ...mockDropletAnnouncement, firstCreated }}
           authUser={mockUser}
         />,
       );
 
-      // Date section should be empty or not visible
-      const dateElement = container.querySelector(".text-left.text-sm");
-      expect(dateElement?.textContent).toBe("");
+    it("keeps the full date and time on hover", () => {
+      at("2024-06-15T14:30:00Z");
+      const time = screen.getByText("Jun 15, 2024");
+      expect(time.tagName).toBe("TIME");
+      expect(time).toHaveAttribute("title", "Jun 15, 2024, 10:30 AM");
+      expect(time).toHaveAttribute("dateTime", "2024-06-15T14:30:00.000Z");
     });
 
-    it("returns empty string for null date", () => {
-      const nullDateAnnouncement = {
-        ...mockDropletAnnouncement,
-        firstCreated: null as any,
-      };
-      const { container } = render(
-        <FeedBlock announcement={nullDateAnnouncement} authUser={mockUser} />,
-      );
-
-      const dateElement = container.querySelector(".text-left.text-sm");
-      expect(dateElement?.textContent).toBe("");
+    it.each([
+      ["an invalid date", "invalid-date"],
+      ["no date", undefined],
+      ["a null date", null],
+    ])("shows no time for %s", (_label, firstCreated) => {
+      const { container } = at(firstCreated);
+      expect(container.querySelector("time")).not.toBeInTheDocument();
     });
   });
 
-  describe("Dark Mode Classes", () => {
-    it("includes dark mode background for droplet", () => {
+  describe("Theme", () => {
+    it("uses the shared colour tokens, so dark mode needs no extra classes", () => {
       render(
         <FeedBlock
           announcement={mockDropletAnnouncement}
           authUser={mockUser}
         />,
       );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("dark:bg-sky-500/10");
-    });
-
-    it("includes dark mode background for playlist", () => {
-      const playlistAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "playlist" as const,
-        playlist: mockPlaylist,
-      };
-      render(
-        <FeedBlock announcement={playlistAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("dark:bg-emerald-500/10");
-    });
-
-    it("includes dark mode background for group", () => {
-      const groupAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "group" as const,
-        group: mockGroup,
-      };
-      render(
-        <FeedBlock announcement={groupAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("dark:bg-purple-500/10");
-    });
-
-    it("includes dark mode background for friend", () => {
-      const friendAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "friend" as const,
-      };
-      render(
-        <FeedBlock announcement={friendAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("dark:bg-amber-500/10");
-    });
-
-    it("includes dark mode background for kudos", () => {
-      const kudosAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "kudos" as const,
-        content: "Jane has given you kudos for React",
-      };
-      render(
-        <FeedBlock announcement={kudosAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("dark:bg-fuchsia-500/10");
-    });
-
-    it("includes dark mode background for system", () => {
-      const systemAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "system" as const,
-      };
-      render(
-        <FeedBlock announcement={systemAnnouncement} authUser={mockUser} />,
-      );
-      const container = screen.getByRole("listitem");
-      expect(container).toHaveClass("dark:bg-slate-500/10");
-    });
-
-    it("includes dark mode text color", () => {
-      const { container } = render(
-        <FeedBlock
-          announcement={mockDropletAnnouncement}
-          authUser={mockUser}
-        />,
-      );
-      const textElements = container.querySelectorAll(".dark\\:text-slate-200");
-      expect(textElements.length).toBeGreaterThan(0);
+      expect(screen.getByRole("listitem").className).not.toMatch(/dark:/);
     });
   });
 
@@ -729,13 +567,10 @@ describe("FeedBlock", () => {
         <FeedBlock announcement={kudosAnnouncement} authUser={mockUser} />,
       );
 
-      const nameElement = screen.getByText("Jane");
-
-      // Use fireEvent instead of userEvent to avoid pointer-events issue
-      fireEvent.click(nameElement);
-
-      // Verify the name is clickable
-      expect(nameElement).toHaveClass("cursor-pointer");
+      const name = screen.getByRole("button", { name: "Jane" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      fireEvent.click(name);
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
     });
 
     it("renders ProfileBlock for friend type", () => {
@@ -783,53 +618,55 @@ describe("FeedBlock", () => {
     });
   });
 
-  describe("Styling and Layout", () => {
-    it("applies correct padding and spacing", () => {
+  describe("Row layout (Figma Activity item)", () => {
+    it("puts the time under the sentence", () => {
       render(
         <FeedBlock
           announcement={mockDropletAnnouncement}
           authUser={mockUser}
         />,
       );
-      const container = screen.getByRole("listitem");
-
-      expect(container).toHaveClass("p-4", "gap-3");
+      const sentence = screen.getByRole("button", { name: "Test Droplet" });
+      const time = screen.getByText("Jan 15, 2024");
+      expect(
+        sentence.compareDocumentPosition(time) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
-    it("applies rounded corners", () => {
-      render(
-        <FeedBlock
-          announcement={mockDropletAnnouncement}
-          authUser={mockUser}
-        />,
-      );
-      const container = screen.getByRole("listitem");
-
-      expect(container).toHaveClass("rounded-[8px]");
-    });
-
-    it("applies flex layout", () => {
-      render(
-        <FeedBlock
-          announcement={mockDropletAnnouncement}
-          authUser={mockUser}
-        />,
-      );
-      const container = screen.getByRole("listitem");
-
-      expect(container).toHaveClass("flex", "flex-col");
-    });
-
-    it("positions date on the left", () => {
+    it("leads with the type's icon in a circle", () => {
       const { container } = render(
         <FeedBlock
           announcement={mockDropletAnnouncement}
           authUser={mockUser}
         />,
       );
-      const dateElement = container.querySelector(".text-left.text-sm");
+      const row = screen.getByRole("listitem");
+      expect(row.firstElementChild).toContainElement(
+        container.querySelector(".lucide-droplet") as HTMLElement,
+      );
+    });
 
-      expect(dateElement).toBeInTheDocument();
+    it("shows a mark-read button only when the row can be marked", () => {
+      const onMarkRead = jest.fn();
+      const { rerender } = render(
+        <FeedBlock
+          announcement={mockDropletAnnouncement}
+          authUser={mockUser}
+        />,
+      );
+      expect(
+        screen.queryByRole("button", { name: "Mark as read" }),
+      ).not.toBeInTheDocument();
+      rerender(
+        <FeedBlock
+          announcement={mockDropletAnnouncement}
+          authUser={mockUser}
+          onMarkRead={onMarkRead}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+      expect(onMarkRead).toHaveBeenCalledWith(1);
     });
   });
 
@@ -908,18 +745,23 @@ describe("FeedBlock", () => {
       firstCreated: "2024-07-15T16:30:00.000Z",
     };
     const withZone = (timeZone: TimeZone) => ({ ...mockUser, timeZone });
+    afterEach(() => jest.useRealTimers());
+    const now = (iso: string) =>
+      jest.useFakeTimers().setSystemTime(new Date(iso));
 
     it("shows New York daylight time, not fixed EST", () => {
+      now("2024-07-15T22:00:00Z");
       render(
         <FeedBlock
           announcement={summer}
           authUser={withZone("America/New_York")}
         />,
       );
-      expect(screen.getByText("7/15/2024, 12:30 PM")).toBeInTheDocument();
+      expect(screen.getByText("Today, 12:30 PM")).toBeInTheDocument();
     });
 
     it("shows New York standard time in winter", () => {
+      now("2024-01-15T22:00:00Z");
       render(
         <FeedBlock
           announcement={{
@@ -929,10 +771,11 @@ describe("FeedBlock", () => {
           authUser={withZone("America/New_York")}
         />,
       );
-      expect(screen.getByText("1/15/2024, 10:30 AM")).toBeInTheDocument();
+      expect(screen.getByText("Today, 10:30 AM")).toBeInTheDocument();
     });
 
     it("follows the user's saved time zone when it changes", () => {
+      now("2024-07-15T22:00:00Z");
       const { rerender } = render(
         <FeedBlock
           announcement={summer}
@@ -945,48 +788,50 @@ describe("FeedBlock", () => {
           authUser={withZone("America/Los_Angeles")}
         />,
       );
-      expect(screen.getByText("7/15/2024, 9:30 AM")).toBeInTheDocument();
-      expect(screen.queryByText("7/15/2024, 12:30 PM")).not.toBeInTheDocument();
+      expect(screen.getByText("Today, 9:30 AM")).toBeInTheDocument();
+      expect(screen.queryByText("Today, 12:30 PM")).not.toBeInTheDocument();
     });
 
     it("falls back to New York when the saved zone is not a listed zone", () => {
+      now("2024-07-15T22:00:00Z");
       render(
         <FeedBlock
           announcement={summer}
           authUser={{ ...mockUser, timeZone: "Nowhere/Land" as TimeZone }}
         />,
       );
-      expect(screen.getByText("7/15/2024, 12:30 PM")).toBeInTheDocument();
+      expect(screen.getByText("Today, 12:30 PM")).toBeInTheDocument();
     });
   });
 
-  describe("Responsive Layout", () => {
-    it("applies responsive classes for friend announcements", () => {
-      const friendAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "friend" as const,
-        content: "Jane has finished React",
-      };
-      const { container } = render(
-        <FeedBlock announcement={friendAnnouncement} authUser={mockUser} />,
+  describe("Give kudos", () => {
+    it("sits at the end of a friend's row, after the sentence", () => {
+      render(
+        <FeedBlock
+          announcement={{
+            ...mockDropletAnnouncement,
+            type: "friend" as const,
+            content: "Jane has finished React Basics",
+          }}
+          authUser={mockUser}
+        />,
       );
-
-      const responsiveContainer = container.querySelector(".sm\\:flex-row");
-      expect(responsiveContainer).toBeInTheDocument();
+      const row = screen.getByRole("listitem");
+      expect(row.lastElementChild).toContainElement(
+        screen.getByRole("button", { name: "Give kudos" }),
+      );
     });
 
-    it("renders kudos button in flex-end on larger screens", () => {
-      const friendAnnouncement = {
-        ...mockDropletAnnouncement,
-        type: "friend" as const,
-        content: "Jane has finished React Basics",
-      };
-      const { container } = render(
-        <FeedBlock announcement={friendAnnouncement} authUser={mockUser} />,
+    it("isn't offered on other announcement types", () => {
+      render(
+        <FeedBlock
+          announcement={mockDropletAnnouncement}
+          authUser={mockUser}
+        />,
       );
-
-      const kudosContainer = container.querySelector(".justify-end");
-      expect(kudosContainer).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Give kudos" }),
+      ).not.toBeInTheDocument();
     });
   });
 });

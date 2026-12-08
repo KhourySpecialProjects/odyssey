@@ -119,7 +119,7 @@ describe("Header (ODY-1001)", () => {
     await user.click(bar().getByRole("button", { name: "More in Home" }));
 
     expect(
-      screen.getByRole("menuitem", { name: "My droplets" }),
+      screen.getByRole("menuitem", { name: "My Droplets" }),
     ).toHaveAttribute("href", "/home/droplets");
   });
 

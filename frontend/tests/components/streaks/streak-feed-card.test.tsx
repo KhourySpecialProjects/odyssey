@@ -51,7 +51,8 @@ describe("useStreakFeedCard", () => {
         "Next up: Two Sacks on day 26. Finish a lesson each day to keep it going.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("11/10/2026")).toBeInTheDocument();
+    // The unlock day, as the feed shows dates (ODY-1031)
+    expect(screen.getByText(/^Nov 10(, 2026)?$/)).toBeInTheDocument();
   });
 
   it("moves to Read once marked, and stays there after a reload", async () => {

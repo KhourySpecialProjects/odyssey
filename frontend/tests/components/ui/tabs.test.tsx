@@ -77,6 +77,19 @@ describe("Tabs", () => {
     expect(screen.getByRole("tab", { name: /Alpha/ })).toHaveFocus();
   });
 
+  it("drops the focus ring after a click but keeps it for keyboard focus", async () => {
+    const user = userEvent.setup();
+    render(<Tabs aria-label="Sections" items={items} />);
+    const alpha = screen.getByRole("tab", { name: /Alpha/ });
+    const beta = screen.getByRole("tab", { name: "Beta" });
+    await user.click(beta);
+    expect(beta).toHaveAttribute("data-pointer-focus");
+    await user.keyboard("{ArrowLeft}");
+    expect(alpha).toHaveFocus();
+    expect(alpha).not.toHaveAttribute("data-pointer-focus");
+    expect(beta).not.toHaveAttribute("data-pointer-focus");
+  });
+
   it("does not select a disabled tab", async () => {
     const user = userEvent.setup();
     render(<Tabs aria-label="Sections" items={items} />);

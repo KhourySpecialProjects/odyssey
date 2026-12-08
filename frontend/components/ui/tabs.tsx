@@ -19,6 +19,13 @@ const tabClass =
 const activeClass =
   "data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-fg aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-fg";
 
+/** Hides the focus ring while a tab is focused by mouse or touch */
+const pointerFocusClass = "data-[pointer-focus]:focus-visible:outline-none";
+
+function clearPointerFocus(e: React.SyntheticEvent<HTMLElement>) {
+  delete e.currentTarget.dataset.pointerFocus;
+}
+
 function Count({ count }: { count?: number }) {
   if (count === undefined) return null;
   return (
@@ -58,7 +65,15 @@ export function Tabs({
             key={item.value}
             value={item.value}
             disabled={item.disabled}
-            className={cn(tabClass, activeClass)}
+            className={cn(tabClass, activeClass, pointerFocusClass)}
+            // Radix focuses the tab from code on mouse down, which Chrome
+            // treats as keyboard focus, so a click drew the focus ring.
+            // The mark keeps the ring for keyboard focus only.
+            onPointerDown={(e) => {
+              e.currentTarget.dataset.pointerFocus = "";
+            }}
+            onKeyDown={clearPointerFocus}
+            onBlur={clearPointerFocus}
           >
             {item.label}
             <Count count={item.count} />
