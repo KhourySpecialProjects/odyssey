@@ -160,14 +160,14 @@ export function CommentCard({
       role="dialog"
       tabIndex={-1}
       aria-label={number ? `Comment ${number}` : "Resolved comment"}
-      className="rc-pop-in absolute z-40 grid w-[360px] max-w-full gap-2 rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.12)] focus:outline-none dark:border-[#33425c] dark:bg-[#131c2e] dark:text-slate-100 dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
+      className="rc-pop-in absolute z-40 grid w-[360px] max-w-full gap-2 rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-lg focus:outline-none dark:border-[#33425c] dark:bg-[#131c2e] dark:text-slate-100"
       style={placement}
     >
       <div className="flex items-start gap-2">
         <span
           aria-hidden
           className={cn(
-            "inline-grid h-5 min-w-[22px] shrink-0 place-items-center rounded-[5px] px-1.5 text-xs font-bold tabular-nums",
+            "inline-grid h-5 min-w-[22px] shrink-0 place-items-center rounded px-1.5 text-xs font-bold tabular-nums",
             resolved
               ? "bg-slate-200 text-slate-600 dark:bg-[#26324a] dark:text-slate-300"
               : pending
