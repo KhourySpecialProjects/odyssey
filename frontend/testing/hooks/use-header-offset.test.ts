@@ -13,6 +13,26 @@ const makeHeader = (height: number, hidden = false) => {
   return header;
 };
 
+// The header only slides away below md, so `top` depends on the media query.
+let mediaListeners: Array<() => void>;
+let mediaMatches: boolean;
+let removeListener: jest.Mock;
+const mockBelowMd = (matches: boolean) => {
+  mediaMatches = matches;
+  mediaListeners = [];
+  removeListener = jest.fn((_: string, cb: () => void) => {
+    mediaListeners = mediaListeners.filter((l) => l !== cb);
+  });
+  (window.matchMedia as jest.Mock).mockImplementation((query: string) => ({
+    get matches() {
+      return mediaMatches;
+    },
+    media: query,
+    addEventListener: (_: string, cb: () => void) => mediaListeners.push(cb),
+    removeEventListener: removeListener,
+  }));
+};
+
 describe("useHeaderOffset", () => {
   let resizeCallback: () => void;
   let resizeObserver: { observe: jest.Mock; disconnect: jest.Mock };
@@ -27,6 +47,7 @@ describe("useHeaderOffset", () => {
       return resizeObserver;
     });
     disconnectMutation = jest.fn();
+    mockBelowMd(false);
   });
 
   afterEach(() => {
@@ -49,7 +70,8 @@ describe("useHeaderOffset", () => {
     expect(result.current).toEqual({ height: 80, top: 80 });
   });
 
-  it("returns top 0 while data-hidden is set, and back when it clears", async () => {
+  it("returns top 0 while data-hidden is set below md, and back when it clears", async () => {
+    mockBelowMd(true);
     const header = makeHeader(65, true);
     const { result } = renderHook(() => useHeaderOffset());
     expect(result.current).toEqual({ height: 65, top: 0 });
@@ -62,6 +84,40 @@ describe("useHeaderOffset", () => {
       header.setAttribute("data-hidden", "true");
     });
     expect(result.current.top).toBe(0);
+  });
+
+  it("keeps top = height while hidden at md or wider", () => {
+    makeHeader(65, true);
+    const { result } = renderHook(() => useHeaderOffset());
+    expect(result.current).toEqual({ height: 65, top: 65 });
+    expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 767.98px)");
+  });
+
+  it("updates top when the viewport crosses md while hidden", () => {
+    makeHeader(65, true);
+    const { result } = renderHook(() => useHeaderOffset());
+    expect(result.current.top).toBe(65);
+
+    act(() => {
+      mediaMatches = true;
+      mediaListeners.forEach((l) => l());
+    });
+    expect(result.current.top).toBe(0);
+
+    act(() => {
+      mediaMatches = false;
+      mediaListeners.forEach((l) => l());
+    });
+    expect(result.current.top).toBe(65);
+  });
+
+  it("removes the media-query listener on unmount", () => {
+    makeHeader(65);
+    const { unmount } = renderHook(() => useHeaderOffset());
+    expect(mediaListeners).toHaveLength(1);
+    unmount();
+    expect(removeListener).toHaveBeenCalledWith("change", expect.any(Function));
+    expect(mediaListeners).toHaveLength(0);
   });
 
   it("disconnects both observers on unmount", () => {
