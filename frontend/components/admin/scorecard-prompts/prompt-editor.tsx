@@ -104,7 +104,7 @@ export function PromptEditor({
         return (
           <div
             key={key}
-            className="space-y-2 rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] p-5 md:p-6 dark:border-slate-600 dark:bg-slate-800"
+            className="space-y-2 rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] p-5 md:p-6 dark:border-slate-600 dark:bg-slate-800"
           >
             <div className="flex items-center justify-between gap-2">
               <Label
@@ -136,7 +136,7 @@ export function PromptEditor({
               rows={key === "instructions" ? 14 : 5}
               aria-invalid={over || empty}
               aria-describedby={`${id}-hint ${id}-count ${id}-error`}
-              className="rounded-[20px] border-[#efeff0] bg-white px-5 py-4 text-base text-slate-900 focus:border-[#2D7597] focus-visible:ring-2 focus-visible:ring-[#2D7597]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="rounded-2xl border-[#efeff0] bg-white px-5 py-4 text-base text-slate-900 focus:border-[#2D7597] focus-visible:ring-2 focus-visible:ring-[#2D7597]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               onChange={(event) =>
                 setParts((prev) => ({ ...prev, [key]: event.target.value }))
               }
@@ -215,7 +215,7 @@ export function PromptEditor({
         <Button
           type="submit"
           disabled={!dirty || !valid || pending}
-          className="h-[44px] rounded-[8px] border border-[#2D7597] bg-[#2D7597] px-5 text-base font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] hover:bg-[#255e78] disabled:opacity-50"
+          className="h-[44px] rounded-lg border border-[#2D7597] bg-[#2D7597] px-5 text-base font-medium text-white shadow-xs hover:bg-[#255e78] disabled:opacity-50"
         >
           Save
         </Button>
