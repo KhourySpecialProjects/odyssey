@@ -37,7 +37,7 @@ const NOT_CLASSES = new Set([
   "self-paced",
 ]);
 // Arbitrary rounded/shadow values: a ceiling. Lowering it is optional, so parallel branches never conflict on it.
-const ROUNDED_SHADOW_BASELINE = 86;
+const ROUNDED_SHADOW_BASELINE = 82;
 // Tokens that look like a utility class: a Tailwind utility prefix, then a value (after any variants).
 const UTILITY_PREFIX =
   "accent|align|animate|auto-cols|auto-rows|end|float|indent|inline|me|ms|pe|ps|skew|start|table|underline-offset|will-change|aspect|backdrop|basis|bg|blur|border|bottom|break|brightness|caret|col|columns|content|cursor|decoration|delay|divide|drop-shadow|duration|ease|fill|flex|font|from|gap|grid|grow|h|inset|items|justify|leading|left|line-clamp|list|m[trblxy]?|max-[hw]|min-[hw]|object|opacity|order|origin|outline|overflow|p[trblxy]?|place|pointer-events|right|ring|rotate|rounded|row|scale|scroll|select|self|shadow|shrink|size|snap|space|stroke|text|to|top|tracking|transition|translate|via|w|whitespace|z";
