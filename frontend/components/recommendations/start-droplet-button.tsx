@@ -41,7 +41,7 @@ export function StartDropletButton({
       disabled={isPending}
       after={<ArrowRight aria-hidden size={16} />}
       className={cn(
-        "h-10 gap-2 rounded-lg border border-[#2d7597] bg-[#2d7597] px-4 text-white shadow-[0_1px_1px_rgba(16,24,40,0.05)] hover:bg-[#2d7597]/90 dark:bg-[#2d7597] dark:text-white dark:hover:bg-[#2d7597]/90",
+        "h-10 gap-2 rounded-lg border border-[#2d7597] bg-[#2d7597] px-4 text-white shadow-xs hover:bg-[#2d7597]/90 dark:bg-[#2d7597] dark:text-white dark:hover:bg-[#2d7597]/90",
         className,
       )}
     >

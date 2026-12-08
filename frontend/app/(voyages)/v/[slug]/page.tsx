@@ -158,7 +158,7 @@ export default async function VoyagePage({ params }: Props) {
           <div className="w-full shrink-0 lg:w-72">
             <div className="sticky top-8">
               {voyage.status === "draft" && (
-                <span className="mb-2 inline-flex items-center rounded-[16px] bg-slate-200 px-[9px] py-[4px] text-xs leading-[18px] font-semibold text-slate-600 dark:bg-slate-600 dark:text-slate-300">
+                <span className="mb-2 inline-flex items-center rounded-2xl bg-slate-200 px-[9px] py-[4px] text-xs leading-[18px] font-semibold text-slate-600 dark:bg-slate-600 dark:text-slate-300">
                   Draft
                 </span>
               )}

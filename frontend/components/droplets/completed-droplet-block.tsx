@@ -103,7 +103,7 @@ export function CompletedDropletBlock({
             type="button"
             variant="outline"
             onClick={handleShare}
-            className="h-10 rounded-lg border-[#d0d5dd] px-4 text-[#344054] shadow-[0_1px_1px_rgba(16,24,40,0.05)] dark:border-slate-600 dark:text-slate-200"
+            className="h-10 rounded-lg border-[#d0d5dd] px-4 text-[#344054] shadow-xs dark:border-slate-600 dark:text-slate-200"
           >
             Share with friends
           </Button>

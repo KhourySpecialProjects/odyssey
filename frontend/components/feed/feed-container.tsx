@@ -100,7 +100,7 @@ export function FeedContainer({
 
         {/* Right column — Friends sidebar */}
         <div className="hidden w-[280px] shrink-0 flex-col px-4 py-6 md:flex">
-          <div className="flex-1 overflow-y-auto rounded-[8px] border border-[#D0D5DD] bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex-1 overflow-y-auto rounded-lg border border-[#D0D5DD] bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <div className="p-5">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-semibold text-black dark:text-white">
