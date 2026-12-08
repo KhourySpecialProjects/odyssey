@@ -37,10 +37,10 @@ const initials = (name: string) =>
 const isEditDraft = (d: Droplet) =>
   d.originalDropletId != null || d.name.startsWith("[EDIT]");
 
-const HIDE_ON_PHONE = "max-sm:hidden";
-const TH =
+export const HIDE_ON_PHONE = "max-sm:hidden";
+export const TH =
   "text-muted h-10 bg-surface px-4 text-left text-xs font-medium whitespace-nowrap sticky top-0 z-10";
-const TD = "px-4 py-3 align-middle max-sm:block max-sm:px-4 max-sm:py-1";
+export const TD = "px-4 py-3 align-middle max-sm:block max-sm:px-4 max-sm:py-1";
 
 /** Submitted drafts as a table, newest submission first (ODY-1036). */
 export function ReviewQueueTable({
