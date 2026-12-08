@@ -131,7 +131,10 @@ export function IslandBody({ island }: { island: IslandGeometry }) {
   );
 }
 
-/** White badge on a soft shadow. */
+/** The badge seal's blue (`BadgeFrame`), for the disc's ring. */
+const BADGE_BLUE = "#2d7597";
+
+/** White badge ringed in badge blue, on a soft shadow. */
 export function BadgeDisc({
   cx,
   cy,
@@ -144,7 +147,15 @@ export function BadgeDisc({
   return (
     <>
       <circle cx={cx + 0.6} cy={cy + 1} r={r} fill={INK} fillOpacity="0.2" />
-      <circle cx={cx} cy={cy} r={r} fill="rgb(var(--bg-raised))" />
+      <circle
+        data-testid="badge-disc"
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill="rgb(var(--bg-raised))"
+        stroke={BADGE_BLUE}
+        strokeWidth="1.4"
+      />
     </>
   );
 }
