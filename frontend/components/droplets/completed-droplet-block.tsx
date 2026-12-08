@@ -68,6 +68,7 @@ export function CompletedDropletBlock({
               title={badge.title}
               emblemSvg={badge.emblemSvg}
               size="md"
+              shine
               className="animate-in fade-in-0 zoom-in-50 mb-2 w-28 duration-700 ease-out motion-reduce:animate-none sm:w-36"
             />
           )}

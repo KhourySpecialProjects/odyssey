@@ -8,6 +8,8 @@ interface DropletBadgeProps {
   emblemSvg?: string;
   size: BadgeSize;
   className?: string;
+  /** One light sweep across the medal; off for reduced motion. */
+  shine?: boolean;
 }
 
 const WIDTHS: Record<BadgeSize, string> = {
@@ -37,6 +39,7 @@ export function DropletBadge({
   emblemSvg,
   size,
   className,
+  shine = false,
 }: DropletBadgeProps) {
   const src = emblemToDataUrl(emblemSvg);
 
@@ -64,6 +67,19 @@ export function DropletBadge({
         )}
       </div>
       {size !== "sm" && <BadgeRibbon title={title} />}
+      {shine && (
+        // Clipped to the medal's ring (r 310 in BADGE_VIEWBOX), so it never crosses the ribbon
+        <span
+          aria-hidden="true"
+          data-testid="badge-shine"
+          className="pointer-events-none absolute top-[5.3%] left-[6.5%] h-[70.3%] w-[87.1%] overflow-hidden rounded-full motion-reduce:hidden"
+        >
+          <span
+            className="animate-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+            style={{ animationDelay: "800ms" }}
+          />
+        </span>
+      )}
     </div>
   );
 }

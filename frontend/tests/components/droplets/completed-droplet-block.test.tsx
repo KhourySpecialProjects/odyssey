@@ -214,6 +214,7 @@ describe("CompletedDropletBlock", () => {
     expect(
       screen.getByRole("img", { name: "Intro to SQL badge" }),
     ).toHaveAttribute("data-size", "md");
+    expect(screen.getByTestId("badge-shine")).toBeInTheDocument();
     expect(
       screen.getByText(/You earned the .Intro to SQL. badge\./),
     ).toBeInTheDocument();

@@ -55,6 +55,14 @@ describe("DropletBadge", () => {
     expect(badge).toHaveClass("extra");
   });
 
+  it.each([
+    [undefined, false],
+    [true, true],
+  ])("shine=%s renders the shine: %s", (shine, shown) => {
+    render(<DropletBadge title="T" size="md" shine={shine} />);
+    expect(!!screen.queryByTestId("badge-shine")).toBe(shown);
+  });
+
   it("renders a safe emblem as an svg data URL image", () => {
     const { container } = render(
       <DropletBadge title="T" emblemSvg={SAMPLE_BADGE_EMBLEMS[1]} size="md" />,
