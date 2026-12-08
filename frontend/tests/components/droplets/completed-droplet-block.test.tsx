@@ -202,7 +202,7 @@ describe("CompletedDropletBlock", () => {
     });
   });
 
-  it("shows the small badge when the student earned one (ODY-990)", () => {
+  it("shows the larger badge and the earned line when the student earned one", () => {
     render(
       <CompletedDropletBlock
         droplet={mockDroplet as any}
@@ -213,7 +213,11 @@ describe("CompletedDropletBlock", () => {
 
     expect(
       screen.getByRole("img", { name: "Intro to SQL badge" }),
-    ).toHaveAttribute("data-size", "sm");
+    ).toHaveAttribute("data-size", "md");
+    expect(screen.getByTestId("badge-shine")).toBeInTheDocument();
+    expect(
+      screen.getByText(/You earned the .Intro to SQL. badge\./),
+    ).toBeInTheDocument();
   });
 
   it("shows no badge when the droplet has none", () => {
@@ -228,6 +232,7 @@ describe("CompletedDropletBlock", () => {
     expect(
       screen.queryByRole("img", { name: /badge$/ }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText(/You earned the/)).not.toBeInTheDocument();
   });
 
   it("without picks shows no Up next or More for you", () => {
