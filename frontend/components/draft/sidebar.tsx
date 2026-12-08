@@ -40,6 +40,7 @@ import {
 } from "@tabler/icons-react";
 import { toast } from "sonner";
 import Link from "next/link";
+import { useHeaderOffset } from "@/hooks/use-header-offset";
 import { usePathname, useRouter } from "next/navigation";
 import React, {
   useLayoutEffect,
@@ -134,7 +135,7 @@ export function Sidebar({
     badge && { enabled: badge.enabled, hasBadge: !!badge.picked },
     () => router.refresh(),
   );
-  const [headerHeight, setHeaderHeight] = useState(69);
+  const { height: headerHeight, top: headerTop } = useHeaderOffset();
   const sidebarRef = useRef<HTMLElement>(null);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
@@ -189,20 +190,13 @@ export function Sidebar({
   );
 
   useLayoutEffect(() => {
-    const updateHeaderHeight = () => {
-      const header = document.querySelector<HTMLElement>(".sticky.top-0.z-50");
-      if (header) setHeaderHeight(header.getBoundingClientRect().height);
-    };
-
     const handleResize = () => {
       // Auto-collapse sidebar on mobile screens
       if (window.innerWidth < 1280) {
         setExpanded(false);
       }
-      updateHeaderHeight();
     };
 
-    updateHeaderHeight();
     handleResize();
 
     window.addEventListener("resize", handleResize);
@@ -552,7 +546,8 @@ export function Sidebar({
         <button
           aria-controls="sidebar"
           type="button"
-          className="fixed top-[120px] left-3 z-40 hidden items-center rounded-lg bg-white p-2 text-slate-800 shadow-md transition-all hover:bg-slate-100 focus:ring-2 focus:ring-slate-200 focus:outline-none xl:inline-flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:focus:ring-slate-600"
+          className="fixed left-3 z-40 hidden items-center rounded-lg bg-white p-2 text-slate-800 shadow-md transition-all hover:bg-slate-100 focus:ring-2 focus:ring-slate-200 focus:outline-none xl:inline-flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:focus:ring-slate-600"
+          style={{ top: headerHeight + 12 }}
           onClick={() => setExpanded(true)}
         >
           <IconLayoutSidebarLeftExpand className="h-5 w-5 dark:text-white" />
@@ -564,7 +559,7 @@ export function Sidebar({
           "fixed left-0 z-40 w-64 transition-transform",
           expanded ? "translate-x-0" : "-translate-x-full",
         )}
-        style={{ top: headerHeight, bottom: 0 }}
+        style={{ top: headerTop, bottom: 0 }}
         aria-label="Sidebar"
         ref={sidebarRef}
       >

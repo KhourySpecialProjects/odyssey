@@ -40,7 +40,7 @@ export function DropletLayoutShell({
       />
       <div
         className={cn(
-          "mx-auto w-full flex-1 items-center justify-center rounded-lg transition-all duration-300",
+          "mx-auto w-full flex-1 items-center justify-center rounded-lg transition-all duration-300 max-xl:pt-14",
           expanded ? "xl:pl-64" : "xl:pl-0",
         )}
       >

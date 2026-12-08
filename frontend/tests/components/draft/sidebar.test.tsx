@@ -963,6 +963,31 @@ describe("Sidebar", () => {
       expect(instance.disconnect).toHaveBeenCalled();
     });
   });
+  describe("header offset (ODY-1044)", () => {
+    it("puts the aside at the header and the open button 12px below it", () => {
+      const header = document.createElement("header");
+      header.setAttribute("data-site-header", "");
+      header.getBoundingClientRect = () => ({ height: 65 }) as DOMRect;
+      document.body.appendChild(header);
+      const { container } = render(
+        <Sidebar
+          user={mockUser as any}
+          droplet={mockDroplet as any}
+          availableDroplets={[]}
+          {...defaultProps}
+          expanded={false}
+        />,
+      );
+      expect(
+        screen.getByRole("complementary", { name: "Sidebar" }),
+      ).toHaveStyle({ top: "65px" });
+      expect(container.querySelector("button.fixed")).toHaveStyle({
+        top: "77px",
+      });
+      expect(container.innerHTML).not.toMatch(/top-\[(107|120)px\]/);
+      header.remove();
+    });
+  });
   describe("Badge section", () => {
     const picked = { dropletId: 1, title: "Test Droplet", emblemSvg: "<svg/>" };
     const renderBadge = (

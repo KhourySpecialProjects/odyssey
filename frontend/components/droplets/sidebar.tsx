@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/tooltip";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useHeaderOffset } from "@/hooks/use-header-offset";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Label } from "../ui/label";
 import { Progress } from "../ui/progress";
@@ -61,7 +62,7 @@ export default function Sidebar({
 }) {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [isCreatingDraft, setIsCreatingDraft] = useState(false);
-  const [headerHeight, setHeaderHeight] = useState(69);
+  const { height: headerHeight, top: headerTop } = useHeaderOffset();
   const sidebarRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -98,19 +99,12 @@ export default function Sidebar({
       : 0;
 
   useLayoutEffect(() => {
-    const updateHeaderHeight = () => {
-      const header = document.querySelector<HTMLElement>(".sticky.top-0.z-50");
-      if (header) setHeaderHeight(header.getBoundingClientRect().height);
-    };
-
     const handleResize = () => {
       if (window.innerWidth < 1280) {
         setExpanded(false);
       }
-      updateHeaderHeight();
     };
 
-    updateHeaderHeight();
     handleResize();
 
     window.addEventListener("resize", handleResize);
@@ -203,9 +197,10 @@ export default function Sidebar({
       {/* Mobile header - visible on small screens, hidden when sidebar is open */}
       <div
         className={cn(
-          "fixed top-[107px] right-0 left-0 z-40 w-full items-center gap-2 border-b border-b-slate-200 bg-white/80 px-3 py-2 text-sm backdrop-blur-sm xl:hidden dark:border-b-slate-700 dark:bg-slate-800/80",
+          "duration-base fixed right-0 left-0 z-40 w-full items-center gap-2 border-b border-b-slate-200 bg-white/80 px-3 py-2 text-sm backdrop-blur-sm transition-[top] ease-out motion-reduce:transition-none xl:hidden dark:border-b-slate-700 dark:bg-slate-800/80",
           expanded ? "hidden" : "inline-flex",
         )}
+        style={{ top: headerTop }}
       >
         <button
           aria-controls="sidebar"
@@ -232,7 +227,8 @@ export default function Sidebar({
         <button
           aria-controls="sidebar"
           type="button"
-          className="fixed top-[120px] left-3 z-40 hidden items-center rounded-lg bg-white p-2 text-slate-800 shadow-md transition-all hover:bg-slate-100 focus:ring-2 focus:ring-slate-200 focus:outline-none xl:inline-flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:focus:ring-slate-600"
+          className="fixed left-3 z-40 hidden items-center rounded-lg bg-white p-2 text-slate-800 shadow-md transition-all hover:bg-slate-100 focus:ring-2 focus:ring-slate-200 focus:outline-none xl:inline-flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:focus:ring-slate-600"
+          style={{ top: headerHeight + 12 }}
           onClick={() => setExpanded(true)}
         >
           <IconLayoutSidebarLeftExpand className="h-5 w-5 dark:text-white" />
@@ -247,7 +243,7 @@ export default function Sidebar({
           "fixed left-0 z-40 w-64 transition-transform",
           expanded ? "translate-x-0" : "-translate-x-full",
         )}
-        style={{ top: headerHeight, bottom: 0 }}
+        style={{ top: headerTop, bottom: 0 }}
         aria-label="Sidebar"
       >
         <div className="flex h-full flex-col overflow-y-auto border-r border-[#D0D5DD] bg-[#FCFCFD] py-4 xl:justify-between xl:pb-0 dark:border-slate-700 dark:bg-slate-900">

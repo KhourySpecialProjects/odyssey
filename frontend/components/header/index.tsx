@@ -93,6 +93,7 @@ export function Header({
 
   return (
     <header
+      data-site-header
       data-hidden={hidden || undefined}
       onFocus={() => setFocusWithin(true)}
       onBlur={onBlur}
