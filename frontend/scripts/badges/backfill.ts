@@ -18,6 +18,7 @@ import { fetchAPI } from "@/lib/utils";
 import {
   emptyState,
   isOldStyle,
+  lacksPromptVersion,
   parseBackfillArgv,
   parsePicks,
   planGeneration,
@@ -172,9 +173,11 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
 
   const stored = new Map<number, number>();
   const oldStyle = new Set<number>();
+  let noVersion = false;
   await runPool(targets, 4, async ({ droplet }) => {
     const options = await optionsOf(droplet.id);
     stored.set(droplet.id, options.length);
+    if (lacksPromptVersion(options)) noVersion = true;
     if (options.some((o) => isOldStyle(o.promptVersion)))
       oldStyle.add(droplet.id);
   });
@@ -189,6 +192,10 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
       oldStyle,
     },
   );
+  if (noVersion)
+    console.warn(
+      "Strapi doesn't report promptVersion; old-style redraw is off for this run (needs the ODY-1045 backend change).",
+    );
   console.log(
     `${rows.length} droplets read, ${targets.length} eligible: generate ${plan.generate.length}, reuse ${plan.reuse.length}, deferred ${plan.deferred.length}, old style redraws ${plan.generate.filter((id) => oldStyle.has(id)).length}, skipped ${skipped.length}`,
   );

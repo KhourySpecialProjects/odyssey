@@ -105,14 +105,19 @@ export function parseBackfillArgv(argv: string[]): BackfillArgs {
 
 const VERSION = /^badge-(\d{4}-\d{2}-\d{2})\.(\d+)$/;
 
-/** True when the options were drawn before the current palette; unknown versions count as old. */
+/** Old when drawn before the current palette; null or unparsable counts as old, absent (backend not reporting it) does not. */
 export function isOldStyle(promptVersion: string | null | undefined): boolean {
+  if (promptVersion === undefined) return false;
   const mine = VERSION.exec(promptVersion ?? "");
   if (!mine) return true;
   const since = VERSION.exec(PALETTE_SINCE) as RegExpExecArray;
   if (mine[1] !== since[1]) return mine[1] < since[1];
   return Number(mine[2]) < Number(since[2]);
 }
+
+/** True when any option lacks the `promptVersion` key, so the backend predates it. */
+export const lacksPromptVersion = (options: object[]) =>
+  options.some((o) => !("promptVersion" in o));
 
 export type SkipReason =
   | "not_found"

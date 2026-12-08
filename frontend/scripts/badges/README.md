@@ -86,3 +86,8 @@ droplets with no recorded user), `--dry-run`, `--yes` (skips the prompt).
 Picking makes the chosen option the droplet's badge. There is no reset route:
 undo is only by deleting the row in the Strapi admin (System Admin). Students
 see new badges within about 15 minutes (the picked-badge cache).
+
+Old-style redraw: stored options drawn before the current colour scheme are
+redrawn on a plain `generate`, even without `--regenerate`. This needs the
+ODY-1045 backend change (it reports each option's `promptVersion`) deployed
+first. Without it `generate` warns and leaves old options alone.

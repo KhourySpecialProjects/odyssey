@@ -1,6 +1,7 @@
 import {
   emptyState,
   isOldStyle,
+  lacksPromptVersion,
   parseBackfillArgv,
   optionsChanged,
   parsePicks,
@@ -452,7 +453,7 @@ describe("optionsChanged", () => {
 describe("isOldStyle", () => {
   it.each([
     [null, true],
-    [undefined, true],
+    [undefined, false],
     ["v1", true],
     ["badge-2026-12-03", true],
     ["badge-2026-12-02.9", true],
@@ -483,5 +484,17 @@ describe("renderPicks notes for old styles", () => {
     expect(renderPicks([{ ...base, oldStyle: true }], new Map())).toContain(
       "old style",
     );
+  });
+});
+
+describe("lacksPromptVersion", () => {
+  it.each([
+    ["key absent", [{ id: 1 }], true],
+    ["key null", [{ id: 1, promptVersion: null }], false],
+    ["key set", [{ id: 1, promptVersion: "v1" }], false],
+    ["one of two absent", [{ promptVersion: "v1" }, { id: 2 }], true],
+    ["no options", [], false],
+  ])("%s", (_l, options, expected) => {
+    expect(lacksPromptVersion(options)).toBe(expected);
   });
 });
