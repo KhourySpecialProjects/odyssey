@@ -1,5 +1,6 @@
 import {
   emptyState,
+  isOldStyle,
   parseBackfillArgv,
   optionsChanged,
   parsePicks,
@@ -102,13 +103,22 @@ describe("selectTargets", () => {
     [undefined, 9, [{ id: 9 }]],
     [3, 9, [{ id: 9 }]],
     [3, 3, []],
-  ])("with asUser %s and authors %j picks user %s", (asUser, userId, authors) => {
-    const { targets } = selectTargets(
-      [droplet({ isHidden: null, inReview: null, authorized_users: authors })],
-      { requestedIds: [], pickedIds: new Set(), asUser },
-    );
-    expect(targets.map((t) => t.userId)).toEqual([userId]);
-  });
+  ])(
+    "with asUser %s and authors %j picks user %s",
+    (asUser, userId, authors) => {
+      const { targets } = selectTargets(
+        [
+          droplet({
+            isHidden: null,
+            inReview: null,
+            authorized_users: authors,
+          }),
+        ],
+        { requestedIds: [], pickedIds: new Set(), asUser },
+      );
+      expect(targets.map((t) => t.userId)).toEqual([userId]);
+    },
+  );
 });
 
 describe("planGeneration", () => {
@@ -147,6 +157,28 @@ describe("planGeneration", () => {
         explicitIds: new Set(),
       }).generate,
     ).toEqual([1]);
+  });
+
+  it.each([
+    ["old style, no regenerate", [1], 5, [1], []],
+    ["old style, over the limit", [1, 2], 1, [1], [2]],
+    ["current style, no regenerate", [], 5, [], []],
+  ])("%s", (_l, old, limit, generate, deferred) => {
+    const ids = old.length > 1 ? old : [1];
+    const plan = planGeneration(
+      ids,
+      new Map(ids.map((id) => [id, 2])),
+      emptyState("x"),
+      {
+        regenerate: false,
+        explicitIds: new Set(),
+        limit,
+        oldStyle: new Set(old),
+      },
+    );
+    expect(plan.generate).toEqual(generate);
+    expect(plan.deferred).toEqual(deferred);
+    expect(plan.reuse).toEqual(old.length ? [] : [1]);
   });
 
   it("defers what is over the limit, in order", () => {
@@ -413,6 +445,43 @@ describe("optionsChanged", () => {
     };
     expect(renderPicks([entry], new Map([[1, 3]]))).toMatch(
       /^1 1 .*regenerated/m,
+    );
+  });
+});
+
+describe("isOldStyle", () => {
+  it.each([
+    [null, true],
+    [undefined, true],
+    ["v1", true],
+    ["badge-2026-12-03", true],
+    ["badge-2026-12-02.9", true],
+    ["badge-2025-12-04.1", true],
+    ["badge-2026-12-03.0", true],
+    ["badge-2026-12-03.1", false],
+    ["badge-2026-12-03.5", false],
+    ["badge-2026-12-03.10", false],
+    ["badge-2026-12-08.1", false],
+    ["badge-2027-01-01.1", false],
+  ])("%j -> %s", (version, expected) => {
+    expect(isOldStyle(version)).toBe(expected);
+  });
+});
+
+describe("renderPicks notes for old styles", () => {
+  const base = {
+    id: 1,
+    name: "N",
+    optionCount: 3,
+    changed: true,
+    source: "stored" as const,
+  };
+  it("notes a redraw and a kept old-style set", () => {
+    expect(renderPicks([{ ...base, redrawn: true }], new Map())).toContain(
+      "redrawn: old style",
+    );
+    expect(renderPicks([{ ...base, oldStyle: true }], new Map())).toContain(
+      "old style",
     );
   });
 });

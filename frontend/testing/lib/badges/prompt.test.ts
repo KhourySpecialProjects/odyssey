@@ -85,7 +85,9 @@ describe("prompts", () => {
     expect(long.user).toContain(
       "at most 40 characters by dropping filler words",
     );
-    expect(long.schema).toMatchObject({ required: ["title", "first", "second", "third"] });
+    expect(long.schema).toMatchObject({
+      required: ["title", "first", "second", "third"],
+    });
   });
 });
 

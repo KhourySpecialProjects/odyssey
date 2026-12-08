@@ -17,6 +17,7 @@ import {
 import { fetchAPI } from "@/lib/utils";
 import {
   emptyState,
+  isOldStyle,
   parseBackfillArgv,
   parsePicks,
   planGeneration,
@@ -170,8 +171,12 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     outcomes.push({ id: s.id, outcome: "skipped", reason: s.reason });
 
   const stored = new Map<number, number>();
+  const oldStyle = new Set<number>();
   await runPool(targets, 4, async ({ droplet }) => {
-    stored.set(droplet.id, (await optionsOf(droplet.id)).length);
+    const options = await optionsOf(droplet.id);
+    stored.set(droplet.id, options.length);
+    if (options.some((o) => isOldStyle(o.promptVersion)))
+      oldStyle.add(droplet.id);
   });
   const plan = planGeneration(
     targets.map((t) => t.droplet.id),
@@ -181,10 +186,11 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
       regenerate: args.regenerate,
       explicitIds: new Set(args.droplets),
       limit: args.limit,
+      oldStyle,
     },
   );
   console.log(
-    `${rows.length} droplets read, ${targets.length} eligible: generate ${plan.generate.length}, reuse ${plan.reuse.length}, deferred ${plan.deferred.length}, skipped ${skipped.length}`,
+    `${rows.length} droplets read, ${targets.length} eligible: generate ${plan.generate.length}, reuse ${plan.reuse.length}, deferred ${plan.deferred.length}, old style redraws ${plan.generate.filter((id) => oldStyle.has(id)).length}, skipped ${skipped.length}`,
   );
   if (args.dryRun) {
     console.log(summarize("Dry run", outcomes));
@@ -212,13 +218,19 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
       save(id, { status: "options", source: "stored" });
     outcomes.push({ id, outcome: "reused" });
   }
-  for (const id of plan.deferred) outcomes.push({ id, outcome: "deferred" });
+  for (const id of plan.deferred)
+    outcomes.push({
+      id,
+      outcome: "deferred",
+      reason: oldStyle.has(id) ? "old_style" : undefined,
+    });
 
   const { generateEmblemOptions } = await import("@/lib/badges/generate");
   const log = (id: number, outcome: string, reason?: string) => {
     outcomes.push({ id, outcome, reason });
     console.log(`droplet ${id}: ${outcome}${reason ? ` (${reason})` : ""}`);
   };
+  const redrawn = new Set<number>();
   const spent = { calls: 0, inputTokens: 0, outputTokens: 0 };
   await runPool(plan.generate, args.concurrency, async (id) => {
     const had = (stored.get(id) ?? 0) > 0;
@@ -250,7 +262,8 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
       });
       if (res.ok) {
         save(id, { status: "options", source: "generated" });
-        return log(id, "saved");
+        if (oldStyle.has(id)) redrawn.add(id);
+        return log(id, "saved", oldStyle.has(id) ? "old_style" : undefined);
       }
       if (res.error !== "conflict") return fail(res.error);
       let pickedNow: boolean;
@@ -309,14 +322,29 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     reviewed.push([id, ids]);
     const name = rowOf.get(id)?.name ?? old.name ?? `droplet ${id}`;
     const source = old.source ?? "stored";
+    const stillOld = options.some((o) => isOldStyle(o.promptVersion));
     results.push({
       name,
       dropletId: id,
-      note: source === "stored" ? "author's options" : undefined,
+      note:
+        [
+          source === "stored" ? "author's options" : "",
+          stillOld ? "old style" : "",
+        ]
+          .filter(Boolean)
+          .join(", ") || undefined,
       options,
       usage: { calls: 0, inputTokens: 0, outputTokens: 0 },
     });
-    entries.push({ id, name, optionCount: options.length, changed, source });
+    entries.push({
+      id,
+      name,
+      optionCount: options.length,
+      changed,
+      source,
+      redrawn: redrawn.has(id),
+      oldStyle: stillOld,
+    });
   }
   const title = "Badge backfill review";
   const css = await badgeCss(renderPreview(results, "", title));

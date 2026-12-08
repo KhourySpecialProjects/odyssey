@@ -263,7 +263,10 @@ describe("generateEmblemOptions", () => {
   it("gives [] and makes no draws when the ideas call fails twice", async () => {
     const { client, create } = fakeClient(
       [],
-      [() => reply({}, "refusal"), () => reply({ first: "", second: "", third: "" })],
+      [
+        () => reply({}, "refusal"),
+        () => reply({ first: "", second: "", third: "" }),
+      ],
     );
     const res = await run(client);
     expect(res.options).toEqual([]);

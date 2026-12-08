@@ -1,6 +1,10 @@
 // Pure helpers for backfill.ts (ODY-1045). Nothing server-only is imported here.
 import type { BadgeDroplet } from "@/lib/badges/prompt";
-import { BADGE_MODEL, BADGE_PROMPT_VERSION } from "@/lib/badges/prompt";
+import {
+  BADGE_MODEL,
+  BADGE_PROMPT_VERSION,
+  PALETTE_SINCE,
+} from "@/lib/badges/prompt";
 import type { BadgeOptionInput } from "@/types/droplet-badge";
 
 export type RawDroplet = {
@@ -99,6 +103,17 @@ export function parseBackfillArgv(argv: string[]): BackfillArgs {
   return args;
 }
 
+const VERSION = /^badge-(\d{4}-\d{2}-\d{2})\.(\d+)$/;
+
+/** True when the options were drawn before the current palette; unknown versions count as old. */
+export function isOldStyle(promptVersion: string | null | undefined): boolean {
+  const mine = VERSION.exec(promptVersion ?? "");
+  if (!mine) return true;
+  const since = VERSION.exec(PALETTE_SINCE) as RegExpExecArray;
+  if (mine[1] !== since[1]) return mine[1] < since[1];
+  return Number(mine[2]) < Number(since[2]);
+}
+
 export type SkipReason =
   | "not_found"
   | "not_published"
@@ -185,7 +200,12 @@ export function planGeneration(
   targetIds: number[],
   storedCount: Map<number, number>,
   state: RunState,
-  opts: { regenerate: boolean; explicitIds: Set<number>; limit?: number },
+  opts: {
+    regenerate: boolean;
+    explicitIds: Set<number>;
+    limit?: number;
+    oldStyle?: Set<number>;
+  },
 ) {
   const generate: number[] = [];
   const reuse: number[] = [];
@@ -195,9 +215,10 @@ export function planGeneration(
     const saved = state.droplets[String(id)];
     const savedHere =
       saved?.status === "options" && saved.source === "generated";
-    const reuseIt = stored
-      ? !opts.regenerate || (savedHere && !opts.explicitIds.has(id))
-      : false;
+    const reuseIt =
+      stored && !opts.oldStyle?.has(id)
+        ? !opts.regenerate || (savedHere && !opts.explicitIds.has(id))
+        : false;
     if (reuseIt) reuse.push(id);
     else if (opts.limit !== undefined && generate.length >= opts.limit)
       deferred.push(id);
@@ -214,6 +235,8 @@ type PickEntry = {
   optionCount: number;
   changed: boolean;
   source: "generated" | "stored";
+  redrawn?: boolean;
+  oldStyle?: boolean;
 };
 
 /** The picks file: one line per droplet, earlier choices kept unless the options changed. */
@@ -232,6 +255,8 @@ export function renderPicks(
         : 1;
     const notes = [
       e.changed && previous.has(e.id) ? "regenerated" : "",
+      e.redrawn ? "redrawn: old style" : "",
+      e.oldStyle ? "old style" : "",
       e.source === "stored" ? "author's options" : "",
     ].filter(Boolean);
     const name = e.name.replace(/\s+/g, " ").trim();
