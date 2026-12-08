@@ -2,15 +2,24 @@ import { act, renderHook } from "@testing-library/react";
 import { useHeaderOffset } from "@/hooks/use-header-offset";
 
 // Fixed elements sit under the site header (ODY-1044). jsdom has no layout,
-// so the header's height is stubbed.
+// so heights are stubbed. The header lives in the layout's sticky wrapper with
+// the banners around it (`banners`: their total height, 0 in production).
 
-const makeHeader = (height: number, hidden = false) => {
+const stub = (el: HTMLElement, height: number) => {
+  el.getBoundingClientRect = () => ({ height }) as DOMRect;
+};
+
+const makeHeader = (height: number, hidden = false, banners = 0) => {
+  const stack = document.createElement("div");
+  stack.setAttribute("data-site-header-stack", "");
   const header = document.createElement("header");
   header.setAttribute("data-site-header", "");
   if (hidden) header.setAttribute("data-hidden", "true");
-  header.getBoundingClientRect = () => ({ height }) as DOMRect;
-  document.body.appendChild(header);
-  return header;
+  stub(header, height);
+  stub(stack, height + banners);
+  stack.appendChild(header);
+  document.body.appendChild(stack);
+  return { header, stack };
 };
 
 // The header only slides away below md, so `top` depends on the media query.
@@ -60,19 +69,37 @@ describe("useHeaderOffset", () => {
   });
 
   it("measures the header and follows resizes", () => {
-    const header = makeHeader(65);
+    const { header, stack } = makeHeader(65);
     const { result } = renderHook(() => useHeaderOffset());
     expect(result.current).toEqual({ height: 65, top: 65 });
     expect(resizeObserver.observe).toHaveBeenCalledWith(header);
+    expect(resizeObserver.observe).toHaveBeenCalledWith(stack);
 
-    header.getBoundingClientRect = () => ({ height: 80 }) as DOMRect;
+    stub(header, 80);
+    stub(stack, 80);
     act(() => resizeCallback());
     expect(result.current).toEqual({ height: 80, top: 80 });
   });
 
+  // Off production a 24px environment banner sits above the header.
+  it("counts the banners stacked with the header, even once it slides away", () => {
+    makeHeader(65, false, 24);
+    expect(renderHook(() => useHeaderOffset()).result.current).toEqual({
+      height: 89,
+      top: 89,
+    });
+    document.body.innerHTML = "";
+    mockBelowMd(true);
+    makeHeader(65, true, 24);
+    expect(renderHook(() => useHeaderOffset()).result.current).toEqual({
+      height: 89,
+      top: 24,
+    });
+  });
+
   it("returns top 0 while data-hidden is set below md, and back when it clears", async () => {
     mockBelowMd(true);
-    const header = makeHeader(65, true);
+    const { header } = makeHeader(65, true);
     const { result } = renderHook(() => useHeaderOffset());
     expect(result.current).toEqual({ height: 65, top: 0 });
 
