@@ -51,7 +51,8 @@ Resume rules: droplets that already have stored options are reused, not
 regenerated. `--regenerate` redraws them, except those this directory already
 saved; name those with `--droplet` to redraw them. After a crash, run the same
 command again. The one gap is a crash between a Claude response and its save,
-which can pay for at most `--concurrency` droplets twice.
+which can pay for at most `--concurrency` droplets twice. Do not run two
+`generate`s at once against the same host: they share `state.json`.
 
 Until a pick happens, the stored options show in the author's picker. A 409 on
 save is logged (`emblem_conflict`, or `picked_meanwhile`) and the run moves on.

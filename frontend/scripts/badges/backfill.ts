@@ -17,6 +17,7 @@ import {
   emptyState,
   parseBackfillArgv,
   planGeneration,
+  reviewIneligible,
   renderPicks,
   runDirName,
   runPool,
@@ -121,7 +122,9 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   const state: RunState = fs.existsSync(stateFile)
     ? JSON.parse(fs.readFileSync(stateFile, "utf8"))
     : emptyState(url);
-  if (state.strapiUrl !== url)
+  if (state.version !== 1)
+    throw new Error(`${stateFile} has an unknown version; move it aside`);
+  if (new URL(state.strapiUrl).origin !== new URL(url).origin)
     throw new Error(
       `${stateFile} belongs to ${state.strapiUrl}, not this host`,
     );
@@ -163,9 +166,11 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   const userOf = new Map(targets.map((t) => [t.droplet.id, t.userId]));
   const rowOf = new Map(rows.map((r) => [r.id, r]));
   const save = (id: number, patch: Omit<DropletState, "updatedAt">) => {
+    const prev = state.droplets[String(id)];
     state.droplets[String(id)] = {
       ...patch,
-      userId: userOf.get(id) ?? state.droplets[String(id)]?.userId,
+      name: rowOf.get(id)?.name ?? patch.name ?? prev?.name,
+      userId: userOf.get(id) ?? prev?.userId,
       updatedAt: new Date().toISOString(),
     };
     writeAtomic(stateFile, JSON.stringify(state, null, 2));
@@ -183,27 +188,33 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     outcomes.push({ id, outcome, reason });
     console.log(`droplet ${id}: ${outcome}${reason ? ` (${reason})` : ""}`);
   };
+  const spent = { calls: 0, inputTokens: 0, outputTokens: 0 };
   await runPool(plan.generate, args.concurrency, async (id) => {
     const had = (stored.get(id) ?? 0) > 0;
-    const keep = had
-      ? {
-          status: "options" as const,
-          source: state.droplets[String(id)]?.source ?? ("stored" as const),
-        }
-      : { status: "failed" as const };
     const fail = (reason: string) => {
-      save(id, { ...keep, reason: had ? undefined : reason });
+      if (had)
+        save(id, {
+          status: "options",
+          source: state.droplets[String(id)]?.source ?? "stored",
+        });
+      else save(id, { status: "failed", reason });
       log(id, "failed", reason);
     };
+    const row = rowOf.get(id);
+    const userId = userOf.get(id);
+    if (!row || userId === undefined) return fail("missing_target");
     try {
-      const { options } = await generateEmblemOptions(
-        toBadgeDroplet(rowOf.get(id) as RawDroplet),
+      const { options, usage } = await generateEmblemOptions(
+        toBadgeDroplet(row),
         { regenerate: had, deadline: Date.now() + DEADLINE_MS },
       );
+      spent.calls += usage.calls;
+      spent.inputTokens += usage.inputTokens;
+      spent.outputTokens += usage.outputTokens;
       if (!options.length) return fail("generation_empty");
       const res = await storeBadgeOptions({
         dropletId: id,
-        userId: userOf.get(id) as number,
+        userId,
         options: options.map(toOptionInput),
       });
       if (res.ok) {
@@ -211,7 +222,13 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
         return log(id, "saved");
       }
       if (res.error !== "conflict") return fail(res.error);
-      if ((await pickedIdsOf([id])).has(id)) {
+      let pickedNow: boolean;
+      try {
+        pickedNow = (await pickedIdsOf([id])).has(id);
+      } catch {
+        return fail("conflict_check_failed");
+      }
+      if (pickedNow) {
         save(id, { status: "picked", reason: "picked_meanwhile" });
         return log(id, "skipped", "picked_meanwhile");
       }
@@ -226,20 +243,32 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     .filter(([, s]) => s.status === "options")
     .map(([id]) => Number(id))
     .sort((a, b) => a - b);
+  const missing = reviewIds.filter((id) => !rowOf.has(id));
+  if (missing.length)
+    for (const r of await loadRows(missing)) rowOf.set(r.id, r);
+  const reasons = reviewIneligible(
+    reviewIds.flatMap((id) => rowOf.get(id) ?? []),
+    reviewIds,
+    await pickedIdsOf(reviewIds),
+  );
   const fresh = new Map<number, Awaited<ReturnType<typeof optionsOf>>>();
-  await runPool(reviewIds, 4, async (id) => {
-    fresh.set(id, await optionsOf(id));
-  });
-  const picked = await pickedIdsOf(reviewIds);
+  await runPool(
+    reviewIds.filter((id) => !reasons.has(id)),
+    4,
+    async (id) => {
+      fresh.set(id, await optionsOf(id));
+    },
+  );
   const results: PreviewResult[] = [];
   const entries = [];
   for (const id of reviewIds) {
+    const why = reasons.get(id);
     const options = fresh.get(id) ?? [];
-    if (picked.has(id) || !options.length) {
-      save(id, {
-        status: picked.has(id) ? "picked" : "failed",
-        reason: picked.has(id) ? "picked_meanwhile" : "options_gone",
-      });
+    if (why || !options.length) {
+      const picked = why === "picked";
+      const reason = picked ? "picked_meanwhile" : why ?? "options_gone";
+      save(id, { status: picked ? "picked" : "failed", reason });
+      outcomes.push({ id, outcome: picked ? "picked" : "dropped", reason });
       continue;
     }
     const old = state.droplets[String(id)];
@@ -247,7 +276,7 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     const changed =
       old.reviewOptionIds !== undefined && !sameIds(old.reviewOptionIds, ids);
     save(id, { ...old, reviewOptionIds: ids });
-    const name = rowOf.get(id)?.name ?? `droplet ${id}`;
+    const name = rowOf.get(id)?.name ?? old.name ?? `droplet ${id}`;
     const source = old.source ?? "stored";
     results.push({
       name,
@@ -266,6 +295,9 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   writeAtomic(picksFile, renderPicks(entries, new Map()));
 
   console.log(summarize("Generate", outcomes));
+  console.log(
+    `Claude: ${spent.calls} calls, ${spent.inputTokens} input tokens, ${spent.outputTokens} output tokens`,
+  );
   console.log(`Review: ${path.relative(process.cwd(), reviewFile)}`);
   console.log(`Picks: ${path.relative(process.cwd(), picksFile)}`);
 }
