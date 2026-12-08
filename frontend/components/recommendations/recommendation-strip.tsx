@@ -42,7 +42,7 @@ export function RecommendationStrip({
             variant="outline"
             onClick={onRefresh}
             disabled={isLoading}
-            className="rounded-lg border-[#d0d5dd] text-[#344054] shadow-[0_1px_1px_rgba(16,24,40,0.05)] dark:border-slate-600 dark:text-slate-200"
+            className="rounded-lg border-[#d0d5dd] text-[#344054] shadow-xs dark:border-slate-600 dark:text-slate-200"
           >
             <RefreshCw aria-hidden size={16} absoluteStrokeWidth />
             Refresh

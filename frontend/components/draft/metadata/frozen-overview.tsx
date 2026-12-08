@@ -69,7 +69,7 @@ function Pill({ name }: { name: string }) {
   return (
     <Badge
       variant="outline"
-      className={cn("rounded-[16px] border-0", colors.bg, colors.text)}
+      className={cn("rounded-2xl border-0", colors.bg, colors.text)}
     >
       {uppercaseFirstChar(name)}
     </Badge>

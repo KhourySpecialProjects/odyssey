@@ -23,7 +23,7 @@ export const RULE_ICONS = {
 } satisfies Record<RecommendationRule, LucideIcon>;
 
 const BADGE =
-  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium";
+  "pointer-events-none rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium";
 
 type RecommendationTileProps = {
   recommendation: Recommendation;

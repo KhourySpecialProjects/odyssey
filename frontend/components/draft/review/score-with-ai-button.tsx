@@ -138,7 +138,7 @@ export function ScoreWithAiButton({ dropletId }: { dropletId: number }) {
         type="button"
         onClick={start}
         disabled={starting || active}
-        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#D0D5DD] bg-white px-4 text-sm font-medium whitespace-nowrap text-[#344054] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-slate-800"
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#D0D5DD] bg-white px-4 text-sm font-medium whitespace-nowrap text-[#344054] shadow-xs transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-slate-800"
       >
         <IconSparkles
           className={cn("h-4 w-4", active && "animate-pulse")}

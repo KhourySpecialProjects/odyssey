@@ -179,7 +179,7 @@ export function SectionCard({
         "rounded-xl border bg-white dark:bg-[#131c2e]",
         expanded && "pb-2",
         viewing
-          ? "border-[#2D7597] shadow-[0_0_0_1px_#2D7597]"
+          ? "ring-brand border-[#2D7597] ring-1"
           : "border-[#D0D5DD] dark:border-[#33425c]",
       )}
     >

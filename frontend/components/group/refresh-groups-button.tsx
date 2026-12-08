@@ -43,7 +43,7 @@ export function RefreshGroupsButton() {
       aria-disabled={isRefreshing}
       aria-busy={isRefreshing}
       className={cn(
-        "flex items-center gap-2 rounded-[12px] border border-slate-200 bg-[#FCFCFD] text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
+        "flex items-center gap-2 rounded-xl border border-slate-200 bg-[#FCFCFD] text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
         "aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
       )}
     >

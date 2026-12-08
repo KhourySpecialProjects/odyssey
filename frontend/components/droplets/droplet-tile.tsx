@@ -235,7 +235,7 @@ export function DropletTile({
           <div className="space-y-3">
             <div className="flex flex-none flex-row flex-wrap gap-1.5">
               {droplet.status == "draft" ? (
-                <span className="inline-flex items-center rounded-[16px] bg-slate-200 px-[9px] py-[4px] text-sm leading-[18px] font-medium text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center rounded-2xl bg-slate-200 px-[9px] py-[4px] text-sm leading-[18px] font-medium text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
                   Draft
                 </span>
               ) : null}
@@ -270,7 +270,7 @@ export function DropletTile({
                 <Badge
                   variant="outline"
                   className={cn(
-                    "pointer-events-none rounded-[16px] border bg-white px-[9px] py-[4px] text-sm leading-[18px] font-medium dark:bg-transparent",
+                    "pointer-events-none rounded-2xl border bg-white px-[9px] py-[4px] text-sm leading-[18px] font-medium dark:bg-transparent",
                     getCompletionBadgeColor(),
                   )}
                 >
@@ -281,7 +281,7 @@ export function DropletTile({
               <Badge
                 variant="outline"
                 className={cn(
-                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
+                  "pointer-events-none rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getTagColors(droplet.focusArea).bg,
                   getTagColors(droplet.focusArea).text,
                 )}
@@ -291,7 +291,7 @@ export function DropletTile({
               <Badge
                 variant="outline"
                 className={cn(
-                  "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
+                  "pointer-events-none rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                   getTagColors(droplet.type).bg,
                   getTagColors(droplet.type).text,
                 )}
@@ -303,7 +303,7 @@ export function DropletTile({
                   key={tag.id}
                   variant="outline"
                   className={cn(
-                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
+                    "pointer-events-none rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                     getTagColors(tag.name).bg,
                     getTagColors(tag.name).text,
                   )}
@@ -314,7 +314,7 @@ export function DropletTile({
               {droplet.difficulty && (
                 <Badge
                   className={cn(
-                    "pointer-events-none rounded-[16px] border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
+                    "pointer-events-none rounded-2xl border-0 px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                     getDifficultyBadgeColor(droplet.difficulty),
                   )}
                   variant="outline"

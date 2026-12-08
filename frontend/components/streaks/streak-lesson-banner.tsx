@@ -17,7 +17,7 @@ import { useStreakStore } from "@/stores/streak-store";
 import { StreakBurst, StreakGlow, StreakIcon } from "./streak-icon";
 
 const card =
-  "relative flex w-full max-w-xl items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 pr-10 shadow-[0_8px_30px_rgba(16,24,40,0.08)] dark:border-slate-700 dark:bg-slate-900";
+  "relative flex w-full max-w-xl items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 pr-10 shadow-lg dark:border-slate-700 dark:bg-slate-900";
 
 /** How long the lit card stays up when it pops up over the page */
 const STREAK_POPUP_MS = 6000;

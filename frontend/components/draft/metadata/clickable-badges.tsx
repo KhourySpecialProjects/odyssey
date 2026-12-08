@@ -226,7 +226,7 @@ export function ClickableBadges({
         >
           <span
             className={cn(
-              "inline-flex items-center rounded-[16px] px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
+              "inline-flex items-center rounded-2xl px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
               getTagColors(localFocusArea).bg,
               getTagColors(localFocusArea).text,
             )}
@@ -278,7 +278,7 @@ export function ClickableBadges({
         >
           <span
             className={cn(
-              "inline-flex items-center rounded-[16px] px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
+              "inline-flex items-center rounded-2xl px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
               getTagColors(localType).bg,
               getTagColors(localType).text,
             )}
@@ -331,7 +331,7 @@ export function ClickableBadges({
         >
           <span
             className={cn(
-              "inline-flex items-center rounded-[16px] px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
+              "inline-flex items-center rounded-2xl px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
               getTagColors(tag.name).bg,
               getTagColors(tag.name).text,
             )}
@@ -349,7 +349,7 @@ export function ClickableBadges({
         >
           <span
             className={cn(
-              "inline-flex items-center rounded-[16px] px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
+              "inline-flex items-center rounded-2xl px-[9px] py-[4px] text-sm leading-[18px] font-medium opacity-90 hover:brightness-75",
               localDifficulty
                 ? getDifficultyBadgeColor(localDifficulty.toLowerCase())
                 : "bg-slate-200 text-slate-600 dark:bg-slate-600 dark:text-slate-300",

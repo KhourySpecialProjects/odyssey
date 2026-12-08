@@ -1160,7 +1160,7 @@ export function CommentLayer({
               openWords(selectionButton.anchor, range);
             }
           }}
-          className="absolute z-30 inline-flex h-[34px] items-center gap-1.5 rounded-full bg-slate-900 px-3 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,0.12)] hover:bg-[var(--rc-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rc-accent)] dark:bg-slate-100 dark:text-slate-900"
+          className="absolute z-30 inline-flex h-[34px] items-center gap-1.5 rounded-full bg-slate-900 px-3 text-sm font-semibold text-white shadow-lg hover:bg-[var(--rc-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rc-accent)] dark:bg-slate-100 dark:text-slate-900"
           style={{
             left: Math.max(0, selectionButton.position.centerX - 55),
             top:
