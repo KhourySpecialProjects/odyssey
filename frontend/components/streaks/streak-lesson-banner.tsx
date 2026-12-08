@@ -329,8 +329,9 @@ export function StreakLessonBanner({
   };
 
   return (
-    // One status region for both cards, so screen readers hear the change
-    <div role="status" className="mb-12 flex justify-end">
+    // One live region for both cards, so screen readers hear the change.
+    // aria-live, not role="status": the footer counts [role="status"] as answered quizzes
+    <div aria-live="polite" aria-atomic className="mb-12 flex justify-end">
       {closedOn[showing] === streak.today ? null : streak.litToday ? (
         <LitCard
           current={streak.current}

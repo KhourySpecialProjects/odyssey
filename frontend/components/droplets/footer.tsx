@@ -19,6 +19,10 @@ import {
   StreakLessonBanner,
 } from "@/components/streaks/streak-lesson-banner";
 
+// Scoped to check-ins: other [role="status"] regions (streak banner) don't count
+const QUESTION = '[data-check-in] [role="question"]';
+const RESULT = '[data-check-in] [role="status"]';
+
 type PaginationProps = {
   link: string;
   name: string;
@@ -122,8 +126,8 @@ export default function DropletFooter({
     const target =
       checkIns.find(
         (el) =>
-          el.querySelectorAll('[role="question"]').length !==
-          el.querySelectorAll('[role="status"]').length,
+          el.querySelectorAll(QUESTION).length !==
+          el.querySelectorAll(RESULT).length,
       ) ?? checkIns[0];
     if (!target) return;
     target.scrollIntoView({
@@ -141,14 +145,23 @@ export default function DropletFooter({
       return;
     }
 
+    // Once unlocked, hiding a result badge (View Answer) must not re-lock
+    let unlocked = false;
     const checkQuizAnswers = () => {
-      const questions = document.querySelectorAll('[role="question"]');
+      if (
+        unlocked ||
+        (currentLessonId && isLessonQuizCompleted(currentLessonId))
+      ) {
+        unlocked = true;
+        setCanProceed(true);
+        return;
+      }
+      const questions = document.querySelectorAll(QUESTION);
       if (!questions || questions.length === 0) {
         setCanProceed(true);
         return;
       }
-      const completedQuizQuestions =
-        document.querySelectorAll('[role="status"]');
+      const completedQuizQuestions = document.querySelectorAll(RESULT);
       if (questions.length !== completedQuizQuestions.length) {
         setCanProceed(false);
         return;
@@ -161,8 +174,9 @@ export default function DropletFooter({
         },
       );
 
-      if (allAnsweredCorrectly && currentLessonId) {
-        markLessonQuizCompleted(currentLessonId);
+      if (allAnsweredCorrectly) {
+        unlocked = true;
+        if (currentLessonId) markLessonQuizCompleted(currentLessonId);
       }
 
       setCanProceed(allAnsweredCorrectly);

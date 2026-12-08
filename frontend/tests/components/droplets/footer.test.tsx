@@ -425,13 +425,30 @@ describe("DropletFooter", () => {
   });
 
   describe("Quiz Validation - With Quizzes", () => {
+    const addCheckIn = () => {
+      const section = document.createElement("section");
+      section.setAttribute("data-check-in", "");
+      document.body.appendChild(section);
+      return section;
+    };
+    const addPair = (parent: HTMLElement, text: string) => {
+      const q = document.createElement("div");
+      q.setAttribute("role", "question");
+      const r = document.createElement("div");
+      r.setAttribute("role", "status");
+      r.textContent = text;
+      parent.append(q, r);
+      return r;
+    };
+
     it("blocks proceeding when quiz questions are unanswered", () => {
       (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
 
       // Add quiz questions to DOM
       const question = document.createElement("div");
       question.setAttribute("role", "question");
-      document.body.appendChild(question);
+      checkIn.appendChild(question);
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
@@ -440,6 +457,7 @@ describe("DropletFooter", () => {
 
     it("allows proceeding when all questions answered correctly", () => {
       (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
 
       // Add matched quiz questions and status
       const question = document.createElement("div");
@@ -448,8 +466,8 @@ describe("DropletFooter", () => {
       status.setAttribute("role", "status");
       status.textContent = "Right!";
 
-      document.body.appendChild(question);
-      document.body.appendChild(status);
+      checkIn.appendChild(question);
+      checkIn.appendChild(status);
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
@@ -459,6 +477,7 @@ describe("DropletFooter", () => {
 
     it("blocks when not all questions answered correctly", () => {
       (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
 
       const question1 = document.createElement("div");
       question1.setAttribute("role", "question");
@@ -473,10 +492,10 @@ describe("DropletFooter", () => {
       status2.setAttribute("role", "status");
       status2.textContent = "Wrong!";
 
-      document.body.appendChild(question1);
-      document.body.appendChild(question2);
-      document.body.appendChild(status1);
-      document.body.appendChild(status2);
+      checkIn.appendChild(question1);
+      checkIn.appendChild(question2);
+      checkIn.appendChild(status1);
+      checkIn.appendChild(status2);
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
@@ -485,6 +504,7 @@ describe("DropletFooter", () => {
 
     it("blocks when question count doesn't match status count", () => {
       (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
 
       const question1 = document.createElement("div");
       question1.setAttribute("role", "question");
@@ -495,9 +515,9 @@ describe("DropletFooter", () => {
       status.setAttribute("role", "status");
       status.textContent = "Right!";
 
-      document.body.appendChild(question1);
-      document.body.appendChild(question2);
-      document.body.appendChild(status);
+      checkIn.appendChild(question1);
+      checkIn.appendChild(question2);
+      checkIn.appendChild(status);
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
@@ -506,6 +526,7 @@ describe("DropletFooter", () => {
 
     it("checks for 'right' case-insensitively", () => {
       (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
 
       const question = document.createElement("div");
       question.setAttribute("role", "question");
@@ -513,11 +534,51 @@ describe("DropletFooter", () => {
       status.setAttribute("role", "status");
       status.textContent = "RIGHT!"; // Uppercase
 
-      document.body.appendChild(question);
-      document.body.appendChild(status);
+      checkIn.appendChild(question);
+      checkIn.appendChild(status);
 
       render(<DropletFooter droplet={mockDroplet as any} />);
 
+      expect(screen.queryByText(/Answer the check-in/)).not.toBeInTheDocument();
+    });
+
+    it("unlocks with answered check-ins despite an unrelated status region", () => {
+      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
+      addPair(checkIn, "That's Right!");
+      addPair(checkIn, "That's Right!");
+      const banner = document.createElement("div");
+      banner.setAttribute("role", "status");
+      document.body.appendChild(banner);
+
+      render(<DropletFooter droplet={mockDroplet as any} />);
+
+      expect(screen.queryByText(/Answer the check-in/)).not.toBeInTheDocument();
+    });
+
+    it("stays locked while one check-in says Not Quite", () => {
+      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
+      addPair(checkIn, "That's Right!");
+      addPair(checkIn, "Not Quite");
+
+      render(<DropletFooter droplet={mockDroplet as any} />);
+
+      expect(screen.getByText(/Answer the check-in/)).toBeInTheDocument();
+    });
+
+    it("stays unlocked when a result badge is removed afterwards", async () => {
+      (usePathname as jest.Mock).mockReturnValue("/d/test-droplet/lesson-1");
+      const checkIn = addCheckIn();
+      const badge = addPair(checkIn, "That's Right!");
+
+      render(<DropletFooter droplet={mockDroplet as any} />);
+      expect(screen.queryByText(/Answer the check-in/)).not.toBeInTheDocument();
+
+      badge.remove();
+      checkIn.setAttribute("class", "changed");
+
+      await waitFor(() => expect(checkIn).toHaveClass("changed"));
       expect(screen.queryByText(/Answer the check-in/)).not.toBeInTheDocument();
     });
   });
