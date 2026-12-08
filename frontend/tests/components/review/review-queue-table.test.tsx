@@ -29,6 +29,18 @@ describe("waitingText", () => {
 });
 
 describe("ReviewQueueTable", () => {
+  it("is named by the heading it is labelled by", () => {
+    render(
+      <>
+        <h2 id="q">Submitted for review</h2>
+        <ReviewQueueTable now={NOW} drafts={[droplet()]} labelledBy="q" />
+      </>,
+    );
+    expect(
+      screen.getByRole("table", { name: "Submitted for review" }),
+    ).toBeInTheDocument();
+  });
+
   it("lists the newest submission first", () => {
     render(
       <ReviewQueueTable
