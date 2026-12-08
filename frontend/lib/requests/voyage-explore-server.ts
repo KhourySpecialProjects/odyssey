@@ -8,7 +8,7 @@ import { fetchAPI } from "@/lib/utils";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import type { Voyage, VoyageNodeCompletion } from "@/types";
 
-/** Published voyages with what the card needs: island titles and focus areas. */
+/** Published voyages with what the card needs: island titles, focus areas and the tags their tones come from. */
 export async function getExploreVoyages(): Promise<Voyage[]> {
   return await fetchAPI<Voyage[]>("/voyages", {
     urlParams: {
@@ -30,10 +30,16 @@ export async function getExploreVoyages(): Promise<Voyage[]> {
           populate: {
             playlist: {
               fields: ["id", "slug", "name"],
-              populate: { droplets: { fields: ["id", "focusArea"] } },
+              populate: {
+                droplets: {
+                  fields: ["id", "focusArea"],
+                  populate: { tags: { fields: ["slug", "name"] } },
+                },
+              },
             },
             droplet: {
               fields: ["id", "slug", "name", "status", "focusArea"],
+              populate: { tags: { fields: ["slug", "name"] } },
             },
             parentNode: { fields: ["id"] },
           },

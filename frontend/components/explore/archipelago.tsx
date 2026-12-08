@@ -3,174 +3,174 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { cardTone, cardToneClass } from "@/lib/card-tone";
-import {
-  ARCHIPELAGO_H,
-  ARCHIPELAGO_W,
-  MAX_ISLANDS,
-  layoutIslands,
-  routePath,
-} from "@/lib/archipelago-layout";
-import { FOCUS_ICONS } from "./content-card";
+import { chainGeometry, CHAIN_MAX } from "@/lib/cover-art";
 import type { Droplet } from "@/types";
+import {
+  BadgeDisc,
+  BadgeGlyph,
+  ChartGrid,
+  ChartWaves,
+  CompassRose,
+  Flag,
+  IslandBody,
+  RoutePath,
+  SailBoat,
+} from "./cover-art";
 
-export type ArchipelagoDroplet = Pick<Droplet, "id" | "tags" | "focusArea"> & {
-  name?: string;
-};
+export { CHAIN_MAX };
+
+/** One island of a chain: a droplet, or a voyage node standing in for one. */
+export interface ChainStop {
+  key: string | number;
+  /** `cov-<subject>` class of this island's own droplet. */
+  toneClass: string;
+  focusArea: string;
+  emblemUrl?: string | null;
+  done: boolean;
+}
+
+export type ArchipelagoDroplet = Pick<Droplet, "id"> &
+  Parameters<typeof cardTone>[0] & { focusArea: string };
+
+/** A playlist's droplets as chain stops, each in its own subject tone. */
+export function dropletStops(
+  droplets: ArchipelagoDroplet[],
+  emblemUrls: Record<number, string> = {},
+  finishedIds?: ReadonlySet<number>,
+): ChainStop[] {
+  return droplets.map((d) => ({
+    key: d.id,
+    toneClass: cardToneClass(d),
+    focusArea: d.focusArea,
+    emblemUrl: emblemUrls[d.id],
+    done: finishedIds?.has(d.id) ?? false,
+  }));
+}
+
+/** `cov-<subject>` of the first droplet that has one, for the banner's sea. */
+export const firstToneClass = (
+  droplets: Parameters<typeof cardTone>[0][],
+): string => (droplets[0] ? cardToneClass(droplets[0]) : "cov-tools");
 
 interface ArchipelagoProps {
   slug: string;
-  droplets: ArchipelagoDroplet[];
-  emblemUrls?: Record<number, string>;
-  /** Ids of the droplets the learner has finished. */
-  finishedIds?: ReadonlySet<number>;
-  /** The next unfinished droplet, once the playlist is started. */
-  nextId?: number | null;
+  stops: ChainStop[];
+  /** Sets the sea colour (and the boat's); each island keeps its own. */
+  toneClass: string;
+  /** True once the learner has begun: shows the boat and the "you are here" ring. */
+  started?: boolean;
 }
 
 /**
- * The playlist banner: its first five droplets as islands joined by a dotted
- * route. Each island wears its droplet's subject colours and picked-badge
- * emblem (or the focus-area icon). Decorative, so hidden from assistive tech.
+ * The playlist and voyage banner: a sea chart with one island per droplet (at
+ * most five, then a "+N" chip) joined by a route that is solid up to the
+ * learner's progress. Decorative, so hidden from assistive tech; progress is
+ * in the card's text.
  */
 export function Archipelago({
   slug,
-  droplets,
-  emblemUrls = {},
-  finishedIds,
-  nextId = null,
+  stops,
+  toneClass,
+  started,
 }: ArchipelagoProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const shown = droplets.slice(0, MAX_ISLANDS);
-  const more = droplets.length - shown.length;
-  const points = layoutIslands(slug, shown.length);
-  const first = droplets[0];
+  const shown = stops.slice(0, CHAIN_MAX);
+  const g = chainGeometry({
+    slug,
+    done: shown.map((s) => s.done),
+    started,
+    more: stops.length - shown.length,
+  });
 
   return (
     <div
       data-testid="card-cover"
       aria-hidden="true"
       className={cn(
-        first ? cardToneClass(first) : "",
-        first ? "bg-cov-sea" : "bg-muted",
-        "relative -mx-5 -mt-5 h-[104px] flex-none overflow-hidden rounded-t-lg border-b",
+        toneClass,
+        "bg-cov-sea relative -mx-5 -mt-5 h-[104px] flex-none overflow-hidden rounded-t-lg border-b",
       )}
     >
       <svg
         className="absolute inset-0 h-full w-full"
-        viewBox={`0 0 ${ARCHIPELAGO_W} ${ARCHIPELAGO_H}`}
+        viewBox={g.viewBox}
         preserveAspectRatio="xMidYMid slice"
         fill="none"
       >
-        {points.length > 0 && (
-          <path
-            data-testid="archipelago-route"
-            d={routePath(points)}
-            stroke="rgb(var(--cov-ink))"
-            strokeOpacity="0.35"
-            strokeWidth="2"
-            strokeDasharray="2 6"
-            strokeLinecap="round"
-          />
-        )}
-        {shown.map((droplet, i) => {
-          const { x, y, r } = points[i];
-          const emblemUrl = emblemUrls[droplet.id];
-          const FocusIcon =
-            FOCUS_ICONS[droplet.focusArea] ?? FOCUS_ICONS.technical;
-          const badgeR = r * 0.62;
-          const emblemSize = badgeR * 1.3;
-          const finished = finishedIds?.has(droplet.id) ?? false;
-          const maskId = `${uid}-m${i}`;
+        <ChartGrid d={g.grid} />
+        <ChartWaves waves={g.waves} />
+        {g.segments.map((seg, i) => (
+          <g key={i} data-testid="archipelago-route" data-done={seg.done}>
+            <RoutePath d={seg.d} done={seg.done} testId="archipelago-segment" />
+          </g>
+        ))}
+        {g.islands.map((island, i) => {
+          const stop = shown[i];
           return (
             <g
-              key={droplet.id}
+              key={stop.key}
               data-testid="archipelago-island"
-              data-tone={cardTone(droplet)}
-              className={cardToneClass(droplet)}
+              data-tone={stop.toneClass.replace("cov-", "")}
+              className={cn(
+                stop.toneClass,
+                "transition-transform duration-500 motion-safe:group-hover:-translate-y-[2px]",
+              )}
             >
-              <circle cx={x} cy={y} r={r + 5} fill="rgb(var(--cov-shallow))" />
-              <circle cx={x} cy={y} r={r} fill="rgb(var(--cov-land))" />
-              <circle cx={x} cy={y} r={badgeR} fill="rgb(var(--cov-core))" />
-              {emblemUrl ? (
-                <>
-                  <mask
-                    id={maskId}
-                    maskUnits="userSpaceOnUse"
-                    style={{ maskType: "alpha" }}
-                  >
-                    <image
-                      data-testid="archipelago-emblem"
-                      href={emblemUrl}
-                      x={x - emblemSize / 2}
-                      y={y - emblemSize / 2}
-                      width={emblemSize}
-                      height={emblemSize}
-                    />
-                  </mask>
-                  <rect
-                    x={x - emblemSize / 2}
-                    y={y - emblemSize / 2}
-                    width={emblemSize}
-                    height={emblemSize}
-                    fill="rgb(var(--cov-ink))"
-                    mask={`url(#${maskId})`}
-                  />
-                </>
-              ) : (
-                <FocusIcon
-                  data-testid="archipelago-focus-icon"
-                  x={x - emblemSize / 2}
-                  y={y - emblemSize / 2}
-                  width={emblemSize}
-                  height={emblemSize}
-                  className="text-cov-ink"
-                  strokeWidth={2}
+              <IslandBody island={island} />
+              {island.current && (
+                <circle
+                  data-testid="archipelago-here"
+                  cx={island.cx}
+                  cy={island.cy}
+                  r={island.hereR}
+                  stroke="rgb(var(--cov-flag))"
+                  strokeWidth="1.4"
+                  strokeDasharray="3 2"
                 />
               )}
-              {finished && (
-                <g data-testid="archipelago-flag">
-                  <path
-                    d={`M${x + r * 0.35} ${y - r + 1} v-11`}
-                    stroke="rgb(var(--cov-ink))"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={`M${x + r * 0.35} ${y - r - 10} h8 l-2.5 3 l2.5 3 h-8 z`}
-                    fill="rgb(var(--cov-core))"
-                    stroke="rgb(var(--cov-ink))"
-                    strokeWidth="0.75"
-                  />
-                </g>
-              )}
-              {nextId === droplet.id && (
-                <g
-                  data-testid="archipelago-boat"
-                  transform={`translate(${x - r - 20} ${y + 1})`}
-                  stroke="rgb(var(--cov-ink))"
-                  strokeLinejoin="round"
-                >
-                  <path
-                    d="M0 6 h12 l-2 5 h-8 z"
-                    fill="rgb(var(--cov-land))"
-                    strokeWidth="1"
-                  />
-                  <path
-                    d="M6 5 v-10 l5 8 z"
-                    fill="rgb(var(--cov-shallow))"
-                    strokeWidth="1"
-                  />
-                </g>
+              <BadgeDisc {...island.badge} />
+              <BadgeGlyph
+                maskId={`${uid}-m${i}`}
+                emblemUrl={stop.emblemUrl}
+                focusArea={stop.focusArea}
+                cx={island.cx}
+                cy={island.cy}
+                size={g.glyphSize}
+                emblemTestId="archipelago-emblem"
+                iconTestId="archipelago-focus-icon"
+              />
+              {island.flag && (
+                <Flag {...island.flag} testId="archipelago-flag" />
               )}
             </g>
           );
         })}
+        {g.boat && <SailBoat boat={g.boat} testId="archipelago-boat" />}
+        <CompassRose {...g.compass} />
+        {g.more && (
+          <g data-testid="archipelago-more">
+            <rect
+              x={g.more.x}
+              y={g.more.y}
+              width={g.more.w}
+              height={g.more.h}
+              rx={7.5}
+              fill="rgb(var(--bg-raised))"
+              fillOpacity="0.92"
+            />
+            <text
+              x={g.more.x + g.more.w / 2}
+              y={g.more.y + g.more.h / 2 + 2.8}
+              textAnchor="middle"
+              fill="rgb(var(--cov-ink))"
+              stroke="none"
+              style={{ font: "600 8px system-ui" }}
+            >
+              {g.more.label}
+            </text>
+          </g>
+        )}
       </svg>
-      {more > 0 && (
-        <span className="text-cov-ink absolute right-3 bottom-2 text-xs font-medium">
-          +{more} more
-        </span>
-      )}
     </div>
   );
 }

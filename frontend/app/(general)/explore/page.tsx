@@ -184,6 +184,21 @@ export default async function ExplorePage({
           playlists.flatMap((p) => (p.droplets ?? []).map((d) => d.id)),
         )
       : {};
+  // Voyages tab: one badge read for every droplet on a main path (islands wear them).
+  const voyageEmblemUrls =
+    contentType === "voyages"
+      ? await getEmblemUrls(
+          voyages.flatMap((v) =>
+            (v.voyage_nodes ?? [])
+              .filter((n) => n.isMainPath)
+              .flatMap((n) =>
+                n.droplet
+                  ? [n.droplet.id]
+                  : (n.playlist?.droplets ?? []).slice(0, 1).map((d) => d.id),
+              ),
+          ),
+        )
+      : {};
   // Voyages tab: the learner's completed nodes, in one request for all cards.
   let completedNodeIds: number[] = [];
   if (contentType === "voyages") {
@@ -249,6 +264,7 @@ export default async function ExplorePage({
               <VoyagesGrid
                 voyages={voyages}
                 completedNodeIds={completedNodeIds}
+                emblemUrls={voyageEmblemUrls}
               />
             </Suspense>
           ) : (

@@ -1,74 +1,94 @@
 import { render, screen } from "@testing-library/react";
-import { Archipelago } from "@/components/explore/archipelago";
-import { layoutIslands } from "@/lib/archipelago-layout";
+import {
+  Archipelago,
+  dropletStops,
+  type ChainStop,
+} from "@/components/explore/archipelago";
 
 const drop = (id: number, over: Record<string, unknown> = {}) => ({
   id,
-  name: `Droplet ${id}`,
-  focusArea: "technical",
+  focusArea: "technical" as const,
   tags: [{ slug: "python", name: "Python" }],
   ...over,
 });
 const many = (n: number) => Array.from({ length: n }, (_, i) => drop(i + 1));
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const draw = (droplets: any[], props = {}) =>
-  render(<Archipelago slug="intro" droplets={droplets} {...props} />);
+const draw = (
+  droplets: ReturnType<typeof many>,
+  { emblemUrls = {}, finished = [] as number[], started = false } = {},
+) =>
+  render(
+    <Archipelago
+      slug="intro"
+      toneClass="cov-data"
+      started={started}
+      stops={dropletStops(droplets, emblemUrls, new Set(finished))}
+    />,
+  );
 
 describe("Archipelago", () => {
-  it("draws min(n, 5) islands and '+n more'", () => {
+  it("draws min(n, 5) islands and a '+N' chip", () => {
     draw(many(8));
     expect(screen.getAllByTestId("archipelago-island")).toHaveLength(5);
-    expect(screen.getByText("+3 more")).toBeInTheDocument();
+    expect(screen.getByText("+3")).toBeInTheDocument();
   });
 
-  it("shows no '+n more' for five or fewer droplets", () => {
+  it("shows no chip for five or fewer droplets", () => {
     draw(many(3));
     expect(screen.getAllByTestId("archipelago-island")).toHaveLength(3);
-    expect(screen.queryByText(/more/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("archipelago-more")).not.toBeInTheDocument();
   });
 
-  it("gives the same slug the same layout", () => {
-    expect(layoutIslands("intro", 4)).toEqual(layoutIslands("intro", 4));
-    expect(layoutIslands("intro", 4)).not.toEqual(layoutIslands("other", 4));
-    const { x, y } = layoutIslands("intro", 5)[4];
-    expect(x).toBeGreaterThan(320 * 0.7);
-    expect(y).toBeGreaterThanOrEqual(112 * 0.56);
+  it("dresses every island in its own droplet's tone", () => {
+    const stops: ChainStop[] = dropletStops([
+      drop(1),
+      drop(2, { tags: [{ slug: "react", name: "React" }] }),
+    ]);
+    render(<Archipelago slug="x" stops={stops} toneClass="cov-data" />);
+    const tones = screen
+      .getAllByTestId("archipelago-island")
+      .map((g) => g.getAttribute("data-tone"));
+    expect(tones).toEqual(["data", "web"]);
   });
 
-  it("uses radius 13 above three islands and 16 otherwise", () => {
-    expect(layoutIslands("a", 4)[0].r).toBe(13);
-    expect(layoutIslands("a", 3)[0].r).toBe(16);
-    expect(layoutIslands("a", 1)[0].x).toBe(160);
-  });
-
-  it("masks the picked badge emblem from its data URL", () => {
+  it("masks the picked badge emblem from its data URL, else the focus icon", () => {
     const url = "data:image/svg+xml;utf8,%3Csvg%3E%3C/svg%3E";
-    draw(many(2), { emblemUrls: { 1: url } });
-    const image = screen.getByTestId("archipelago-emblem");
-    expect(image).toHaveAttribute("href", url);
-    expect(image.closest("mask")).not.toBeNull();
-    // The other island has no badge: focus-area icon fallback.
+    const { container } = draw(many(2), { emblemUrls: { 1: url } });
+    expect(screen.getByTestId("archipelago-emblem")).toHaveAttribute(
+      "mask",
+      expect.stringContaining("url(#"),
+    );
+    expect(container.querySelector("mask image")).toHaveAttribute("href", url);
     expect(screen.getAllByTestId("archipelago-focus-icon")).toHaveLength(1);
   });
 
-  it("falls back to the focus-area icon without a badge", () => {
-    draw(many(2));
-    expect(screen.queryByTestId("archipelago-emblem")).not.toBeInTheDocument();
-    expect(screen.getAllByTestId("archipelago-focus-icon")).toHaveLength(2);
-  });
-
-  it("flags finished droplets, parks the boat at the next one and hides from assistive tech", () => {
-    draw(many(3), { finishedIds: new Set([1]), nextId: 2 });
+  it("flags finished islands, rings the first open one and parks the boat before it", () => {
+    draw(many(3), { finished: [1], started: true });
     expect(screen.getAllByTestId("archipelago-flag")).toHaveLength(1);
+    expect(screen.getAllByTestId("archipelago-here")).toHaveLength(1);
     expect(screen.getAllByTestId("archipelago-boat")).toHaveLength(1);
+    const segs = screen.getAllByTestId("archipelago-route");
+    expect(segs.map((s) => s.getAttribute("data-done"))).toEqual([
+      "false",
+      "false",
+    ]);
     expect(screen.getByTestId("card-cover")).toHaveAttribute(
       "aria-hidden",
       "true",
     );
   });
 
-  it("draws no boat before the playlist is started", () => {
+  it("makes a segment solid when its next island is done", () => {
+    draw(many(3), { finished: [1, 2], started: true });
+    expect(
+      screen
+        .getAllByTestId("archipelago-route")
+        .map((s) => s.getAttribute("data-done")),
+    ).toEqual(["true", "false"]);
+  });
+
+  it("draws no boat and no ring before the playlist is started", () => {
     draw(many(3));
     expect(screen.queryByTestId("archipelago-boat")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("archipelago-here")).not.toBeInTheDocument();
   });
 });

@@ -14,12 +14,15 @@ interface VoyagesGridProps {
   voyages: Voyage[];
   /** Voyage-node ids the learner has completed. */
   completedNodeIds?: number[];
+  /** Picked-badge emblem data URLs by droplet id. */
+  emblemUrls?: Record<number, string>;
 }
 
 /** Voyages use the same toolbar as the other tabs: search by name, A–Z or Z–A. */
 export function VoyagesGrid({
   voyages,
   completedNodeIds = [],
+  emblemUrls = {},
 }: VoyagesGridProps) {
   const completed = useMemo(
     () => new Set(completedNodeIds),
@@ -59,6 +62,7 @@ export function VoyagesGrid({
             key={voyage.id}
             voyage={voyage}
             completedNodeIds={completed}
+            emblemUrls={emblemUrls}
           />
         ))}
       </ul>

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { VoyageContentCard } from "@/components/explore/voyage-content-card";
 import type { Voyage } from "@/types";
 
@@ -74,22 +74,21 @@ describe("VoyageContentCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists the main path with one item per island and no current marker before starting", () => {
+  it("draws the main path as a chain of islands and no mini strip", () => {
     renderCard();
-    const list = screen.getByRole("list", { name: "Main path of Data Voyage" });
-    expect(within(list).getAllByTestId("island")).toHaveLength(3);
-    expect(list.querySelector("[aria-current]")).toBeNull();
+    expect(screen.getAllByTestId("archipelago-island")).toHaveLength(3);
+    expect(screen.queryByTestId("island")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /Main path/ })).toBeNull();
+    expect(screen.queryByTestId("archipelago-here")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("archipelago-boat")).not.toBeInTheDocument();
     expect(screen.queryByText(/You are here:/)).not.toBeInTheDocument();
   });
 
-  it("marks finished islands and the current one once started", () => {
+  it("flags finished islands and rings the first open one once started", () => {
     renderCard([1, 4]);
-    const items = screen.getAllByTestId("island");
-    expect(items[0]).toHaveAttribute("data-done", "true");
-    expect(items[0]).toHaveTextContent("Island 1: Alpha, completed");
-    expect(items[1]).toHaveAttribute("aria-current", "step");
-    expect(items[1]).toHaveTextContent("Island 2: Beta, you are here");
-    expect(items[2]).not.toHaveAttribute("aria-current");
+    expect(screen.getAllByTestId("archipelago-flag")).toHaveLength(1);
+    expect(screen.getAllByTestId("archipelago-here")).toHaveLength(1);
+    expect(screen.getAllByTestId("archipelago-boat")).toHaveLength(1);
   });
 
   it("shows progress and 'You are here' once started", () => {

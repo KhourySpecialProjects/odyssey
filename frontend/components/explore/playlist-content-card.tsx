@@ -10,7 +10,7 @@ import { archivePlaylist } from "@/lib/requests/playlist";
 import { ArchiveButton } from "@/components/ui/archive-button";
 import { Badge } from "@/components/ui/badge";
 import type { Playlist } from "@/types";
-import { Archipelago } from "./archipelago";
+import { Archipelago, dropletStops, firstToneClass } from "./archipelago";
 import { CardTitleLink, ContentCard } from "./content-card";
 
 const FOCUS_ORDER = ["technical", "professional", "personal"] as const;
@@ -123,10 +123,9 @@ export function PlaylistContentCard({
       cover={
         <Archipelago
           slug={playlist.slug}
-          droplets={droplets}
-          emblemUrls={emblemUrls}
-          finishedIds={finishedIds}
-          nextId={nextDroplet?.id ?? null}
+          stops={dropletStops(droplets, emblemUrls, finishedIds)}
+          toneClass={firstToneClass(droplets)}
+          started={started}
         />
       }
       actions={

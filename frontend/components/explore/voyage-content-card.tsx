@@ -2,8 +2,9 @@ import { Map as MapIcon } from "lucide-react";
 import { cn, uppercaseFirstChar } from "@/lib/utils";
 import { voyageStats } from "@/lib/voyage-stats";
 import type { Voyage, VoyageNode } from "@/types";
+import { cardToneClass } from "@/lib/card-tone";
+import { Archipelago, type ChainStop } from "./archipelago";
 import { CardTitleLink, ContentCard } from "./content-card";
-import { IslandStrip } from "./island-strip";
 
 const FOCUS_ORDER = ["technical", "professional", "personal"] as const;
 
@@ -12,16 +13,35 @@ export interface VoyageContentCardProps {
   /** Voyage-node ids the learner has completed (empty when signed out). */
   completedNodeIds?: ReadonlySet<number>;
   href?: string;
+  /** Picked-badge emblem data URLs by droplet id. */
+  emblemUrls?: Record<number, string>;
 }
 
 function nodeTitle(node: VoyageNode): string {
   return node.droplet?.name ?? node.playlist?.name ?? node.label;
 }
 
+/** A main-path node as an island, in its own droplet's tone (a playlist's first droplet's). */
+function nodeStop(
+  node: VoyageNode,
+  done: boolean,
+  emblemUrls: Record<number, string>,
+): Omit<ChainStop, "toneClass"> & { toneClass: string | null } {
+  const droplet = node.droplet ?? node.playlist?.droplets?.[0];
+  return {
+    key: node.id,
+    toneClass: droplet ? cardToneClass(droplet) : null,
+    focusArea: droplet?.focusArea ?? "technical",
+    emblemUrl: droplet ? emblemUrls[droplet.id] : undefined,
+    done,
+  };
+}
+
 export function VoyageContentCard({
   voyage,
   completedNodeIds = new Set<number>(),
   href,
+  emblemUrls = {},
 }: VoyageContentCardProps) {
   const nodes = voyage.voyage_nodes ?? [];
   const stats = voyageStats(voyage, completedNodeIds);
@@ -29,9 +49,14 @@ export function VoyageContentCard({
     .filter((n) => n.isMainPath)
     .sort((a, b) => a.orderIndex - b.orderIndex);
   const titleById = new Map(mains.map((n) => [n.id, nodeTitle(n)]));
-  const islands = stats.islands.map((i) => ({
-    ...i,
-    title: titleById.get(i.nodeId) ?? "",
+  const statusById = new Map(stats.islands.map((i) => [i.nodeId, i.status]));
+  const rawStops = mains.map((n) =>
+    nodeStop(n, statusById.get(n.id) === "done", emblemUrls),
+  );
+  const cardTone = rawStops.find((s) => s.toneClass)?.toneClass ?? "cov-tools";
+  const stops: ChainStop[] = rawStops.map((s) => ({
+    ...s,
+    toneClass: s.toneClass ?? cardTone,
   }));
 
   const focus = new Set<string>();
@@ -52,6 +77,14 @@ export function VoyageContentCard({
 
   return (
     <ContentCard
+      cover={
+        <Archipelago
+          slug={voyage.slug}
+          stops={stops}
+          toneClass={cardTone}
+          started={started}
+        />
+      }
       topRow={
         <div className="text-muted flex items-center gap-2 text-xs">
           <span className="flex items-center gap-1.5">
@@ -86,11 +119,6 @@ export function VoyageContentCard({
       }
       meta={
         <>
-          <IslandStrip
-            title={voyage.name}
-            islands={islands}
-            started={started}
-          />
           <p className="text-muted text-sm">
             {stats.counts.islands === 0
               ? "No content yet"

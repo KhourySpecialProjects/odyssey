@@ -84,6 +84,7 @@ describe("PlaylistContentCard", () => {
     expect(screen.getByText("Next: Loops")).toBeInTheDocument();
     expect(screen.getAllByTestId("archipelago-flag")).toHaveLength(1);
     expect(screen.getAllByTestId("archipelago-boat")).toHaveLength(1);
+    expect(screen.getAllByTestId("archipelago-here")).toHaveLength(1);
   });
 
   it("keeps the due date badge and the creator's archive control", () => {
