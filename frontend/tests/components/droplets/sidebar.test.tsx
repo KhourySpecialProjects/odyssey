@@ -117,6 +117,32 @@ describe("Sidebar", () => {
 
   // ... rest of your tests remain the same
 
+  describe("header offset (ODY-1044)", () => {
+    it("places the title bar and open button under the header with inline tops", () => {
+      const header = document.createElement("header");
+      header.setAttribute("data-site-header", "");
+      header.getBoundingClientRect = () => ({ height: 65 }) as DOMRect;
+      document.body.appendChild(header);
+      const { container } = render(
+        <Sidebar
+          user={mockUser}
+          author={false}
+          droplet={mockDroplet}
+          completedLessonIds={[]}
+          expanded={false}
+          setExpanded={mockSetExpanded}
+        />,
+      );
+      const bar = screen.getByTestId("sidebar-overlay").closest("div.fixed");
+      expect(bar).toHaveStyle({ top: "65px" });
+      expect(
+        screen.getAllByRole("button", { name: /open sidebar/i })[1],
+      ).toHaveStyle({ top: "77px" });
+      expect(container.innerHTML).not.toMatch(/top-\[(107|120)px\]/);
+      header.remove();
+    });
+  });
+
   describe("Authentication", () => {
     it("renders unauthorized page when user is null", () => {
       render(
