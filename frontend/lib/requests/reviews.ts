@@ -31,6 +31,7 @@ import {
   type ReviewScoreSave,
 } from "@/lib/validations/review";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
+import { USER_POPULATES } from "@/lib/requests/user-populates";
 import { loadDropletForWrite } from "@/lib/auth/review-freeze";
 import { isReviewerFor } from "@/lib/review-roles";
 import { fetchActiveCriteria } from "@/lib/review-criteria";
@@ -1063,18 +1064,31 @@ async function fetchChunked<T>(
   return all;
 }
 
+type Person = {
+  id: number;
+  firstName?: string | null;
+  lastName?: string | null;
+};
+
 export type AwaitingReply = {
   dropletId: number;
   name: string;
   slug: string;
+  type: string | null;
+  focusArea: string | null;
   threads: number;
   lastReplyAt: string | null;
+  /** The author who wrote the newest waiting reply. */
+  repliedBy: Person | null;
 };
 
-type AwaitingDroplet = DropletAuthors & {
+type AwaitingDroplet = {
   id: number;
   name: string;
   slug: string;
+  type?: string | null;
+  focusArea?: string | null;
+  authorized_users?: Person[] | null;
 };
 type AwaitingReviewRow = { id: number; droplet?: AwaitingDroplet | null };
 type WithDroplet = { id: number; droplet: AwaitingDroplet };
@@ -1098,8 +1112,8 @@ export async function getReviewsAwaitingReply(): Promise<
             fields: ["round"],
             populate: {
               droplet: {
-                fields: ["name", "slug"],
-                populate: AUTHORS_POPULATE,
+                fields: ["name", "slug", "type", "focusArea"],
+                populate: { authorized_users: USER_POPULATES.authorName },
               },
             },
             sort: ["id:asc"],
@@ -1178,19 +1192,24 @@ export async function getReviewsAwaitingReply(): Promise<
       const rows: AwaitingReply[] = [];
       for (const r of kept) {
         const droplet = r.droplet;
-        const { threads, lastReplyAt } = threadsAwaitingReviewer(
-          rootsByReview.get(r.id) ?? [],
-          replies,
-          new Set((droplet.authorized_users ?? []).map((u) => u.id)),
-          user.id,
-        );
+        const authors = droplet.authorized_users ?? [];
+        const { threads, lastReplyAt, lastReplyAuthorId } =
+          threadsAwaitingReviewer(
+            rootsByReview.get(r.id) ?? [],
+            replies,
+            new Set(authors.map((u) => u.id)),
+            user.id,
+          );
         if (threads > 0) {
           rows.push({
             dropletId: droplet.id,
             name: droplet.name,
             slug: droplet.slug,
+            type: droplet.type ?? null,
+            focusArea: droplet.focusArea ?? null,
             threads,
             lastReplyAt,
+            repliedBy: authors.find((u) => u.id === lastReplyAuthorId) ?? null,
           });
         }
       }

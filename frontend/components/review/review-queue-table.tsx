@@ -41,6 +41,39 @@ export const HIDE_ON_PHONE = "max-sm:hidden";
 export const TH =
   "text-muted h-10 bg-surface px-4 text-left text-xs font-medium whitespace-nowrap sticky top-0 z-10";
 export const TD = "px-4 py-3 align-middle max-sm:block max-sm:px-4 max-sm:py-1";
+export const TABLE_WRAP = "bg-raised overflow-x-auto rounded-xl border";
+export const TABLE = "w-full border-collapse text-sm lg:table-fixed";
+export const TR =
+  "border-b last:border-b-0 max-sm:block max-sm:px-0 max-sm:py-2";
+
+/** Shared widths so the Review page's tables line up column for column. */
+export function QueueColumns() {
+  return (
+    <colgroup>
+      <col className="lg:w-[41%]" />
+      <col className="lg:w-[18%]" />
+      <col className="lg:w-[13%]" />
+      <col className="lg:w-[12%]" />
+      <col className="lg:w-[16%]" />
+    </colgroup>
+  );
+}
+
+/** Avatar initials and a name, or a dash when there's no one. */
+export function PersonCell({ name }: { name: string }) {
+  if (!name) return <span className="text-muted">—</span>;
+  return (
+    <span className="flex items-center gap-2">
+      <span
+        aria-hidden="true"
+        className="bg-avatar-brand-bg text-avatar-brand-fg flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-medium"
+      >
+        {initials(name)}
+      </span>
+      <span className="text-fg">{name}</span>
+    </span>
+  );
+}
 
 /** Submitted drafts as a table, newest submission first (ODY-1036). */
 export function ReviewQueueTable({
@@ -58,11 +91,9 @@ export function ReviewQueueTable({
   );
 
   return (
-    <div className="bg-raised overflow-x-auto rounded-xl border">
-      <table
-        aria-labelledby={labelledBy}
-        className="w-full border-collapse text-sm"
-      >
+    <div className={TABLE_WRAP}>
+      <table aria-labelledby={labelledBy} className={TABLE}>
+        <QueueColumns />
         <thead className="max-sm:hidden">
           <tr>
             <th scope="col" className={TH}>
@@ -94,10 +125,7 @@ export function ReviewQueueTable({
               isEditDraft(d) ? "live copy edit" : null,
             ].filter(Boolean);
             return (
-              <tr
-                key={d.id}
-                className="border-b last:border-b-0 max-sm:block max-sm:px-0 max-sm:py-2"
-              >
+              <tr key={d.id} className={TR}>
                 <td className={TD}>
                   <Link
                     href={`/draft/d/${d.slug}`}
@@ -110,19 +138,7 @@ export function ReviewQueueTable({
                   </p>
                 </td>
                 <td className={cn(TD, HIDE_ON_PHONE)}>
-                  {who ? (
-                    <span className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="bg-avatar-brand-bg text-avatar-brand-fg flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-medium"
-                      >
-                        {initials(who)}
-                      </span>
-                      <span className="text-fg">{who}</span>
-                    </span>
-                  ) : (
-                    <span className="text-muted">—</span>
-                  )}
+                  <PersonCell name={who} />
                 </td>
                 <td
                   className={cn(TD, HIDE_ON_PHONE, "text-muted tabular-nums")}

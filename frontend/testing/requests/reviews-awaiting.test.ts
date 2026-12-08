@@ -31,7 +31,9 @@ const droplet = (id: number, authors = [AUTHOR]) => ({
   id,
   name: `Droplet ${id}`,
   slug: `droplet-${id}`,
-  authorized_users: authors.map((a) => ({ id: a })),
+  type: "skill",
+  focusArea: "technical",
+  authorized_users: authors.map((a) => ({ id: a, firstName: `User ${a}` })),
 });
 
 type World = {
@@ -109,7 +111,7 @@ describe("getReviewsAwaitingReply", () => {
     }
   });
 
-  it("lists a waiting draft with its name, thread count and reply time", async () => {
+  it("lists a waiting draft with its name, kind, thread count, reply time and replier", async () => {
     arrange({
       mine: [{ id: 50, droplet: droplet(1) }],
       latest: [{ id: 50, droplet: { id: 1 } }],
@@ -125,8 +127,11 @@ describe("getReviewsAwaitingReply", () => {
         dropletId: 1,
         name: "Droplet 1",
         slug: "droplet-1",
+        type: "skill",
+        focusArea: "technical",
         threads: 2,
         lastReplyAt: "2026-01-03",
+        repliedBy: { id: AUTHOR, firstName: `User ${AUTHOR}` },
       },
     ]);
   });
