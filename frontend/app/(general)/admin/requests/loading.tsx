@@ -50,7 +50,7 @@ export default function RequestsLoading() {
         </div>
 
         {/* Desktop table skeleton */}
-        <div className="hidden overflow-hidden rounded-[8px] border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
+        <div className="hidden overflow-hidden rounded-lg border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
           <table className="w-full table-fixed">
             <colgroup>
               <col className="w-[25%]" />

@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 function StatCardSkeleton() {
   return (
-    <div className="h-[130px] animate-pulse rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
+    <div className="h-[130px] animate-pulse rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
       <div className="px-[27px] pt-[14px]">
         <div className="h-[18px] w-[120px] rounded bg-slate-200 dark:bg-slate-700" />
         <div className="mt-[10px] h-[40px] w-[80px] rounded bg-slate-200 dark:bg-slate-700" />
@@ -32,7 +32,7 @@ function StatCardSkeleton() {
 function ChartSkeleton({ height = "h-[280px]" }: { height?: string }) {
   return (
     <div
-      className={`${height} animate-pulse rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800`}
+      className={`${height} animate-pulse rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800`}
     >
       <div className="px-5 pt-4">
         <div className="h-[20px] w-[180px] rounded bg-slate-200 dark:bg-slate-700" />
@@ -53,7 +53,7 @@ interface StatCardProps {
 
 function StatCard({ title, value, lastMonth, trend }: StatCardProps) {
   return (
-    <Card className="h-full min-h-[100px] rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
+    <Card className="h-full min-h-[100px] rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
       <div className="flex h-full flex-col justify-center px-3 md:px-[27px]">
         <p className="text-sm leading-none font-normal text-black md:text-lg dark:text-white">
           {title}
@@ -64,7 +64,7 @@ function StatCard({ title, value, lastMonth, trend }: StatCardProps) {
           </span>
           {trend && (
             <span
-              className={`flex items-center gap-1 rounded-[36px] px-1.5 py-0.5 text-xs font-normal md:gap-[7px] md:px-[10px] md:py-[5px] md:text-sm ${
+              className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-normal md:gap-[7px] md:px-[10px] md:py-[5px] md:text-sm ${
                 trend.direction === "up"
                   ? "bg-[#f0f9f5] text-[#1ea438] dark:bg-[#1ea438]/10"
                   : "bg-[#fcefe9] text-[#ce3131] dark:bg-[#ce3131]/10"

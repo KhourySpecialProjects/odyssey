@@ -11,8 +11,8 @@ function RowSkeleton() {
       </td>
       <td className="h-[56px] px-6 py-3">
         <div className="flex gap-[5px]">
-          <div className="h-[26px] w-[60px] animate-pulse rounded-[16px] bg-slate-200" />
-          <div className="h-[26px] w-[90px] animate-pulse rounded-[16px] bg-slate-100" />
+          <div className="h-[26px] w-[60px] animate-pulse rounded-2xl bg-slate-200" />
+          <div className="h-[26px] w-[90px] animate-pulse rounded-2xl bg-slate-100" />
         </div>
       </td>
       <td className="h-[56px] px-6 py-3">
@@ -48,7 +48,7 @@ export default function UsersLoading() {
         <CardSkeletonList showAvatar />
 
         {/* Desktop table skeleton */}
-        <div className="hidden overflow-hidden rounded-[8px] border-2 border-[rgba(0,0,0,0.05)] md:block">
+        <div className="hidden overflow-hidden rounded-lg border-2 border-[rgba(0,0,0,0.05)] md:block">
           <table className="w-full table-fixed">
             <colgroup>
               <col className="w-[45%]" />
@@ -75,16 +75,16 @@ export default function UsersLoading() {
               <tr className="border-t border-[#eaecf0]">
                 <td colSpan={3} className="h-[56px] px-[30px] py-3">
                   <div className="flex items-center justify-between">
-                    <div className="h-8 w-[80px] animate-pulse rounded-[8px] bg-slate-200" />
+                    <div className="h-8 w-[80px] animate-pulse rounded-lg bg-slate-200" />
                     <div className="flex gap-1">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <div
                           key={i}
-                          className="h-8 w-8 animate-pulse rounded-[8px] bg-slate-200"
+                          className="h-8 w-8 animate-pulse rounded-lg bg-slate-200"
                         />
                       ))}
                     </div>
-                    <div className="h-8 w-[60px] animate-pulse rounded-[8px] bg-slate-200" />
+                    <div className="h-8 w-[60px] animate-pulse rounded-lg bg-slate-200" />
                   </div>
                 </td>
               </tr>
