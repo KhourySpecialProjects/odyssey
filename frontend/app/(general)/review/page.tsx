@@ -47,22 +47,30 @@ export default async function CreateRoute() {
 
         <AwaitingReplyList rows={waiting.ok ? waiting.data : []} />
 
-        {!drafts || drafts.length === 0 ? (
-          <EmptyState
-            icon={
-              <IconClipboardList
-                className="h-7 w-7 text-[#475569] dark:text-slate-400"
-                stroke={1.5}
-              />
-            }
-            title="Nothing to review"
-            message="No draft droplets are currently submitted for review."
-          />
-        ) : (
-          <Suspense fallback={<ReviewQueueSkeleton />}>
-            <ReviewQueueTable drafts={drafts} />
-          </Suspense>
-        )}
+        <section aria-labelledby="review-queue-heading">
+          <h2
+            id="review-queue-heading"
+            className="text-ink mb-3 text-lg font-semibold"
+          >
+            Submitted for review
+          </h2>
+          {!drafts || drafts.length === 0 ? (
+            <EmptyState
+              icon={
+                <IconClipboardList
+                  className="h-7 w-7 text-[#475569] dark:text-slate-400"
+                  stroke={1.5}
+                />
+              }
+              title="Nothing to review"
+              message="No draft droplets are currently submitted for review."
+            />
+          ) : (
+            <Suspense fallback={<ReviewQueueSkeleton />}>
+              <ReviewQueueTable drafts={drafts} />
+            </Suspense>
+          )}
+        </section>
       </div>
     </>
   );

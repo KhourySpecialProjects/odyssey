@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { AwaitingReply } from "@/lib/requests/reviews";
 import { LocalTime } from "@/components/review/local-time";
-import { Badge } from "@/components/ui/badge";
 import { HIDE_ON_PHONE, TD, TH } from "@/components/review/review-queue-table";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +19,10 @@ export function AwaitingReplyList({ rows }: { rows: AwaitingReply[] }) {
         Waiting on you
       </h2>
       <div className="bg-raised overflow-x-auto rounded-xl border">
-        <table className="w-full border-collapse text-sm">
+        <table
+          aria-labelledby="awaiting-reply-heading"
+          className="w-full border-collapse text-sm"
+        >
           <thead className="max-sm:hidden">
             <tr>
               <th scope="col" className={TH}>
@@ -28,9 +30,6 @@ export function AwaitingReplyList({ rows }: { rows: AwaitingReply[] }) {
               </th>
               <th scope="col" className={TH}>
                 Last reply
-              </th>
-              <th scope="col" className={TH}>
-                Status
               </th>
             </tr>
           </thead>
@@ -66,11 +65,6 @@ export function AwaitingReplyList({ rows }: { rows: AwaitingReply[] }) {
                   ) : (
                     "—"
                   )}
-                </td>
-                <td className={TD}>
-                  <Badge variant="status" tone="changes">
-                    Reply waiting
-                  </Badge>
                 </td>
               </tr>
             ))}
