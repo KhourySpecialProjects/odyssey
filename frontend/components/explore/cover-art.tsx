@@ -178,8 +178,8 @@ export function Flag({
 }
 
 /**
- * The Odyssey sail mark as the boat: upright, on the route, facing the way it
- * travels (mirrored when it heads left), with a wake behind it.
+ * The Odyssey sail mark as the boat, as in example 1: small, upright on the
+ * route and facing the way it travels (mirrored when it heads left).
  */
 export function SailBoat({
   boat,
@@ -188,18 +188,12 @@ export function SailBoat({
   boat: Boat;
   testId?: string;
 }) {
-  const { x, y, size: w, dir, wake } = boat;
+  const { x, y, size: w, dir } = boat;
   return (
     <g data-testid={testId} data-dir={dir} transform={`translate(${x} ${y})`}>
-      <path
-        d={wake}
-        strokeWidth="1"
-        strokeLinecap="round"
-        className="stroke-[color:rgb(var(--bg-raised)/0.85)] dark:stroke-[color:rgb(var(--cov-ink)/0.4)]"
-      />
       <svg
         x={-w / 2}
-        y={-w * 0.9}
+        y={-w * 0.88}
         width={w}
         height={w}
         viewBox="34 20 156 156"
