@@ -31,7 +31,11 @@ export function threadsAwaitingReviewer(
   replies: Pick<ReviewComment, "id" | "parent" | "author" | "createdAt">[],
   authorIds: ReadonlySet<number>,
   reviewerId: number,
-): { threads: number; lastReplyAt: string | null } {
+): {
+  threads: number;
+  lastReplyAt: string | null;
+  lastReplyAuthorId: number | null;
+} {
   const wanted = new Set(roots);
   const last = new Map<number, (typeof replies)[number]>();
   for (const r of replies) {
@@ -42,6 +46,7 @@ export function threadsAwaitingReviewer(
   }
   let threads = 0;
   let lastReplyAt: string | null = null;
+  let lastReplyAuthorId: number | null = null;
   for (const r of last.values()) {
     const authorId = r.author?.id;
     if (authorId === undefined || authorId === reviewerId) continue;
@@ -49,9 +54,10 @@ export function threadsAwaitingReviewer(
     threads++;
     if (r.createdAt && (!lastReplyAt || r.createdAt > lastReplyAt)) {
       lastReplyAt = r.createdAt;
+      lastReplyAuthorId = authorId;
     }
   }
-  return { threads, lastReplyAt };
+  return { threads, lastReplyAt, lastReplyAuthorId };
 }
 
 export const replyTime = (r: Pick<ReviewComment, "createdAt">) => r.createdAt;
