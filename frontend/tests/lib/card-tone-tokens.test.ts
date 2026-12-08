@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { CARD_SUBJECTS } from "@/lib/card-tone";
+import { CARD_TONES } from "@/lib/card-tone";
 
 const css = fs.readFileSync(
   path.join(__dirname, "../../app/globals.css"),
@@ -8,16 +8,16 @@ const css = fs.readFileSync(
 );
 const NAMES = ["sea", "shallow", "land", "core", "ink"] as const;
 
-function channels(selector: string, name: string) {
+function token(selector: string, variable: string) {
   const esc = selector.replace(/[.]/g, "\\.");
   const block = new RegExp(`(?:^|\\n)\\s*${esc}\\s*\\{([^}]*)\\}`).exec(css);
   expect(block).not.toBeNull();
-  const m = new RegExp(`--cov-${name}:\\s*(\\d+) (\\d+) (\\d+);`).exec(
-    block![1],
-  );
+  const m = new RegExp(`${variable}:\\s*(\\d+) (\\d+) (\\d+);`).exec(block![1]);
   expect(m).not.toBeNull();
   return [Number(m![1]), Number(m![2]), Number(m![3])];
 }
+const channels = (selector: string, name: string) =>
+  token(selector, `--cov-${name}`);
 
 const lum = ([r, g, b]: number[]) => {
   const f = (v: number) => {
@@ -32,10 +32,10 @@ const contrast = (a: number[], b: number[]) => {
 };
 
 describe.each([
-  ["light", (s: string) => `.cov-${s}`],
-  ["dark", (s: string) => `.dark .cov-${s}`],
-])("cov tokens (%s)", (_mode, sel) => {
-  it.each(CARD_SUBJECTS)("%s defines all 5 channels", (s) => {
+  ["light", (s: string) => `.cov-${s}`, ":root"],
+  ["dark", (s: string) => `.dark .cov-${s}`, ".dark"],
+])("cov tokens (%s)", (_mode, sel, root) => {
+  it.each(CARD_TONES)("%s defines all 5 channels", (s) => {
     for (const n of NAMES) {
       channels(sel(s), n).forEach((v) => {
         expect(v).toBeGreaterThanOrEqual(0);
@@ -44,9 +44,11 @@ describe.each([
     }
   });
 
-  it.each(CARD_SUBJECTS)("%s ink on sea is >= 4.5:1", (s) => {
+  // The emblem and the focus-area icon are drawn on a raised-colour disc
+  // (BadgeDisc), so that is the background they must stand out from.
+  it.each(CARD_TONES)("%s ink on the badge disc is >= 4.5:1", (s) => {
     expect(
-      contrast(channels(sel(s), "ink"), channels(sel(s), "sea")),
+      contrast(channels(sel(s), "ink"), token(root, "--bg-raised")),
     ).toBeGreaterThanOrEqual(4.5);
   });
 });
@@ -54,7 +56,7 @@ describe.each([
 describe("emblem rule", () => {
   // Documented, not enforced: the emblem sits on `sea`, never on `land`,
   // where ink can fall below 3:1 in dark.
-  it("fills the mask with the subject ink", () => {
+  it("fills the mask with the card's ink", () => {
     expect(css).toMatch(/\.cov-emblem\s*\{[^}]*rgb\(var\(--cov-ink\)\)/);
     expect(css).not.toMatch(/\.cov-emblem\s*\{[^}]*--cov-land/);
   });

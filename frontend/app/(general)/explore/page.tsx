@@ -50,14 +50,13 @@ const DROPLET_TILE_POPULATE = {
   authorized_users: USER_POPULATES.authorName,
 };
 
-// What the playlist card's islands need: each droplet's subject (tags), focus
-// area and lesson ids. Lesson names, content and authors are never read.
+// What the playlist card's islands need: each droplet's focus area and type
+// (its colour) and lesson ids. Lesson names, content and authors are never read.
 const PLAYLIST_TILE_POPULATE = {
   droplets: {
-    fields: ["id", "slug", "name", "focusArea"],
+    fields: ["id", "slug", "name", "focusArea", "type"],
     populate: {
       lessons: { fields: ["id"] },
-      tags: { fields: ["slug", "name"] },
     },
   },
   authorized_users: { fields: ["id"] },

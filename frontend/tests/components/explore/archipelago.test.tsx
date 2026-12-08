@@ -8,7 +8,7 @@ import {
 const drop = (id: number, over: Record<string, unknown> = {}) => ({
   id,
   focusArea: "technical" as const,
-  tags: [{ slug: "python", name: "Python" }],
+  type: "skill" as const,
   ...over,
 });
 const many = (n: number) => Array.from({ length: n }, (_, i) => drop(i + 1));
@@ -19,7 +19,7 @@ const draw = (
   render(
     <Archipelago
       slug="intro"
-      toneClass="cov-data"
+      toneClass="cov-technical-skill"
       started={started}
       stops={dropletStops(droplets, emblemUrls, new Set(finished))}
     />,
@@ -41,13 +41,15 @@ describe("Archipelago", () => {
   it("dresses every island in its own droplet's tone", () => {
     const stops: ChainStop[] = dropletStops([
       drop(1),
-      drop(2, { tags: [{ slug: "react", name: "React" }] }),
+      drop(2, { focusArea: "personal", type: "knowledge" }),
     ]);
-    render(<Archipelago slug="x" stops={stops} toneClass="cov-data" />);
+    render(
+      <Archipelago slug="x" stops={stops} toneClass="cov-technical-skill" />,
+    );
     const tones = screen
       .getAllByTestId("archipelago-island")
       .map((g) => g.getAttribute("data-tone"));
-    expect(tones).toEqual(["data", "web"]);
+    expect(tones).toEqual(["technical-skill", "personal-knowledge"]);
   });
 
   it("masks the picked badge emblem from its data URL, else the focus icon", () => {

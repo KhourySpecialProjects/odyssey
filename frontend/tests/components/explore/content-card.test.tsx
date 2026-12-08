@@ -48,7 +48,7 @@ describe("DropletContentCard", () => {
       screen.getByTestId("card-cover").querySelector("image"),
     ).toHaveAttribute("href", url);
     expect(screen.queryByTestId("card-focus-icon")).not.toBeInTheDocument();
-    expect(screen.getByTestId("card-cover")).toHaveClass("cov-data");
+    expect(screen.getByTestId("card-cover")).toHaveClass("cov-technical-skill");
   });
 
   it("falls back to a focus-area icon without a badge", () => {

@@ -2,7 +2,7 @@ import { Map as MapIcon } from "lucide-react";
 import { cn, uppercaseFirstChar } from "@/lib/utils";
 import { voyageStats } from "@/lib/voyage-stats";
 import type { Voyage, VoyageNode } from "@/types";
-import { cardToneClass } from "@/lib/card-tone";
+import { cardToneClass, DEFAULT_TONE_CLASS } from "@/lib/card-tone";
 import { Archipelago, type ChainStop } from "./archipelago";
 import { CardTitleLink, ContentCard } from "./content-card";
 
@@ -53,7 +53,8 @@ export function VoyageContentCard({
   const rawStops = mains.map((n) =>
     nodeStop(n, statusById.get(n.id) === "done", emblemUrls),
   );
-  const cardTone = rawStops.find((s) => s.toneClass)?.toneClass ?? "cov-tools";
+  const cardTone =
+    rawStops.find((s) => s.toneClass)?.toneClass ?? DEFAULT_TONE_CLASS;
   const stops: ChainStop[] = rawStops.map((s) => ({
     ...s,
     toneClass: s.toneClass ?? cardTone,

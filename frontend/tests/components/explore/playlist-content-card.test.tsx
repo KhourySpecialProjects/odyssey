@@ -26,7 +26,7 @@ const playlist = (over: Record<string, unknown> = {}) =>
         name: "Basics",
         slug: "basics",
         focusArea: "technical",
-        tags: [{ slug: "python" }],
+        type: "skill",
         lessons: [{ id: 10 }, { id: 11 }],
       },
       {
@@ -34,7 +34,7 @@ const playlist = (over: Record<string, unknown> = {}) =>
         name: "Loops",
         slug: "loops",
         focusArea: "professional",
-        tags: [],
+        type: "knowledge",
         lessons: [{ id: 20 }],
       },
     ],

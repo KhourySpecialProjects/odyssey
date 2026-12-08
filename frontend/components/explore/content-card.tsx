@@ -93,7 +93,7 @@ export const FOCUS_ICONS: Record<string, LucideIcon> = {
 };
 
 /**
- * The banner: example 1's sea chart with one island in the droplet's subject
+ * The banner: example 1's sea chart with one island in the droplet's card
  * colours (identity only), seeded by slug. The badge spot shows the picked
  * badge's emblem, or a focus-area icon. A boat sails the route for a droplet
  * in progress; a finished one flies a flag.
@@ -103,7 +103,7 @@ export function CardCover({
   emblemUrl,
   progress,
 }: {
-  droplet: Pick<Droplet, "tags" | "focusArea" | "slug">;
+  droplet: Pick<Droplet, "focusArea" | "type" | "slug">;
   emblemUrl?: string | null;
   progress?: CoverProgress;
 }) {
