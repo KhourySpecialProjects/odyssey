@@ -46,7 +46,8 @@ export function DetachedHighlights({
       <div className="flex items-start gap-3">
         <IconHighlightOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         {moving ? (
-          <p className="flex-1" role="status">
+          // aria-live, not role="status": the footer counts [role="status"] as answered quizzes
+          <p className="flex-1" aria-live="polite">
             Select the text this highlight should move to, then choose{" "}
             <strong>Move highlight here</strong>.
           </p>

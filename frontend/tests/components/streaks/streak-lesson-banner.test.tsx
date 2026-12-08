@@ -126,13 +126,14 @@ describe("StreakLessonBanner", () => {
   );
 
   it("keeps one status region as the streak lights, so it's read out", () => {
-    render(<StreakLessonBanner lessonCompleted />);
+    const { container } = render(<StreakLessonBanner lessonCompleted />);
     setStreak(makeStreak({ current: 2 }));
-    const region = screen.getByRole("status");
+    const region = container.querySelector("[aria-live]");
 
     setStreak(makeStreak({ current: 3, litToday: true }));
 
-    expect(screen.getByRole("status")).toBe(region);
+    expect(container.querySelector("[aria-live]")).toBe(region);
+    expect(region).not.toHaveAttribute("role", "status");
     expect(region).toHaveTextContent("Day 3 · You earned the Three Coins!");
   });
 
