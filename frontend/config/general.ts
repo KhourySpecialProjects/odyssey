@@ -33,12 +33,11 @@ const exploreMenu: NavItem[] = [
   { href: "/explore?contentType=voyages", label: "Voyages" },
 ];
 
-const groupsMenu: NavItem[] = [
-  { href: "/g/dashboard?tab=member", label: "My groups" },
-  { href: "/g/dashboard?tab=creator", label: "Groups I created" },
-  { href: "/g/dashboard?tab=admin", label: "Groups I administer" },
-  { href: "/g/dashboard?tab=favorites", label: "Favorites" },
-  { href: "/g/dashboard?tab=archived", label: "Archived" },
+// The Groups page is one list since ODY-1038, with no tabs to link to
+const groupsMenu = (user: User): NavItem[] => [
+  { href: "/g/dashboard", label: "My Groups" },
+  // The create form lets in the same people as Create (/g/management)
+  { href: "/g/management", label: "Create Group", isHidden: !canCreate(user) },
 ];
 
 const createMenu = (user: User): NavItem[] => [
@@ -64,10 +63,10 @@ export const getMainNav = (user: User): NavItem[] => [
   { href: "/home", label: "Home", menu: homeMenu },
   { href: "/explore", label: "Explore", menu: exploreMenu },
   {
-    href: "/g/dashboard?tab=member",
+    href: "/g/dashboard",
     label: "Groups",
     activePrefix: "/g/",
-    menu: groupsMenu,
+    menu: visible(groupsMenu(user)),
   },
   canCreate(user)
     ? {
