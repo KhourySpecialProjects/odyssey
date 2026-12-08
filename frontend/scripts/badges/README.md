@@ -56,8 +56,8 @@ which can pay for at most `--concurrency` droplets twice. Do not run two
 
 Until a pick happens, the stored options show in the author's picker. A 409 on
 save is logged (`emblem_conflict`, or `picked_meanwhile`) and the run moves on.
-Logs hold ids and reason codes only; titles and emblems appear only in
-`review.html` and `picks.txt`. Once picked, students see a badge within about
+Logs hold ids and reason codes only; badge titles and emblems appear only in
+`review.html`, and droplet names in `picks.txt`. Once picked, students see a badge within about
 15 minutes (the picked-badge cache).
 
 ## Backfill pick
@@ -70,8 +70,9 @@ $B pick                        # asks for "yes", then picks
 Open `review.html`, then edit `picks.txt`. Each line is
 `<dropletId> <1|2|3|skip>  # note`; blank lines and `#` lines are ignored.
 `1` takes Option 1 as seen on the review page, `skip` leaves the droplet
-alone. `generate` run again keeps your choices (a bad file is kept as
-`picks.txt.bak`), except for droplets whose options changed, which go back to `1`.
+alone. `generate` run again keeps your choices, except for droplets whose options changed, which go back to `1`.
+If `picks.txt` has a bad line, `generate` stops before spending anything and
+names the line numbers; fix the file and run again.
 
 `pick` checks the whole file before it picks anything. A bad line, a droplet
 not in this run directory or an option number out of range stops the run with

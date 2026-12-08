@@ -30,6 +30,8 @@ import {
   toBadgeDroplet,
   toOptionInput,
   type Choice,
+  checkPicks,
+  optionsChanged,
   type DropletState,
   type RawDroplet,
   type RunState,
@@ -120,19 +122,18 @@ function writeAtomic(file: string, text: string) {
   fs.renameSync(tmp, file);
 }
 
-const sameIds = (a: number[] = [], b: number[]) =>
-  a.length === b.length && a.every((n, i) => n === b[i]);
-
-/** The admin's choices in an existing picks.txt; a file with errors is kept as picks.txt.bak. */
-function earlierChoices(picksFile: string): Map<number, Choice> {
-  if (!fs.existsSync(picksFile)) return new Map();
-  const { picks, errors } = parsePicks(fs.readFileSync(picksFile, "utf8"));
-  if (!errors.length) return picks;
-  fs.copyFileSync(picksFile, `${picksFile}.bak`);
-  console.warn(
-    `picks.txt has ${errors.length} error(s), first: ${errors[0]}; old file kept as picks.txt.bak, choices reset`,
+/** The choices in picks.txt, or none if it is missing; a bad file stops the run. */
+function readPicks(picksFile: string) {
+  const none = {
+    picks: new Map<number, Choice>(),
+    lines: new Map<number, number>(),
+  };
+  if (!fs.existsSync(picksFile)) return none;
+  const { picks, lines, errors } = parsePicks(
+    fs.readFileSync(picksFile, "utf8"),
   );
-  return new Map();
+  if (errors.length) throw new Error(`picks.txt:\n${errors.join("\n")}`);
+  return { picks, lines };
 }
 
 /** The run directory for this Strapi host and its state, refused if it belongs to another host. */
@@ -154,6 +155,8 @@ function openRun() {
 
 async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   const { dir, stateFile, state } = openRun();
+  const picksFile = path.join(dir, "picks.txt");
+  const earlier = readPicks(picksFile).picks;
 
   const outcomes: { id: number; outcome: string; reason?: string }[] = [];
   const rows = await loadRows(args.droplets);
@@ -195,6 +198,7 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     const prev = state.droplets[String(id)];
     state.droplets[String(id)] = {
       ...patch,
+      reviewOptionIds: patch.reviewOptionIds ?? prev?.reviewOptionIds,
       name: rowOf.get(id)?.name ?? patch.name ?? prev?.name,
       userId: userOf.get(id) ?? prev?.userId,
       updatedAt: new Date().toISOString(),
@@ -287,6 +291,7 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   );
   const results: PreviewResult[] = [];
   const entries = [];
+  const reviewed: [number, number[]][] = [];
   for (const id of reviewIds) {
     const why = reasons.get(id);
     const options = fresh.get(id) ?? [];
@@ -299,9 +304,8 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     }
     const old = state.droplets[String(id)];
     const ids = options.map((o) => o.id);
-    const changed =
-      old.reviewOptionIds !== undefined && !sameIds(old.reviewOptionIds, ids);
-    save(id, { ...old, reviewOptionIds: ids });
+    const changed = optionsChanged(old.reviewOptionIds, ids);
+    reviewed.push([id, ids]);
     const name = rowOf.get(id)?.name ?? old.name ?? `droplet ${id}`;
     const source = old.source ?? "stored";
     results.push({
@@ -316,9 +320,11 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   const title = "Badge backfill review";
   const css = await badgeCss(renderPreview(results, "", title));
   const reviewFile = path.join(dir, "review.html");
-  const picksFile = path.join(dir, "picks.txt");
   writeAtomic(reviewFile, renderPreview(results, css, title));
-  writeAtomic(picksFile, renderPicks(entries, earlierChoices(picksFile)));
+  writeAtomic(picksFile, renderPicks(entries, earlier));
+  // State learns the new ids only once the files show them
+  for (const [id, ids] of reviewed)
+    save(id, { ...state.droplets[String(id)], reviewOptionIds: ids });
 
   console.log(summarize("Generate", outcomes));
   console.log(
@@ -335,6 +341,8 @@ async function pick(args: ReturnType<typeof parseBackfillArgv>) {
     throw new Error(`${picksFile} not found; run generate first`);
   const parsed = parsePicks(fs.readFileSync(picksFile, "utf8"));
   if (parsed.errors.length) throw new Error(parsed.errors.join("\n"));
+  const early = checkPicks(parsed.picks, parsed.lines, state, args.asUser);
+  if (early.size) throw new Error([...early.values()].join("\n"));
 
   // Re-check every listed droplet against Strapi right before picking
   const listed = [...parsed.picks.keys()];
@@ -359,6 +367,7 @@ async function pick(args: ReturnType<typeof parseBackfillArgv>) {
   );
   const { toPick, skipped, errors } = resolvePicks(
     parsed.picks,
+    parsed.lines,
     state,
     fresh,
     pickedIds,
@@ -401,6 +410,12 @@ async function pick(args: ReturnType<typeof parseBackfillArgv>) {
     outcomes.push({ id, outcome, reason });
     console.log(`droplet ${id}: ${outcome}${reason ? ` (${reason})` : ""}`);
   };
+  for (const s of skipped)
+    if (
+      s.reason === "already_picked" &&
+      state.droplets[String(s.id)]?.status !== "picked"
+    )
+      mark(s.id, { status: "picked", reason: "already_picked" });
   for (const p of toPick) {
     const res = await storeBadgePick(p);
     if (res.ok) {
@@ -409,9 +424,13 @@ async function pick(args: ReturnType<typeof parseBackfillArgv>) {
     } else if (res.error === "conflict") {
       mark(p.dropletId, { status: "picked", reason: "already_picked" });
       log(p.dropletId, "skipped", "already_picked");
-    } else if (res.error === "not_found")
-      log(p.dropletId, "failed", "option_gone");
-    else log(p.dropletId, "failed", res.error);
+    } else if (res.error === "not_found") {
+      // The backend checks the option before the pick, so a pick made meanwhile also lands here
+      if ((await pickedIdsOf([p.dropletId])).has(p.dropletId)) {
+        mark(p.dropletId, { status: "picked", reason: "already_picked" });
+        log(p.dropletId, "skipped", "already_picked");
+      } else log(p.dropletId, "failed", "option_gone");
+    } else log(p.dropletId, "failed", res.error);
   }
   console.log(summarize("Pick", outcomes));
   console.log(

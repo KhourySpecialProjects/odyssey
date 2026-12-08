@@ -244,26 +244,57 @@ export function renderPicks(
 
 const PICK_LINE = /^\s*(\d+)\s+(\d+|skip)\s*(#.*)?$/;
 
-/** Reads the picks file; every bad line gets an error with its 1-based line number. */
+/** Reads the picks file. Errors give the line number and kind only, never the line. */
 export function parsePicks(text: string) {
   const picks = new Map<number, Choice>();
+  const lines = new Map<number, number>();
   const errors: string[] = [];
   text.split(/\r?\n/).forEach((line, i) => {
     if (!line.trim() || line.trim().startsWith("#")) return;
     const m = PICK_LINE.exec(line);
-    if (!m)
-      return void errors.push(`line ${i + 1}: cannot read "${line.trim()}"`);
+    if (!m) return void errors.push(`line ${i + 1}: bad syntax`);
     const id = Number(m[1]);
-    if (picks.has(id))
-      return void errors.push(`line ${i + 1}: droplet ${id} is listed twice`);
+    if (picks.has(id)) return void errors.push(`line ${i + 1}: duplicate id`);
     picks.set(id, m[2] === "skip" ? "skip" : Number(m[2]));
+    lines.set(id, i + 1);
   });
-  return { picks, errors };
+  return { picks, lines, errors };
+}
+
+export const sameIds = (a: number[] | undefined, b: number[]) =>
+  a !== undefined && a.length === b.length && a.every((n, i) => n === b[i]);
+
+/** True when the options differ from the ones the admin last reviewed. */
+export const optionsChanged = (reviewed: number[] | undefined, now: number[]) =>
+  reviewed !== undefined && !sameIds(reviewed, now);
+
+/** Errors that need only the picks file and the run state (no Strapi read). */
+export function checkPicks(
+  picks: Map<number, Choice>,
+  lines: Map<number, number>,
+  state: RunState,
+  asUser?: number,
+): Map<number, string> {
+  const errors = new Map<number, string>();
+  for (const [id, choice] of picks) {
+    const entry = state.droplets[String(id)];
+    const ids = entry?.reviewOptionIds;
+    const at = `line ${lines.get(id)}: droplet ${id}`;
+    if (entry?.status === "picked") continue;
+    if (entry?.status !== "options" || !ids)
+      errors.set(id, `${at}: not waiting for a pick in this run directory`);
+    else if (choice !== "skip" && (choice < 1 || choice > ids.length))
+      errors.set(id, `${at}: option ${choice} is not 1 to ${ids.length}`);
+    else if (choice !== "skip" && (asUser ?? entry.userId) === undefined)
+      errors.set(id, `${at}: no user recorded; pass --as-user`);
+  }
+  return errors;
 }
 
 /** Checks every pick against the run state and fresh Strapi data; errors abort, skips do not. */
 export function resolvePicks(
   picks: Map<number, Choice>,
+  lines: Map<number, number>,
   state: RunState,
   fresh: Map<number, number[]>,
   pickedIds: Set<number>,
@@ -272,49 +303,32 @@ export function resolvePicks(
 ) {
   const toPick: { dropletId: number; optionId: number; userId: number }[] = [];
   const skipped: { id: number; reason: string }[] = [];
-  const errors: string[] = [];
+  const bad = checkPicks(picks, lines, state, asUser);
   for (const [id, choice] of picks) {
     const entry = state.droplets[String(id)];
-    const ids = entry?.reviewOptionIds;
-    if (entry?.status === "picked") {
+    if (bad.has(id)) continue;
+    if (entry.status === "picked") {
       skipped.push({ id, reason: "already_picked" });
       continue;
     }
-    if (entry?.status !== "options" || !ids) {
-      errors.push(
-        `droplet ${id}: not waiting for a pick in this run directory`,
-      );
-      continue;
-    }
-    if (choice !== "skip" && (choice < 1 || choice > ids.length)) {
-      errors.push(`droplet ${id}: option ${choice} is not 1 to ${ids.length}`);
-      continue;
-    }
-    const userId = asUser ?? entry.userId;
-    if (choice !== "skip" && userId === undefined) {
-      errors.push(`droplet ${id}: no user recorded; pass --as-user`);
-      continue;
-    }
+    const ids = entry.reviewOptionIds as number[];
     const why = pickedIds.has(id) ? "already_picked" : ineligible.get(id);
     if (choice === "skip") skipped.push({ id, reason: "skipped_by_admin" });
     else if (why) skipped.push({ id, reason: why });
-    else if (!sameOptionIds(fresh.get(id), ids))
+    else if (!sameIds(fresh.get(id), ids))
       skipped.push({ id, reason: "options_changed" });
     else
       toPick.push({
         dropletId: id,
         optionId: ids[choice - 1],
-        userId: userId as number,
+        userId: (asUser ?? entry.userId) as number,
       });
   }
   for (const [id, entry] of Object.entries(state.droplets))
     if (entry.status === "options" && !picks.has(Number(id)))
       skipped.push({ id: Number(id), reason: "not_listed" });
-  return { toPick, skipped, errors };
+  return { toPick, skipped, errors: [...bad.values()] };
 }
-
-const sameOptionIds = (a: number[] | undefined, b: number[]) =>
-  a !== undefined && a.length === b.length && a.every((n, i) => n === b[i]);
 
 /** Counts per outcome, then `id reason` lines. Ids and reason codes only. */
 export function summarize(
