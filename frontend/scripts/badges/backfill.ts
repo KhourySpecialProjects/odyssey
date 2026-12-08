@@ -3,6 +3,7 @@ Makes badge options for published droplets that have no badge yet (ODY-1045).
 To run, from frontend/:
   npx tsx --conditions=react-server --env-file=.env.local scripts/badges/backfill.ts generate --dry-run
   npx tsx --conditions=react-server --env-file=.env.local scripts/badges/backfill.ts generate --droplet 123 --yes
+  npx tsx --conditions=react-server --env-file=.env.local scripts/badges/backfill.ts pick --dry-run
 Needs NEXT_PUBLIC_STRAPI_API_URL and STRAPI_ACCESS_TOKEN, plus ANTHROPIC_API_KEY to generate.
 */
 import fs from "node:fs";
@@ -11,12 +12,15 @@ import {
   getBadgeOptions,
   getPickedBadges,
   storeBadgeOptions,
+  storeBadgePick,
 } from "@/lib/requests/droplet-badge";
 import { fetchAPI } from "@/lib/utils";
 import {
   emptyState,
   parseBackfillArgv,
+  parsePicks,
   planGeneration,
+  resolvePicks,
   reviewIneligible,
   renderPicks,
   runDirName,
@@ -25,17 +29,21 @@ import {
   summarize,
   toBadgeDroplet,
   toOptionInput,
+  type Choice,
   type DropletState,
   type RawDroplet,
   type RunState,
 } from "./backfill-lib";
-import { confirmSpend } from "./cli";
+import { confirmSpend, confirmYes } from "./cli";
 import { badgeCss, renderPreview, type PreviewResult } from "./render";
 
 const HELP = `Usage: backfill.ts generate [--droplet <id> ...] [--limit <n>] [--as-user <id>]
                             [--regenerate] [--dry-run] [--yes] [--concurrency <1-4>]
 Saves badge options for published droplets with no badge, then writes review.html
-and picks.txt to scripts/badges/runs/backfill-<host>/. Picks nothing.`;
+and picks.txt to scripts/badges/runs/backfill-<host>/. Picks nothing.
+
+       backfill.ts pick [--as-user <id>] [--dry-run] [--yes]
+Reads picks.txt from the same directory and picks the chosen badge for each droplet.`;
 
 const CHUNK = 100;
 const DEADLINE_MS = 90_000;
@@ -115,7 +123,20 @@ function writeAtomic(file: string, text: string) {
 const sameIds = (a: number[] = [], b: number[]) =>
   a.length === b.length && a.every((n, i) => n === b[i]);
 
-async function generate(args: ReturnType<typeof parseBackfillArgv>) {
+/** The admin's choices in an existing picks.txt; a file with errors is kept as picks.txt.bak. */
+function earlierChoices(picksFile: string): Map<number, Choice> {
+  if (!fs.existsSync(picksFile)) return new Map();
+  const { picks, errors } = parsePicks(fs.readFileSync(picksFile, "utf8"));
+  if (!errors.length) return picks;
+  fs.copyFileSync(picksFile, `${picksFile}.bak`);
+  console.warn(
+    `picks.txt has ${errors.length} error(s), first: ${errors[0]}; old file kept as picks.txt.bak, choices reset`,
+  );
+  return new Map();
+}
+
+/** The run directory for this Strapi host and its state, refused if it belongs to another host. */
+function openRun() {
   const url = process.env.NEXT_PUBLIC_STRAPI_API_URL as string;
   const dir = path.join(__dirname, "runs", runDirName(url));
   const stateFile = path.join(dir, "state.json");
@@ -128,6 +149,11 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
     throw new Error(
       `${stateFile} belongs to ${state.strapiUrl}, not this host`,
     );
+  return { dir, stateFile, state };
+}
+
+async function generate(args: ReturnType<typeof parseBackfillArgv>) {
+  const { dir, stateFile, state } = openRun();
 
   const outcomes: { id: number; outcome: string; reason?: string }[] = [];
   const rows = await loadRows(args.droplets);
@@ -292,7 +318,7 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   const reviewFile = path.join(dir, "review.html");
   const picksFile = path.join(dir, "picks.txt");
   writeAtomic(reviewFile, renderPreview(results, css, title));
-  writeAtomic(picksFile, renderPicks(entries, new Map()));
+  writeAtomic(picksFile, renderPicks(entries, earlierChoices(picksFile)));
 
   console.log(summarize("Generate", outcomes));
   console.log(
@@ -300,6 +326,97 @@ async function generate(args: ReturnType<typeof parseBackfillArgv>) {
   );
   console.log(`Review: ${path.relative(process.cwd(), reviewFile)}`);
   console.log(`Picks: ${path.relative(process.cwd(), picksFile)}`);
+}
+
+async function pick(args: ReturnType<typeof parseBackfillArgv>) {
+  const { dir, stateFile, state } = openRun();
+  const picksFile = path.join(dir, "picks.txt");
+  if (!fs.existsSync(picksFile))
+    throw new Error(`${picksFile} not found; run generate first`);
+  const parsed = parsePicks(fs.readFileSync(picksFile, "utf8"));
+  if (parsed.errors.length) throw new Error(parsed.errors.join("\n"));
+
+  // Re-check every listed droplet against Strapi right before picking
+  const listed = [...parsed.picks.keys()];
+  const rows = listed.length ? await loadRows(listed) : [];
+  const pickedIds = await pickedIdsOf(listed);
+  const ineligible = reviewIneligible(rows, listed, pickedIds);
+  const fresh = new Map<number, number[]>();
+  await runPool(
+    listed.filter(
+      (id) =>
+        state.droplets[String(id)]?.status === "options" &&
+        !pickedIds.has(id) &&
+        !ineligible.has(id),
+    ),
+    4,
+    async (id) => {
+      fresh.set(
+        id,
+        (await optionsOf(id)).map((o) => o.id),
+      );
+    },
+  );
+  const { toPick, skipped, errors } = resolvePicks(
+    parsed.picks,
+    state,
+    fresh,
+    pickedIds,
+    ineligible,
+    args.asUser,
+  );
+  if (errors.length) throw new Error(errors.join("\n"));
+
+  const outcomes: { id: number; outcome: string; reason?: string }[] =
+    skipped.map((s) => ({ id: s.id, outcome: "skipped", reason: s.reason }));
+  console.log(`${toPick.length} to pick, ${skipped.length} skipped`);
+  if (args.dryRun) {
+    for (const p of toPick) {
+      const ids = state.droplets[String(p.dropletId)].reviewOptionIds ?? [];
+      console.log(
+        `droplet ${p.dropletId}: option ${ids.indexOf(p.optionId) + 1}`,
+      );
+    }
+    console.log(summarize("Dry run", outcomes));
+    return;
+  }
+  if (
+    toPick.length &&
+    !(await confirmYes(
+      `Picking makes these the droplets' badges. Undo is only by deleting the row in the Strapi admin. Type yes to pick ${toPick.length} badges: `,
+      args.yes,
+    ))
+  )
+    return;
+
+  const mark = (id: number, patch: Omit<DropletState, "updatedAt">) => {
+    state.droplets[String(id)] = {
+      ...state.droplets[String(id)],
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    writeAtomic(stateFile, JSON.stringify(state, null, 2));
+  };
+  const log = (id: number, outcome: string, reason?: string) => {
+    outcomes.push({ id, outcome, reason });
+    console.log(`droplet ${id}: ${outcome}${reason ? ` (${reason})` : ""}`);
+  };
+  for (const p of toPick) {
+    const res = await storeBadgePick(p);
+    if (res.ok) {
+      mark(p.dropletId, { status: "picked" });
+      log(p.dropletId, "picked");
+    } else if (res.error === "conflict") {
+      mark(p.dropletId, { status: "picked", reason: "already_picked" });
+      log(p.dropletId, "skipped", "already_picked");
+    } else if (res.error === "not_found")
+      log(p.dropletId, "failed", "option_gone");
+    else log(p.dropletId, "failed", res.error);
+  }
+  console.log(summarize("Pick", outcomes));
+  console.log(
+    "Students see the badges within about 15 minutes (the picked-badge cache).",
+  );
 }
 
 async function main() {
@@ -315,7 +432,7 @@ async function main() {
   for (const key of needed)
     if (!process.env[key]) throw new Error(`${key} is not set`);
   if (args.command === "generate") await generate(args);
-  else throw new Error("pick is not available yet");
+  else await pick(args);
 }
 
 main().catch((err) => {
