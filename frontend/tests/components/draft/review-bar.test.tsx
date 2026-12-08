@@ -51,7 +51,7 @@ function Share() {
   useShareReviewChanges(changes);
   return null;
 }
-const bar = (isAuthor = false) => (
+const bar = (isAuthor = false, disabledReason?: string) => (
   <ReviewProgressProvider
     dropletId={3}
     round={1}
@@ -65,6 +65,7 @@ const bar = (isAuthor = false) => (
         reviewId={70}
         user={reviewer}
         isAuthor={isAuthor}
+        disabledReason={disabledReason}
       />
     </ReviewChangesProvider>
   </ReviewProgressProvider>
@@ -122,6 +123,32 @@ describe("ReviewBar", () => {
     expect(
       within(screen.getByRole("alertdialog")).getByText("Edited lesson"),
     ).toBeVisible();
+  });
+
+  it("disables Approve & publish with the reason as its description", () => {
+    render(bar(false, "Confirm the Overall Score to publish."));
+
+    const approve = screen.getByRole("button", { name: "Approve & publish" });
+    expect(approve).toBeDisabled();
+    expect(approve).toHaveAccessibleDescription(
+      "Confirm the Overall Score to publish.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Request changes" }),
+    ).toBeEnabled();
+  });
+
+  it("pre-fills Request changes with the summary note", async () => {
+    const user = userEvent.setup({
+      advanceTimers: jest.advanceTimersByTime,
+      pointerEventsCheck: 0,
+    });
+    render(bar());
+    await user.click(screen.getByRole("button", { name: "Request changes" }));
+
+    expect(screen.getByLabelText("Comment for the authors")).toHaveValue(
+      "My note",
+    );
   });
 
   it("shows no decisions to a co-author", () => {

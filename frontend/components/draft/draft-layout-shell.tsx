@@ -29,7 +29,11 @@ import { ReviewProgressProvider } from "./review/review-progress-context";
 import { ReviewChangesProvider } from "./review/review-changes-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePanelWidth } from "@/hooks/use-panel-width";
-import { lessonDots, type PanelScore } from "@/lib/review-panel/model";
+import {
+  lessonDots,
+  publishBlockedReason,
+  type PanelScore,
+} from "@/lib/review-panel/model";
 import type { BadgeInfo } from "@/types/droplet-badge";
 import type { ReviewPanelData } from "@/lib/requests/reviews";
 
@@ -289,8 +293,6 @@ export function DraftLayoutShell({
                     transcript={
                       <ReviewTranscript
                         droplet={droplet}
-                        user={user}
-                        isAuthor={isAuthor}
                         panel={reviewPanel}
                         meta={reviewMeta}
                         onScoresChange={setLiveScores}
@@ -310,6 +312,10 @@ export function DraftLayoutShell({
                         reviewId={reviewPanel?.review?.id}
                         user={user}
                         isAuthor={isAuthor}
+                        disabledReason={publishBlockedReason(
+                          reviewPanel?.criteria ?? null,
+                          liveScores ?? reviewPanel?.scores ?? [],
+                        )}
                       />
                     )}
                   </ReviewFrame>

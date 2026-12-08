@@ -751,7 +751,7 @@ describe("Sidebar", () => {
       },
     );
 
-    it("a non-author Content Editor gets no sidebar buttons: ReviewDecision lives in the transcript", () => {
+    it("a non-author Content Editor gets no sidebar buttons: ReviewDecision lives in the review bar", () => {
       expect(
         renderActions(
           [ContentEditor],

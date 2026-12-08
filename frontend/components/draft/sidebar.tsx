@@ -471,7 +471,7 @@ export function Sidebar({
   if (!user) return <UnauthorizedRoute />;
 
   const isDraft = droplet.status !== "published";
-  // In review, reviewers decide in the Scorecard (ReviewDecision); authors can withdraw. Outside review, Admin and Faculty
+  // In review, reviewers decide in the review bar (ReviewDecision); authors can withdraw. Outside review, Admin and Faculty
   // authors publish directly, and other authors submit.
   const canPublish =
     isDraft && !droplet.inReview && isReviewerFor(user.roles, false, isAuthor);
