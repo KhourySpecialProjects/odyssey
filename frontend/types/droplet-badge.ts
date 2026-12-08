@@ -6,6 +6,8 @@ export type BadgeOption = {
   id: number;
   title: string;
   emblemSvg: string;
+  /** The prompt version that drew it; null for options saved without one. */
+  promptVersion?: string | null;
 };
 
 /** A picked badge: the ribbon title and the emblem, for one droplet. */
