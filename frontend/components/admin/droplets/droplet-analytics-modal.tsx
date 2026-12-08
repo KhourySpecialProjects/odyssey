@@ -45,7 +45,7 @@ function StatCard({
   trend?: { value: string; direction: "up" | "down" } | null;
 }) {
   return (
-    <div className="flex h-[135px] flex-1 flex-col justify-between rounded-[20px] bg-[#fcfcfd] px-[20px] py-[14px] shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] dark:bg-slate-800">
+    <div className="flex h-[135px] flex-1 flex-col justify-between rounded-2xl bg-[#fcfcfd] px-[20px] py-[14px] shadow-xs dark:bg-slate-800">
       <p className="text-base leading-none font-normal text-black dark:text-white">
         {title}
       </p>
@@ -56,7 +56,7 @@ function StatCard({
         {trend && (
           <span
             className={cn(
-              "flex items-center gap-[5px] rounded-[36px] px-[8px] py-[4px] text-xs font-normal",
+              "flex items-center gap-[5px] rounded-full px-[8px] py-[4px] text-xs font-normal",
               trend.direction === "up"
                 ? "bg-[#f0f9f5] text-[#1ea438] dark:bg-[#1ea438]/10"
                 : "bg-[#fcefe9] text-[#ce3131] dark:bg-[#ce3131]/10",
@@ -170,7 +170,7 @@ function ScrollDepthChart({
   }, [activeIndex]);
 
   return (
-    <div className="mt-6 rounded-[20px] bg-[#fcfcfd] p-8 shadow dark:bg-slate-800">
+    <div className="mt-6 rounded-2xl bg-[#fcfcfd] p-8 shadow dark:bg-slate-800">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h4 className="text-xl font-bold text-black dark:text-white">
@@ -189,9 +189,9 @@ function ScrollDepthChart({
 
       {/* Sliding pill tab selector */}
       <div className="mt-5 max-w-full overflow-x-auto [&::-webkit-scrollbar]:hidden">
-        <div className="relative inline-flex rounded-[97px] bg-[#eaecf0] p-1 dark:bg-slate-700">
+        <div className="relative inline-flex rounded-full bg-[#eaecf0] p-1 dark:bg-slate-700">
           <div
-            className="absolute rounded-[97px] bg-[#2D7597] shadow transition-all duration-200 ease-in-out"
+            className="absolute rounded-full bg-[#2D7597] shadow transition-all duration-200 ease-in-out"
             style={{ left: pill.left, width: pill.width, top: 4, bottom: 4 }}
           />
           {scrollDepth.map((lesson, i) => (
@@ -203,7 +203,7 @@ function ScrollDepthChart({
               }}
               onClick={() => onTabChange(i)}
               className={cn(
-                "relative z-10 shrink-0 rounded-[97px] px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200",
+                "relative z-10 shrink-0 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200",
                 i === activeIndex
                   ? "text-white"
                   : "text-[#475569] hover:text-black dark:text-slate-300 dark:hover:text-white",
@@ -279,7 +279,7 @@ export function DropletAnalyticsModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90vh] max-w-[1260px] overflow-hidden !rounded-[20px] border-0 p-0 dark:border-slate-700 dark:bg-slate-900"
+        className="max-h-[90vh] max-w-[1260px] overflow-hidden !rounded-2xl border-0 p-0 dark:border-slate-700 dark:bg-slate-900"
         closeClassName="top-7 right-7 z-20 rounded-full p-1.5 transition-colors focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-offset-2 text-[#475569] opacity-100 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300 [&_svg]:size-5"
       >
         <DialogTitle className="sr-only">
@@ -288,7 +288,7 @@ export function DropletAnalyticsModal({
 
         <div className="flex max-h-[90vh] flex-col overflow-y-auto [&::-webkit-scrollbar]:hidden">
           {/* ---- Header ---- */}
-          <div className="sticky top-0 z-10 rounded-t-[20px] bg-white pt-10 pr-10 pb-0 pl-14 dark:bg-slate-900">
+          <div className="sticky top-0 z-10 rounded-t-2xl bg-white pt-10 pr-10 pb-0 pl-14 dark:bg-slate-900">
             <div className="flex items-baseline justify-between pr-8">
               <div>
                 <h2 className="text-4xl font-semibold text-black dark:text-white">
@@ -385,7 +385,7 @@ export function DropletAnalyticsModal({
                       Lesson-level Analytics
                     </h3>
 
-                    <div className="mt-6 rounded-[20px] bg-[#fcfcfd] p-8 shadow dark:bg-slate-800">
+                    <div className="mt-6 rounded-2xl bg-[#fcfcfd] p-8 shadow dark:bg-slate-800">
                       <h4 className="text-xl font-bold text-[#1c2024] dark:text-white">
                         Marked Complete
                       </h4>

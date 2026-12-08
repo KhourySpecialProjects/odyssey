@@ -97,7 +97,7 @@ export function ActiveUsersChart({
           : `in the last ${timeframe} days`;
 
   return (
-    <Card className="flex h-[320px] flex-col overflow-hidden rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] md:h-[396px] dark:border-slate-600 dark:bg-slate-800">
+    <Card className="flex h-[320px] flex-col overflow-hidden rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] md:h-[396px] dark:border-slate-600 dark:bg-slate-800">
       <CardHeader className="flex-row items-start justify-between px-6 pt-5 pb-1">
         <CardTitle className="text-xl font-normal dark:text-white">
           Active Users

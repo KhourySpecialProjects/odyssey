@@ -27,8 +27,8 @@ function TableSkeleton() {
     <div className="space-y-4">
       {/* Controls skeleton */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="h-[44px] w-full animate-pulse rounded-[30px] bg-slate-200 sm:w-[560px] dark:bg-slate-700" />
-        <div className="h-10 w-[140px] animate-pulse rounded-[8px] bg-slate-200 dark:bg-slate-700" />
+        <div className="h-[44px] w-full animate-pulse rounded-full bg-slate-200 sm:w-[560px] dark:bg-slate-700" />
+        <div className="h-10 w-[140px] animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
       </div>
 
       {/* Mobile card skeletons */}
@@ -45,7 +45,7 @@ function TableSkeleton() {
       </div>
 
       {/* Desktop table skeleton */}
-      <div className="hidden overflow-hidden rounded-[8px] border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
+      <div className="hidden overflow-hidden rounded-lg border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
         <table className="w-full table-fixed">
           <colgroup>
             <col className="w-[30%]" />

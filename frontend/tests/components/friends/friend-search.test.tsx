@@ -160,7 +160,7 @@ describe("FriendSearch", () => {
     it("renders input with correct styling", () => {
       render(<FriendSearch {...defaultProps} />);
       const input = screen.getByPlaceholderText("Search...");
-      expect(input).toHaveClass("w-full", "rounded-[30px]");
+      expect(input).toHaveClass("w-full", "rounded-full");
     });
 
     it("does not show dropdown initially", () => {

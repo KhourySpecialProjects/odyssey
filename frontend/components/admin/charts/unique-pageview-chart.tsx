@@ -121,7 +121,7 @@ export function UniquePageviewBarChart({
           : `in the last ${timeframe} days`;
 
   return (
-    <div className="flex h-[280px] flex-col overflow-hidden rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
+    <div className="flex h-[280px] flex-col overflow-hidden rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
       <div className="flex items-start justify-between px-5 pt-4 pb-2">
         <p className="text-xl font-normal text-black dark:text-white">
           Daily Unique Pageviews
