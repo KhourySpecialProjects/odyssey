@@ -1145,6 +1145,10 @@ export const SKIPPED: Record<string, Record<string, string>> = {
       "custom route POST /droplet-badges/options, not a v4 entry (ODY-987)",
     pickBadge:
       "custom route POST /droplet-badges/pick, not a v4 entry (ODY-987)",
+    storeBadgeOptions:
+      "custom route POST /droplet-badges/options, no cache flush (ODY-1045)",
+    storeBadgePick:
+      "custom route POST /droplet-badges/pick, no cache flush (ODY-1045)",
   },
   "mentor-feedback": {
     saveMentorFeedback:
