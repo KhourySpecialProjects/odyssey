@@ -6,6 +6,8 @@ import {
   getPickedBadges,
   pickBadge,
   saveBadgeOptions,
+  storeBadgeOptions,
+  storeBadgePick,
 } from "@/lib/requests/droplet-badge";
 import { makeFetchResponse, mockGlobalFetch } from "@/lib/testing/mock-helpers";
 
@@ -159,6 +161,25 @@ describe("pickBadge", () => {
     expect(init.cache).toBe("no-store");
     expect(JSON.parse(String(init.body))).toEqual(input);
     expect(revalidateTag).toHaveBeenCalledWith("droplet-badge-5");
+  });
+});
+
+describe("store calls", () => {
+  it.each([
+    ["storeBadgeOptions", storeBadgeOptions, "options"],
+    ["storeBadgePick", storeBadgePick, "pick"],
+  ] as const)("%s POSTs %s without flushing", async (_n, fn, route) => {
+    reply({ data: { id: 1 } });
+    const result = await (fn as (i: never) => Promise<{ ok: boolean }>)({
+      dropletId: 1,
+      userId: 2,
+      optionId: 3,
+      options: [option],
+    } as never);
+    expect(result.ok).toBe(true);
+    expect(call().url).toBe(`${BASE}/${route}`);
+    expect(call().init.method).toBe("POST");
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 });
 
