@@ -140,7 +140,22 @@ export function selectTargets(
   return { targets, skipped };
 }
 
+/** Why each listed droplet is no longer reviewable (the author is not checked). */
+export function reviewIneligible(
+  rows: RawDroplet[],
+  ids: number[],
+  pickedIds: Set<number>,
+): Map<number, SkipReason> {
+  const { skipped } = selectTargets(rows, { requestedIds: ids, pickedIds });
+  return new Map(
+    skipped
+      .filter((s) => s.reason !== "no_author")
+      .map((s) => [s.id, s.reason]),
+  );
+}
+
 export type DropletState = {
+  name?: string;
   status: "options" | "failed" | "picked";
   reason?: string;
   userId?: number;
@@ -177,7 +192,9 @@ export function planGeneration(
   const deferred: number[] = [];
   for (const id of targetIds) {
     const stored = (storedCount.get(id) ?? 0) > 0;
-    const savedHere = state.droplets[String(id)]?.status === "options";
+    const saved = state.droplets[String(id)];
+    const savedHere =
+      saved?.status === "options" && saved.source === "generated";
     const reuseIt = stored
       ? !opts.regenerate || (savedHere && !opts.explicitIds.has(id))
       : false;

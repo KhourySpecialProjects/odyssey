@@ -3,6 +3,7 @@ import {
   parseBackfillArgv,
   planGeneration,
   renderPicks,
+  reviewIneligible,
   runDirName,
   runPool,
   selectTargets,
@@ -107,10 +108,16 @@ describe("selectTargets", () => {
 });
 
 describe("planGeneration", () => {
-  const state = (...ids: number[]): RunState => ({
+  const state = (
+    ids: number[],
+    source: "generated" | "stored" = "generated",
+  ): RunState => ({
     ...emptyState("http://x"),
     droplets: Object.fromEntries(
-      ids.map((id) => [id, { status: "options" as const, updatedAt: "" }]),
+      ids.map((id) => [
+        id,
+        { status: "options" as const, source, updatedAt: "" },
+      ]),
     ),
   });
 
@@ -122,11 +129,20 @@ describe("planGeneration", () => {
     ["regenerate, saved but named", 2, true, [1], [1], [1], []],
   ])("%s", (_l, stored, regenerate, saved, explicit, generate, reuse) => {
     expect(
-      planGeneration([1], new Map([[1, stored]]), state(...saved), {
+      planGeneration([1], new Map([[1, stored]]), state(saved), {
         regenerate,
         explicitIds: new Set(explicit),
       }),
     ).toEqual({ generate, reuse, deferred: [] });
+  });
+
+  it("redraws the author's options even if recorded in state", () => {
+    expect(
+      planGeneration([1], new Map([[1, 2]]), state([1], "stored"), {
+        regenerate: true,
+        explicitIds: new Set(),
+      }).generate,
+    ).toEqual([1]);
   });
 
   it("defers what is over the limit, in order", () => {
@@ -169,6 +185,24 @@ describe("renderPicks", () => {
     ],
   ])("%s", (_l, e, previous, pattern) => {
     expect(renderPicks([e], previous)).toMatch(pattern);
+  });
+});
+
+describe("reviewIneligible", () => {
+  it("lists listed droplets that are no longer eligible, ignoring the author", () => {
+    const rows = [
+      droplet({ id: 1 }),
+      droplet({ id: 2, isHidden: true }),
+      droplet({ id: 3, authorized_users: [] }),
+      droplet({ id: 4 }),
+    ];
+    expect(
+      [...reviewIneligible(rows, [1, 2, 3, 4, 5], new Set([4]))].sort(),
+    ).toEqual([
+      [2, "hidden"],
+      [4, "picked"],
+      [5, "not_found"],
+    ]);
   });
 });
 

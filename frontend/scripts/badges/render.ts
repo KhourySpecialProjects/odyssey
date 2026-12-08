@@ -95,7 +95,7 @@ body{font-family:system-ui,sans-serif;margin:24px}small{color:#666;font-weight:n
 .sizes{display:flex;gap:24px;align-items:flex-end}
 figcaption{font-size:13px;margin-top:8px}
 ${css}</style></head><body><h1>${escapeHtml(title)}</h1>${sections.join("")}
-<p><b>Total:</b> ${calls} calls, ${input} input tokens, ${output} output tokens.</p></body></html>`;
+${calls ? `<p><b>Total:</b> ${calls} calls, ${input} input tokens, ${output} output tokens.</p>` : ""}</body></html>`;
 }
 
 /** The app's Tailwind utilities for the classes in this page, so the badges render as in Odyssey. */

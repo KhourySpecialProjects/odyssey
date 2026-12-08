@@ -63,7 +63,7 @@ describe("renderPreview for review pages", () => {
         {
           name: "Droplet",
           dropletId: 7,
-          note: "author's options",
+          note: "a < b",
           options: [{ title: "T", emblemSvg: EMBLEM }],
           usage: { calls: 0, inputTokens: 0, outputTokens: 0 },
         },
@@ -73,8 +73,9 @@ describe("renderPreview for review pages", () => {
     );
     expect(html).toContain("#7 Droplet");
     expect(html).toContain("Option 1");
-    expect(html).toContain("author&#39;s options".replace("&#39;", "'"));
+    expect(html).toContain("a &lt; b");
     expect(html).toContain("<h1>Badge backfill review</h1>");
+    expect(html).not.toContain("Total:");
   });
 });
 
