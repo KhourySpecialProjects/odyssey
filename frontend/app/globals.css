@@ -1027,6 +1027,18 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   }
 }
 
+/* Shared by every cover so all islands belong to one chart (ODY-1040). On
+   :root and .dark, not a class, so Tailwind never purges them. The flag is
+   the achievement amber; subject colour stays identity only. */
+:root {
+  --cov-sand: 244 229 192;
+  --cov-flag: 249 168 37;
+}
+.dark {
+  --cov-sand: 125 109 75;
+  --cov-flag: 251 191 36;
+}
+
 /* Emblem drawn as a mask filled with the subject ink, on the `sea` field only
    (never on `land`, where ink can drop below 3:1 in dark). Set
    --emblem: url("data:image/svg+xml,…") inline from the sanitized emblem

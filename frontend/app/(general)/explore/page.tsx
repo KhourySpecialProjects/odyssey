@@ -21,6 +21,12 @@ import { VoyagesGrid } from "@/components/explore/voyages-grid";
 import { getDroplets } from "@/lib/requests/droplet";
 import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getVoyages } from "@/lib/requests/voyage";
+import {
+  getExploreVoyages,
+  getUserCompletedVoyageNodeIds,
+} from "@/lib/requests/voyage-explore-server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { ExploreSearchProvider } from "@/components/explore/explore-search-provider";
 import { USER_POPULATES } from "@/lib/requests/user-populates";
 import { getEmblemUrls } from "@/lib/badges/explore-emblems";
@@ -42,6 +48,19 @@ const DROPLET_TILE_POPULATE = {
   lessons: { fields: ["id", "name", "slug", "orderIndex"] },
   tags: { fields: ["name", "slug"] },
   authorized_users: USER_POPULATES.authorName,
+};
+
+// What the playlist card's islands need: each droplet's subject (tags), focus
+// area and lesson ids. Lesson names, content and authors are never read.
+const PLAYLIST_TILE_POPULATE = {
+  droplets: {
+    fields: ["id", "slug", "name", "focusArea"],
+    populate: {
+      lessons: { fields: ["id"] },
+      tags: { fields: ["slug", "name"] },
+    },
+  },
+  authorized_users: { fields: ["id"] },
 };
 
 export const metadata: Metadata = {
@@ -128,20 +147,23 @@ export default async function ExplorePage({
       contentType === "playlists"
         ? getPlaylists({
             filters: playlistFilters,
-            populate: {
-              droplets: {
-                fields: ["id"],
-                populate: { lessons: { fields: ["id"] } },
-              },
-              authorized_users: { fields: ["id"] },
-            },
+            fields: [
+              "id",
+              "name",
+              "slug",
+              "isPublic",
+              "description",
+              "duration",
+              "isArchived",
+            ],
+            populate: PLAYLIST_TILE_POPULATE,
           })
         : getPlaylists({
             filters: playlistFilters,
             fields: ["id"],
             populate: {},
           }),
-      getVoyages(),
+      contentType === "voyages" ? getExploreVoyages() : getVoyages(),
       onDroplets
         ? getDroplets({
             filters: { $and: publishedDroplets },
@@ -154,6 +176,41 @@ export default async function ExplorePage({
   const emblemUrls = onDroplets
     ? await getEmblemUrls(droplets.map((d) => d.id))
     : {};
+  // Playlists tab: one badge read for every droplet shown. A failed read just
+  // leaves the islands with their focus-area icons.
+  const playlistEmblemUrls =
+    contentType === "playlists"
+      ? await getEmblemUrls(
+          playlists.flatMap((p) => (p.droplets ?? []).map((d) => d.id)),
+        )
+      : {};
+  // Voyages tab: one badge read for every droplet on a main path (islands wear them).
+  const voyageEmblemUrls =
+    contentType === "voyages"
+      ? await getEmblemUrls(
+          voyages.flatMap((v) =>
+            (v.voyage_nodes ?? [])
+              .filter((n) => n.isMainPath)
+              .flatMap((n) =>
+                n.droplet
+                  ? [n.droplet.id]
+                  : (n.playlist?.droplets ?? []).slice(0, 1).map((d) => d.id),
+              ),
+          ),
+        )
+      : {};
+  // Voyages tab: the learner's completed nodes, in one request for all cards.
+  let completedNodeIds: number[] = [];
+  if (contentType === "voyages") {
+    try {
+      const userId = await getAuthorizedUserId(await getCurrentUser());
+      if (userId) {
+        completedNodeIds = await getUserCompletedVoyageNodeIds(userId);
+      }
+    } catch (error) {
+      console.error("Explore voyage progress read failed:", error);
+    }
+  }
   const facets = withFacetCounts(
     [...DROPLET_FILTERS, ...(tagFacet ? [tagFacet] : [])],
     facetSource as FacetItem[],
@@ -204,11 +261,19 @@ export default async function ExplorePage({
             </Suspense>
           ) : contentType === "voyages" ? (
             <Suspense fallback={<DropletsSkeleton />}>
-              <VoyagesGrid voyages={voyages} />
+              <VoyagesGrid
+                voyages={voyages}
+                completedNodeIds={completedNodeIds}
+                emblemUrls={voyageEmblemUrls}
+              />
             </Suspense>
           ) : (
             <Suspense fallback={<DropletsSkeleton />}>
-              <PlaylistsGrid playlists={playlists} sortKey={sortKey} />
+              <PlaylistsGrid
+                playlists={playlists}
+                sortKey={sortKey}
+                emblemUrls={playlistEmblemUrls}
+              />
             </Suspense>
           )}
         </div>

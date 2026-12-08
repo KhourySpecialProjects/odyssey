@@ -1,7 +1,7 @@
 "use client";
 
 import { DueDate, Playlist } from "@/types";
-import { PlaylistCard } from "../playlists/playlist-card";
+import { PlaylistContentCard } from "./playlist-content-card";
 import { useSearch } from "@/contexts/SearchContext";
 import { useMemo } from "react";
 import { AdminPagination } from "@/components/admin/admin-pagination";
@@ -19,11 +19,15 @@ export function SortedPlaylistsGrid({
   sortKey,
   dueDates,
   currentUserId,
+  completedLessonIds,
+  emblemUrls,
 }: {
   playlistsWithCompletion: Playlist[];
   sortKey?: string;
   dueDates?: DueDate[];
   currentUserId?: number;
+  completedLessonIds?: number[];
+  emblemUrls?: Record<number, string>;
 }) {
   const { searchQuery } = useSearch();
   const [page, setPage] = useUrlPage();
@@ -61,16 +65,17 @@ export function SortedPlaylistsGrid({
   return (
     <section>
       <ResultCount count={filteredPlaylists.length} type="playlists" />
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-4 grid grid-flow-row auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {paginatedPlaylists.map((playlist) => (
-          <PlaylistCard
+          <PlaylistContentCard
             key={playlist.id}
             playlist={playlist}
+            completedLessonIds={completedLessonIds}
+            emblemUrls={emblemUrls}
             dueDate={
               dueDates?.find((dueDate) => dueDate.playlist?.id === playlist.id)
                 ?.dueDate || ""
             }
-            dashboardPage={true}
             isArchived={playlist.isArchived ?? false}
             isCreator={
               currentUserId
@@ -81,7 +86,7 @@ export function SortedPlaylistsGrid({
             }
           />
         ))}
-      </div>
+      </ul>
       <AdminPagination
         currentPage={currentPage}
         totalPages={totalPages}

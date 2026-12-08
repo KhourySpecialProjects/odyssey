@@ -9,9 +9,9 @@ jest.mock("next/navigation", () => ({
   useSearchParams: jest.fn(),
 }));
 
-jest.mock("@/components/playlists/playlist-card", () => ({
-  PlaylistCard: ({ playlist }: { playlist: Playlist }) => (
-    <article>{playlist.name}</article>
+jest.mock("@/components/explore/playlist-content-card", () => ({
+  PlaylistContentCard: ({ playlist }: { playlist: Playlist }) => (
+    <li role="article">{playlist.name}</li>
   ),
 }));
 

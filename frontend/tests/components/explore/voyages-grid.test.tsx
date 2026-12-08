@@ -9,9 +9,9 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/explore",
   useSearchParams: () => mockSearchParams,
 }));
-jest.mock("@/components/voyages/voyage-card", () => ({
-  VoyageCard: ({ voyage }: { voyage: Voyage }) => (
-    <article>{voyage.name}</article>
+jest.mock("@/components/explore/voyage-content-card", () => ({
+  VoyageContentCard: ({ voyage }: { voyage: Voyage }) => (
+    <li role="article">{voyage.name}</li>
   ),
 }));
 

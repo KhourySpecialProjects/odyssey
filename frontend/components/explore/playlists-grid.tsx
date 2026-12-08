@@ -10,6 +10,7 @@ import { SortedPlaylistsGrid } from "./sorted-playlists-grid";
 interface PlaylistsGridProps {
   playlists: Playlist[];
   sortKey?: string;
+  emblemUrls?: Record<number, string>;
 }
 
 interface Lesson {
@@ -28,6 +29,7 @@ interface Droplet {
 export async function PlaylistsGrid({
   playlists,
   sortKey,
+  emblemUrls,
 }: PlaylistsGridProps) {
   const user = await getCurrentUser();
   let completedLessonIds: number[] = [];
@@ -81,6 +83,8 @@ export async function PlaylistsGrid({
       sortKey={sortKey}
       dueDates={dueDates}
       currentUserId={userId}
+      completedLessonIds={completedLessonIds}
+      emblemUrls={emblemUrls}
     />
   );
 }
