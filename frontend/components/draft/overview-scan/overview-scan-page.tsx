@@ -271,7 +271,7 @@ export function OverviewScanPage({
               aria-disabled={pending}
               onClick={run}
               className={cn(
-                "inline-flex h-10 items-center gap-2 rounded-lg border border-[#2d7597] bg-[#2d7597] px-4 text-sm font-medium text-white shadow-[0_1px_2px_rgba(16,24,40,.05)] hover:bg-[#255e78]",
+                "inline-flex h-10 items-center gap-2 rounded-lg border border-[#2d7597] bg-[#2d7597] px-4 text-sm font-medium text-white shadow-xs hover:bg-[#255e78]",
                 FOCUS,
                 pending && "cursor-not-allowed opacity-70",
               )}

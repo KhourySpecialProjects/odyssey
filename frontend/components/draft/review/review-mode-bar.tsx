@@ -71,7 +71,7 @@ export function ReviewModeBar({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[var(--rc-accent)] focus-visible:outline-none",
                   mode === value
-                    ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)] dark:bg-[#131c2e] dark:text-slate-50"
+                    ? "bg-white text-slate-900 shadow-xs dark:bg-[#131c2e] dark:text-slate-50"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
                 )}
               >
