@@ -1,113 +1,53 @@
 import { readFileSync } from "fs";
 import path from "path";
 import {
-  CARD_SUBJECTS,
+  CARD_TONES,
   cardTone,
   cardToneClass,
-  type CardSubject,
+  DEFAULT_TONE_CLASS,
 } from "@/lib/card-tone";
 
-const t = (...slugs: string[]) => slugs.map((slug) => ({ slug, name: slug }));
-
 describe("cardTone", () => {
-  it("lists the eight subjects", () => {
-    expect([...CARD_SUBJECTS].sort()).toEqual([
-      "ai",
-      "career",
-      "data",
-      "eng",
-      "ethics",
-      "security",
-      "tools",
-      "web",
+  it("lists one tone per focus area and type", () => {
+    expect([...CARD_TONES].sort()).toEqual([
+      "personal-knowledge",
+      "personal-skill",
+      "professional-knowledge",
+      "professional-skill",
+      "technical-knowledge",
+      "technical-skill",
     ]);
   });
 
-  it.each<[string, CardSubject]>([
-    ["javascript", "web"],
-    ["react", "web"],
-    ["python", "data"],
-    ["sql", "data"],
-    ["databases", "data"],
-    ["data", "data"],
-    ["data-cleaning", "data"],
-    ["git", "tools"],
-  ])("explicit tag %s -> %s", (slug, expected) => {
-    expect(cardTone({ tags: t(slug) })).toBe(expected);
+  it.each([
+    ["personal", "skill", "personal-skill"],
+    ["personal", "knowledge", "personal-knowledge"],
+    ["professional", "skill", "professional-skill"],
+    ["professional", "knowledge", "professional-knowledge"],
+    ["technical", "skill", "technical-skill"],
+    ["technical", "knowledge", "technical-knowledge"],
+    ["Personal", "SKILL", "personal-skill"],
+  ])("%s %s -> %s", (focusArea, type, expected) => {
+    expect(cardTone({ focusArea, type })).toBe(expected);
   });
 
-  it.each<[string, CardSubject]>([
-    ["postgres-sql-tuning", "data"],
-    ["pandas-tricks", "data"],
-    ["machine-learning", "ai"],
-    ["intro-to-ai", "ai"],
-    ["llm-agents", "ai"],
-    ["cryptography", "security"],
-    ["web-security", "security"],
-    ["solidworks", "eng"],
-    ["ethics-in-tech", "ethics"],
-    ["resume-writing", "career"],
-    ["html-basics", "web"],
-    ["swift", "web"],
-    ["linux-terminal", "tools"],
-  ])("keyword fallback %s -> %s", (slug, expected) => {
-    expect(cardTone({ tags: t(slug) })).toBe(expected);
+  it.each([
+    [{}, "technical-knowledge"],
+    [{ focusArea: null, type: null }, "technical-knowledge"],
+    [{ focusArea: "other", type: "skill" }, "technical-skill"],
+    [{ focusArea: "personal", type: "other" }, "personal-knowledge"],
+  ])("falls back for %j -> %s", (d, expected) => {
+    expect(cardTone(d)).toBe(expected);
   });
 
-  it("matches on the tag name when the slug says nothing", () => {
-    expect(cardTone({ tags: [{ slug: "x1", name: "Machine Learning" }] })).toBe(
-      "ai",
-    );
-  });
-
-  it.each<[string[], CardSubject]>([
-    [["react", "cryptography"], "security"],
-    [["python", "machine-learning"], "ai"],
-    [["react", "python"], "data"],
-    [["git", "react"], "web"],
-    [["solidworks", "resume-writing"], "eng"],
-    [["resume-writing", "git"], "career"],
-  ])("priority: %j -> %s (any order)", (slugs, expected) => {
-    expect(cardTone({ tags: t(...slugs) })).toBe(expected);
-    expect(cardTone({ tags: t(...[...slugs].reverse()) })).toBe(expected);
-  });
-
-  it.each<[string, CardSubject]>([
-    ["technical", "tools"],
-    ["professional", "career"],
-    ["personal", "ethics"],
-    ["Technical", "tools"],
-    ["PROFESSIONAL", "career"],
-  ])("no tags, focus %s -> %s", (focusArea, expected) => {
-    expect(cardTone({ tags: [], focusArea })).toBe(expected);
-    expect(cardTone({ focusArea })).toBe(expected);
-  });
-
-  it("unknown tag and no focus -> tools", () => {
-    expect(cardTone({ tags: t("zzz") })).toBe("tools");
-    expect(cardTone({})).toBe("tools");
-    expect(cardTone({ tags: null, focusArea: null })).toBe("tools");
-    expect(cardTone({ tags: t("zzz"), focusArea: "other" })).toBe("tools");
-  });
-
-  it("a matching tag beats the focus area", () => {
-    expect(cardTone({ tags: t("react"), focusArea: "personal" })).toBe("web");
-  });
-
-  it("never uses the title", () => {
-    const d = { title: "Machine learning with Python", name: "Security" };
-    expect(cardTone({ ...d, tags: t("zzz") } as never)).toBe("tools");
-  });
-
-  it("is deterministic", () => {
-    const d = { tags: t("react", "python", "cryptography"), focusArea: "x" };
-    const first = cardTone(d);
-    for (let i = 0; i < 5; i++) expect(cardTone(d)).toBe(first);
-  });
-
-  it("cardToneClass prefixes cov-", () => {
-    expect(cardToneClass({ tags: t("python") })).toBe("cov-data");
-    expect(cardToneClass({})).toBe("cov-tools");
+  it("ignores tags and the title", () => {
+    const d = {
+      focusArea: "personal",
+      type: "skill",
+      tags: [{ slug: "python", name: "Python" }],
+      name: "Machine learning",
+    };
+    expect(cardTone(d as never)).toBe("personal-skill");
   });
 });
 
@@ -117,25 +57,13 @@ describe("cardToneClass (Tailwind purge)", () => {
     "utf8",
   );
 
-  const TAG_FOR: Record<CardSubject, string> = {
-    data: "python",
-    web: "react",
-    security: "security",
-    ai: "ai",
-    eng: "matlab",
-    career: "resume",
-    ethics: "ethics",
-    tools: "git",
-  };
-
-  it.each(CARD_SUBJECTS)("returns cov-%s for a %s droplet", (subject) => {
-    expect(cardToneClass({ tags: t(TAG_FOR[subject]) })).toBe(`cov-${subject}`);
+  it.each(CARD_TONES)('returns and writes out the literal "cov-%s"', (tone) => {
+    const [focusArea, type] = tone.split("-");
+    expect(cardToneClass({ focusArea, type })).toBe(`cov-${tone}`);
+    expect(source).toContain(`"cov-${tone}"`);
   });
 
-  it.each(CARD_SUBJECTS)(
-    'writes the literal "cov-%s" in card-tone.ts',
-    (subject) => {
-      expect(source).toContain(`"cov-${subject}"`);
-    },
-  );
+  it("defaults to the light technical tone", () => {
+    expect(DEFAULT_TONE_CLASS).toBe("cov-technical-knowledge");
+  });
 });

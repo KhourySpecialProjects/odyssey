@@ -230,7 +230,7 @@ export function RoutePath({
 
 type FocusIconType = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
-/** A badge's emblem (an SVG mask filled with the subject ink) or the focus-area icon. */
+/** A badge's emblem (an SVG mask filled with the card's ink) or the focus-area icon. */
 export function BadgeGlyph({
   maskId,
   emblemUrl,
@@ -305,7 +305,7 @@ const NO_PROGRESS: CoverProgress = {
 
 /**
  * The droplet cover: a top-down sea chart with one island in the droplet's
- * subject colours (set by `cardToneClass` on the wrapper). Seeded by slug, so a
+ * card colours (set by `cardToneClass` on the wrapper). Seeded by slug, so a
  * droplet always looks the same. The route runs solid to the boat and dotted
  * beyond; the boat is the Odyssey sail mark. Decorative. The motion classes
  * need the card to be a `group`; they only run when the user has not asked for

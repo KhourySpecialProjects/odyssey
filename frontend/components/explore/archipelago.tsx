@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/utils";
-import { cardTone, cardToneClass } from "@/lib/card-tone";
+import { cardTone, cardToneClass, DEFAULT_TONE_CLASS } from "@/lib/card-tone";
 import { chainGeometry, CHAIN_MAX } from "@/lib/cover-art";
 import type { Droplet } from "@/types";
 import {
@@ -22,7 +22,7 @@ export { CHAIN_MAX };
 /** One island of a chain: a droplet, or a voyage node standing in for one. */
 export interface ChainStop {
   key: string | number;
-  /** `cov-<subject>` class of this island's own droplet. */
+  /** `cov-<focus>-<type>` class of this island's own droplet. */
   toneClass: string;
   focusArea: string;
   emblemUrl?: string | null;
@@ -32,7 +32,7 @@ export interface ChainStop {
 export type ArchipelagoDroplet = Pick<Droplet, "id"> &
   Parameters<typeof cardTone>[0] & { focusArea: string };
 
-/** A playlist's droplets as chain stops, each in its own subject tone. */
+/** A playlist's droplets as chain stops, each in its own tone. */
 export function dropletStops(
   droplets: ArchipelagoDroplet[],
   emblemUrls: Record<number, string> = {},
@@ -47,10 +47,10 @@ export function dropletStops(
   }));
 }
 
-/** `cov-<subject>` of the first droplet that has one, for the banner's sea. */
+/** `cov-<focus>-<type>` of the first droplet, for the banner's sea. */
 export const firstToneClass = (
   droplets: Parameters<typeof cardTone>[0][],
-): string => (droplets[0] ? cardToneClass(droplets[0]) : "cov-tools");
+): string => (droplets[0] ? cardToneClass(droplets[0]) : DEFAULT_TONE_CLASS);
 
 interface ArchipelagoProps {
   slug: string;
