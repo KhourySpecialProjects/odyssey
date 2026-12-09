@@ -41,6 +41,16 @@ E2E_BASE_URL=http://127.0.0.1:3000 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chr
   npm --prefix frontend run test:e2e:local -- e2e/public
 ```
 
-## For ODY-979
+## Notes
 
 The seeded emails live only in `seed-users.json`. The Next env is assembled in `build_next_env` in `stack.sh`.
+
+## Test-only sign-in (ODY-979)
+
+`up` also starts Next with `E2E_TEST_SIGNIN=1` and a generated `E2E_TEST_SIGNIN_SECRET` (kept in `$STATE/e2e-signin-secret`, never printed). The `e2e-test` credentials provider signs in only the emails in `seed-users.json`; the app refuses to start if the flag is set and any of `NEXTAUTH_URL`, `APP_URL`, `STRAPI_API_URL` or `NEXT_PUBLIC_STRAPI_API_URL` is not `localhost` or `127.0.0.1`. Playwright global setup saves one state per role in `frontend/e2e/.auth/`.
+
+```bash
+E2E_TEST_SIGNIN=1 E2E_TEST_SIGNIN_SECRET="$(cat <state>/e2e-signin-secret)" \
+E2E_BASE_URL=http://127.0.0.1:3000 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium \
+  npm --prefix frontend run test:e2e:local -- e2e/local
+```
