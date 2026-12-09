@@ -91,3 +91,15 @@ export function checkTestSignIn(
   const secretOk = timingSafeEqual(sha256(secret), sha256(state.secret));
   return secretOk && state.emails.has(normalized) ? normalized : null;
 }
+
+/** Startup check: a bad config exits the process, so the server never listens. */
+export function exitOnBadTestSignIn(env: Env): void {
+  try {
+    testSignInState(env);
+  } catch (err) {
+    console.error(
+      err instanceof Error ? err.message : "Bad E2E test sign-in config",
+    );
+    process.exit(1);
+  }
+}
