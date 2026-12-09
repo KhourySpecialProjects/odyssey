@@ -69,3 +69,4 @@ node_modules/
 # Mentor eval outputs and blank score sheets (ODY-885): results go in the README and on Linear
 /scripts/mentor/runs/
 /scripts/mentor/fixtures/*.scores.json
+/e2e/.auth/

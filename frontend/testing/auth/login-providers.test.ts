@@ -1,3 +1,4 @@
+jest.mock("server-only", () => ({}));
 import { getLoginProviders } from "@/lib/auth/login-providers";
 import { authOptions } from "@/lib/auth/options";
 

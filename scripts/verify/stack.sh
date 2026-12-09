@@ -33,6 +33,7 @@ gen_secrets() {
         echo "$i='$(openssl rand -base64 32)'"
       done
     } >"$STATE/secrets.sh"
+    openssl rand -hex 24 >"$STATE/e2e-signin-secret"
   )
 }
 
@@ -55,7 +56,7 @@ build_strapi_env() {
   )
 }
 
-# The one place the Next env is assembled (ODY-979 adds its sign-in vars here).
+# The one place the Next env is assembled (also for the test-only sign-in, ODY-979).
 build_next_env() {
   # shellcheck disable=SC1091
   source "$STATE/secrets.sh"
@@ -71,6 +72,7 @@ build_next_env() {
     AZURE_AD_CLIENT_ID=verify-dummy AZURE_AD_CLIENT_SECRET=verify-dummy AZURE_AD_TENANT_ID=verify-dummy
     GITHUB_CLIENT_ID=verify-dummy GITHUB_CLIENT_SECRET=verify-dummy
     ANTHROPIC_API_KEY= POSTHOG_API_KEY= NEXT_PUBLIC_POSTHOG_HOST= NEXT_PUBLIC_POSTHOG_KEY=
+    E2E_TEST_SIGNIN=1 E2E_TEST_SIGNIN_SECRET="$(<"$STATE/e2e-signin-secret")"
     AWS_S3_BUCKET_URL= AWS_CDN_URL= NO_PROXY=127.0.0.1,localhost NEXT_TELEMETRY_DISABLED=1
   )
 }
@@ -190,6 +192,9 @@ cmd_up() {
   echo "App:     $APP_URL"
   echo "STRAPI_ACCESS_TOKEN=$(<"$STATE/strapi-token")"
   echo "E2E_BASE_URL=$APP_URL"
+  echo "E2E_TEST_SIGNIN=1"
+  # shellcheck disable=SC2016
+  echo "E2E_TEST_SIGNIN_SECRET=\"\$(cat $STATE/e2e-signin-secret)\""
 }
 
 case "${1:-}" in

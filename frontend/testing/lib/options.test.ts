@@ -1,3 +1,4 @@
+jest.mock("server-only", () => ({}));
 import { authOptions } from "@/lib/auth/options";
 import { fetchIsAuthorizedUser } from "@/lib/requests/authorized-user-server";
 import { fetchAPI } from "@/lib/utils";
