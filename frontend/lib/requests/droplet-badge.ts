@@ -120,34 +120,35 @@ export async function getBadgeOptions(
   );
 }
 
-/** Replaces the droplet's stored options (1 to 3). Refused once a badge is picked. */
-export async function saveBadgeOptions(input: {
+type SaveInput = {
   dropletId: number;
   userId: number;
   options: BadgeOptionInput[];
-}): Promise<BadgeResult<SavedBadgeOption[]>> {
-  const result = await send<SavedBadgeOption[]>(
-    "POST",
-    "options",
-    { cache: "no-store" },
-    input,
-  );
+};
+type PickInput = { dropletId: number; optionId: number; userId: number };
+
+/** Same Strapi call without the cache flush, for scripts outside Next. */
+export const storeBadgeOptions = (input: SaveInput) =>
+  send<SavedBadgeOption[]>("POST", "options", { cache: "no-store" }, input);
+
+/** Same Strapi call without the cache flush, for scripts outside Next. */
+export const storeBadgePick = (input: PickInput) =>
+  send<PickedBadgeRecord>("POST", "pick", { cache: "no-store" }, input);
+
+/** Replaces the droplet's stored options (1 to 3). Refused once a badge is picked. */
+export async function saveBadgeOptions(
+  input: SaveInput,
+): Promise<BadgeResult<SavedBadgeOption[]>> {
+  const result = await storeBadgeOptions(input);
   if (result.ok) flush(input.dropletId);
   return result;
 }
 
 /** Keeps one option as the droplet's badge and deletes the rest. */
-export async function pickBadge(input: {
-  dropletId: number;
-  optionId: number;
-  userId: number;
-}): Promise<BadgeResult<PickedBadgeRecord>> {
-  const result = await send<PickedBadgeRecord>(
-    "POST",
-    "pick",
-    { cache: "no-store" },
-    input,
-  );
+export async function pickBadge(
+  input: PickInput,
+): Promise<BadgeResult<PickedBadgeRecord>> {
+  const result = await storeBadgePick(input);
   if (result.ok) flush(input.dropletId);
   return result;
 }

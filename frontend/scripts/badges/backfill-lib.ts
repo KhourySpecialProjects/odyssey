@@ -1,0 +1,272 @@
+// Pure helpers for backfill.ts (ODY-1045). Nothing server-only is imported here.
+import type { BadgeDroplet } from "@/lib/badges/prompt";
+import { BADGE_MODEL, BADGE_PROMPT_VERSION } from "@/lib/badges/prompt";
+import type { BadgeOptionInput } from "@/types/droplet-badge";
+
+export type RawDroplet = {
+  id: number;
+  name: string;
+  description?: string | null;
+  status?: string | null;
+  isHidden?: boolean | null;
+  inReview?: boolean | null;
+  originalDropletId?: number | null;
+  authorized_users?: { id: number }[] | null;
+  tags?: { name: string }[] | null;
+  lessons?: { name: string; orderIndex?: number | null }[] | null;
+};
+
+export const toBadgeDroplet = (raw: RawDroplet): BadgeDroplet => ({
+  id: raw.id,
+  name: raw.name,
+  description: raw.description ?? null,
+  tags: (raw.tags ?? []).map((t) => t.name),
+  lessons: [...(raw.lessons ?? [])]
+    .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
+    .map((l) => l.name),
+});
+
+/** Mirrors the server action's `toInput`. */
+export const toOptionInput = (o: {
+  title: string;
+  emblemSvg: string;
+}): BadgeOptionInput => ({
+  title: o.title,
+  emblemSvg: o.emblemSvg,
+  model: BADGE_MODEL,
+  promptVersion: BADGE_PROMPT_VERSION,
+});
+
+export type BackfillArgs = {
+  command: "generate" | "pick";
+  droplets: number[];
+  limit?: number;
+  asUser?: number;
+  regenerate: boolean;
+  dryRun: boolean;
+  yes: boolean;
+  concurrency: number;
+};
+
+const FLAGS: Record<BackfillArgs["command"], string[]> = {
+  generate: [
+    "--droplet",
+    "--limit",
+    "--as-user",
+    "--regenerate",
+    "--dry-run",
+    "--yes",
+    "--concurrency",
+  ],
+  pick: ["--as-user", "--dry-run", "--yes"],
+};
+
+/** The command and flags from the command line; throws on a bad one. */
+export function parseBackfillArgv(argv: string[]): BackfillArgs {
+  const [command, ...rest] = argv;
+  if (command !== "generate" && command !== "pick")
+    throw new Error("Give a command: generate or pick");
+  const args: BackfillArgs = {
+    command,
+    droplets: [],
+    regenerate: false,
+    dryRun: false,
+    yes: false,
+    concurrency: 2,
+  };
+  const number = (flag: string, value: string | undefined) => {
+    const n = Number(value);
+    if (!value || !Number.isInteger(n) || n < 1)
+      throw new Error(`${flag} needs a positive whole number`);
+    return n;
+  };
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i];
+    if (!FLAGS[command].includes(flag))
+      throw new Error(`Unknown option ${flag} for ${command}`);
+    if (flag === "--droplet") {
+      const id = number(flag, rest[++i]);
+      if (!args.droplets.includes(id)) args.droplets.push(id);
+    } else if (flag === "--limit") args.limit = number(flag, rest[++i]);
+    else if (flag === "--as-user") args.asUser = number(flag, rest[++i]);
+    else if (flag === "--concurrency") {
+      args.concurrency = number(flag, rest[++i]);
+      if (args.concurrency > 4) throw new Error("--concurrency is 1 to 4");
+    } else if (flag === "--regenerate") args.regenerate = true;
+    else if (flag === "--dry-run") args.dryRun = true;
+    else args.yes = true;
+  }
+  return args;
+}
+
+export type SkipReason =
+  | "not_found"
+  | "not_published"
+  | "draft_copy"
+  | "hidden"
+  | "in_review"
+  | "picked"
+  | "no_author";
+
+/** Applies the backfill rules; null `isHidden` / `inReview` count as false. */
+export function selectTargets(
+  rows: RawDroplet[],
+  opts: { requestedIds: number[]; pickedIds: Set<number>; asUser?: number },
+) {
+  const targets: { droplet: RawDroplet; userId: number }[] = [];
+  const skipped: { id: number; reason: SkipReason }[] = [];
+  const found = new Set(rows.map((r) => r.id));
+  for (const id of opts.requestedIds)
+    if (!found.has(id)) skipped.push({ id, reason: "not_found" });
+  for (const row of rows) {
+    const userId = opts.asUser ?? row.authorized_users?.[0]?.id;
+    const reason: SkipReason | null =
+      row.status !== "published"
+        ? "not_published"
+        : row.originalDropletId != null
+          ? "draft_copy"
+          : row.isHidden === true
+            ? "hidden"
+            : row.inReview === true
+              ? "in_review"
+              : opts.pickedIds.has(row.id)
+                ? "picked"
+                : userId === undefined
+                  ? "no_author"
+                  : null;
+    if (reason) skipped.push({ id: row.id, reason });
+    else targets.push({ droplet: row, userId: userId as number });
+  }
+  return { targets, skipped };
+}
+
+/** Why each listed droplet is no longer reviewable (the author is not checked). */
+export function reviewIneligible(
+  rows: RawDroplet[],
+  ids: number[],
+  pickedIds: Set<number>,
+): Map<number, SkipReason> {
+  const { skipped } = selectTargets(rows, { requestedIds: ids, pickedIds });
+  return new Map(
+    skipped
+      .filter((s) => s.reason !== "no_author")
+      .map((s) => [s.id, s.reason]),
+  );
+}
+
+export type DropletState = {
+  name?: string;
+  status: "options" | "failed" | "picked";
+  reason?: string;
+  userId?: number;
+  source?: "generated" | "stored";
+  reviewOptionIds?: number[];
+  updatedAt: string;
+};
+
+export type RunState = {
+  version: 1;
+  strapiUrl: string;
+  droplets: Record<string, DropletState>;
+};
+
+export const emptyState = (strapiUrl: string): RunState => ({
+  version: 1,
+  strapiUrl,
+  droplets: {},
+});
+
+/** `backfill-<host>`, so a dev run is never resumed against prod. */
+export const runDirName = (strapiUrl: string) =>
+  `backfill-${new URL(strapiUrl).host.replace(/[^a-zA-Z0-9.-]/g, "-")}`;
+
+/** Which droplets to send to Claude, reuse or defer (Design Decision 3). */
+export function planGeneration(
+  targetIds: number[],
+  storedCount: Map<number, number>,
+  state: RunState,
+  opts: { regenerate: boolean; explicitIds: Set<number>; limit?: number },
+) {
+  const generate: number[] = [];
+  const reuse: number[] = [];
+  const deferred: number[] = [];
+  for (const id of targetIds) {
+    const stored = (storedCount.get(id) ?? 0) > 0;
+    const saved = state.droplets[String(id)];
+    const savedHere =
+      saved?.status === "options" && saved.source === "generated";
+    const reuseIt = stored
+      ? !opts.regenerate || (savedHere && !opts.explicitIds.has(id))
+      : false;
+    if (reuseIt) reuse.push(id);
+    else if (opts.limit !== undefined && generate.length >= opts.limit)
+      deferred.push(id);
+    else generate.push(id);
+  }
+  return { generate, reuse, deferred };
+}
+
+export type Choice = number | "skip";
+
+type PickEntry = {
+  id: number;
+  name: string;
+  optionCount: number;
+  changed: boolean;
+  source: "generated" | "stored";
+};
+
+/** The picks file: one line per droplet, earlier choices kept unless the options changed. */
+export function renderPicks(
+  entries: PickEntry[],
+  previous: Map<number, Choice>,
+): string {
+  const lines = [
+    "# <dropletId> <1|2|3|skip>  - edit the choice, then run: backfill.ts pick",
+  ];
+  for (const e of entries) {
+    const kept = e.changed ? undefined : previous.get(e.id);
+    const choice =
+      kept !== undefined && (kept === "skip" || kept <= e.optionCount)
+        ? kept
+        : 1;
+    const notes = [
+      e.changed && previous.has(e.id) ? "regenerated" : "",
+      e.source === "stored" ? "author's options" : "",
+    ].filter(Boolean);
+    const name = e.name.replace(/\s+/g, " ").trim();
+    lines.push(
+      `${e.id} ${choice}  # ${name} (${e.optionCount} options)${notes.length ? ` - ${notes.join(", ")}` : ""}`,
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** Counts per outcome, then `id reason` lines. Ids and reason codes only. */
+export function summarize(
+  title: string,
+  outcomes: { id: number; outcome: string; reason?: string }[],
+): string {
+  const counts = new Map<string, number>();
+  for (const o of outcomes)
+    counts.set(o.outcome, (counts.get(o.outcome) ?? 0) + 1);
+  return [
+    `${title}: ${[...counts].map(([k, n]) => `${k} ${n}`).join(", ") || "nothing to do"}`,
+    ...outcomes
+      .filter((o) => o.reason)
+      .map((o) => `  ${o.id} ${o.outcome}: ${o.reason}`),
+  ].join("\n");
+}
+
+/** Runs `fn` over the items with at most `n` in flight. */
+export async function runPool<T>(
+  items: T[],
+  n: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await fn(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+}

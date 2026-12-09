@@ -5,12 +5,16 @@ import { DropletBadge } from "@/components/badges/droplet-badge";
 // tsx compiles the app's JSX ("jsx": "preserve") to React.createElement on a global React.
 (globalThis as { React?: typeof React }).React ??= React;
 import { emblemToDataUrl } from "@/lib/badges/emblem";
-import type { EmblemOption, Usage } from "@/lib/badges/generate";
+import type { Usage } from "@/lib/badges/generate";
+
+export type PreviewOption = { title: string; emblemSvg: string; idea?: string };
 
 export type PreviewResult = {
   name: string;
-  options: EmblemOption[];
+  options: PreviewOption[];
   usage: Usage;
+  dropletId?: number;
+  note?: string;
 };
 
 export type PreviewArgs = { droplets: number[]; sample: number; yes: boolean };
@@ -52,7 +56,7 @@ export function toHtml(node: ReactNode): string {
   return `<${type}${attrs}>${toHtml(children as ReactNode)}</${type}>`;
 }
 
-const badge = (o: EmblemOption, size: "lg" | "sm") =>
+const badge = (o: PreviewOption, size: "lg" | "sm") =>
   toHtml(
     createElement(DropletBadge, {
       title: o.title,
@@ -62,29 +66,36 @@ const badge = (o: EmblemOption, size: "lg" | "sm") =>
   );
 
 /** The page of options per droplet, each in the real badge at lg and sm, with a token total. */
-export function renderPreview(results: PreviewResult[], css = ""): string {
+export function renderPreview(
+  results: PreviewResult[],
+  css = "",
+  title = "Badge emblem preview",
+): string {
   const sections = results.map((r) => {
     const cards = r.options
-      .map((o) => {
+      .map((o, i) => {
         const rejected = emblemToDataUrl(o.emblemSvg)
           ? ""
           : "<br><b>(emblem rejected)</b>";
-        return `<figure><div class="sizes">${badge(o, "lg")}${badge(o, "sm")}</div><figcaption>${escapeHtml(o.idea)}${rejected}</figcaption></figure>`;
+        return `<figure><div class="sizes">${badge(o, "lg")}${badge(o, "sm")}</div><figcaption><b>Option ${i + 1}</b>${o.idea ? ` ${escapeHtml(o.idea)}` : ""}${rejected}</figcaption></figure>`;
       })
       .join("");
-    return `<section><h2>${escapeHtml(r.name)} <small>${r.options.length} of 3 options</small></h2><div class="row">${cards || "<p>No options.</p>"}</div></section>`;
+    const heading =
+      r.dropletId === undefined ? r.name : `#${r.dropletId} ${r.name}`;
+    const note = r.note ? ` &middot; ${escapeHtml(r.note)}` : "";
+    return `<section><h2>${escapeHtml(heading)} <small>${r.options.length} of 3 options${note}</small></h2><div class="row">${cards || "<p>No options.</p>"}</div></section>`;
   });
   const input = results.reduce((n, r) => n + r.usage.inputTokens, 0);
   const output = results.reduce((n, r) => n + r.usage.outputTokens, 0);
   const calls = results.reduce((n, r) => n + r.usage.calls, 0);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Badge emblem preview</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
 body{font-family:system-ui,sans-serif;margin:24px}small{color:#666;font-weight:normal}
 *,::before,::after{box-sizing:border-box}img,svg{display:block}
 .row{display:flex;gap:32px;flex-wrap:wrap}figure{margin:0;width:360px}
 .sizes{display:flex;gap:24px;align-items:flex-end}
 figcaption{font-size:13px;margin-top:8px}
-${css}</style></head><body><h1>Badge emblem preview</h1>${sections.join("")}
-<p><b>Total:</b> ${calls} calls, ${input} input tokens, ${output} output tokens.</p></body></html>`;
+${css}</style></head><body><h1>${escapeHtml(title)}</h1>${sections.join("")}
+${calls ? `<p><b>Total:</b> ${calls} calls, ${input} input tokens, ${output} output tokens.</p>` : ""}</body></html>`;
 }
 
 /** The app's Tailwind utilities for the classes in this page, so the badges render as in Odyssey. */

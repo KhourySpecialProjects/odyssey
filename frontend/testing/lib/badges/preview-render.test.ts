@@ -56,6 +56,29 @@ describe("renderPreview", () => {
   });
 });
 
+describe("renderPreview for review pages", () => {
+  it("shows the droplet id, option numbers and the escaped note", () => {
+    const html = renderPreview(
+      [
+        {
+          name: "Droplet",
+          dropletId: 7,
+          note: "a < b",
+          options: [{ title: "T", emblemSvg: EMBLEM }],
+          usage: { calls: 0, inputTokens: 0, outputTokens: 0 },
+        },
+      ],
+      "",
+      "Badge backfill review",
+    );
+    expect(html).toContain("#7 Droplet");
+    expect(html).toContain("Option 1");
+    expect(html).toContain("a &lt; b");
+    expect(html).toContain("<h1>Badge backfill review</h1>");
+    expect(html).not.toContain("Total:");
+  });
+});
+
 describe("toHtml", () => {
   it("renders hook-free components and drops false children", () => {
     const Box = ({ children }: { children?: ReactNode }) =>
