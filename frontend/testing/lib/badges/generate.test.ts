@@ -23,11 +23,9 @@ const svg = (n: number) =>
 const TEXT_SVG = `<svg viewBox="0 0 100 100"><text>SQL</text></svg>`;
 
 const IDEAS = {
-  options: [
-    { idea: "database cylinder" },
-    { idea: "speech bubble" },
-    { idea: "table grid" },
-  ],
+  first: "database cylinder",
+  second: "speech bubble",
+  third: "table grid layout",
 };
 
 const usage = {
@@ -100,7 +98,7 @@ describe("generateEmblemOptions", () => {
     expect(res.options.map((o) => o.idea)).toEqual([
       "database cylinder",
       "speech bubble",
-      "table grid",
+      "table grid layout",
     ]);
     // The ribbon title is the droplet's name on every option
     expect(res.options.map((o) => o.title)).toEqual(
@@ -220,7 +218,7 @@ describe("generateEmblemOptions", () => {
     const res = await run(client);
     expect(res.options.map((o) => o.idea)).toEqual([
       "database cylinder",
-      "table grid",
+      "table grid layout",
     ]);
   });
 
@@ -265,7 +263,10 @@ describe("generateEmblemOptions", () => {
   it("gives [] and makes no draws when the ideas call fails twice", async () => {
     const { client, create } = fakeClient(
       [],
-      [() => reply({}, "refusal"), () => reply({ options: [] })],
+      [
+        () => reply({}, "refusal"),
+        () => reply({ first: "", second: "", third: "" }),
+      ],
     );
     const res = await run(client);
     expect(res.options).toEqual([]);

@@ -214,7 +214,12 @@ export async function getBadgeOptions(dropletId: number) {
   if (rows.some((row) => row.status === 'picked')) return [];
   return rows
     .filter((row) => row.status === 'option')
-    .map((row) => ({ id: Number(row.id), title: row.title as string, emblemSvg: row.emblemSvg as string }));
+    .map((row) => ({
+      id: Number(row.id),
+      title: row.title as string,
+      emblemSvg: row.emblemSvg as string,
+      promptVersion: (row.promptVersion ?? null) as string | null,
+    }));
 }
 
 /** Deletes every badge and option of a droplet (the droplet's own delete calls this). */

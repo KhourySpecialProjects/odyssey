@@ -1,6 +1,10 @@
 // Pure helpers for backfill.ts (ODY-1045). Nothing server-only is imported here.
 import type { BadgeDroplet } from "@/lib/badges/prompt";
-import { BADGE_MODEL, BADGE_PROMPT_VERSION } from "@/lib/badges/prompt";
+import {
+  BADGE_MODEL,
+  BADGE_PROMPT_VERSION,
+  PALETTE_SINCE,
+} from "@/lib/badges/prompt";
 import type { BadgeOptionInput } from "@/types/droplet-badge";
 
 export type RawDroplet = {
@@ -99,6 +103,22 @@ export function parseBackfillArgv(argv: string[]): BackfillArgs {
   return args;
 }
 
+const VERSION = /^badge-(\d{4}-\d{2}-\d{2})\.(\d+)$/;
+
+/** Old when drawn before the current palette; null or unparsable counts as old, absent (backend not reporting it) does not. */
+export function isOldStyle(promptVersion: string | null | undefined): boolean {
+  if (promptVersion === undefined) return false;
+  const mine = VERSION.exec(promptVersion ?? "");
+  if (!mine) return true;
+  const since = VERSION.exec(PALETTE_SINCE) as RegExpExecArray;
+  if (mine[1] !== since[1]) return mine[1] < since[1];
+  return Number(mine[2]) < Number(since[2]);
+}
+
+/** True when any option lacks the `promptVersion` key, so the backend predates it. */
+export const lacksPromptVersion = (options: object[]) =>
+  options.some((o) => !("promptVersion" in o));
+
 export type SkipReason =
   | "not_found"
   | "not_published"
@@ -119,7 +139,7 @@ export function selectTargets(
   for (const id of opts.requestedIds)
     if (!found.has(id)) skipped.push({ id, reason: "not_found" });
   for (const row of rows) {
-    const userId = opts.asUser ?? row.authorized_users?.[0]?.id;
+    const userId = row.authorized_users?.[0]?.id ?? opts.asUser;
     const reason: SkipReason | null =
       row.status !== "published"
         ? "not_published"
@@ -185,7 +205,12 @@ export function planGeneration(
   targetIds: number[],
   storedCount: Map<number, number>,
   state: RunState,
-  opts: { regenerate: boolean; explicitIds: Set<number>; limit?: number },
+  opts: {
+    regenerate: boolean;
+    explicitIds: Set<number>;
+    limit?: number;
+    oldStyle?: Set<number>;
+  },
 ) {
   const generate: number[] = [];
   const reuse: number[] = [];
@@ -195,9 +220,10 @@ export function planGeneration(
     const saved = state.droplets[String(id)];
     const savedHere =
       saved?.status === "options" && saved.source === "generated";
-    const reuseIt = stored
-      ? !opts.regenerate || (savedHere && !opts.explicitIds.has(id))
-      : false;
+    const reuseIt =
+      stored && !opts.oldStyle?.has(id)
+        ? !opts.regenerate || (savedHere && !opts.explicitIds.has(id))
+        : false;
     if (reuseIt) reuse.push(id);
     else if (opts.limit !== undefined && generate.length >= opts.limit)
       deferred.push(id);
@@ -214,6 +240,8 @@ type PickEntry = {
   optionCount: number;
   changed: boolean;
   source: "generated" | "stored";
+  redrawn?: boolean;
+  oldStyle?: boolean;
 };
 
 /** The picks file: one line per droplet, earlier choices kept unless the options changed. */
@@ -232,6 +260,8 @@ export function renderPicks(
         : 1;
     const notes = [
       e.changed && previous.has(e.id) ? "regenerated" : "",
+      e.redrawn ? "redrawn: old style" : "",
+      e.oldStyle ? "old style" : "",
       e.source === "stored" ? "author's options" : "",
     ].filter(Boolean);
     const name = e.name.replace(/\s+/g, " ").trim();
@@ -240,6 +270,94 @@ export function renderPicks(
     );
   }
   return `${lines.join("\n")}\n`;
+}
+
+const PICK_LINE = /^\s*(\d+)\s+(\d+|skip)\s*(#.*)?$/;
+
+/** Reads the picks file. Errors give the line number and kind only, never the line. */
+export function parsePicks(text: string) {
+  const picks = new Map<number, Choice>();
+  const lines = new Map<number, number>();
+  const errors: string[] = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || line.trim().startsWith("#")) return;
+    const m = PICK_LINE.exec(line);
+    if (!m) return void errors.push(`line ${i + 1}: bad syntax`);
+    const id = Number(m[1]);
+    if (picks.has(id)) return void errors.push(`line ${i + 1}: duplicate id`);
+    picks.set(id, m[2] === "skip" ? "skip" : Number(m[2]));
+    lines.set(id, i + 1);
+  });
+  return { picks, lines, errors };
+}
+
+export const sameIds = (a: number[] | undefined, b: number[]) =>
+  a !== undefined && a.length === b.length && a.every((n, i) => n === b[i]);
+
+/** True when the options differ from the ones the admin last reviewed. */
+export const optionsChanged = (reviewed: number[] | undefined, now: number[]) =>
+  reviewed !== undefined && !sameIds(reviewed, now);
+
+/** Errors that need only the picks file and the run state (no Strapi read). */
+export function checkPicks(
+  picks: Map<number, Choice>,
+  lines: Map<number, number>,
+  state: RunState,
+  asUser?: number,
+): Map<number, string> {
+  const errors = new Map<number, string>();
+  for (const [id, choice] of picks) {
+    const entry = state.droplets[String(id)];
+    const ids = entry?.reviewOptionIds;
+    const at = `line ${lines.get(id)}: droplet ${id}`;
+    if (entry?.status === "picked") continue;
+    if (entry?.status !== "options" || !ids)
+      errors.set(id, `${at}: not waiting for a pick in this run directory`);
+    else if (choice !== "skip" && (choice < 1 || choice > ids.length))
+      errors.set(id, `${at}: option ${choice} is not 1 to ${ids.length}`);
+    else if (choice !== "skip" && (entry.userId ?? asUser) === undefined)
+      errors.set(id, `${at}: no user recorded; pass --as-user`);
+  }
+  return errors;
+}
+
+/** Checks every pick against the run state and fresh Strapi data; errors abort, skips do not. */
+export function resolvePicks(
+  picks: Map<number, Choice>,
+  lines: Map<number, number>,
+  state: RunState,
+  fresh: Map<number, number[]>,
+  pickedIds: Set<number>,
+  ineligible: Map<number, SkipReason>,
+  asUser?: number,
+) {
+  const toPick: { dropletId: number; optionId: number; userId: number }[] = [];
+  const skipped: { id: number; reason: string }[] = [];
+  const bad = checkPicks(picks, lines, state, asUser);
+  for (const [id, choice] of picks) {
+    const entry = state.droplets[String(id)];
+    if (bad.has(id)) continue;
+    if (entry.status === "picked") {
+      skipped.push({ id, reason: "already_picked" });
+      continue;
+    }
+    const ids = entry.reviewOptionIds as number[];
+    const why = pickedIds.has(id) ? "already_picked" : ineligible.get(id);
+    if (choice === "skip") skipped.push({ id, reason: "skipped_by_admin" });
+    else if (why) skipped.push({ id, reason: why });
+    else if (!sameIds(fresh.get(id), ids))
+      skipped.push({ id, reason: "options_changed" });
+    else
+      toPick.push({
+        dropletId: id,
+        optionId: ids[choice - 1],
+        userId: (entry.userId ?? asUser) as number,
+      });
+  }
+  for (const [id, entry] of Object.entries(state.droplets))
+    if (entry.status === "options" && !picks.has(Number(id)))
+      skipped.push({ id: Number(id), reason: "not_listed" });
+  return { toPick, skipped, errors: [...bad.values()] };
 }
 
 /** Counts per outcome, then `id reason` lines. Ids and reason codes only. */

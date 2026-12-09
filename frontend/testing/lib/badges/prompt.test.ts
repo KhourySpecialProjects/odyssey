@@ -76,26 +76,35 @@ describe("prompts", () => {
   it("asks for a short title only when the name is over 40 characters", () => {
     const short = ideasRequest(droplet);
     expect(short.user).not.toContain("too long for the badge ribbon");
-    expect(short.schema).toMatchObject({ required: ["options"] });
+    expect(short.schema).toMatchObject({
+      required: ["first", "second", "third"],
+    });
     expect(JSON.stringify(short.schema)).not.toContain("title");
 
     const long = ideasRequest({ ...droplet, name: "x".repeat(41) });
     expect(long.user).toContain(
       "at most 40 characters by dropping filler words",
     );
-    expect(long.schema).toMatchObject({ required: ["title", "options"] });
+    expect(long.schema).toMatchObject({
+      required: ["title", "first", "second", "third"],
+    });
   });
 });
 
 describe("parseIdeas", () => {
-  const item = (idea: string) => ({ idea });
-  const three = [item("a"), item("b"), item("c")];
+  const three = {
+    first: "a database cylinder",
+    second: "a table grid",
+    third: "a magnifier over rows",
+  };
 
   it("accepts 3 distinct trimmed ideas", () => {
-    expect(
-      parseIdeas({ options: [item(" a "), item("b"), item("c")] }),
-    ).toEqual({
-      ideas: [{ idea: "a" }, { idea: "b" }, { idea: "c" }],
+    expect(parseIdeas({ ...three, first: "  a database cylinder " })).toEqual({
+      ideas: [
+        { idea: "a database cylinder" },
+        { idea: "a table grid" },
+        { idea: "a magnifier over rows" },
+      ],
       title: null,
     });
   });
@@ -106,19 +115,22 @@ describe("parseIdeas", () => {
     ["x".repeat(41), null],
     ["  ", null],
   ])("short title %j -> %j, ideas kept", (title, expected) => {
-    expect(parseIdeas({ title, options: three })).toMatchObject({
-      ideas: three,
-      title: expected,
-    });
+    expect(parseIdeas({ title, ...three })).toMatchObject({ title: expected });
   });
 
   it.each([
-    ["2 items", { options: [item("a"), item("b")] }],
-    ["4 items", { options: [item("a"), item("b"), item("c"), item("d")] }],
-    ["duplicate ideas", { options: [item("SQL"), item(" sql "), item("c")] }],
-    ["a blank idea", { options: [item("a"), item("  "), item("c")] }],
+    ["a missing field", { first: three.first, second: three.second }],
+    ["duplicate ideas", { ...three, second: " A DATABASE cylinder" }],
+    ["a blank idea", { ...three, second: "  " }],
+    ["a junk idea", { ...three, third: "x" }],
+    ["an 11-character idea", { ...three, third: "short idea!" }],
+    ["the old options array", { options: [{ idea: "a" }] }],
     ["not an object", "nope"],
   ])("rejects %s", (_name, json) => {
     expect(parseIdeas(json)).toBeNull();
+  });
+
+  it("accepts a 12-character idea", () => {
+    expect(parseIdeas({ ...three, third: "twelve chars" })).not.toBeNull();
   });
 });

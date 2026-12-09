@@ -1,8 +1,13 @@
 import {
   emptyState,
+  isOldStyle,
+  lacksPromptVersion,
   parseBackfillArgv,
+  optionsChanged,
+  parsePicks,
   planGeneration,
   renderPicks,
+  resolvePicks,
   reviewIneligible,
   runDirName,
   runPool,
@@ -96,15 +101,25 @@ describe("selectTargets", () => {
   });
 
   it.each([
-    [undefined, 9],
-    [3, 3],
-  ])("selects with asUser %s as user %s", (asUser, userId) => {
-    const { targets } = selectTargets(
-      [droplet({ isHidden: null, inReview: null })],
-      { requestedIds: [], pickedIds: new Set(), asUser },
-    );
-    expect(targets.map((t) => t.userId)).toEqual([userId]);
-  });
+    [undefined, 9, [{ id: 9 }]],
+    [3, 9, [{ id: 9 }]],
+    [3, 3, []],
+  ])(
+    "with asUser %s and authors %j picks user %s",
+    (asUser, userId, authors) => {
+      const { targets } = selectTargets(
+        [
+          droplet({
+            isHidden: null,
+            inReview: null,
+            authorized_users: authors,
+          }),
+        ],
+        { requestedIds: [], pickedIds: new Set(), asUser },
+      );
+      expect(targets.map((t) => t.userId)).toEqual([userId]);
+    },
+  );
 });
 
 describe("planGeneration", () => {
@@ -143,6 +158,28 @@ describe("planGeneration", () => {
         explicitIds: new Set(),
       }).generate,
     ).toEqual([1]);
+  });
+
+  it.each([
+    ["old style, no regenerate", [1], 5, [1], []],
+    ["old style, over the limit", [1, 2], 1, [1], [2]],
+    ["current style, no regenerate", [], 5, [], []],
+  ])("%s", (_l, old, limit, generate, deferred) => {
+    const ids = old.length > 1 ? old : [1];
+    const plan = planGeneration(
+      ids,
+      new Map(ids.map((id) => [id, 2])),
+      emptyState("x"),
+      {
+        regenerate: false,
+        explicitIds: new Set(),
+        limit,
+        oldStyle: new Set(old),
+      },
+    );
+    expect(plan.generate).toEqual(generate);
+    expect(plan.deferred).toEqual(deferred);
+    expect(plan.reuse).toEqual(old.length ? [] : [1]);
   });
 
   it("defers what is over the limit, in order", () => {
@@ -235,5 +272,229 @@ describe("runPool", () => {
     });
     expect(max).toBe(2);
     expect(done).toBe(6);
+  });
+});
+
+describe("parsePicks", () => {
+  it("reads choices, skips comments and blank lines", () => {
+    const { picks, errors } = parsePicks(
+      "# header\n\n1 2  # Name (3 options)\n  7 skip\n",
+    );
+    expect(errors).toEqual([]);
+    expect([...picks]).toEqual([
+      [1, 2],
+      [7, "skip"],
+    ]);
+  });
+
+  it.each([
+    ["bad syntax", "1 two", "line 1: bad syntax"],
+    ["missing choice", "\n5", "line 2: bad syntax"],
+    ["duplicate id", "1 1\n1 2", "line 2: duplicate id"],
+  ])("reports %s with the line number only", (_l, text, message) => {
+    expect(parsePicks(text).errors).toEqual([message]);
+  });
+
+  it("records each droplet's line", () => {
+    expect([...parsePicks("# h\n4 1\n\n6 skip").lines]).toEqual([
+      [4, 2],
+      [6, 4],
+    ]);
+  });
+
+  it("round-trips renderPicks defaults", () => {
+    const entries = [1, 2].map((id) => ({
+      id,
+      name: `N${id}`,
+      optionCount: 3,
+      changed: false,
+      source: "generated" as const,
+    }));
+    const { picks, errors } = parsePicks(renderPicks(entries, new Map()));
+    expect(errors).toEqual([]);
+    expect([...picks]).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+  });
+});
+
+describe("resolvePicks", () => {
+  const state = (): RunState => ({
+    ...emptyState("http://x"),
+    droplets: {
+      "1": {
+        status: "options",
+        userId: 9,
+        reviewOptionIds: [10, 11, 12],
+        updatedAt: "",
+      },
+      "2": { status: "options", reviewOptionIds: [20], updatedAt: "" },
+      "3": { status: "picked", updatedAt: "" },
+      "4": { status: "options", userId: 9, updatedAt: "" },
+    },
+  });
+  const fresh = new Map([
+    [1, [10, 11, 12]],
+    [2, [20]],
+  ]);
+  const run = (
+    picks: [number, Choice][],
+    over: {
+      fresh?: Map<number, number[]>;
+      picked?: number[];
+      bad?: [number, "hidden"][];
+      user?: number;
+    } = {},
+  ) =>
+    resolvePicks(
+      new Map(picks),
+      new Map(picks.map(([id], i) => [id, i + 1])),
+      state(),
+      over.fresh ?? fresh,
+      new Set(over.picked),
+      new Map(over.bad),
+      over.user,
+    );
+
+  it("maps choice 2 to the second reviewed option", () => {
+    expect(
+      run(
+        [
+          [1, 2],
+          [2, "skip"],
+        ],
+        { user: undefined },
+      ).toPick,
+    ).toEqual([{ dropletId: 1, optionId: 11, userId: 9 }]);
+  });
+
+  it("uses --as-user only when no user was recorded", () => {
+    expect(run([[2, 1]], { user: 5 }).toPick).toEqual([
+      { dropletId: 2, optionId: 20, userId: 5 },
+    ]);
+    expect(run([[1, 1]], { user: 5 }).toPick[0].userId).toBe(9);
+  });
+
+  it.each([
+    ["unknown droplet", [[5, 1]], "line 1: droplet 5: not waiting"],
+    ["no reviewed options", [[4, 1]], "line 1: droplet 4: not waiting"],
+    [
+      "option too high",
+      [
+        [3, "skip"],
+        [1, 4],
+      ],
+      "line 2: droplet 1: option 4 is not 1 to 3",
+    ],
+    ["option zero", [[1, 0]], "option 0"],
+    ["no user", [[2, 1]], "line 1: droplet 2: no user recorded"],
+  ] as [string, [number, Choice][], string][])(
+    "errors on %s",
+    (_l, picks, msg) => {
+      expect(run(picks).errors.join()).toContain(msg);
+    },
+  );
+
+  it.each([
+    ["skip", [[1, "skip"]], {}, "skipped_by_admin"],
+    ["already picked in Strapi", [[1, 1]], { picked: [1] }, "already_picked"],
+    ["picked in an earlier run", [[3, 1]], {}, "already_picked"],
+    [
+      "options changed",
+      [[1, 1]],
+      { fresh: new Map([[1, [10, 11, 13]]]) },
+      "options_changed",
+    ],
+    ["no fresh options", [[1, 1]], { fresh: new Map() }, "options_changed"],
+    ["now ineligible", [[1, 1]], { bad: [[1, "hidden"]] }, "hidden"],
+  ] as [string, [number, Choice][], Parameters<typeof run>[1], string][])(
+    "skips %s",
+    (_l, picks, over, reason) => {
+      const out = run(picks, over);
+      expect(out.errors).toEqual([]);
+      expect(out.toPick).toEqual([]);
+      expect(out.skipped).toContainEqual({ id: picks[0][0], reason });
+    },
+  );
+
+  it("skips a state droplet missing from the file as not_listed", () => {
+    expect(run([[1, 1]]).skipped).toContainEqual({
+      id: 2,
+      reason: "not_listed",
+    });
+  });
+});
+
+describe("optionsChanged", () => {
+  it.each([
+    ["never reviewed", undefined, [1, 2], false],
+    ["same ids", [1, 2], [1, 2], false],
+    ["regenerated by the script or the author", [1, 2], [3, 4], true],
+    ["fewer options", [1, 2, 3], [1, 2], true],
+  ])("%s", (_l, reviewed, now, expected) => {
+    expect(optionsChanged(reviewed, now)).toBe(expected);
+  });
+
+  it("makes renderPicks reset an earlier choice to 1", () => {
+    const entry = {
+      id: 1,
+      name: "N",
+      optionCount: 3,
+      changed: optionsChanged([1, 2, 3], [4, 5, 6]),
+      source: "generated" as const,
+    };
+    expect(renderPicks([entry], new Map([[1, 3]]))).toMatch(
+      /^1 1 .*regenerated/m,
+    );
+  });
+});
+
+describe("isOldStyle", () => {
+  it.each([
+    [null, true],
+    [undefined, false],
+    ["v1", true],
+    ["badge-2026-12-03", true],
+    ["badge-2026-12-02.9", true],
+    ["badge-2025-12-04.1", true],
+    ["badge-2026-12-03.0", true],
+    ["badge-2026-12-03.1", false],
+    ["badge-2026-12-03.5", false],
+    ["badge-2026-12-03.10", false],
+    ["badge-2026-12-08.1", false],
+    ["badge-2027-01-01.1", false],
+  ])("%j -> %s", (version, expected) => {
+    expect(isOldStyle(version)).toBe(expected);
+  });
+});
+
+describe("renderPicks notes for old styles", () => {
+  const base = {
+    id: 1,
+    name: "N",
+    optionCount: 3,
+    changed: true,
+    source: "stored" as const,
+  };
+  it("notes a redraw and a kept old-style set", () => {
+    expect(renderPicks([{ ...base, redrawn: true }], new Map())).toContain(
+      "redrawn: old style",
+    );
+    expect(renderPicks([{ ...base, oldStyle: true }], new Map())).toContain(
+      "old style",
+    );
+  });
+});
+
+describe("lacksPromptVersion", () => {
+  it.each([
+    ["key absent", [{ id: 1 }], true],
+    ["key null", [{ id: 1, promptVersion: null }], false],
+    ["key set", [{ id: 1, promptVersion: "v1" }], false],
+    ["one of two absent", [{ promptVersion: "v1" }, { id: 2 }], true],
+    ["no options", [], false],
+  ])("%s", (_l, options, expected) => {
+    expect(lacksPromptVersion(options)).toBe(expected);
   });
 });

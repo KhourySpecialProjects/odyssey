@@ -290,8 +290,14 @@ describe('GET /droplet-badges/options', () => {
     const res = await optionsRoute(`?dropletId=${droplet.id}`);
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual(
-      saved.map(({ id, title, emblemSvg }) => ({ id, title, emblemSvg })),
+      saved.map(({ id, title, emblemSvg }) => ({ id, title, emblemSvg, promptVersion: 'v1' })),
     );
+  });
+
+  it('returns a null promptVersion for an option saved without one', async () => {
+    await saveRoute(body({ options: [option({ promptVersion: undefined })] }));
+    const res = await optionsRoute(`?dropletId=${droplet.id}`);
+    expect(res.body.data.map((o) => o.promptVersion)).toEqual([null]);
   });
 
   it('is empty with no options or once a badge is picked', async () => {
