@@ -10,7 +10,8 @@ export const BANNER_W = 320;
 export const BANNER_H = 112;
 const SQUASH = 0.74;
 const BADGE_R = 13;
-const BOAT_S = 14;
+/** The boat's sail mark, as in example 1's banners. */
+const BOAT_SIZE = 18;
 const GLYPH_SIZE = 15;
 /** Islands on a playlist or voyage chain, at most. */
 export const CHAIN_MAX = 5;
@@ -49,7 +50,6 @@ export interface Boat {
   size: number;
   /** 1 when travelling right, -1 when travelling left (the mark is mirrored). */
   dir: 1 | -1;
-  wake: string;
 }
 
 export interface Compass {
@@ -217,18 +217,13 @@ const cubic = ([p0, p1, p2, p3]: number[][]) =>
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
-/** Two short strokes behind the boat. */
-function wakePath(dir: number, w: number): string {
-  const g = (n: number) => n.toFixed(2);
-  return `M${g(-dir * w * 0.5)} 1q${g(-dir * w * 0.35)} -1.2 ${g(-dir * w * 0.75)} 0M${g(-dir * w * 0.42)} 3q${g(-dir * w * 0.3)} -0.8 ${g(-dir * w * 0.6)} 0`;
-}
-
 /** A boat on the point (x, y) travelling along tangent `ang`. */
-const boatAt = (x: number, y: number, s: number, ang: number[]): Boat => {
-  const dir = ang[0] < 0 ? -1 : 1;
-  const size = s * 1.9;
-  return { x, y, size, dir, wake: wakePath(dir, size) };
-};
+const boatAt = (x: number, y: number, ang: number[]): Boat => ({
+  x,
+  y,
+  size: BOAT_SIZE,
+  dir: ang[0] < 0 ? -1 : 1,
+});
 
 function scatterTrees(
   cx: number,
@@ -366,7 +361,7 @@ export function coverArtGeometry({
   let boat: Boat | null = null;
   if (progress.enrolled && !progress.complete) {
     const [bx, by] = bez(p0, p1, p2, p3, t);
-    boat = boatAt(bx, by, BOAT_S, bezTan(p0, p1, p2, p3, t));
+    boat = boatAt(bx, by, bezTan(p0, p1, p2, p3, t));
   }
 
   let flag: CoverArtGeometry["flag"] = null;
@@ -423,7 +418,6 @@ export function coverArtGeometry({
 /* ------------------------------------------------------------------ */
 
 const CHAIN_BADGE_R = 10;
-const CHAIN_BOAT_S = 12;
 const CHAIN_GLYPH_SIZE = 12;
 const CHAIN_MARGIN = 14;
 
@@ -537,7 +531,6 @@ export function chainGeometry({
     boat = boatAt(
       a.x + (b.x - a.x) * 0.62,
       (a.y + b.y) / 2 + ((firstOpen - 1) % 2 ? 14 : -14) * 0.5,
-      CHAIN_BOAT_S,
       [b.x - a.x, 0],
     );
   }

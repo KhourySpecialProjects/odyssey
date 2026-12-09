@@ -81,7 +81,8 @@ describe("coverArtGeometry", () => {
   it("points the boat along the route and sits it on the route end of the sailed part", () => {
     const b = art("a", sailing(0.5)).boat!;
     expect(b.dir).toBe(1);
-    expect(b.size).toBeCloseTo(14 * 1.9);
+    // Example 1's banner boat: an 18-unit sail mark, no wake.
+    expect(b).toEqual({ x: b.x, y: b.y, size: 18, dir: 1 });
     const end = art("a", sailing(0.5)).routeDone!.match(
       /-?\d+\.\d+ -?\d+\.\d+$/,
     )![0];
@@ -145,7 +146,7 @@ describe("chainGeometry", () => {
       false,
       false,
     ]);
-    expect(going.boat).not.toBeNull();
+    expect(going.boat?.size).toBe(18);
     // Started but nothing finished yet: ring on the first island, no boat.
     const begun = chain([false, false], { started: true });
     expect(begun.islands[0].current).toBe(true);
