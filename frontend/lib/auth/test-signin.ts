@@ -50,7 +50,14 @@ function readSeededEmails(): ReadonlySet<string> {
     "verify",
     "seed-users.json",
   );
-  const users: unknown = JSON.parse(readFileSync(file, "utf8"));
+  let users: unknown;
+  try {
+    users = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new Error(
+      "E2E_TEST_SIGNIN=1: cannot read scripts/verify/seed-users.json",
+    );
+  }
   const emails = Array.isArray(users)
     ? users.flatMap((u: { email?: unknown }) =>
         typeof u?.email === "string" ? [u.email.trim().toLowerCase()] : [],

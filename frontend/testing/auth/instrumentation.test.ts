@@ -41,6 +41,11 @@ describe("instrumentation register", () => {
 
   it("does nothing outside the nodejs runtime", async () => {
     Object.assign(process.env, { NEXT_RUNTIME: "edge", E2E_TEST_SIGNIN: "1" });
+    const exit = jest
+      .spyOn(process, "exit")
+      .mockImplementation((() => undefined) as never);
     await expect(register()).resolves.toBeUndefined();
+    expect(exit).not.toHaveBeenCalled();
+    exit.mockRestore();
   });
 });

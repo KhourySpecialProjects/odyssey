@@ -10,6 +10,19 @@ export const ROLE_FOLDERS: Record<string, string> = {
   "System Admin": "systemAdmin",
 };
 
+/** True for an http URL on localhost or 127.0.0.1 (parsed, not matched). */
+export function isLocalUrl(value?: string): boolean {
+  try {
+    const url = new URL(value ?? "");
+    return (
+      url.protocol === "http:" &&
+      ["localhost", "127.0.0.1"].includes(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** True only on the throwaway local stack (flag set), never against dev. */
 export const localSignInEnabled = () => process.env.E2E_TEST_SIGNIN === "1";
 
@@ -31,5 +44,9 @@ export function seededUsers(): {
     email: string;
     role: string;
   }[];
-  return users.map((u) => ({ ...u, folder: ROLE_FOLDERS[u.role] }));
+  return users.map((u) => {
+    const folder = ROLE_FOLDERS[u.role];
+    if (!folder) throw new Error(`No e2e folder for role ${u.role}`);
+    return { ...u, folder };
+  });
 }
