@@ -29,6 +29,24 @@ Each role directory contains:
 2. **Docker** (for running tests via Docker Compose)
 3. **Dev server running** at `https://dev.khouryodyssey.org/`
 
+## Against any site
+
+Set `E2E_BASE_URL` to test another site (default: the dev site). `npm run test:e2e:local` runs Playwright directly, with no Docker.
+
+| Variable                   | Effect                                                              |
+| -------------------------- | ------------------------------------------------------------------- |
+| `E2E_BASE_URL`             | Site under test; specs use relative paths and `BASE_URL` (fixtures) |
+| `PLAYWRIGHT_CHROMIUM_PATH` | Launch Chromium from this path with `--no-sandbox`                  |
+| `E2E_BROWSER=chromium`     | Run the Chromium project instead of Firefox                         |
+
+```bash
+# Laptop, local site (npm run dev running)
+E2E_BASE_URL=http://localhost:3000 npm run test:e2e:local -- e2e/public
+
+# Cloud session (no Docker, no `playwright install`)
+PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium E2E_BASE_URL=http://127.0.0.1:3000 npm run test:e2e:local -- e2e/public
+```
+
 ## Generating Auth State
 
 Role-based tests require an `auth.json` file with saved session cookies. Generate one per role using the `save:*` scripts.
@@ -123,15 +141,13 @@ npm run test:codegen    # Opens Playwright codegen on dev site
 ```typescript
 import { test, expect } from "@playwright/test";
 
-const BASE_URL = "https://dev.khouryodyssey.org";
-
 test.describe("My Feature Tests", () => {
   test.use({
     storageState: "e2e/user/auth.json",
   });
 
   test("can navigate to settings", async ({ page }) => {
-    await page.goto(`${BASE_URL}/settings`);
+    await page.goto("/settings");
     await expect(
       page.getByRole("heading", { name: /Profile|Settings/i }),
     ).toBeVisible();
@@ -151,7 +167,7 @@ test("submit form with mocked API", async ({ page }) => {
     });
   });
 
-  await page.goto(`${BASE_URL}/my-form`);
+  await page.goto("/my-form");
   await page.getByRole("textbox", { name: "Name" }).fill("Test User");
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Success")).toBeVisible();

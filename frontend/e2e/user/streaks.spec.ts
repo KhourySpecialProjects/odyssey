@@ -1,12 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
-import { BASE_URL } from "../fixtures";
 
 // The streak pill and its popover (ODY-919), for any signed-in `user`: a
 // learner with no streak yet still sees the pill at 0.
 
 async function openStreak(page: Page) {
-  await page.goto(`${BASE_URL}/explore`);
+  await page.goto("/explore");
   await page.getByRole("button", { name: /-day streak/ }).click();
   const popover = page.getByRole("dialog");
   await expect(

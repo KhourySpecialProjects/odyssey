@@ -1,9 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { BASE_URL } from "../fixtures";
 
 test.describe("Landing Page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(BASE_URL);
+    await page.goto("/");
   });
 
   test("displays hero section with heading and CTA", async ({ page }) => {

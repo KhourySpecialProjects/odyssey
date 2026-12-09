@@ -8,6 +8,11 @@ import { defineConfig, devices } from "@playwright/test";
 // import path from 'path';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
+const baseURL = process.env.E2E_BASE_URL ?? "https://dev.khouryodyssey.org";
+const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+// Chromium replaces Firefox when a binary path or E2E_BROWSER=chromium is set.
+const useChromium = !!chromiumPath || process.env.E2E_BROWSER === "chromium";
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -30,8 +35,8 @@ export default defineConfig({
   reporter: [["html"], ["json", { outputFile: "./e2e/test-results.json" }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
-    /* Base URL to use in actions like `await page.goto('')`. */
-    // baseURL: 'http://localhost:3000',
+    /* Site under test: E2E_BASE_URL, dev by default. */
+    baseURL,
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: "on-first-retry",
@@ -42,15 +47,23 @@ export default defineConfig({
 
   /* Configure projects for major browsers */
   projects: [
-    // {
-    //   name: "chromium",
-    //   use: { ...devices["Desktop Chrome"] },
-    // },
-
-    {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"] },
-    },
+    useChromium
+      ? {
+          name: "chromium",
+          use: {
+            ...devices["Desktop Chrome"],
+            ...(chromiumPath && {
+              launchOptions: {
+                executablePath: chromiumPath,
+                args: ["--no-sandbox"],
+              },
+            }),
+          },
+        }
+      : {
+          name: "firefox",
+          use: { ...devices["Desktop Firefox"] },
+        },
 
     // {
     //   name: "webkit",

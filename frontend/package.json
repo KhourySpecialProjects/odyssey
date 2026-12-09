@@ -11,6 +11,7 @@
     "test:watch": "jest --watch",
     "test:failures": "jest --onlyFailures",
     "test:e2e": "cd .. && docker compose -f docker-compose.playwright.yml run --rm playwright npx playwright test",
+    "test:e2e:local": "playwright test",
     "test:e2e-footer": "cd .. && docker compose -f docker-compose.playwright.yml run --rm playwright npx playwright test e2e/footer/",
     "test:e2e-unauth": "cd .. && docker compose -f docker-compose.playwright.yml run --rm playwright npx playwright test e2e/unauthorizedUser/",
     "test:e2e-contentCreator": "cd .. && docker compose -f docker-compose.playwright.yml run --rm playwright npx playwright test e2e/contentCreator/",

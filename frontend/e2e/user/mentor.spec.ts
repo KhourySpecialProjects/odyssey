@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { encodeMentorEvent, type MentorEvent } from "../../lib/mentor/events";
-import { BASE_URL } from "../fixtures";
 
 // TODO(ODY-887): confirm on dev. A published BlockNote lesson the `user` account is
 // enrolled in (and has completed the lessons before), with Mentor on for that user.
@@ -57,7 +56,7 @@ async function mockSlowAnswer(page: Page) {
 }
 
 async function openMentor(page: Page, { acceptNotice = true } = {}) {
-  await page.goto(`${BASE_URL}${LESSON_PATH}`);
+  await page.goto(LESSON_PATH);
   await page.getByRole("button", { name: "Ask Mentor", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Mentor", exact: true });
   await expect(dialog).toBeVisible();
@@ -152,7 +151,7 @@ test.describe("Mentor sidebar", () => {
   test("ask, Source, Save to notes, Stop and Esc", async ({ page }) => {
     test.slow();
     await mockAnswer(page);
-    await page.goto(`${BASE_URL}${LESSON_PATH}`);
+    await page.goto(LESSON_PATH);
     await page.getByRole("button", { name: "Ask Mentor", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Mentor", exact: true });
     await expect(dialog).toBeVisible();
