@@ -49,7 +49,7 @@ export default function RootLayout({
                     Skip to main content
                   </a>
                   <div className="flex min-h-screen flex-col">
-                    <div className="sticky top-0 z-50">
+                    <div data-site-header-stack className="sticky top-0 z-50">
                       <EnvironmentBanner />
                       <Suspense>
                         <HeaderWrapper />
