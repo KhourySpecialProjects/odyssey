@@ -30,6 +30,7 @@ for (const { email, role, folder } of seededUsers()) {
     });
 
     test("lands on a page it may see", async ({ page }) => {
+      test.setTimeout(90_000); // the first hit on a route is slow
       await page.goto("/home");
       await expect(page).toHaveURL(/\/home/);
       const res = await page.goto(ALLOWED_PAGE[folder]);
