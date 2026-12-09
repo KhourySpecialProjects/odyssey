@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE="${VERIFY_STACK_DIR:-${TMPDIR:-/tmp}/odyssey-verify}"
 STRAPI_URL="http://127.0.0.1:${VERIFY_STRAPI_PORT:-1337}"
 APP_URL="http://127.0.0.1:${VERIFY_APP_PORT:-3000}"
+MARKER=.odyssey-verify-stack
 STRAPI_PORT="${STRAPI_URL##*:}"
 APP_PORT="${APP_URL##*:}"
 
@@ -107,7 +108,11 @@ stop_pid() {
 cmd_down() {
   stop_pid "$STATE/next.pid"
   stop_pid "$STATE/strapi.pid"
-  [[ -d "$STATE" ]] && rm -rf "$STATE"
+  # Only delete a directory this script created.
+  if [[ -d "$STATE" ]]; then
+    [[ -f "$STATE/$MARKER" ]] || die "refusing to delete $STATE: not created by stack.sh"
+    rm -rf "$STATE"
+  fi
   log "stopped; $STATE removed"
 }
 
@@ -121,7 +126,7 @@ cmd_status() {
 
 needs_build() {
   [[ -f "$ROOT/backend/dist/.verify-built" ]] || return 0
-  [[ -n "$(find "$ROOT/backend/src" "$ROOT/backend/config" -newer "$ROOT/backend/dist/.verify-built" -type f -print -quit)" ]]
+  [[ -n "$(find "$ROOT/backend/src" "$ROOT/backend/config" "$ROOT/backend/package.json" -newer "$ROOT/backend/dist/.verify-built" -type f -print -quit)" ]]
 }
 
 cmd_up() {
@@ -130,12 +135,15 @@ cmd_up() {
     log "already running: $APP_URL (strapi $STRAPI_URL). Use 'reset' for a clean stack."
     return 0
   fi
-  if [[ -d "$STATE" ]]; then cmd_down; fi
+  if [[ -d "$STATE" ]]; then
+    if [[ -f "$STATE/$MARKER" ]]; then cmd_down; elif [[ -n "$(ls -A "$STATE")" ]]; then die "$STATE is not empty and not a stack dir"; fi
+  fi
   port_busy "$STRAPI_PORT" && die "port $STRAPI_PORT is in use"
   port_busy "$APP_PORT" && die "port $APP_PORT is in use"
   [[ -d "$ROOT/backend/node_modules" && -d "$ROOT/frontend/node_modules" ]] || die "run npm ci in backend/ and frontend/ first"
   mkdir -p "$STATE"
   chmod 700 "$STATE"
+  touch "$STATE/$MARKER"
   # A failed start stops its processes but keeps the logs.
   trap 'stop_pid "$STATE/next.pid"; stop_pid "$STATE/strapi.pid"' EXIT
   gen_secrets
@@ -170,6 +178,8 @@ cmd_up() {
   wait_for "$APP_URL/" "200" 120 "$STATE/next.pid"
   t=$((SECONDS - t0)); log "next boot: ${t}s"
   trap - EXIT
+  curl --noproxy '*' -sg -H "Authorization: Bearer $(<"$STATE/strapi-token")" \
+    "$STRAPI_URL/api/droplets?filters[slug][\$startsWith]=verify-" | grep -q '"total":3' || die "seed check failed: expected 3 verify- droplets"
 
   echo "Strapi:  $STRAPI_URL"
   echo "App:     $APP_URL"

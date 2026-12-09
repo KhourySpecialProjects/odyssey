@@ -23,9 +23,9 @@ Needs `npm ci` done in `backend/` and `frontend/`, `openssl`, and ports 1337 and
 
 - Users in `seed-users.json`, one per role: `verify-user`, `verify-content-creator`, `verify-content-editor`, `verify-faculty`, `verify-system-admin` `@example.test`.
 - Droplets `verify-classic-droplet` (v1 lesson), `verify-blocknote-droplet` (v2 lesson), `verify-quiz-droplet` (quiz block); all `published` and visible, no media.
-- Playlist `verify-playlist` (public, `/p/verify-playlist`) and an enrollment for `verify-user` in the first droplet.
+- Playlist `react` (public, slug `react`) and an enrollment for `verify-user` in the first droplet.
 
-Dev-only data is not seeded: specs that read the `react` playlist or "Pick Up Where You Left Off" fail against this stack.
+The playlist is named `React` so the public playlist specs find `/p/react`. Droplet pages (`/d/...`) need sign-in, so they show only the login page until ODY-979 adds test sign-in; `/explore` and the content API show the droplets now.
 
 ## Safety
 

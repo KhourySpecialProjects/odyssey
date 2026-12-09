@@ -180,10 +180,10 @@ async function seedPlaylistAndEnrollment(strapi, droplets, userRows) {
   await ensure(
     strapi,
     "api::playlist.playlist",
-    { slug: "verify-playlist" },
+    { slug: "react" },
     {
-      slug: "verify-playlist",
-      name: "Verify Playlist",
+      slug: "react",
+      name: "React",
       description: "Fake playlist for local checks.",
       duration: "short",
       isPublic: true,
