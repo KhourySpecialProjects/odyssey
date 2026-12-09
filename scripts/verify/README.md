@@ -30,7 +30,7 @@ The playlist is named `React` so the public playlist specs find `/p/react`. Drop
 ## Safety
 
 - Refuses to run if any Strapi or app URL is not `localhost` or `127.0.0.1`.
-- Never reads, sources or copies any `.env*` file. Both Strapi and Next load `.env*` from their folders, so the script passes every variable they need explicitly (explicit env wins over files in both), points `DATABASE_FILENAME` into the temp dir, and blanks AWS, Slack, Anthropic and PostHog variables. A variable the script does not set (for example one only in `frontend/.env.local`) can still reach the app: keep such files free of anything you would not want a throwaway stack to use.
+- Never reads, sources or copies any `.env*` file. Both Strapi and Next load `.env*` from their folders, so the script passes every variable they need explicitly (explicit env wins over files in both), points `DATABASE_FILENAME` into the temp dir, and blanks the AWS, Linear, Judge0, Piston, Slack, Anthropic and PostHog credentials and endpoints, and sends the AWS SDK's config files to `/dev/null`, so uploads and bug reports fail on the stack instead of reaching real services. A variable the script does not set (for example one only in `frontend/.env.local`) can still reach the app: keep such files free of anything you would not want a throwaway stack to use.
 - Secrets are generated per stack, kept in the state dir (mode 600), never committed. Only the API token line is printed.
 - `down` signals only the PIDs it recorded (and their process groups), never by process name.
 
