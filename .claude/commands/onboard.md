@@ -225,7 +225,7 @@ Manual steps remaining
    if you have access):
    APP_KEYS, API_TOKEN_SALT, ADMIN_JWT_SECRET, TRANSFER_TOKEN_SALT, JWT_SECRET,
    AWS_S3_* (upload creds), DATABASE_* (or use the docker defaults).
-   Leave SLACK_WEBHOOK_URL empty locally. It's prod-only.
+   Leave SLACK_WEBHOOK_URL empty locally. Messages send wherever it is set.
 5. Mint a Strapi API token at http://localhost:1337/admin → Settings → API
    Tokens → Create new. Paste it as STRAPI_ACCESS_TOKEN in
    frontend/.docker.env, then `docker compose up -d` again.

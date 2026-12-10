@@ -24,7 +24,9 @@ function setTestEnv() {
     JWT_SECRET: 'test-jwt-secret',
     TRANSFER_TOKEN_SALT: 'test-transfer-token-salt',
     ENCRYPTION_KEY: 'test-encryption-key',
-    SLACK_WEBHOOK_URL: 'https://hooks.slack.test/odyssey',
+    // Empty, not absent: dotenv never overwrites an existing key, so a real
+    // webhook in backend/.env can't leak into tests. useSlackSpy sets it per test.
+    SLACK_WEBHOOK_URL: '',
     STRAPI_TELEMETRY_DISABLED: 'true',
     STRAPI_HIDE_STARTUP_MESSAGE: 'true',
   });
