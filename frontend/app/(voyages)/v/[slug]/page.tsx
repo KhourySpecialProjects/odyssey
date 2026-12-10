@@ -13,7 +13,6 @@ import {
   computeCompletionPercentage,
   findFirstIncompleteNode,
 } from "@/lib/voyage-progress";
-import { voyageStats } from "@/lib/voyage-stats";
 import { VoyageNode } from "@/types";
 import { isAuthorizedUserAdmin, isAuthorizedUserFaculty } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -139,7 +138,10 @@ export default async function VoyagePage({ params }: Props) {
         : "#"
     : undefined;
 
-  const stats = voyageStats(voyage, completedNodeIds);
+  const totalDroplets = treeNodes.reduce(
+    (sum, n) => sum + (n.dropletCount ?? 0),
+    0,
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
@@ -235,10 +237,21 @@ export default async function VoyagePage({ params }: Props) {
                 </div>
               )}
 
-              <p className="text-muted mt-3 text-sm">
-                {stats.labels.summary}
-                {isEnrolled && <> · {stats.labels.islandsDone}</>}
-              </p>
+              <div className="mt-3 flex flex-wrap gap-3 text-sm text-slate-500 dark:text-slate-400">
+                <span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-200">
+                    {treeNodes.filter((n) => n.isMainPath).length}
+                  </span>{" "}
+                  playlists
+                </span>
+                <span>·</span>
+                <span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-200">
+                    {totalDroplets}
+                  </span>{" "}
+                  droplets
+                </span>
+              </div>
 
               {/* Node list */}
               <div className="mt-6">
@@ -279,7 +292,7 @@ export default async function VoyagePage({ params }: Props) {
                         const nodeSubtitle = isPlaceholder
                           ? "Become author!"
                           : isClaimed
-                            ? "Being written"
+                            ? "In Progress"
                             : isDroplet
                               ? "1 droplet"
                               : `${main.dropletCount ?? 0} droplets`;
@@ -292,7 +305,7 @@ export default async function VoyagePage({ params }: Props) {
                                   {step}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-medium break-words text-slate-500 dark:text-slate-400">
+                                  <p className="truncate text-sm font-medium text-slate-500 dark:text-slate-400">
                                     {main.label}
                                   </p>
                                   <p
@@ -336,7 +349,7 @@ export default async function VoyagePage({ params }: Props) {
                                   {isCompleted ? "✓" : step}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-medium break-words text-slate-900 dark:text-slate-100">
+                                  <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                                     {main.label}
                                   </p>
                                   <p
@@ -394,7 +407,7 @@ export default async function VoyagePage({ params }: Props) {
                               className="ml-5 flex cursor-not-allowed items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-100 px-3 py-1.5 opacity-60 dark:border-slate-700 dark:bg-slate-800/30"
                             >
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs font-medium break-words text-slate-500 dark:text-slate-400">
+                                <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
                                   {branch.label}
                                 </p>
                                 <p
@@ -422,7 +435,7 @@ export default async function VoyagePage({ params }: Props) {
                               className="ml-5 flex items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-1.5 transition-all hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/50"
                             >
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs font-medium break-words text-slate-700 dark:text-slate-300">
+                                <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
                                   {branch.label}
                                 </p>
                                 <p
@@ -479,11 +492,7 @@ export default async function VoyagePage({ params }: Props) {
                   Start your Voyage
                 </h2>
                 <div className="pt-32">
-                  <VoyageTreeMap
-                    nodes={treeNodes}
-                    stats={stats}
-                    showHere={isEnrolled}
-                  />
+                  <VoyageTreeMap nodes={treeNodes} />
                 </div>
               </div>
             ) : (
