@@ -72,11 +72,8 @@ export interface CoverArtGeometry {
   contour: string;
   islet: { shallow: string; sand: string; land: string; trees: Dot[] };
   badge: { cx: number; cy: number; r: number };
-  /** The whole route. */
+  /** The whole route, drawn dotted at every progress. */
   route: string;
-  /** The sailed part (solid) and the rest (dotted); null when empty. */
-  routeDone: string | null;
-  routeRest: string | null;
   landing: Dot;
   compass: Compass;
   boat: Boat | null;
@@ -186,34 +183,6 @@ const bezTan = (
       3 * t * t * (p3[k] - p2[k]),
   );
 };
-
-const lerp = (a: number[], b: number[], t: number) => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-];
-
-/** De Casteljau split of a cubic at `t`. */
-function splitBez(
-  p0: number[],
-  p1: number[],
-  p2: number[],
-  p3: number[],
-  t: number,
-): [number[][], number[][]] {
-  const a = lerp(p0, p1, t);
-  const b = lerp(p1, p2, t);
-  const c = lerp(p2, p3, t);
-  const d = lerp(a, b, t);
-  const e = lerp(b, c, t);
-  const m = lerp(d, e, t);
-  return [
-    [p0, a, d, m],
-    [m, e, c, p3],
-  ];
-}
-
-const cubic = ([p0, p1, p2, p3]: number[][]) =>
-  `M${f(p0[0])} ${f(p0[1])}C${f(p1[0])} ${f(p1[1])} ${f(p2[0])} ${f(p2[1])} ${f(p3[0])} ${f(p3[1])}`;
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -347,17 +316,6 @@ export function coverArtGeometry({
     : progress.enrolled
       ? 0.14 + 0.72 * clamp01(progress.pct)
       : 0;
-  let routeDone: string | null = null;
-  let routeRest: string | null = route;
-  if (t >= 1) {
-    routeDone = route;
-    routeRest = null;
-  } else if (t > 0) {
-    const [a, b] = splitBez(p0, p1, p2, p3, t);
-    routeDone = cubic(a);
-    routeRest = cubic(b);
-  }
-
   let boat: Boat | null = null;
   if (progress.enrolled && !progress.complete) {
     const [bx, by] = bez(p0, p1, p2, p3, t);
@@ -401,8 +359,6 @@ export function coverArtGeometry({
     islet,
     badge: island.badge,
     route,
-    routeDone,
-    routeRest,
     landing: { x: p3[0], y: p3[1], r: 2 },
     // Outside the mirrored group, so already on the side the flip leaves free.
     compass: { x: flip ? W - 16 : 16, y: H - 16, s: 5 },
