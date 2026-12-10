@@ -1,0 +1,7 @@
+[
+  { "email": "verify-user@example.test", "role": "User", "firstName": "Verify", "lastName": "Learner" },
+  { "email": "verify-content-creator@example.test", "role": "Content Creator", "firstName": "Verify", "lastName": "Creator" },
+  { "email": "verify-content-editor@example.test", "role": "Content Editor", "firstName": "Verify", "lastName": "Editor" },
+  { "email": "verify-faculty@example.test", "role": "Faculty", "firstName": "Verify", "lastName": "Faculty" },
+  { "email": "verify-system-admin@example.test", "role": "System Admin", "firstName": "Verify", "lastName": "Admin" }
+]

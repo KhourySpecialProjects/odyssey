@@ -1,6 +1,7 @@
 import { User } from "@/types";
 import { NextAuthOptions } from "next-auth";
 import AzureADProvider from "next-auth/providers/azure-ad";
+import CredentialsProvider from "next-auth/providers/credentials";
 import GitHubProvider from "next-auth/providers/github";
 import { fetchIsAuthorizedUser as fetchIsAuthorized } from "../requests/authorized-user-server";
 import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "../utils";
@@ -13,6 +14,11 @@ import {
   type EntryRef,
 } from "../strapi-document-id";
 import { CACHE_TAGS } from "../cache-tags";
+import {
+  checkTestSignIn,
+  TEST_SIGNIN_PROVIDER_ID,
+  testSignInState,
+} from "./test-signin";
 
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
@@ -101,12 +107,15 @@ async function syncAzureProfilePhoto(
 const safeImage = (src?: string | null) =>
   src && !src.startsWith("data:") ? src : null;
 
-export const authOptions: NextAuthOptions = {
-  providers: [
+/** Azure and GitHub, plus the test-only sign-in when testSignInState allows it. */
+export function buildProviders(
+  env: Record<string, string | undefined>,
+): NextAuthOptions["providers"] {
+  const providers: NextAuthOptions["providers"] = [
     AzureADProvider({
-      clientId: process.env.AZURE_AD_CLIENT_ID || "",
-      clientSecret: process.env.AZURE_AD_CLIENT_SECRET || "",
-      tenantId: process.env.AZURE_AD_TENANT_ID,
+      clientId: env.AZURE_AD_CLIENT_ID || "",
+      clientSecret: env.AZURE_AD_CLIENT_SECRET || "",
+      tenantId: env.AZURE_AD_TENANT_ID,
       authorization: {
         params: {
           scope: "openid email profile User.Read",
@@ -114,10 +123,38 @@ export const authOptions: NextAuthOptions = {
       },
     }),
     GitHubProvider({
-      clientId: process.env.GITHUB_CLIENT_ID || "",
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
+      clientId: env.GITHUB_CLIENT_ID || "",
+      clientSecret: env.GITHUB_CLIENT_SECRET || "",
     }),
-  ],
+  ];
+
+  const testSignIn = testSignInState(env);
+  if (testSignIn.enabled) {
+    providers.push(
+      CredentialsProvider({
+        id: TEST_SIGNIN_PROVIDER_ID,
+        name: "E2E test sign-in",
+        credentials: {
+          email: { label: "Email", type: "text" },
+          secret: { label: "Secret", type: "password" },
+        },
+        // Any failure is a plain null; the role comes from the normal lookup.
+        async authorize(credentials) {
+          const email = checkTestSignIn(
+            testSignIn,
+            credentials?.email,
+            credentials?.secret,
+          );
+          return email ? { id: email, email, name: email.split("@")[0] } : null;
+        },
+      }),
+    );
+  }
+  return providers;
+}
+
+export const authOptions: NextAuthOptions = {
+  providers: buildProviders(process.env),
   pages: {
     signIn: "/auth/login",
   },

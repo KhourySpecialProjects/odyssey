@@ -1,9 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { BASE_URL } from "../fixtures";
 
 test.describe("Explore Page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(`${BASE_URL}/explore`);
+    await page.goto("/explore");
   });
 
   test("displays Explore heading and subtitle", async ({ page }) => {
@@ -36,7 +35,7 @@ test.describe("Explore Page", () => {
 
 test.describe("Explore Page — Tab Switching", () => {
   test("switching to Playlists shows playlist content", async ({ page }) => {
-    await page.goto(`${BASE_URL}/explore`);
+    await page.goto("/explore");
     await page.getByRole("button", { name: /Playlists/i }).click();
     // Wait for content to update
     await page.waitForLoadState("networkidle");
@@ -45,7 +44,7 @@ test.describe("Explore Page — Tab Switching", () => {
   });
 
   test("switching to Voyages shows voyage content", async ({ page }) => {
-    await page.goto(`${BASE_URL}/explore`);
+    await page.goto("/explore");
     await page.getByRole("button", { name: /Voyages/i }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("main")).toBeVisible();
@@ -54,12 +53,12 @@ test.describe("Explore Page — Tab Switching", () => {
 
 test.describe("Explore Page — Sort and Filter", () => {
   test("sort button is visible on Droplets tab", async ({ page }) => {
-    await page.goto(`${BASE_URL}/explore`);
+    await page.goto("/explore");
     await expect(page.getByRole("button", { name: "Sort: A–Z" })).toBeVisible();
   });
 
   test("filter buttons are visible on Droplets tab", async ({ page }) => {
-    await page.goto(`${BASE_URL}/explore`);
+    await page.goto("/explore");
     await expect(
       page.getByRole("button", { name: "Focus area" }),
     ).toBeVisible();
@@ -71,7 +70,7 @@ test.describe("Explore Page — Sort and Filter", () => {
   });
 
   test("search box accepts input", async ({ page }) => {
-    await page.goto(`${BASE_URL}/explore`);
+    await page.goto("/explore");
     const searchInput = page.getByRole("searchbox");
     await searchInput.fill("react");
     await expect(searchInput).toHaveValue("react");
