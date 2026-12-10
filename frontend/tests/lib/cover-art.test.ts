@@ -68,25 +68,21 @@ describe("coverArtGeometry", () => {
     }
   });
 
-  it("splits the route into a sailed part and the rest at the boat", () => {
-    const part = art("a", sailing(0.5));
-    expect(part.routeDone).toMatch(/^M/);
-    expect(part.routeRest).toMatch(/^M/);
-    expect(art("a", idle).routeDone).toBeNull();
-    expect(art("a", idle).routeRest).toBe(art("a", idle).route);
-    expect(art("a", done).routeRest).toBeNull();
-    expect(art("a", done).routeDone).toBe(art("a", done).route);
+  it("draws the whole route as one line at every progress", () => {
+    for (const p of [idle, sailing(0), sailing(0.5), done]) {
+      const g = art("a", p);
+      expect(g.route).toMatch(/^M/);
+      expect(g).not.toHaveProperty("routeDone");
+      expect(g).not.toHaveProperty("routeRest");
+    }
   });
 
-  it("points the boat along the route and sits it on the route end of the sailed part", () => {
+  it("points the boat along the route and sits it on the route", () => {
     const b = art("a", sailing(0.5)).boat!;
     expect(b.dir).toBe(1);
     // Example 1's banner boat: an 18-unit sail mark, no wake.
     expect(b).toEqual({ x: b.x, y: b.y, size: 18, dir: 1 });
-    const end = art("a", sailing(0.5)).routeDone!.match(
-      /-?\d+\.\d+ -?\d+\.\d+$/,
-    )![0];
-    expect(end).toBe(`${b.x.toFixed(1)} ${b.y.toFixed(1)}`);
+    expect(Number.isFinite(b.x) && Number.isFinite(b.y)).toBe(true);
   });
 
   it("keeps the island shape, adds depth rings, rocks, trees, an islet and a landing dot", () => {

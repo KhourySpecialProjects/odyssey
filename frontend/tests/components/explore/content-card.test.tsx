@@ -151,6 +151,22 @@ describe("DropletContentCard", () => {
     expect(screen.queryByTestId("cover-flag")).not.toBeInTheDocument();
   });
 
+  it("draws the boat with two sails and a hull on a fully dotted route", () => {
+    for (const completedLessonIds of [[], [10], [10, 11, 12]]) {
+      const { unmount } = renderCard({ isEnrolled: true, completedLessonIds });
+      expect(screen.queryByTestId("cover-route-done")).not.toBeInTheDocument();
+      expect(screen.getByTestId("cover-route")).toHaveAttribute(
+        "stroke-dasharray",
+      );
+      if (completedLessonIds.length < 3) {
+        expect(
+          screen.getByTestId("cover-boat").querySelectorAll("path"),
+        ).toHaveLength(3);
+      }
+      unmount();
+    }
+  });
+
   it("flies a flag on a finished droplet and drops the boat", () => {
     renderCard({ isEnrolled: true, completedLessonIds: [10, 11, 12] });
     expect(screen.getByTestId("cover-flag")).toBeInTheDocument();
