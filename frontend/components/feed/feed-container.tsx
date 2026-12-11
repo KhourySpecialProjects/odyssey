@@ -21,15 +21,16 @@ export function FeedContainer({
   children,
 }: {
   authUser: AuthorizedUser;
-  unreadCount: number;
+  unreadCount: number | null;
   children: React.ReactNode;
 }) {
   const [headerHeight, setHeaderHeight] = useState(69);
 
-  useEffect(
-    () => useFeedUnreadStore.getState().setServerCount(unreadCount),
-    [unreadCount],
-  );
+  useEffect(() => {
+    if (unreadCount !== null) {
+      useFeedUnreadStore.getState().setServerCount(unreadCount);
+    }
+  }, [unreadCount]);
 
   useLayoutEffect(() => {
     const update = () => {
