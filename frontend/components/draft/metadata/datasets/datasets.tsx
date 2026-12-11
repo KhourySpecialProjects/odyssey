@@ -87,6 +87,7 @@ export function Datasets({
       document.removeEventListener("dragover", handleDragOver);
       document.removeEventListener("drop", handleDrop);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drag listeners are re-bound only when the dataset count changes; handleUpload is a per-render function
   }, [datasets.length]);
 
   async function handleUpload(file: File) {
@@ -111,6 +112,7 @@ export function Datasets({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("dropletId", String(dropletId));
       const result = await uploadDataset(formData);
 
       if (!result.ok || !result.url) {
@@ -127,7 +129,7 @@ export function Datasets({
       });
 
       if (!response.ok) {
-        await deleteDatasetFile(result.url!);
+        await deleteDatasetFile(result.url!, dropletId);
         toast.error("Failed to save dataset.");
         return;
       }
@@ -151,7 +153,7 @@ export function Datasets({
         return;
       }
 
-      await deleteDatasetFile(dataset.fileUrl);
+      await deleteDatasetFile(dataset.fileUrl, dropletId);
       toast.success(`"${dataset.name}" removed.`);
       router.refresh();
     });
@@ -215,7 +217,7 @@ export function Datasets({
             className={cn(
               "flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed px-5 py-5 transition-colors",
               isDragging
-                ? "border-sky-400 bg-sky-50 dark:border-sky-500 dark:bg-sky-950/30"
+                ? "border-info-border bg-info-soft"
                 : "border-[#D0D5DD] bg-[#fcfcfd] hover:border-[#2D7597] dark:border-slate-600 dark:bg-slate-800 dark:hover:border-[#2D7597]",
               isPending && "pointer-events-none opacity-60",
             )}

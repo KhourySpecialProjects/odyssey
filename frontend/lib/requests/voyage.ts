@@ -11,7 +11,7 @@ import { CACHE_TAGS } from "../cache-tags";
 import { requireRole } from "@/lib/auth/require-role";
 import { assertOwner } from "@/lib/auth/guards";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
-import { VoyageTreeSchema } from "@/lib/validations/voyage";
+import { VoyageTreeSchema, VoyageUpdateSchema } from "@/lib/validations/voyage";
 import {
   resolveDocumentId,
   resolveDocumentIds,
@@ -271,8 +271,24 @@ export async function getVoyages(): Promise<Voyage[]> {
  * @returns The full list of Voyages regardless of status.
  */
 export async function getVoyagesAdmin(): Promise<Voyage[]> {
+  const gate = await requireRole([
+    AuthorizedUserRoleTitle.SysAdmin,
+    AuthorizedUserRoleTitle.Faculty,
+  ]);
+  if (!gate.ok) return [];
+  const isAdmin = gate.user.roles.includes(AuthorizedUserRoleTitle.SysAdmin);
+
   const path = `/voyages`;
   const urlParams = {
+    // Faculty see published voyages and their own drafts; admins see all.
+    ...(!isAdmin && {
+      filters: {
+        $or: [
+          { status: { $eq: "published" } },
+          { authors: { id: { $eq: gate.user.id } } },
+        ],
+      },
+    }),
     populate: {
       authors: {
         fields: ["id", "firstName", "email"],
@@ -306,15 +322,15 @@ export async function getVoyagesAdmin(): Promise<Voyage[]> {
  * @param slug The unique slug of the desired Voyage.
  * @returns The Voyage, or null if not found.
  */
-export async function getVoyageBySlug(
-  slug: string,
-  { includeDrafts = false }: { includeDrafts?: boolean } = {},
-): Promise<Voyage | null> {
+export async function getVoyageBySlug(slug: string): Promise<Voyage | null> {
+  // Drafts are only for their authors and admins, decided here from the
+  // session (ODY-505). A signed-out caller gets published voyages only.
+  const gate = await requireRole([]);
+
   const path = `/voyages`;
   const urlParams = {
     filters: {
       slug: { $eq: slug },
-      ...(!includeDrafts && { status: { $eq: "published" } }),
     },
     populate: {
       voyage_nodes: {
@@ -346,7 +362,16 @@ export async function getVoyageBySlug(
     next: { tags: [CACHE_TAGS.voyages], revalidate: 900 },
   });
 
-  return voyages[0] || null;
+  const voyage = voyages[0];
+  if (!voyage) return null;
+  if (voyage.status === "published") return voyage;
+
+  if (!gate.ok) return null;
+  const owner = assertOwner(
+    voyage.authors?.map((a) => a.id),
+    gate.user,
+  );
+  return owner.ok ? voyage : null;
 }
 
 /**
@@ -553,13 +578,48 @@ export async function updateVoyageWithNodes(data: {
     AuthorizedUserRoleTitle.Faculty,
   ]);
   if (!updateGate.ok) {
-    return { ok: false, error: "Unauthorized", data: null };
+    return { ok: false, error: updateGate.error, data: null };
   }
+
+  const parsed = VoyageUpdateSchema.safeParse(data);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message || "Invalid voyage.",
+      data: null,
+    };
+  }
+  data = parsed.data;
+
+  // Faculty may only change their own voyages; SysAdmin may change any.
+  let voyageRef: EntryRef = data.id;
+  if (!updateGate.user.roles.includes(AuthorizedUserRoleTitle.SysAdmin)) {
+    const owned = await fetchAPI<
+      { id: number; documentId?: string; authors?: { id: number }[] }[]
+    >("/voyages", {
+      urlParams: {
+        filters: { id: { $eq: data.id } },
+        fields: ["id"],
+        populate: { authors: { fields: ["id"] } },
+        pagination: { pageSize: 1, page: 1 },
+      },
+      cache: "no-store",
+    });
+    const existing = owned?.[0];
+    if (!existing) return { ok: false, error: "Not Found", data: null };
+    const owner = assertOwner(
+      existing.authors?.map((a) => a.id),
+      updateGate.user,
+    );
+    if (!owner.ok) return { ok: false, error: owner.error, data: null };
+    voyageRef = { id: data.id, documentId: existing.documentId };
+  }
+
   try {
     const slug = generateSlug(data.name);
 
     // Phase 1: PUT the voyage record
-    const voyageUrl = await entryUrlOrNull("voyages", data.id);
+    const voyageUrl = await entryUrlOrNull("voyages", voyageRef);
     if (!voyageUrl) {
       return { ok: false, error: "Not Found", data: null };
     }
@@ -730,9 +790,11 @@ export async function deleteVoyage(id: number) {
   }
 }
 
-export async function getArchivedVoyagesForAuthor(
-  authorizedUserId: number,
-): Promise<Voyage[]> {
+export async function getArchivedVoyagesForAuthor(): Promise<Voyage[]> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  const authorizedUserId = gate.user.id;
+
   const path = `/voyages`;
   const urlParams = {
     filters: {

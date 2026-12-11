@@ -15,57 +15,11 @@ import { AuthorizedUser } from "@/types";
 import { Input } from "../ui/input";
 import { useRouter } from "next/navigation";
 import { Logo } from "../header/logo";
-import { createSystemAnnouncement } from "@/lib/requests/feed";
+import { createWelcomeAnnouncements } from "@/lib/requests/feed";
 import { updateUserInfo } from "@/lib/requests/authorized-user";
 import { setTimeZone } from "@/lib/actions";
-import {
-  createEnrollment,
-  getEnrollmentsByAuthorizedUser,
-} from "@/lib/requests/enrollment";
-import { getDropletById } from "@/lib/requests/droplet";
-import { Droplet } from "@/types";
-
-const timeZones = [
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Phoenix",
-  "America/Los_Angeles",
-  "America/Anchorage",
-  "America/Honolulu",
-  "America/Bogota",
-  "America/Lima",
-  "America/Caracas",
-  "America/Santiago",
-  "America/Argentina/Buenos_Aires",
-  "America/Sao_Paulo",
-  "Europe/London",
-  "Europe/Berlin",
-  "Europe/Paris",
-  "Europe/Madrid",
-  "Europe/Rome",
-  "Europe/Athens",
-  "Europe/Istanbul",
-  "Europe/Moscow",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Shanghai",
-  "Asia/Tokyo",
-  "Asia/Seoul",
-  "Asia/Bangkok",
-  "Asia/Singapore",
-  "Asia/Jakarta",
-  "Asia/Hong_Kong",
-  "Australia/Sydney",
-  "Australia/Melbourne",
-  "Australia/Brisbane",
-  "Pacific/Auckland",
-  "Pacific/Fiji",
-  "Africa/Cairo",
-  "Africa/Johannesburg",
-  "Africa/Lagos",
-  "Africa/Nairobi",
-];
+import { TIME_ZONES } from "@/lib/time-zones";
+import { createEnrollment } from "@/lib/requests/enrollment";
 
 export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -99,30 +53,23 @@ export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
     setIsSubmitting(true);
     try {
       if (user) {
-        await updateUserInfo(user.id, { firstTime: false });
+        const flagResult = await updateUserInfo(user.id, { firstTime: false });
+        if (!flagResult.ok) {
+          // Not saved: stay on the popup so the student can retry.
+          toast.error("Couldn't save your information. Please try again.");
+          setIsSubmitting(false);
+          return;
+        }
         await updateUserInfo(user.id, {
           first: firstName,
           last: lastName,
           bio: bio,
         });
         await setTimeZone(timeZone);
-        // createSystemAnnouncement checks server-side for existing announcements
-        await createSystemAnnouncement(
-          "Want to see what your friends are up to? Their activity will appear here on your feed — just head to your profile to follow them!",
-          user,
-        );
-        await createSystemAnnouncement(
-          "Hey there — welcome to Odyssey! This is where you'll see updates to your droplets, playlists, and groups.",
-          user,
-        );
-        const introDroplet = await getDropletById<Droplet>(43);
-        const enrollData = await getEnrollmentsByAuthorizedUser(user.id);
-        if (
-          enrollData &&
-          !enrollData.some((enroll) => enroll.droplet?.id === 43)
-        ) {
-          await createEnrollment(introDroplet, []);
-        }
+        // Server-side: fixed text, only for you, skipped if already posted
+        await createWelcomeAnnouncements();
+        // createEnrollment does nothing when the user is already enrolled.
+        await createEnrollment({ id: 43 }, []);
         setIsOpen(false);
         router.push("/d/introduction-to-odyssey");
       }
@@ -209,7 +156,7 @@ export function FirstVisitPopup({ user }: { user: AuthorizedUser | null }) {
             <option value="" disabled>
               Choose a time zone...
             </option>
-            {timeZones.map((tz) => (
+            {TIME_ZONES.map((tz) => (
               <option key={tz} value={tz}>
                 {tz}
               </option>

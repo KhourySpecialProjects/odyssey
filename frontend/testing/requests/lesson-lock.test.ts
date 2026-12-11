@@ -16,7 +16,7 @@ jest.mock("@/lib/auth/session", () => ({
   ),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(() =>
     Promise.resolve({ id: 42, firstName: "Test", lastName: "User" }),
   ),
@@ -74,7 +74,9 @@ describe("Lesson Lock API Functions", () => {
     });
 
     it("returns null when not authenticated", async () => {
-      mockedGetCurrentUser.mockResolvedValueOnce(undefined);
+      jest
+        .mocked(requireRole)
+        .mockResolvedValueOnce({ ok: false, error: "unauthenticated" });
 
       const id = await getCurrentAuthorizedUserId();
       expect(id).toBeNull();

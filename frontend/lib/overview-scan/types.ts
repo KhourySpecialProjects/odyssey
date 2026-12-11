@@ -98,6 +98,27 @@ export type Flag = {
   blockId: string | null; // a block id, or a droplet field id ("next-steps", "datasets", "fun-fact", …)
   message: string;
   severity: FlagSeverity;
+  /** The words a spelling flag is about, highlighted when its link opens (ODY-913) */
+  words?: string[];
+};
+
+/**
+ * Which flag a dismissal is for (ODY-905): its check and rule, where it is and
+ * what it says. A flag whose message changes no longer matches, so it shows
+ * again.
+ */
+export type ScanFlagKey = {
+  checkId: string;
+  ruleId: string;
+  partId: string;
+  blockId: string | null;
+  message: string;
+};
+
+/** A flag someone marked as fine, saved on the droplet for everyone. */
+export type ScanDismissal = ScanFlagKey & {
+  dismissedBy: string | null; // their name, or null when unknown
+  dismissedAt: string; // ISO datetime
 };
 
 /**
@@ -147,6 +168,8 @@ export type OverviewScan = {
   documentId?: string;
   ranAt: string; // ISO datetime
   rulesVersion: string;
+  /** sha256 of the ScanDocument that was scanned (ODY-878); null on older scans */
+  contentHash?: string | null;
   passed: number;
   needsAttention: number;
   couldNotCheck: number;

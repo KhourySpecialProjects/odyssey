@@ -181,7 +181,7 @@ export async function updateNotePosition(
 
 export async function createNote(
   lesson: Lesson,
-  enrollment: Enrollment,
+  enrollment: Pick<Enrollment, "id">,
   position: number,
   authorizedUserId: number,
   highlight?: Highlight,
@@ -222,7 +222,7 @@ export async function createNote(
       },
       body: JSON.stringify({
         data: {
-          content: "",
+          content: content ?? "",
           lesson: relations.lesson,
           enrollment: relations.enrollment,
           positionY: Math.round(position),
@@ -236,8 +236,11 @@ export async function createNote(
       return { success: false, error: "Failed to add new note" };
     }
 
+    // Strapi keeps the v4 shape here, so the new id is at data.id
+    const created = await readJsonOrNull(response);
     revalidateTag(CACHE_TAGS.notes(authorizedUserId));
-    return { success: true };
+    const id = created?.data?.id;
+    return { success: true, id: typeof id === "number" ? id : undefined };
   } catch (error) {
     console.error("Error adding note:", error);
     return { success: false, error: "Failed to process request" };

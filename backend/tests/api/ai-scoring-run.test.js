@@ -243,6 +243,31 @@ describe('POST /ai-scoring-runs/start', () => {
     expect((await post('start', startBody({ model: '' }))).status).toBe(400);
     expect(await runsOf(review.id)).toHaveLength(0);
   });
+
+  it.each([
+    ['stores the prompt parts the run uses', { prompt: { instructions: 'I', lessonScope: 'L', overallScope: 'O' } }],
+    ['starts without a prompt, storing null', {}],
+  ])('%s', async (_name, extra) => {
+    const res = await start(extra);
+
+    expect(res.status).toBe(200);
+    expect((await runRow(res.body.data.run.id)).prompt).toEqual(extra.prompt ?? null);
+  });
+
+  it.each([
+    ['an extra key', { instructions: 'I', lessonScope: 'L', overallScope: 'O', x: 'y' }],
+    ['a missing key', { instructions: 'I', lessonScope: 'L' }],
+    ['a blank part', { instructions: 'I', lessonScope: '', overallScope: 'O' }],
+    ['a whitespace-only part', { instructions: 'I', lessonScope: '  \n ', overallScope: 'O' }],
+    ['an over-limit part', { instructions: 'x'.repeat(6001), lessonScope: 'L', overallScope: 'O' }],
+    ['null', null],
+    ['text', 'prompt'],
+  ])('rejects a prompt with %s', async (_name, prompt) => {
+    const res = await start({ prompt });
+
+    expect(res.status).toBe(400);
+    expect(await runsOf(review.id)).toHaveLength(0);
+  });
 });
 
 describe('POST /ai-scoring-runs/start, monthly budget', () => {
@@ -475,7 +500,11 @@ describe('POST /ai-scoring-runs/heartbeat', () => {
 
       expect(res.status).toBe(200);
       const saved = await scoreRow(scoreKey(review.id, lesson.id, tone.id));
-      expect(saved).toMatchObject({ aiValue: 4, aiRationale: 'Warm.' });
+      expect(saved).toMatchObject({
+        aiValue: 4,
+        aiRationale: 'Warm.',
+        aiPromptVersion: '2026-10-29.1',
+      });
       expect(await scoreRow(scoreKey(review.id, lesson.id, clarity.id))).toMatchObject({
         value: 5,
         aiValue: null,
@@ -581,6 +610,7 @@ describe('POST /ai-scoring-runs/finish', () => {
     expect(lessonTone).toMatchObject({
       aiValue: 4,
       aiRationale: 'Warm opening.',
+      aiPromptVersion: '2026-10-29.1',
       value: null,
       criterionName: tone.name,
     });
@@ -612,7 +642,7 @@ describe('POST /ai-scoring-runs/finish', () => {
       .documents(REVIEW_SCORE_UID)
       .update({ documentId: confirmed.documentId, data: { value: 5 } });
 
-    const second = await start();
+    const second = await start({ promptVersion: '2026-10-29.1+abcd1234' });
     const res = await post(
       'finish',
       finishBody(second.body.data.run.id, {
@@ -625,11 +655,13 @@ describe('POST /ai-scoring-runs/finish', () => {
       value: 5,
       aiValue: 4,
       aiRationale: 'Warm opening.',
+      aiPromptVersion: '2026-10-29.1',
     });
     expect(await scoreRow(`${review.id}:${lesson.id}:${clarity.id}`)).toMatchObject({
       value: null,
       aiValue: 1,
       aiRationale: 'Run again.',
+      aiPromptVersion: '2026-10-29.1+abcd1234',
     });
   });
 
@@ -832,5 +864,96 @@ describe('POST /ai-scoring-runs/finish, aiFindings', () => {
     }
     expect((await runRow(runId)).runState).toBe('queued');
     expect(await scoreRow(scoreKey(review.id, lesson.id, tone.id))).toBeNull();
+  });
+});
+
+// The Overview scan's spelling double-check shares Score with AI's monthly
+// budget (ODY-904): a read-only check before the call, a run with no review after.
+describe('POST /ai-scoring-runs/budget-check and /usage', () => {
+  const SETTINGS_UID = 'api::ai-scoring-setting.ai-scoring-setting';
+  const setBudget = async (data) => {
+    const row = await strapi.documents(SETTINGS_UID).findFirst();
+    return strapi.documents(SETTINGS_UID).update({ documentId: row.documentId, data });
+  };
+  // Sonnet input is $2 a million tokens
+  const runCosting = (usd, data = {}) =>
+    strapi.documents(AI_SCORING_RUN_UID).create({
+      data: { runState: 'done', model: 'claude-sonnet-5-5', inputTokens: usd * 500_000, ...data },
+    });
+  const usage = (overrides = {}) => ({
+    model: 'claude-haiku-5-5',
+    promptVersion: 'scan-spelling-1',
+    inputTokens: 1200,
+    outputTokens: 40,
+    ...overrides,
+  });
+
+  beforeEach(() => setBudget({ monthlyCapUsd: 10, perRunCapUsd: 2 }));
+  afterAll(() => setBudget({ monthlyCapUsd: 25, perRunCapUsd: 2 }));
+
+  it('allows a call under the cap', async () => {
+    await runCosting(9.5);
+    const res = await post('budget-check', {});
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ allowed: true });
+  });
+
+  it.each([
+    ['this month has spent the cap', () => runCosting(10)],
+    [
+      'a run going on a review holds back its ceiling',
+      async () => {
+        await runCosting(8);
+        await runCosting(0, { runState: 'running' });
+      },
+    ],
+    ['the cap is $0', () => setBudget({ monthlyCapUsd: 0 })],
+  ])('refuses when %s, and creates nothing', async (_, arrange) => {
+    await arrange();
+    const before = await strapi.db.query(AI_SCORING_RUN_UID).count();
+
+    const res = await post('budget-check', {});
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ allowed: false });
+    expect(await strapi.db.query(AI_SCORING_RUN_UID).count()).toBe(before);
+  });
+
+  it('records a done run with no review, which counts toward the cap', async () => {
+    await runCosting(9.99);
+    // Haiku 5.5 output is $0.50 a million tokens: 40,000 tokens is $0.02
+    const res = await post('usage', usage({ inputTokens: 0, outputTokens: 40_000 }));
+
+    expect(res.status).toBe(200);
+    const run = await strapi.db.query(AI_SCORING_RUN_UID).findOne({
+      where: { id: res.body.data.id },
+      populate: ['review'],
+    });
+    expect(run).toMatchObject({
+      runState: 'done',
+      model: 'claude-haiku-5-5',
+      promptVersion: 'scan-spelling-1',
+      inputTokens: 0,
+      outputTokens: 40_000,
+      review: null,
+    });
+    expect(run.startedAt).toBeTruthy();
+    expect(run.finishedAt).toBeTruthy();
+    expect((await post('budget-check', {})).body.data).toEqual({ allowed: false });
+    expect((await start()).status).toBe(409);
+  });
+
+  it.each([
+    ['budget-check', { extra: 1 }],
+    ['usage', usage({ extra: 1 })],
+    ['usage', usage({ inputTokens: -1 })],
+    ['usage', usage({ outputTokens: 1.5 })],
+    ['usage', usage({ model: '' })],
+    ['usage', usage({ promptVersion: 'x'.repeat(51) })],
+    ['usage', { model: 'claude-haiku-5-5', promptVersion: 'scan-spelling-1' }],
+  ])('rejects a bad %s body and records nothing', async (path, body) => {
+    const res = await post(path, body);
+    expect(res.status).toBe(400);
+    expect(await strapi.db.query(AI_SCORING_RUN_UID).count()).toBe(0);
   });
 });

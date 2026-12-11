@@ -47,6 +47,14 @@ components/
 
 The `ui/` directory contains design system primitives. Many are Radix UI-based with Tailwind styling. New UI components go here; feature-specific components go in their domain directory.
 
+### Top bar (ODY-1001)
+
+- `components/header/`: `HeaderWrapper` (server) reads the user, streak and, for reviewers only, `getReviewQueueCount()` (`lib/requests/review-queue.ts`, server-only, `CACHE_TAGS.droplets`), then renders the client `Header`.
+- It follows the Figma "Top bar" (Odyssey UI Redesign file): a 64px bar on the 1200px column, nav items with a 2px teal underline when current, a 240px search field with a `/` hint, and a 32px initials avatar.
+- The links come from `config/general.ts` `mainNav`: Home → `/home` (old `/activity` links redirect there, `next.config.mjs`), Explore, Groups and Create for everyone (Create → `/creation-request` for people who can't create yet), Review for editors, Admin for system admins. `NavItem.menu` lists a section's existing pages, opened from the arrow beside its link (`SectionMenu` in `nav-links.tsx`); the label itself stays a link. `NavItem.activePrefix` marks a link current beyond its href (Groups on `/g/...`); the current link gets `aria-current="page"`.
+- Below `lg` the links move into the slide-out `Sheet` with Profile, Friends and Keyboard shortcuts. `HeaderSearch` opens on ⌘K/Ctrl+K or `/` (not while typing), searches `/explore?q=`, and on Explore focuses the page's own `input[type="search"]` instead.
+- On lesson pages (`isLessonPath`) below `md`, `useHideOnScroll` slides the bar away on scroll down; `motion-reduce:transition-none` makes it instant. The feed measures the bar with `.sticky.top-0.z-50`, so keep those classes.
+
 ## Key Libraries and Their Roles
 
 **UI Layer:**
@@ -88,7 +96,7 @@ Authentication uses NextAuth with two providers: Azure AD (Northeastern SSO) and
 2. `signIn` callback (`lib/auth/options.ts`) checks the user's email exists in the `authorized-users` Strapi collection. If not found, sign-in is rejected.
 3. `jwt` callback fetches the user's roles from Strapi and their NUID from Microsoft Graph API (Azure AD users only). These are embedded in the JWT, along with the Strapi user id (ODY-555). Later `jwt` calls re-check that id every 5 minutes (data-cached lookup by email) and drop it if the account no longer exists.
 4. `session` callback populates the NextAuth session object with roles, user ID, NUID, and profile data from the JWT.
-5. Middleware (`frontend/middleware.ts`) only checks that a session token exists for `/admin`, `/d`, `/activity`. Role gating happens in `app/(general)/admin/layout.tsx` (SysAdmin via `getCurrentUser`) and in each Server Action via `requireRole`.
+5. Middleware (`frontend/middleware.ts`) only checks that a session token exists for `/admin`, `/d`, `/home`, `/g`. Signed-out visitors go to `/auth/login?callbackUrl=…`; the login page and middleware pass on only a same-origin callbackUrl (`safeCallbackPath` in `lib/auth/callback-url.ts`, ODY-628). The login page always hands `signIn` a callbackUrl (a rejected or missing one becomes `DEFAULT_CALLBACK_PATH`, `/explore`), because `signIn` without one reuses the current URL and nests it on every failed try; it also shows a short line for `?error=` via `loginErrorMessage` (`lib/auth/login-error.ts`, ODY-470). Role gating happens in `app/(general)/admin/layout.tsx` (SysAdmin via `getCurrentUser`) and in each Server Action via `requireRole`.
 
 **Role hierarchy** (defined in `lib/globals.ts`):
 
@@ -178,7 +186,7 @@ A reviewer of a droplet in review (System Admin or Content Editor, never an auth
 
   A live region says where the caret is. Block bars are pointer-only.
 
-### Scorecard panel (ODY-805)
+### Scorecard panel (ODY-805; formerly Reviewer Transcript)
 
 The same reviewer sees the panel on every page of the draft (`review/review-panel.tsx`, wired by `review-transcript.tsx`). Plan: `docs/plans/ODY-805.md`.
 
@@ -199,7 +207,7 @@ The same reviewer sees the panel on every page of the draft (`review/review-pane
 After Send feedback, a droplet's authors see the sent comments beside the text they edit. Plan and decisions: `docs/plans/ODY-807.md`.
 
 - **Data.** `useSentFeedback` (`hooks/use-sent-feedback.ts`) reads `getReviewForDroplet`, which already shows an author nothing of an open review and nothing from AI, so the UI doesn't check again. Only a `sent` review shows. The draft layout loads it once for an author (`SentFeedbackProvider` in `review-comments-context.tsx`), for the sidebar's counts and the page.
-- **Mark addressed.** `markAddressed` is the one comment write an author makes. It sets `addressedAt` on the latest round's sent feedback until the draft is back in review. The comment stays open, and only the reviewer resolves it. Submitting again copies the mark with the comment.
+- **Answering feedback.** Creators answer a reviewer's comment by replying; there is no Mark addressed (removed in ODY-897). The comment stays open, and only the reviewer resolves it. `addressedAt` stays in the backend schema, unused.
 - **Lessons.** The marks are drawn in the BlockNote editor the creator is typing in:
   - **Following the text:** `anchorsPlugin` maps its decorations through each edit, so typing before a mark keeps it on its words.
   - **Finding comments again:** the editor reports its live content once a frame (`onContent`), and the lesson finds the comments again in that, never in the last saved copy. A sentence edited away goes to Outdated before the save.
@@ -207,7 +215,7 @@ After Send feedback, a droplet's authors see the sent comments beside the text t
   - **Tags and cards:** `FeedbackLayer` (`feedback-layer.tsx`) adds the tags and the card. A click on a mark opens its card without taking focus, and the click still places the caret.
   - **Lighting:** the lit mark is lit by a style rule, never by redrawing the decorations. A redraw is an editor transaction, and one landing between a press and the editor reading the click puts the caret back where it was.
   - **Classic lessons (ODY-880):** the block editors can't draw marks, so the strip offers Feedback / Edit (`FeedbackViewToggle`, shared with the Overview). Feedback is `ClassicReviewView` inside `FeedbackLayer`, with the marks, tags and card; Edit is the block editors. Only Feedback shows while the lesson can't be edited (back in review, or locked by someone else). Outdated comments are found in the lesson's current `blocks`, so they stay listed in both views.
-- **Outdated cards (ODY-881):** each item in `OutdatedComments` is a button that opens the normal `CommentCard`, anchored to the item, with the side's handlers in one `card` prop. Reviewers get Reply only on carried copies; creators and the shared Read view get Reply and (creators) Mark addressed.
+- **Outdated cards (ODY-881):** each item in `OutdatedComments` is a button that opens the normal `CommentCard`, anchored to the item, with the side's handlers in one `card` prop. Reviewers get Reply only on carried copies; creators and the shared Read view get Reply.
 - **Refresh and unread (ODY-881):**
   - **Refresh:** `ThreadRefresh` in the draft layout runs `useThreadRefresh`. It runs only once the layout's sent feedback has a review (replies sit on sent roots). It calls `getThreadStamp` on mount, every 30 s while the tab is visible, and on focus, and reloads both feedback hooks only when the stamp changes. No check starts within 5 s of a successful one, and three failures in a row pause it until the next focus. A card also runs one check when it opens (`useThreadSeen().check`).
   - **Own-fallback hooks:** a page that falls back to its own `useDropletReviewComments` / `useDropletSentFeedback` instance (the droplet went into review after the page loaded) isn't refreshed by the poll or the card-open check, and has no seen state, so nothing shows as new there.
@@ -217,8 +225,42 @@ After Send feedback, a droplet's authors see the sent comments beside the text t
   - **Feedback:** `FrozenOverview` with `ReviewTextView` marks, and `SectionComments` with `readOnly`.
   - **Edit:** the editors. Switching back runs `settleDropletUpdates()` and then `router.refresh()`.
   - **The strip:** shows the summary note, and how many comments are on lessons.
-- **Carried comments.** Submit copies each unresolved comment into the next round with `carriedFrom` pointing at the comment as first written. The reviewer's card reads "Pending · carried from round 1" with the original's date, and the strip and tags count the carried and addressed comments (`carriedRound`, `carriedNotes` and `carriedMeta` in `lib/review-comments.ts`).
-- **Not here:** a read-only Scorecard panel for authors: confirmed scores, the summary note and a comment list that jumps to each comment's text. ODY-805's panel is reviewer-only; `DraftLayoutShell` mounts no panel for an author.
+- **Carried comments.** Submit copies each unresolved comment into the next round with `carriedFrom` pointing at the comment as first written. The reviewer's card reads "Pending · carried from round 1" with the original's date, and the strip and tags count the carried comments (`carriedRound`, `carriedNotes` and `carriedMeta` in `lib/review-comments.ts`).
+- **Not here:** a read-only Scorecard for authors (ODY-857): confirmed scores, the summary note and a comment list that jumps to each comment's text. ODY-805's panel is reviewer-only; `DraftLayoutShell` mounts no panel for an author.
+
+## Pre-publish checks (ODY-787; formerly Final Overview Scan)
+
+23 rule-based checks (49 rules) of a draft droplet, run on demand and saved, with no AI. The checks, the safe fetcher and how a scan runs are in `data-fetching.md` ("Fetching user-supplied URLs"); who may run one is in `server-action-auth.md` ("Overview scan").
+
+- **Route.** `/draft/d/[slug]/scan` (`app/(editing)/draft/d/[slug]/scan/page.tsx`) renders inside the draft layout, so the layout's gate applies: anyone who isn't an author, a System Admin or a Content Editor gets the 404. It sits beside `[lessonSlug]`, so the lesson lifecycle reserves the slugs `scan`, `recap` and `present` (#1209): a lesson named "Scan" gets `scan-lesson`.
+- **Data.** The page reads `getLatestOverviewScan` (cached under `CACHE_TAGS.overviewScan(id)`, which `runOverviewScan` revalidates) and a fresh read of the droplet's and lessons' `updatedAt`. `CHECKS` stays on the server; `buildScanView` (`lib/overview-scan/view.ts`) turns checks, the saved scan and the lessons into the `ScanView` the client page draws.
+- **View model.** Rows are a check's status, its rules and their flags. A lesson flag links to `/draft/d/<slug>/<lessonSlug>` ("Go to lesson", labelled `Lesson N · <name>`), with `?block=<blockId>` and, for a spelling flag, `&words=a,b` (ODY-913; `?block=title` for the lesson name). `hooks/use-scan-target.ts` in the lesson renderer reads them on mount: it scrolls to the BlockNote block (`blockContainer[data-id]`), the Classic block (`data-block-id` in `block_list_client.tsx`) or the `h1[data-lesson-title]`, flashes it with a Web Animation, and highlights the words with the CSS Custom Highlight API (`::highlight(scan-spelling)`), so the editor's DOM never changes. The highlight repaints as the author types, and the params are removed once the block is shown or after 8 s. A droplet-page flag links to `/draft/d/<slug>#scan-<section>` (`scanSectionId`, the ids on the draft droplet page). A flag on a deleted lesson has no link. `checksChanged` is set when the saved `rulesVersion` differs or a check or rule is missing; `editedSince` when the droplet's or any lesson's `updatedAt` is after `ranAt`, or a flagged lesson is gone.
+- **Components** (`components/draft/overview-scan/`). `overview-scan-page.tsx` holds the header (Last run, the pills, Run checks / Run again with `aria-disabled` while running, the two notes, a `role="alert"` for errors and an `sr-only` `role="status"` that reads "Checks finished: …"), the three columns and the footer ("Rules version … · 49 rules"). `check-row.tsx` is one accordion row, named "<Title>, <status word>, N flags"; `status-circle.tsx` draws the circle beside the word (`STATUS_WORDS`); `focus.ts` is the shared focus ring.
+- **Entry points.** The sidebar's "Pre-publish checks" link shows when `canScan(roles, isAuthor)` (`lib/overview-scan/access.ts`, the same rule the action uses) and hides with `hideReviewActions`. While a reviewer has the Scorecard open, `review/scan-link.tsx` in the panel replaces it.
+- **Tests.** `testing/lib/overview-scan/seeded-droplets.test.ts` runs the real snapshot, all 23 checks and the safe fetcher (faked network) on the seeded droplets in `testing/mocks/overview-scan-droplets.ts`: one that passes everything, one with a problem per check, and one whose relative image can't be checked. ODY-796 ran the same droplets end to end in a browser against a local stack.
+- **Known limits.** `editedSince` also shows after someone only opens a lesson (lock heartbeats bump `updatedAt`) and misses an unflagged lesson being deleted (ODY-878). Lesson flags open the lesson but don't scroll to the block (ODY-879).
+
+## Mentor route (ODY-886)
+
+`POST /api/mentor` (`app/api/mentor/route.ts`) is the one route behind every Mentor answer: the lesson sidebar (ODY-887) and quiz hints (ODY-888). It streams server-sent events. The request, the events and the error codes are in `lib/mentor/events.ts`, which is client-safe and holds `readMentorEvents`, the browser's reader. `testing/mocks/mentorEventsMock.ts` fakes responses for UI tests.
+
+- **The checks, in order:**
+
+  1. sign-in (`requireRole([])`, 401);
+  2. the body (64 KB cap, then `mentorRequestSchema`; 413 or 400);
+  3. the droplet and lesson by numeric ids (`getMentorSource`, `lib/mentor/source.ts`), then `lessonAccess` (`lib/lesson-access.ts`, the rule the lesson page uses too; 404 or 403);
+  4. the ask (`resolveMentorAsk`, 400);
+  5. ODY-884's allowance (`checkMentorAllowance`; 429 or 503 with its message and `Retry-After`).
+
+  None of them calls Claude. Mentor answers only on published droplets that aren't hidden.
+
+- **Ids only.** The browser sends ids and the student's words. The lesson is read from Strapi, cached with the lesson page's tags, and `buildMentorRequest` (ODY-885) never holds a quiz answer.
+- **Streaming** (`lib/mentor/answer.ts`, `lib/mentor/sse.ts`). The response is returned once Claude connects; before that every failure is a JSON status (502 if Claude can't be reached). After it, every stream ends with one `done` (with citations) or `error` event, except one the student stopped, which aborts the Claude call. Answers time out at 90 seconds.
+  - `Cache-Control: no-transform` is required: without it `next start` gzips the stream and holds it back until the end.
+  - A `: ping` every 15 seconds keeps the load balancer from closing a long think.
+- **Usage.** `after()` records one row with ODY-884's `recordMentorUsage` once the answer ends. An answer cut short counts at least the characters that streamed (about 4 to a token).
+- **Tests.** `testing/app/api/mentor.test.ts` and `testing/lib/mentor/answer.test.ts` run the real Anthropic SDK against a scripted stream (`testing/mocks/claudeStreamMock.ts`).
+- `GET /api/mentor/stream-check` (System Admins only) is a canned stream for checking streaming on dev with `?gap=70`. It is deleted once that check is done.
 
 ## Static Assets and Media
 

@@ -7,10 +7,10 @@ export default function Page() {
   return (
     <div className="w-full px-4 py-4 md:px-[56px] md:py-8">
       <div className="mb-6">
-        <h1 className="text-2xl leading-tight font-semibold text-black md:text-[40px] dark:text-white">
+        <h1 className="text-2xl leading-tight font-semibold text-black md:text-4xl dark:text-white">
           Voyages
         </h1>
-        <p className="mt-1 text-sm text-[#475569] md:text-[20px] dark:text-slate-400">
+        <p className="mt-1 text-sm text-[#475569] md:text-xl dark:text-slate-400">
           The following voyages have been created.
         </p>
       </div>
@@ -27,8 +27,8 @@ function TableSkeleton() {
     <div className="space-y-4">
       {/* Controls skeleton */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="h-[44px] w-full animate-pulse rounded-[30px] bg-slate-200 sm:w-[560px] dark:bg-slate-700" />
-        <div className="h-10 w-[140px] animate-pulse rounded-[8px] bg-slate-200 dark:bg-slate-700" />
+        <div className="h-[44px] w-full animate-pulse rounded-full bg-slate-200 sm:w-[560px] dark:bg-slate-700" />
+        <div className="h-10 w-[140px] animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
       </div>
 
       {/* Mobile card skeletons */}
@@ -45,7 +45,7 @@ function TableSkeleton() {
       </div>
 
       {/* Desktop table skeleton */}
-      <div className="hidden overflow-hidden rounded-[8px] border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
+      <div className="hidden overflow-hidden rounded-lg border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
         <table className="w-full table-fixed">
           <colgroup>
             <col className="w-[30%]" />
@@ -69,7 +69,7 @@ function TableSkeleton() {
               ].map((h) => (
                 <th
                   key={h}
-                  className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] first:pl-[30px] dark:text-slate-400"
+                  className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] first:pl-[30px] dark:text-slate-400"
                 >
                   {h}
                 </th>

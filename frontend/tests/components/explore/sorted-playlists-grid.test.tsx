@@ -4,18 +4,20 @@ import { SortedPlaylistsGrid } from "@/components/explore/sorted-playlists-grid"
 import type { Playlist } from "@/types";
 
 jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push: jest.fn() }),
   usePathname: () => "/explore",
   useSearchParams: jest.fn(),
 }));
 
-jest.mock("@/components/playlists/playlist-card", () => ({
-  PlaylistCard: ({ playlist }: { playlist: Playlist }) => (
-    <article>{playlist.name}</article>
+jest.mock("@/components/explore/playlist-content-card", () => ({
+  PlaylistContentCard: ({ playlist }: { playlist: Playlist }) => (
+    <li role="article">{playlist.name}</li>
   ),
 }));
 
+let mockSearchQuery = "";
 jest.mock("@/contexts/SearchContext", () => ({
-  useSearch: () => ({ searchQuery: "" }),
+  useSearch: () => ({ searchQuery: mockSearchQuery }),
 }));
 
 // 20 playlists, 9 per page
@@ -32,6 +34,8 @@ const renderGrid = (query: string) => {
 
 const shownNames = () =>
   screen.getAllByRole("article").map((card) => card.textContent);
+
+const countText = () => document.querySelector("p[aria-live]")?.textContent;
 
 describe("SortedPlaylistsGrid paging (ODY-865)", () => {
   let pushStateSpy: jest.SpyInstance;
@@ -66,5 +70,22 @@ describe("SortedPlaylistsGrid paging (ODY-865)", () => {
       "",
       "/explore?contentType=playlists&page=2",
     );
+  });
+});
+
+describe("SortedPlaylistsGrid count", () => {
+  afterEach(() => {
+    mockSearchQuery = "";
+  });
+
+  it.each<[string, string, string]>([
+    ["every playlist, not just the page", "", "20 playlists"],
+    ["the searched total", "Playlist 1", "11 playlists"],
+    ["a singular", "Playlist 5", "1 playlist"],
+    ["zero", "zzz", "0 playlists"],
+  ])("counts %s", (_label, query, expected) => {
+    mockSearchQuery = query;
+    renderGrid("page=2");
+    expect(countText()).toBe(expected);
   });
 });

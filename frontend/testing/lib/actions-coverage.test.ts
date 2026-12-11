@@ -135,6 +135,14 @@ jest.mock("next/navigation", () => ({
   redirect: jest.fn(),
 }));
 
+jest.mock("next/headers", () => ({
+  headers: jest.fn().mockResolvedValue(new Headers()),
+}));
+
+jest.mock("@/lib/auth/review-freeze", () => ({
+  checkDropletContentWrite: jest.fn().mockResolvedValue({ ok: true }),
+}));
+
 jest.mock("@/lib/auth/require-role", () => ({
   requireRole: jest.fn(),
 }));
@@ -155,6 +163,7 @@ jest.mock("@/lib/auth/session", () => ({
 // Individual tests can override via jest.mocked(checkRateLimit) if needed.
 jest.mock("@/lib/import/rate-limiter", () => ({
   checkRateLimit: jest.fn(() => ({ allowed: true, remaining: 10 })),
+  formatRateLimitError: jest.fn(() => "Rate limit reached."),
 }));
 
 jest.mock("@/lib/utils", () => ({
@@ -164,10 +173,6 @@ jest.mock("@/lib/utils", () => ({
 
 jest.mock("@/lib/requests/authorized-user", () => ({
   createAuthorizedUser: jest.fn(),
-}));
-
-jest.mock("uuid", () => ({
-  v4: jest.fn(() => "test-uuid-1234"),
 }));
 
 // S3 mock — factory runs before any require() of production modules.
@@ -223,6 +228,7 @@ function makeFormDataWithDataset(
 ): FormData {
   const fd = new FormData();
   fd.set("file", makeFile(content, name, type));
+  fd.set("dropletId", "5");
   return fd;
 }
 
@@ -245,6 +251,18 @@ describe("actions-coverage: lib/actions.ts", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default caller: a System Admin, so the guards let the S3 paths run.
+    (
+      require("@/lib/auth/require-role").requireRole as jest.Mock
+    ).mockResolvedValue({
+      ok: true,
+      user: {
+        id: 1,
+        email: "reporter@example.com",
+        roles: ["System Admin"],
+      },
+    });
+    (require("@/lib/utils").fetchAPI as jest.Mock).mockResolvedValue([]);
     process.env = {
       ...originalEnv,
       NODE_ENV: "test",
@@ -317,6 +335,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
       const result = await actions.deleteDataset(
         "https://cdn.example.com/test-root/file.csv",
+        5,
       );
 
       expect(result).toEqual({ ok: true, error: null });
@@ -327,6 +346,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
       const result = await actions.deleteDataset(
         "https://cdn.example.com/test-root/file.csv",
+        5,
       );
 
       expect(result).toEqual({ ok: true, error: null });
@@ -336,7 +356,10 @@ describe("actions-coverage: lib/actions.ts", () => {
       const { revalidateTag } = require("next/cache");
       mockS3Send.mockResolvedValueOnce({ $metadata: { httpStatusCode: 204 } });
 
-      await actions.deleteDataset("https://cdn.example.com/test-root/file.csv");
+      await actions.deleteDataset(
+        "https://cdn.example.com/test-root/file.csv",
+        5,
+      );
 
       expect(revalidateTag).toHaveBeenCalledWith("datasets");
     });
@@ -344,6 +367,7 @@ describe("actions-coverage: lib/actions.ts", () => {
     it("returns invalid URL error when URL does not match bucket prefix", async () => {
       const result = await actions.deleteDataset(
         "https://other-bucket.s3.amazonaws.com/file.csv",
+        5,
       );
 
       expect(result).toEqual({ ok: false, error: "Invalid file URL." });
@@ -354,6 +378,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
       const result = await actions.deleteDataset(
         "https://cdn.example.com/test-root/file.csv",
+        5,
       );
 
       expect(result).toEqual({
@@ -368,6 +393,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
       const result = await actions.deleteDataset(
         "https://cdn.example.com/test-root/file.csv",
+        5,
       );
 
       expect(result).toEqual({
@@ -384,6 +410,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
       const result = await actions.deleteDataset(
         "https://cdn.example.com/test-root/file.csv",
+        5,
       );
 
       expect(result).toEqual({ ok: true, error: null });
@@ -598,7 +625,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
     it("reuses the existing URL and key when existingUrl is provided", async () => {
       const existingUrl =
-        "https://cdn.example.com/test-root/notebooks/existing.ipynb";
+        "https://cdn.example.com/test-root/notebooks/11111111-1111-1111-1111-111111111111.ipynb";
       mockS3Send.mockResolvedValueOnce({ $metadata: { httpStatusCode: 200 } });
 
       const result = await actions.saveNotebookContent(
@@ -610,13 +637,14 @@ describe("actions-coverage: lib/actions.ts", () => {
       expect(result.url).toBe(existingUrl);
       expect(s3Mod.PutObjectCommand).toHaveBeenCalledWith(
         expect.objectContaining({
-          Key: "test-root/notebooks/existing.ipynb",
+          Key: "test-root/notebooks/11111111-1111-1111-1111-111111111111.ipynb",
         }),
       );
     });
 
     it("uses existingUrl as the S3 key when it lacks the bucket prefix", async () => {
-      const existingUrl = "test-root/notebooks/bare-key.ipynb";
+      const existingUrl =
+        "test-root/notebooks/22222222-2222-2222-2222-222222222222.ipynb";
       mockS3Send.mockResolvedValueOnce({ $metadata: { httpStatusCode: 200 } });
 
       const result = await actions.saveNotebookContent(
@@ -736,7 +764,9 @@ describe("actions-coverage: lib/actions.ts", () => {
 
   describe("uploadDataset", () => {
     it("returns ok:false when no file is in formData", async () => {
-      const result = await actions.uploadDataset(new FormData());
+      const fd0 = new FormData();
+      fd0.set("dropletId", "5");
+      const result = await actions.uploadDataset(fd0);
 
       expect(result).toEqual({
         ok: false,
@@ -747,6 +777,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
     it("returns ok:false when file has size 0", async () => {
       const fd = new FormData();
+      fd.set("dropletId", "5");
       fd.set("file", new File([], "empty.csv", { type: "text/csv" }));
 
       const result = await actions.uploadDataset(fd);
@@ -760,6 +791,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
     it("returns ok:false when file exceeds 25 MB", async () => {
       const fd = new FormData();
+      fd.set("dropletId", "5");
       fd.set(
         "file",
         new File(["x".repeat(26 * 1024 * 1024)], "big.csv", {
@@ -874,6 +906,7 @@ describe("actions-coverage: lib/actions.ts", () => {
 
       // File constructed without a type argument → .type is ""
       const fd = new FormData();
+      fd.set("dropletId", "5");
       fd.set("file", new File(["data"], "data.csv"));
 
       await actions.uploadDataset(fd);

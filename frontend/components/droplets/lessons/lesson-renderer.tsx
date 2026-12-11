@@ -5,11 +5,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import {
-  extractHeadings,
-  isAuthorizedUserAdmin,
-  parseSandpackFiles,
-} from "@/lib/utils";
+import { cn, extractHeadings, parseSandpackFiles } from "@/lib/utils";
 import { User, Droplet, Lesson, AuthorizedUser } from "@/types";
 import { ArrowDownFromLineIcon } from "lucide-react";
 import { QuizBlock } from "./quiz";
@@ -36,11 +32,11 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LockIcon } from "lucide-react";
 import { CalloutIcon } from "@/components/ui/callout-icons";
+import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { OpenEndedQuizBlock } from "./open-ended-quiz";
 import { toast } from "sonner";
 import { Highlight, HighlightColor } from "@/types";
-import { getEnrollByID } from "@/lib/requests/enrollment";
-import { createNote } from "@/lib/requests/notes";
+import { useLessonNoteActions } from "./note-taking/lesson-notes";
 import {
   createHighlight,
   deleteHighlight,
@@ -51,7 +47,12 @@ import { GenericBlock } from "@/components/draft/lesson/blocks/generic";
 import posthog from "posthog-js";
 import "katex/dist/katex.min.css";
 import { CodeBlockViewer } from "@/components/draft/lesson/code-block-viewer";
-import { HighlightDropdown } from "./highlight-dropdown";
+import { LessonSideTools } from "./lesson-side-tools";
+import { lessonGate } from "@/lib/lesson-gate";
+import {
+  useLessonPanelStore,
+  useOwnedPanel,
+} from "@/stores/lesson-panel-store";
 import { HighlightHintBanner } from "./highlight-hint-banner";
 import { NotebookCodeViewer } from "@/components/notebook/notebook-code-viewer";
 import { PyodideProvider } from "@/lib/pyodide/pyodide-context";
@@ -73,7 +74,7 @@ const SandpackViewer = dynamic(
 );
 import {
   blockNoteIdToNumber,
-  convertBlockNoteToV1Blocks,
+  displayBlocksOf,
 } from "@/lib/blocknote/convert-blocks";
 import { blocksToHtml } from "@/lib/strapi-blocks-html";
 import { authorByline } from "@/lib/author-names";
@@ -91,8 +92,6 @@ interface LessonRendererProps {
   authUser?: AuthorizedUser;
   /** The user's highlights on this lesson, fetched by the lesson page */
   initialHighlights: Highlight[];
-  onUpdate: () => void;
-  expanded: boolean;
   setExpanded: (expanded: boolean) => void;
 }
 
@@ -110,14 +109,22 @@ export function LessonRenderer({
   author = false,
   authUser,
   initialHighlights,
-  onUpdate,
-  expanded,
   setExpanded,
 }: LessonRendererProps) {
   // Move all hooks before any early returns.
   // Highlights come from the lesson page, then are kept in sync locally on
   // create/delete (the wrapper is keyed by lesson, so this resets per lesson).
   const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
+  const panel = useOwnedPanel(lesson.id);
+  const {
+    create: createLessonNote,
+    setPlacement,
+    focusNote,
+    setEditingId,
+    noteIdForHighlight,
+  } = useLessonNoteActions();
+  const mentorAvailable = useLessonPanelStore((s) => s.mentorAvailable);
+  const explain = useLessonPanelStore((s) => s.explain);
   // A new highlight is shown under a temporary (negative) id until it's saved
   const nextTempId = useRef(-1);
   const lessonContentRef = useRef<HTMLDivElement>(null);
@@ -127,9 +134,11 @@ export function LessonRenderer({
 
   const displayBlocks = useMemo(
     () =>
-      lesson.blocksVersion === "v2" && lesson.blocksV2
-        ? convertBlockNoteToV1Blocks(lesson.blocksV2)
-        : lesson.blocks,
+      displayBlocksOf({
+        blocksVersion: lesson.blocksVersion,
+        blocksV2: lesson.blocksV2,
+        blocks: lesson.blocks,
+      }),
     [lesson.blocksVersion, lesson.blocksV2, lesson.blocks],
   );
 
@@ -168,6 +177,15 @@ export function LessonRenderer({
   );
   const placedHighlights: PlacedHighlight[] = placement?.placed ?? [];
 
+  // The notes list orders itself by where the lesson drew each highlight
+  useEffect(() => {
+    setPlacement(
+      placement && highlightBlocks
+        ? { placed: placement.placed, regions: highlightBlocks }
+        : null,
+    );
+  }, [placement, highlightBlocks, setPlacement]);
+
   let headings: Heading[] = [];
   displayBlocks
     .filter((b: Block) => b.__component === "droplets.generic")
@@ -175,8 +193,23 @@ export function LessonRenderer({
       headings = headings.concat(extractHeadings((b as GenericBlock).content));
     });
 
-  const isAdmin = user && isAuthorizedUserAdmin(user.roles);
-  const isNotEnrolled = !enrollmentId && !author && !isAdmin;
+  const dropletLessons = droplet.lessons ?? [];
+  const lessonIndex = dropletLessons.findIndex((l) => l.id === lesson.id);
+  const lessonPosition =
+    lessonIndex === -1
+      ? null
+      : {
+          label: `Lesson ${lessonIndex + 1} of ${dropletLessons.length}`,
+        };
+
+  const { gate, previous: previousLesson } = lessonGate({
+    lessonId: lesson.id,
+    lessons: droplet.lessons,
+    enrollmentId,
+    completedLessonIds,
+    author,
+    roles: user?.roles,
+  });
 
   useEffect(() => {
     if (typeof window !== "undefined" && !window.posthog) {
@@ -226,9 +259,10 @@ export function LessonRenderer({
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- analytics only: lesson.name changes together with lesson.id, which is already a dependency
   }, [lesson.id, droplet.id, enrollmentId, authUser?.id]);
 
-  if (isNotEnrolled) {
+  if (gate === "enroll") {
     return (
       <div className="mx-auto w-full max-w-prose xl:py-8">
         <div className="rounded-md border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -249,14 +283,18 @@ export function LessonRenderer({
 
   const handleHighlight = async (
     requests: HighlightRequest[],
-    { withNote = false }: { withNote?: boolean } = {},
+    {
+      withNote = false,
+      silent = false,
+    }: { withNote?: boolean; silent?: boolean } = {},
   ): Promise<(Highlight | null)[]> => {
     const saved = await Promise.all(
       requests.map(({ draft, merge }) =>
         merge ? mergeHighlight(draft, merge) : saveHighlight(draft),
       ),
     );
-    if (!withNote && saved.every(Boolean)) toast.success("Highlight saved");
+    if (!withNote && !silent && saved.every(Boolean))
+      toast.success("Highlight saved");
     return saved;
   };
 
@@ -404,20 +442,19 @@ export function LessonRenderer({
 
   const handleCreateNote = async (notePos: number, highlight: Highlight) => {
     setExpanded(true);
-    const enrollment = await getEnrollByID(String(enrollmentId), {
-      fields: ["id"],
-      populate: {},
-    });
-
-    if (authUser) {
-      const result = await createNote(
-        lesson,
-        enrollment,
-        notePos,
-        authUser.id,
-        highlight,
-      );
-      if (result.success) {
+    if (authUser && enrollmentId) {
+      // One note per highlight: open the existing one instead of a second
+      const existing =
+        highlight.id === undefined ? null : noteIdForHighlight(highlight.id);
+      if (existing !== null) {
+        setEditingId(existing);
+        focusNote(existing);
+        return;
+      }
+      const id = await createLessonNote({ positionY: notePos, highlight });
+      if (id !== null) {
+        setEditingId(id);
+        focusNote(id);
         setHighlights((prev) =>
           prev.map((h) => (h.id === highlight.id ? { ...h, note: {} } : h)),
         );
@@ -426,28 +463,12 @@ export function LessonRenderer({
         toast.error("Failed to create note");
       }
     }
-
-    onUpdate();
   };
-
-  const currentLessonOrder = (droplet.lessons ?? []).find(
-    (dl) => dl.id === lesson.id,
-  )?.orderIndex;
-
-  const previousLesson = (droplet.lessons ?? []).find(
-    (dl) => dl.orderIndex === (currentLessonOrder as number) - 1,
-  );
-
-  const isLocked =
-    previousLesson &&
-    !completedLessonIds.includes(previousLesson.id) &&
-    !author &&
-    !(user && isAuthorizedUserAdmin(user.roles));
 
   // Who made the droplet, under the lesson title (ODY-863)
   const byline = authorByline(droplet.authorized_users);
 
-  if (isLocked) {
+  if (gate === "locked" && previousLesson) {
     return (
       <div className="mx-auto w-full max-w-prose xl:py-8">
         <div className="rounded-md border border-slate-200 bg-slate-50 p-6 text-center">
@@ -463,12 +484,18 @@ export function LessonRenderer({
 
   return (
     <div ref={lessonContentRef} className="w-full pt-6 pb-8">
-      {(enrollmentId || author) && (
-        <HighlightDropdown
-          setExpanded={setExpanded}
-          expanded={expanded}
-          isActive={true}
-        />
+      <LessonSideTools
+        panel={panel}
+        setExpanded={setExpanded}
+        mentorAvailable={mentorAvailable}
+        hasNotes={!!enrollmentId}
+        canHighlight={!!(enrollmentId || author)}
+        highlightMode={!!enrollmentId && !author}
+      />
+      {lessonPosition && (
+        <p className="text-muted mb-3 text-sm font-medium">
+          {lessonPosition.label}
+        </p>
       )}
       <h1 className="text-[2.5rem] font-bold text-slate-900 dark:text-white">
         {lesson.name}
@@ -501,6 +528,7 @@ export function LessonRenderer({
             onRecolorHighlight={handleRecolorHighlight}
             onDeleteHighlight={handleDeleteHighlight}
             onNote={handleCreateNote}
+            onExplain={mentorAvailable ? explain : undefined}
             onMoveHighlight={
               movingId !== null ? handleMoveHighlight : undefined
             }
@@ -508,6 +536,7 @@ export function LessonRenderer({
             {displayBlocks.map((b: Block, i: number) => (
               <LessonBlockRenderer
                 key={i}
+                index={i}
                 block={b}
                 lessonId={lesson.id}
                 dropletId={droplet.id}
@@ -533,17 +562,22 @@ const highlightIdsOf = (block: { __component: string; id: number }) => [
 ];
 
 /**
- * One block of the lesson. Each block's outermost element is positioned: the
- * highlight toolbar is shown at the end of it.
+ * One block in a positioned wrapper (the highlight toolbar's home). `index` is
+ * Mentor's Citation.blockIndex; empty blocks get no wrapper.
  */
 export function LessonBlockRenderer({
-  block,
-  lessonId,
-  dropletId,
-  dropletName,
-  lessonName,
-  userId,
-}: {
+  index,
+  ...props
+}: BlockProps & { index: number }) {
+  const content = blockContent(props);
+  return content ? (
+    <div className="relative" data-lesson-block={index}>
+      {content}
+    </div>
+  ) : null;
+}
+
+type BlockProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   block: any;
   lessonId: number;
@@ -551,7 +585,16 @@ export function LessonBlockRenderer({
   dropletName?: string;
   lessonName: string;
   userId?: number;
-}) {
+};
+
+function blockContent({
+  block,
+  lessonId,
+  dropletId,
+  dropletName,
+  lessonName,
+  userId,
+}: BlockProps) {
   switch (block.__component) {
     case "droplets.generic":
       return <GenericBlockRenderer block={block} />;
@@ -595,14 +638,17 @@ export function LessonBlockRenderer({
         />
       );
 
-    case "droplets.callout":
+    case "droplets.callout": {
+      const color = calloutColor(block.color) || INFO_CALLOUT;
+      // The info tint is theme-aware, so it takes token text; pastels keep dark text.
+      const isInfo = color === INFO_CALLOUT;
       return (
         <div
-          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 dark:border-slate-500 ${block.color || "bg-sky-50 dark:bg-sky-800"}`}
+          className={`relative flex flex-col items-center space-y-4 rounded-md border px-6 py-6 ${color}`}
         >
           {block?.iconEnabled && (
             <div className="">
-              <CalloutIcon color={block.color || "bg-sky-300"}></CalloutIcon>
+              <CalloutIcon color={color}></CalloutIcon>
             </div>
           )}
 
@@ -612,16 +658,25 @@ export function LessonBlockRenderer({
             <HighlightableHtml
               ids={highlightIdsOf(block)}
               html={DOMPurify.sanitize(blocksToHtml(block.content))}
-              className="prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit justify-left prose-li:marker:text-slate-700 mx-auto max-w-none text-black"
+              className={cn(
+                "prose prose-sky prose-headings:text-inherit prose-code:text-inherit prose-strong:text-inherit mx-auto max-w-none justify-start",
+                isInfo
+                  ? "text-fg prose-li:marker:text-muted prose-a:text-accent-text hover:prose-a:text-accent-text-hover"
+                  : "prose-li:marker:text-slate-700 text-black",
+              )}
             />
           </div>
         </div>
       );
+    }
 
     case "droplets.expandable":
       return (
         <Collapsible className="relative w-full rounded-md border border-slate-200 p-4 dark:border-slate-500">
-          <CollapsibleTrigger className="inline-flex flex-row items-center gap-2 font-bold text-sky-600">
+          <CollapsibleTrigger
+            data-mentor-expand
+            className="inline-flex flex-row items-center gap-2 font-bold text-sky-600"
+          >
             {block.title}
             <ArrowDownFromLineIcon className="h-4 w-4 text-sky-400" />
           </CollapsibleTrigger>
@@ -646,17 +701,14 @@ export function LessonBlockRenderer({
           />
         );
       }
-      // Its frame clips what overflows it, so the toolbar goes around it
       return (
-        <div className="relative">
-          <CodeBlockViewer
-            language={block.language}
-            code={block.code}
-            editable={block.editable}
-            runnable={block.runnable}
-            highlightIds={highlightIdsOf(block)}
-          />
-        </div>
+        <CodeBlockViewer
+          language={block.language}
+          code={block.code}
+          editable={block.editable}
+          runnable={block.runnable}
+          highlightIds={highlightIdsOf(block)}
+        />
       );
 
     case "droplets.sandpack-block":

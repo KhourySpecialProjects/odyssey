@@ -1,0 +1,14 @@
+/**
+ * Server Actions that accept caller-chosen Strapi query options (populate,
+ * fields, filters, sort) AND are imported by a "use client" module. Their
+ * action IDs ship to every browser, so anyone can call them with any query
+ * (ODY-640).
+ *
+ * This list may only shrink. Do not add entries for new code: pass the data
+ * from a Server Component, or add a narrow action with a fixed query.
+ * ODY-511 ("stop passing client-supplied Strapi queries") owns removing the
+ * entries below. See docs/agent/server-action-auth.md.
+ */
+export const CLIENT_QUERY_ACTIONS: Record<string, `ODY-${number}`> = {
+  "lib/requests/notes.ts#getNotesByAuthorizedUserAndLesson": "ODY-511",
+};

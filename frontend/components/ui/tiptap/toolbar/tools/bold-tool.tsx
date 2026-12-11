@@ -1,18 +1,17 @@
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Editor } from "@tiptap/react";
 import { BoldIcon } from "lucide-react";
 
 export default function BoldTool({ editor }: { editor: Editor }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="icon-sm"
       onClick={() => editor.chain().focus().toggleBold().run()}
-      className={cn(
-        editor?.isActive("bold") ? "bg-slate-200 dark:bg-slate-700" : "",
-        "rounded-md border border-transparent p-2.5 hover:border-slate-200",
-      )}
+      aria-pressed={editor?.isActive("bold")}
       title="Bold"
     >
       <BoldIcon size={17} />
-    </button>
+    </Button>
   );
 }

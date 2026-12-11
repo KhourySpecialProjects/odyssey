@@ -3,19 +3,19 @@ import {
   getCachedVoyageEnrollmentsByUser,
 } from "@/lib/requests/cached";
 
-jest.mock("@/lib/requests/voyage-enrollment", () => ({
+jest.mock("@/lib/requests/voyage-enrollment-server", () => ({
   getVoyageEnrollment: jest.fn(),
   getVoyageEnrollmentsByUser: jest.fn(),
 }));
 
 // All other cached.ts deps must be mocked to avoid import errors
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 jest.mock("@/lib/requests/droplet", () => ({
   getDropletBySlug: jest.fn(),
 }));
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentsByAuthorizedUser: jest.fn(),
 }));
 jest.mock("@/lib/requests/lesson", () => ({
@@ -29,7 +29,7 @@ jest.mock("@/lib/requests/groups", () => ({
 import {
   getVoyageEnrollment,
   getVoyageEnrollmentsByUser,
-} from "@/lib/requests/voyage-enrollment";
+} from "@/lib/requests/voyage-enrollment-server";
 
 describe("getCachedVoyageEnrollment", () => {
   beforeEach(() => {

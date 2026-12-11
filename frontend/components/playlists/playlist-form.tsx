@@ -10,13 +10,11 @@ import { SearchBar } from "@/components/admin/search-bar";
 import DraggableTileList from "@/components/droplets/draggable_tile_list";
 import { createPlaylistAnnouncement } from "@/lib/requests/feed";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
-import { AuthorizedUser, Droplet } from "@/types";
+import { Droplet } from "@/types";
 import { createPlaylist, updatePlaylist } from "@/lib/requests/playlist";
 
 interface PlaylistFormProps {
   droplets: Droplet[];
-  author: AuthorizedUser;
-  userId: number;
   existingPlaylist?: {
     id: number;
     name: string;
@@ -29,8 +27,6 @@ interface PlaylistFormProps {
 
 export function PlaylistForm({
   droplets,
-  author,
-  userId,
   existingPlaylist,
 }: PlaylistFormProps) {
   const router = useRouter();
@@ -86,7 +82,7 @@ export function PlaylistForm({
     const playlist = existingPlaylist ?? createdPlaylist;
     if (!playlist) return;
     try {
-      await createPlaylistAnnouncement(playlist.name, playlist.id);
+      await createPlaylistAnnouncement(playlist.id);
       router.push("/my-content?tab=playlists");
     } catch (error) {
       console.error("Failed to make playlist announcement: ", error);
@@ -117,8 +113,6 @@ export function PlaylistForm({
       description,
       isPublic,
       droplets: selectedDroplets.map((droplet) => ({ id: droplet.id })),
-      author: { id: author.id },
-      userId,
       slug,
     };
     const playlistData = {
@@ -126,8 +120,6 @@ export function PlaylistForm({
       description,
       isPublic,
       droplets: selectedDroplets.map((droplet) => ({ id: droplet.id })),
-      author: { id: author.id },
-      userId,
     };
 
     try {

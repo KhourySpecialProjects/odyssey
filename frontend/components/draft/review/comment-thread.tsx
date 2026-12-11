@@ -102,7 +102,7 @@ export function ChatSpeaker({
         <span
           aria-hidden
           className={cn(
-            "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold",
+            "grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold",
             starts && "bg-[var(--rc-accent-soft)] text-[var(--rc-accent-text)]",
           )}
         >
@@ -118,7 +118,7 @@ export function ChatSpeaker({
         {mine || !starts ? (
           <span className="sr-only">{mine ? "You" : name}</span>
         ) : (
-          <strong className="text-[13px] leading-6 font-semibold text-slate-900 dark:text-slate-100">
+          <strong className="text-meta leading-6 font-semibold text-slate-900 dark:text-slate-100">
             {name}
           </strong>
         )}
@@ -209,7 +209,7 @@ function ReplyBody({
           rows={2}
           maxLength={5000}
           autoFocus
-          className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[var(--rc-accent)] focus:ring-2 focus:ring-[var(--rc-accent)]/30 focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100"
+          className="focus:ring-brand/30 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[var(--rc-accent)] focus:ring-2 focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100"
         />
         {error && (
           <p role="alert" className="text-red-600 dark:text-red-400">
@@ -509,7 +509,7 @@ export function CommentThread({
                 onKeyDown={onKeyDown}
                 rows={1}
                 maxLength={5000}
-                className="max-h-32 min-h-9 flex-1 resize-none rounded-2xl border border-slate-300 bg-white px-3 py-[7px] text-sm leading-5 text-slate-900 placeholder:text-slate-500 focus:border-[var(--rc-accent)] focus:ring-2 focus:ring-[var(--rc-accent)]/30 focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100 dark:placeholder:text-slate-400"
+                className="focus:ring-brand/30 max-h-32 min-h-9 flex-1 resize-none rounded-2xl border border-slate-300 bg-white px-3 py-[7px] text-sm leading-5 text-slate-900 placeholder:text-slate-500 focus:border-[var(--rc-accent)] focus:ring-2 focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100 dark:placeholder:text-slate-400"
               />
               <button
                 type="button"

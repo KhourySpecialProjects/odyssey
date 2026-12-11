@@ -42,7 +42,7 @@ export function SettingsNavigation({ items }: { items: NavItem[] }) {
   return (
     <nav
       ref={navRef}
-      className="fixed left-0 z-40 hidden w-64 flex-shrink-0 flex-col border-r border-[#D0D5DD] bg-[#FCFCFD] md:flex dark:border-slate-700 dark:bg-slate-900"
+      className="fixed left-[var(--app-sidebar-w,0px)] z-40 hidden w-64 flex-shrink-0 flex-col border-r border-[#D0D5DD] bg-[#FCFCFD] transition-[left] duration-200 ease-out motion-reduce:transition-none md:flex dark:border-slate-700 dark:bg-slate-900"
       style={{ top: headerHeight, bottom: 0 }}
       aria-label="Settings navigation"
     >

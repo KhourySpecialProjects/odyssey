@@ -84,39 +84,13 @@ export function stackTags<T extends { top: number; markTop: number }>(
  */
 export const TagFloorContext = createContext<(() => number) | null>(null);
 
-/** The outline round a whole block or section, as the prototype draws it */
-export function CommentOutline({
-  box,
-  target,
-}: {
-  box: { top: number; left: number; width: number; height: number };
-  /** The one a comment is being written for */
-  target: boolean;
-}) {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute z-[5] rounded-md bg-[var(--rc-wash)]"
-      style={{
-        top: box.top,
-        left: box.left,
-        width: box.width,
-        height: box.height,
-        boxShadow: "0 0 0 6px var(--rc-wash)",
-        outline: `${target ? 3 : 2}px solid var(--rc-accent)`,
-        outlineOffset: 6,
-      }}
-    />
-  );
-}
+export { MarkOutline as CommentOutline } from "@/components/ui/mark-outline";
 
 interface CommentTagProps {
   /** Its number, or null once resolved */
   number: number | null;
   pending: boolean;
   resolved: boolean;
-  /** The creator marked it addressed (ODY-807) */
-  addressed?: boolean;
   /** Replies by others not opened yet (ODY-881): a dot; `label` should say so too */
   unseen?: boolean;
   /** Its mark is hovered, or its card is open */
@@ -143,7 +117,6 @@ export function CommentTag({
   number,
   pending,
   resolved,
-  addressed = false,
   unseen = false,
   lit,
   expanded,
@@ -175,23 +148,23 @@ export function CommentTag({
       onBlur={() => onLight(false)}
       onClick={(e) => onOpen(e.currentTarget.getBoundingClientRect())}
       className={cn(
-        "rc-tag group/tag absolute z-10 inline-flex h-[26px] items-center gap-[7px] rounded-[7px] border bg-white py-0 pr-[9px] pl-[3px] text-xs font-medium whitespace-nowrap text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-[transform,box-shadow,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rc-accent)] dark:bg-[#131c2e] dark:text-slate-300",
+        "rc-tag group/tag absolute z-10 inline-flex h-[26px] items-center gap-[7px] rounded-lg border bg-white py-0 pr-[9px] pl-[3px] text-xs font-medium whitespace-nowrap text-slate-600 shadow-xs transition-[transform,box-shadow,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rc-accent)] dark:bg-[#131c2e] dark:text-slate-300",
         pending
           ? "border-dashed border-[var(--rc-accent)]"
           : "border-slate-200 dark:border-[#223047]",
         resolved && "text-slate-500 dark:text-slate-400",
         lit &&
-          "-translate-x-0.5 border-solid border-[var(--rc-accent)] text-slate-900 shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--rc-accent-soft-border)] dark:text-slate-50 dark:shadow-[0_0_0_2px_#0b1220,0_0_0_4px_var(--rc-accent-soft-border)]",
+          "ring-offset-background -translate-x-0.5 border-solid border-[var(--rc-accent)] text-slate-900 ring-2 ring-[color:var(--rc-accent-soft-border)] ring-offset-2 dark:text-slate-50",
         "hover:-translate-x-0.5 hover:border-[var(--rc-accent)] hover:text-slate-900 dark:hover:text-slate-50",
         short &&
-          "px-0.5 hover:z-30 hover:max-w-[240px] hover:pr-[9px] hover:pl-[3px] hover:shadow-[0_12px_32px_rgba(15,23,42,0.12)] focus-visible:z-30 focus-visible:max-w-[240px] focus-visible:pr-[9px] focus-visible:pl-[3px]",
+          "px-0.5 hover:z-30 hover:max-w-[240px] hover:pr-[9px] hover:pl-[3px] hover:shadow-lg focus-visible:z-30 focus-visible:max-w-[240px] focus-visible:pr-[9px] focus-visible:pl-[3px]",
         short && lit && "z-30 max-w-[240px] pr-[9px] pl-[3px]",
       )}
       style={style}
     >
       <span
         className={cn(
-          "inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-[5px] px-[5px] text-[11px] font-bold tabular-nums",
+          "inline-grid h-5 min-w-5 shrink-0 place-items-center rounded px-[5px] text-xs font-bold tabular-nums",
           resolved
             ? "bg-slate-200 text-slate-600 dark:bg-[#26324a] dark:text-slate-300"
             : pending
@@ -201,12 +174,6 @@ export function CommentTag({
       >
         {number ?? <IconCheck className="h-3 w-3" aria-hidden />}
       </span>
-      {addressed && !resolved && (
-        <IconCheck
-          className="-ml-1 h-3 w-3 shrink-0 text-[var(--rc-accent-text)]"
-          aria-hidden
-        />
-      )}
       <span
         className={cn(
           "min-w-0 truncate leading-none",

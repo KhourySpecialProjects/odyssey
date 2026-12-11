@@ -38,6 +38,9 @@ jest.mock("@/lib/validations/voyage", () => ({
   VoyageTreeSchema: {
     safeParse: jest.fn((input: unknown) => ({ success: true, data: input })),
   },
+  VoyageUpdateSchema: {
+    safeParse: jest.fn((input: unknown) => ({ success: true, data: input })),
+  },
 }));
 
 import { requireRole } from "@/lib/auth/require-role";

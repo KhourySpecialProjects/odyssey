@@ -1,12 +1,15 @@
 import {
   finishRun,
   heartbeatRun,
+  recordScoringUsage,
+  scoringBudgetAvailable,
   startRun,
   type RunProgress,
   type RunScore,
   type RunSection,
 } from '../../../lib/ai-scoring-runs';
 import { ReviewScoreError } from '../../../lib/review-scores';
+import { AI_SCORING_PROMPT_LIMITS, type PromptParts } from '../../../lib/ai-scoring-settings';
 
 const MAX_INT = 2147483647; // Postgres integer column limit
 const isRowId = (n: unknown): n is number =>
@@ -171,10 +174,52 @@ async function run(ctx: any, fn: () => Promise<unknown>, failMessage: string) {
 }
 
 export default {
+  // The Overview scan's spelling double-check (ODY-904): read-only
+  async budgetCheck(ctx) {
+    const parsed = parseBody(ctx.request.body ?? {}, [], []);
+    if ('invalid' in parsed) return fail(ctx, 400, parsed.invalid);
+    return run(
+      ctx,
+      async () => ({ allowed: await scoringBudgetAvailable() }),
+      'Failed to check the AI budget.',
+    );
+  },
+
+  // One model call outside Score with AI, counted toward the monthly spend
+  async usage(ctx) {
+    const parsed = parseBody(
+      ctx.request.body ?? {},
+      ['model', 'promptVersion', 'inputTokens', 'outputTokens'],
+      [],
+    );
+    if ('invalid' in parsed) return fail(ctx, 400, parsed.invalid);
+    const { body } = parsed;
+    if (!isText(body.model, 100)) {
+      return fail(ctx, 400, 'model must be text of at most 100 characters');
+    }
+    if (!isText(body.promptVersion, 50)) {
+      return fail(ctx, 400, 'promptVersion must be text of at most 50 characters');
+    }
+    for (const key of ['inputTokens', 'outputTokens']) {
+      if (!isCount(body[key])) return fail(ctx, 400, `${key} must be a whole number`);
+    }
+    return run(
+      ctx,
+      () =>
+        recordScoringUsage({
+          model: body.model as string,
+          promptVersion: body.promptVersion as string,
+          inputTokens: body.inputTokens as number,
+          outputTokens: body.outputTokens as number,
+        }),
+      'Failed to record AI usage.',
+    );
+  },
+
   async start(ctx) {
     const parsed = parseBody(
       ctx.request.body ?? {},
-      ['reviewId', 'userId', 'model', 'promptVersion'],
+      ['reviewId', 'userId', 'model', 'promptVersion', 'prompt'],
       ['reviewId', 'userId'],
     );
     if ('invalid' in parsed) return fail(ctx, 400, parsed.invalid);
@@ -185,6 +230,25 @@ export default {
     if (!isText(body.promptVersion, 50)) {
       return fail(ctx, 400, 'promptVersion must be text of at most 50 characters');
     }
+    if (body.prompt !== undefined) {
+      const p = body.prompt as Record<string, unknown> | null;
+      const keys = Object.keys(AI_SCORING_PROMPT_LIMITS) as (keyof PromptParts)[];
+      const ok =
+        p !== null &&
+        typeof p === 'object' &&
+        !Array.isArray(p) &&
+        Object.keys(p).length === keys.length &&
+        keys.every(
+          (k) => isText(p[k], AI_SCORING_PROMPT_LIMITS[k]) && (p[k] as string).trim().length > 0,
+        );
+      if (!ok) {
+        return fail(
+          ctx,
+          400,
+          'prompt must have instructions, lessonScope and overallScope as text within their limits',
+        );
+      }
+    }
 
     return run(
       ctx,
@@ -194,6 +258,7 @@ export default {
           userId: body.userId as number,
           model: body.model as string,
           promptVersion: body.promptVersion as string,
+          prompt: body.prompt as Record<string, string> | undefined,
         }),
       'Failed to start Score with AI.',
     );

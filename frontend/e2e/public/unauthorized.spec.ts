@@ -1,9 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { BASE_URL } from "../fixtures";
 
 test.describe("Unauthorized Page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(`${BASE_URL}/unauthorized`);
+    await page.goto("/unauthorized");
   });
 
   test("displays unauthorized error message", async ({ page }) => {

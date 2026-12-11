@@ -1,29 +1,26 @@
 "use client";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { updateDroplet, publishDraftToOriginal } from "@/lib/requests/droplet";
 import {
-  submitForReview,
-  withdrawFromReview,
-  sendFeedback,
-  publishWithReview,
-} from "@/lib/requests/reviews";
+  updateDroplet,
+  publishDraftToOriginal,
+  deepDeleteDroplet,
+} from "@/lib/requests/droplet";
+import { submitForReview, withdrawFromReview } from "@/lib/requests/reviews";
 import { Droplet } from "@/types";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
-import { IconSend } from "@tabler/icons-react";
 import { reviewFailureMessage } from "@/lib/review-panel/failure-message";
+import { REVIEW_FROZEN_ERROR, REVIEW_FROZEN_MESSAGE } from "@/lib/review-roles";
 import { createPortal } from "react-dom";
+import { useBadgeGate, type BadgeGateState } from "@/hooks/use-badge-gate";
 type ActionType =
   | "publish"
   | "requestReview"
   | "withdrawReview"
-  | "sendFeedback"
-  | "publishWithReview"
-  | "publishDraft";
+  | "publishDraft"
+  | "deleteDraft";
 
-const SUMMARY_NOTE_MAX = 5000;
 /** The publish action returns codes for denials; anything else is a message for the author. */
 function publishErrorMessage(error: string | null | undefined): string {
   if (error === "forbidden") return "You can't publish this draft.";
@@ -37,14 +34,10 @@ function publishErrorMessage(error: string | null | undefined): string {
 const REVIEW_SUCCESS = {
   requestReview: "Droplet submitted for review",
   withdrawReview: "Withdrawn from review",
-  sendFeedback: "Feedback sent",
-  publishWithReview: "Droplet published successfully!",
 };
 const REVIEW_FAILURES = {
   requestReview: "Error submitting droplet for review",
   withdrawReview: "Error withdrawing from review",
-  sendFeedback: "Error sending feedback",
-  publishWithReview: "Error publishing droplet",
 };
 
 export type ContentActionButtonProps = {
@@ -53,10 +46,10 @@ export type ContentActionButtonProps = {
   buttonText: string;
   /** Disables the button (aria-disabled) and shows this as its helper text */
   disabledReason?: string;
-  /** Pre-fills the Send feedback note until the reviewer edits it there */
-  initialNote?: string;
   /** An element that explains the button; when set, the caller shows `disabledReason` itself */
   describedBy?: string;
+  /** Ask for a badge before submitting or publishing a draft; omitted: never ask */
+  badge?: BadgeGateState;
 };
 
 export function ContentActionButton({
@@ -64,17 +57,20 @@ export function ContentActionButton({
   actionType,
   buttonText,
   disabledReason,
-  initialNote,
   describedBy,
+  badge,
 }: ContentActionButtonProps) {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [userTxt, setUserTxt] = useState<string>("");
-  const [note, setNote] = useState("");
-  const [noteTouched, setNoteTouched] = useState(false);
-  const noteId = useId();
   const reasonId = useId();
   const router = useRouter();
+  // The picker comes before the confirm dialog; review actions never ask
+  const badgeGate = useBadgeGate(droplet, badge, () => router.refresh());
+  const asksBadge =
+    actionType === "publish" ||
+    actionType === "publishDraft" ||
+    actionType === "requestReview";
 
   const handleAction = async () => {
     setIsLoading(true);
@@ -109,6 +105,27 @@ export function ContentActionButton({
           return;
         }
 
+        case "deleteDraft": {
+          // Deletes the draft and its lessons; a published droplet is never
+          // offered this action
+          const result = await deepDeleteDroplet(droplet.id);
+          if (!result.ok || result.error) {
+            throw new Error(
+              result.error === REVIEW_FROZEN_ERROR
+                ? REVIEW_FROZEN_MESSAGE
+                : reviewFailureMessage(
+                    { error: result.error ?? "" },
+                    result.error || "Failed to delete draft",
+                  ),
+            );
+          }
+          setIsPopupOpen(false);
+          setUserTxt("");
+          toast.success("Draft deleted");
+          router.replace("/my-content");
+          return;
+        }
+
         case "publish":
           response = await updateDroplet(
             droplet.id,
@@ -121,17 +138,11 @@ export function ContentActionButton({
           break;
 
         case "requestReview":
-        case "withdrawReview":
-        case "sendFeedback":
-        case "publishWithReview": {
+        case "withdrawReview": {
           const result =
             actionType === "requestReview"
               ? await submitForReview(droplet.id)
-              : actionType === "withdrawReview"
-                ? await withdrawFromReview(droplet.id)
-                : actionType === "sendFeedback"
-                  ? await sendFeedback(droplet.id, note.trim() || null)
-                  : await publishWithReview(droplet.id);
+              : await withdrawFromReview(droplet.id);
           if (!result.ok) {
             // A conflict can mean this page is out of date, e.g. the creator
             // withdrew while it was open, so show the draft as it is now (ODY-860)
@@ -142,16 +153,8 @@ export function ContentActionButton({
           }
 
           setIsPopupOpen(false);
-          setNote("");
           toast.success(REVIEW_SUCCESS[actionType]);
-          if (actionType === "publishWithReview") {
-            const slug = "slug" in result.data ? result.data.slug : null;
-            router.push(slug ? `/d/${slug}` : "/my-content");
-          } else if (actionType === "sendFeedback") {
-            router.push("/review");
-          } else {
-            window.location.reload();
-          }
+          window.location.reload();
           return;
         }
       }
@@ -176,8 +179,7 @@ export function ContentActionButton({
     }
   };
 
-  const needsName =
-    actionType === "publish" || actionType === "publishWithReview";
+  const needsName = actionType === "publish" || actionType === "deleteDraft";
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -228,6 +230,27 @@ export function ContentActionButton({
           ),
         };
 
+      case "deleteDraft":
+        return {
+          title: "Delete this draft?",
+          content: (
+            <>
+              <p className="mb-2 text-sm font-semibold text-red-600 dark:text-red-400">
+                This permanently deletes the draft and all of its lessons. This
+                action cannot be undone.
+              </p>
+              <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
+                Type{" "}
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  &quot;{droplet.name}&quot;
+                </span>{" "}
+                to confirm
+              </p>
+              {nameInput}
+            </>
+          ),
+        };
+
       case "publish":
         return {
           title: "Are you sure you want to publish this droplet?",
@@ -236,7 +259,7 @@ export function ContentActionButton({
               <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
                 Type{" "}
                 <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  "{droplet.name}"
+                  &quot;{droplet.name}&quot;
                 </span>{" "}
                 to confirm
               </p>
@@ -266,54 +289,6 @@ export function ContentActionButton({
               The droplet leaves the review queue and you can edit it again.
               Submit it again when it&apos;s ready.
             </p>
-          ),
-        };
-
-      case "sendFeedback":
-        return {
-          title: "Send feedback",
-          content: (
-            <>
-              <label
-                htmlFor={noteId}
-                className="mb-2 block text-sm text-slate-600 dark:text-slate-400"
-              >
-                Your review goes back to the authors. Add an optional summary:
-              </label>
-              <Textarea
-                id={noteId}
-                value={note}
-                onChange={(e) => {
-                  setNote(e.target.value);
-                  setNoteTouched(true);
-                }}
-                maxLength={SUMMARY_NOTE_MAX}
-                placeholder="Optional summary..."
-                className="mb-4 w-full rounded-md border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50"
-                rows={5}
-              />
-            </>
-          ),
-        };
-
-      case "publishWithReview":
-        return {
-          title: "Publish with your review?",
-          content: (
-            <>
-              <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-                This publishes the droplet and closes your review. It needs a
-                confirmed Overall score for every criterion.
-              </p>
-              <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-                Type{" "}
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  "{droplet.name}"
-                </span>{" "}
-                to confirm
-              </p>
-              {nameInput}
-            </>
           ),
         };
     }
@@ -353,32 +328,29 @@ export function ContentActionButton({
   ) : null;
 
   const buttonColorClasses =
-    actionType === "publish" ||
-    actionType === "publishDraft" ||
-    actionType === "publishWithReview"
-      ? "border-[#2D7597] bg-[#2D7597] text-white hover:bg-[#255e78]"
-      : actionType === "requestReview"
+    actionType === "deleteDraft"
+      ? "border-red-300 bg-white text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-transparent dark:text-red-400 dark:hover:bg-red-950"
+      : actionType === "publish" || actionType === "publishDraft"
         ? "border-[#2D7597] bg-[#2D7597] text-white hover:bg-[#255e78]"
-        : "border-[#D0D5DD] bg-white text-[#344054] hover:bg-slate-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-slate-800";
+        : actionType === "requestReview"
+          ? "border-[#2D7597] bg-[#2D7597] text-white hover:bg-[#255e78]"
+          : "border-[#D0D5DD] bg-white text-[#344054] hover:bg-slate-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-slate-800";
 
   return (
     <>
       <button
         onClick={() => {
           if (disabledReason) return;
-          if (!noteTouched && initialNote !== undefined) setNote(initialNote);
-          setIsPopupOpen(true);
+          if (asksBadge) badgeGate.run(() => setIsPopupOpen(true));
+          else setIsPopupOpen(true);
         }}
         aria-disabled={disabledReason ? true : undefined}
         aria-describedby={
           describedBy ?? (disabledReason ? reasonId : undefined)
         }
         disabled={isLoading}
-        className={`flex h-10 w-full items-center justify-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors disabled:pointer-events-none disabled:opacity-50 ${buttonColorClasses} ${disabledReason ? "cursor-not-allowed opacity-50" : ""}`}
+        className={`flex h-10 w-full items-center justify-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap shadow-xs transition-colors disabled:pointer-events-none disabled:opacity-50 ${buttonColorClasses} ${disabledReason ? "cursor-not-allowed opacity-50" : ""}`}
       >
-        {actionType === "sendFeedback" && (
-          <IconSend className="mr-1.5 h-4 w-4" aria-hidden />
-        )}
         {isLoading ? "Processing..." : buttonText}
       </button>
       {disabledReason && !describedBy && (
@@ -386,6 +358,8 @@ export function ContentActionButton({
           {disabledReason}
         </p>
       )}
+
+      {asksBadge && badgeGate.dialog}
 
       {typeof document !== "undefined" &&
         modalContent &&

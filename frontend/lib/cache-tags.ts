@@ -28,7 +28,7 @@
  *                   enrollInPlaylist, changeEnrollmentRating,
  *                   updateEnrollmentFirstTime, updateViewedLessons,
  *                   recordMissingCompletion, favoriteDroplet
- *                   (markLessonAsComplete, completeLesson and
+ *                   (markLessonAsComplete and
  *                   updateCompletionDate also do, but have no callers)
  *                 ↳ Global tag "enrollments" (sweeps all users):
  *                   updateDroplet (incl. draft saves), deepDeleteDroplet,
@@ -76,9 +76,10 @@
  *                 removeFriend, BlockUser, unblockUser
  * announcements   Two-level tag system:                                      900s
  *                 ↳ Global tag "announcements":
- *                   createFriendAnnouncement, createKudosAnnouncement,
+ *                   createFriendAnnouncement, giveKudos,
  *                   createPlaylistAnnouncement, createGroupAnnouncement,
- *                   createDropletAnnouncement, createSystemAnnouncement,
+ *                   createDropletAnnouncement, createWelcomeAnnouncements
+ *                   (lib/system-announcement.ts),
  *                   createSystemBroadcast, sendFeedback,
  *                   publishWithReview
  *                 ↳ Per-user tag "user-feed-{userId}" (fetchAnnouncements):
@@ -102,7 +103,7 @@
  *                 ↳ Per-user tag "user-{email}" (every
  *                   getAuthorizedUserByEmail read, incl. getCachedUser):
  *                   setTimeZone, updateUserInfo (self edits),
- *                   togglePlaylistEnrollment
+ *                   togglePlaylistEnrollment, saveLearnerProfile
  *                 (profile fields, roles, account data only)
  * user-content    Two-level tag system (getCachedUserCreation):              900s
  *                 ↳ Per-user tag "user-content-{userId}":
@@ -154,6 +155,35 @@
  *                 its own)
  * overview-scan   Per-droplet tag "overview-scan-{dropletId}": read by      900s
  *                 getLatestOverviewScan; invalidated by runOverviewScan
+ * mentor-setting  Global tag: read by getMentorSetting (Ask Mentor gate);     60s
+ *                 no action invalidates it, it just expires (admins edit
+ *                 the setting in Strapi)
+ * co-completion   Global tag: read by getCoCompletion (rec. rules 3 and 5);    3600s
+ *                 no action invalidates it, it just expires (aggregate counts)
+ * streak          Per-user tag "streak-{userId}": read by getStreakFor (the     900s
+ *                 learner's streak days); invalidated by recordStreakDay,
+ *                 which updateViewedLessons calls on a lesson's first view
+ * recommendations Per-user tag "recommendations-{userId}": read by            900s
+ *                 getDismissedDropletIds and the engine's voyage and
+ *                 playlist reads (lib/recommendations/candidates.ts), only
+ *                 on per-student URLs (never a shared one). Invalidated by
+ *                 dismissRecommendation. Enrollment, voyage and quiz changes
+ *                 reach the picks through enrollments-{id},
+ *                 voyage-enrollments-{id} and learner-profile-{id}, which
+ *                 the engine's reads also carry.
+ * mentor-chats   Per-user tag "mentor-chats-{userId}": read by                60s
+ *                 listMentorChats; invalidated by saveMentorExchange and
+ *                 the delete actions (ODY-937)
+ * learner-profile Per-user tag "learner-profile-{userId}": read by            900s
+ *                 getLearnerProfile (engine, Settings);
+ *                 invalidated by saveLearnerProfile
+ * droplet-badge   Per-droplet tag "droplet-badge-{dropletId}": every read of    900s
+ *                 that droplet's picked badge or stored options
+ *                 (getPickedBadges, getBadgeOptions); invalidated by
+ *                 saveBadgeOptions and pickBadge (ODY-987)
+ *                 ↳ Global tag "droplet-badges" (sweeps every droplet's
+ *                   badge reads): carried by every read; no action sweeps
+ *                   it yet, for a bulk reset by hand in the Strapi admin
  */
 
 export const CACHE_TAGS = {
@@ -167,6 +197,9 @@ export const CACHE_TAGS = {
   authors: "authors",
   lesson: "lesson",
   announcements: "announcements",
+  dropletBadges: "droplet-badges", // every droplet's badge reads (ODY-987); expires after 900s
+  mentorSetting: "mentor-setting", // Ask Mentor gate; expires after 60s
+  coCompletion: "co-completion", // droplet pair and completion counts (ODY-962, ODY-976); expires after 3600s
   tags: "tags",
   reports: "reports",
   accessRequests: "access-requests",
@@ -193,8 +226,13 @@ export const CACHE_TAGS = {
   highlights: (userId: number) => `highlights-${userId}`,
   userGroups: (userId: number) => `user-groups-${userId}`, // a user's group list (getUserGroups); invalidated by refreshUserGroups
   favorites: (userId: number) => `favorites-${userId}`, // droplet ids the user favorited (explore hearts)
+  streak: (userId: number) => `streak-${userId}`, // the days a user finished a new lesson (ODY-918)
+  recommendations: (userId: number) => `recommendations-${userId}`, // one student's picks (ODY-952)
+  dropletBadge: (dropletId: number) => `droplet-badge-${dropletId}`, // one droplet's picked badge and options (ODY-987)
+  mentorChats: (userId: number) => `mentor-chats-${userId}`, // one student's saved Mentor chats (ODY-937)
+  learnerProfile: (userId: number) => `learner-profile-${userId}`, // one student's quiz answers (ODY-953)
 
   // Per-droplet (scoped to one droplet)
   review: (dropletId: number) => `review-${dropletId}`, // one droplet's reviews, comments, scores
-  overviewScan: (dropletId: number) => `overview-scan-${dropletId}`, // one droplet's saved overview scans
+  overviewScan: (dropletId: number) => `overview-scan-${dropletId}`, // one droplet's saved overview scans and their dismissals (ODY-905)
 };

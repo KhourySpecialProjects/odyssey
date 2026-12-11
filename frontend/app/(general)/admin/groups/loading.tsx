@@ -13,7 +13,7 @@ function RowSkeleton() {
         <div className="h-4 w-[30px] animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
       </td>
       <td className="h-[56px] px-6 py-3">
-        <div className="h-[26px] w-[90px] animate-pulse rounded-[16px] bg-slate-200 dark:bg-slate-700" />
+        <div className="h-[26px] w-[90px] animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-700" />
       </td>
       <td className="h-[56px] px-6 py-3">
         <div className="flex gap-2">
@@ -46,7 +46,7 @@ export default function GroupsLoading() {
         <CardSkeletonList />
 
         {/* Desktop table skeleton */}
-        <div className="hidden overflow-hidden rounded-[8px] border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
+        <div className="hidden overflow-hidden rounded-lg border-2 border-[rgba(0,0,0,0.05)] md:block dark:border-slate-700">
           <table className="w-full table-fixed">
             <colgroup>
               <col className="w-[30%]" />
@@ -57,19 +57,19 @@ export default function GroupsLoading() {
             </colgroup>
             <thead>
               <tr className="border-b border-[#eaecf0] bg-[#fcfcfd] dark:border-slate-700 dark:bg-slate-800">
-                <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] py-3 pr-6 pl-[30px] text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Title
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Creator
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Members
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Semester
                 </th>
-                <th className="h-[55px] px-6 py-3 text-left text-[16px] font-medium text-[#667085] dark:text-slate-400">
+                <th className="h-[55px] px-6 py-3 text-left text-base font-medium text-[#667085] dark:text-slate-400">
                   Actions
                 </th>
               </tr>

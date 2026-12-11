@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useState, useLayoutEffect, useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import React, { useState, useLayoutEffect, useEffect } from "react";
 import { IconUserPlus } from "@tabler/icons-react";
 import { AuthorizedUser } from "@/types";
 import { FriendRequestFeedBlock } from "../friends/friend-request-feed-block";
 import Link from "next/link";
-import { FeedLeftNav } from "./feed-left-nav";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import {
   DropdownMenu,
@@ -15,18 +13,24 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { getInitials } from "@/lib/utils";
+import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 
 export function FeedContainer({
   authUser,
+  unreadCount,
   children,
 }: {
   authUser: AuthorizedUser;
+  unreadCount: number | null;
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
-  const isFeedTab = pathname === "/activity";
   const [headerHeight, setHeaderHeight] = useState(69);
-  const leftRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (unreadCount !== null) {
+      useFeedUnreadStore.getState().setServerCount(unreadCount);
+    }
+  }, [unreadCount]);
 
   useLayoutEffect(() => {
     const update = () => {
@@ -36,23 +40,6 @@ export function FeedContainer({
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, []);
-
-  useEffect(() => {
-    const update = () => {
-      const footer = document.querySelector<HTMLElement>("footer");
-      if (!footer) return;
-      const footerTop = footer.getBoundingClientRect().top;
-      const bottom = Math.max(0, window.innerHeight - footerTop);
-      if (leftRef.current) leftRef.current.style.bottom = `${bottom}px`;
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
   }, []);
 
   // Get pending requests (filtered for blocked)
@@ -69,39 +56,23 @@ export function FeedContainer({
 
   return (
     <>
-      {/* Left sidebar — fixed */}
-      <nav
-        ref={leftRef}
-        aria-label="Content navigation"
-        className="fixed left-0 z-40 hidden w-[260px] border-r border-[#D0D5DD] bg-[#FCFCFD] md:block dark:border-slate-700 dark:bg-slate-900"
-        style={{ top: headerHeight }}
-      >
-        <FeedLeftNav />
-      </nav>
-
-      {/* Content row: center + right column */}
+      {/* Content row: center + right column. The left sidebar is the app's (ODY-1052) */}
       <div
-        className="flex items-stretch md:ml-[260px]"
+        className="flex items-stretch"
         style={{ "--header-h": `${headerHeight}px` } as React.CSSProperties}
       >
         {/* Center */}
+        {/* The page scrolls as a whole, so the feed gets room below the strip (ODY-959) */}
         <div
           className="min-w-0 flex-1"
-          style={
-            isFeedTab
-              ? {
-                  height: `calc(100vh - ${headerHeight}px)`,
-                  overflow: "hidden",
-                }
-              : { minHeight: `calc(100vh - ${headerHeight}px)` }
-          }
+          style={{ minHeight: `calc(100vh - ${headerHeight}px)` }}
         >
           {children}
         </div>
 
         {/* Right column — Friends sidebar */}
         <div className="hidden w-[280px] shrink-0 flex-col px-4 py-6 md:flex">
-          <div className="flex-1 overflow-y-auto rounded-[8px] border border-[#D0D5DD] bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex-1 overflow-y-auto rounded-lg border border-[#D0D5DD] bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <div className="p-5">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-semibold text-black dark:text-white">
@@ -164,7 +135,7 @@ export function FeedContainer({
                             <AvatarImage
                               src={friend.profilePhoto || undefined}
                             />
-                            <AvatarFallback className="text-[10px]">
+                            <AvatarFallback className="text-xs">
                               {getInitials(
                                 `${friend.firstName} ${friend.lastName}`,
                               )}

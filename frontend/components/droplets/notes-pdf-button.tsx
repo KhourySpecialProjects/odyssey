@@ -26,7 +26,7 @@ export function NotesPdfButton({
     <button
       onClick={handleDownload}
       disabled={noNotes}
-      className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2D7597] bg-[#2D7597] px-4 text-sm font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#255e78] disabled:pointer-events-none disabled:opacity-50"
+      className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2D7597] bg-[#2D7597] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#255e78] disabled:pointer-events-none disabled:opacity-50"
     >
       <IconFileText className="h-4 w-4" stroke={1.8} />
       Download Notes as PDF

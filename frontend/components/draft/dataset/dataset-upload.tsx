@@ -150,6 +150,7 @@ export function DatasetUpload({ dropletId, datasets }: DatasetUploadProps) {
       // 1. Upload the file to S3
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("dropletId", String(dropletId));
 
       const uploadResult = await uploadDataset(formData);
 
@@ -169,7 +170,7 @@ export function DatasetUpload({ dropletId, datasets }: DatasetUploadProps) {
       });
 
       if (!createResult.ok || !createResult.data) {
-        await deleteDatasetFile(uploadResult.url).catch(() => {});
+        await deleteDatasetFile(uploadResult.url, dropletId).catch(() => {});
         toast.error(
           createResult.error ?? "Failed to save dataset. Please try again.",
         );
@@ -234,7 +235,7 @@ export function DatasetUpload({ dropletId, datasets }: DatasetUploadProps) {
           className={cn(
             "cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors",
             isDragActive
-              ? "border-sky-500 bg-sky-50 dark:border-sky-400 dark:bg-sky-900/20"
+              ? "border-info-border bg-info-soft"
               : "border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:bg-slate-800/50",
             (isUploading || isParsing || atLimit) &&
               "cursor-not-allowed opacity-50",

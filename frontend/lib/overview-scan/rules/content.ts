@@ -5,7 +5,7 @@ import {
 } from "obscenity";
 import { CONFIG } from "@/lib/overview-scan/config";
 import { blockText, dropletPart, lessonParts } from "@/lib/overview-scan/parts";
-import { unknownWords } from "@/lib/overview-scan/spelling";
+import { likelyTypos, spellingContext } from "@/lib/overview-scan/spelling";
 import { norm, sentences, words } from "@/lib/overview-scan/text";
 import {
   flag,
@@ -127,7 +127,8 @@ function unclosedMark(text: string): string | null {
   if (count(/\(/g) > count(/\)/g)) return '"("';
   if (count(/\[/g) > count(/\]/g)) return '"["';
   if (count(/“/g) > count(/”/g)) return '"“"';
-  if (count(/"/g) % 2 === 1) return "a double quote";
+  // A " after a digit is an inch mark ("a 15\" laptop"), not a quote
+  if (count(/(?<!\d)"/g) % 2 === 1) return 'double quote (")';
   return null;
 }
 
@@ -166,19 +167,71 @@ const INCLUSIVE_TERMS = Object.entries(CONFIG.inclusiveTerms).map(
 );
 
 const HEADING_ALLOW = new Set(CONFIG.headingAllowWords);
+const HEADING_SHORT = new Set(CONFIG.headingShortWords);
+const DOUBLED_ALLOW = new Set(CONFIG.doubledWordsAllow);
+const trimmed = (word: string) =>
+  word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
 
-/** The first word after the first that shouldn't start with a capital, or null. */
-function capitalizedWord(heading: string): string | null {
+/**
+ * Whether a heading mixes sentence case and Title Case (ODY-903): the first
+ * lowercase and the first capitalized word, or null when it keeps to one.
+ * Words that fit either style don't count: the first word, one after a ":",
+ * short words ("for", "with"), acronyms, code names, allowed names and words
+ * in the heading's inline code.
+ */
+function mixedCase(
+  heading: string,
+  code: readonly string[] = [],
+): { lower: string; upper: string } | null {
+  const inCode = new Set(code.flatMap(words));
   const tokens = heading.split(/\s+/);
+  let lower: string | null = null;
+  let upper: string | null = null;
   for (let i = 1; i < tokens.length; i++) {
     const word = tokens[i];
-    if (!/^[A-Z]/.test(word) || tokens[i - 1].endsWith(":")) continue;
+    if (!/^[A-Za-z]/.test(word) || tokens[i - 1].endsWith(":")) continue;
+    if (HEADING_SHORT.has(word.toLowerCase())) continue;
     const letters = word.replace(/['’]s$/, "").replace(/[^A-Za-z]/g, "");
     // Acronyms and code names ("SQL", "JavaScript") keep their capitals
     if (/[A-Z].*[A-Z]|[a-z][A-Z]/.test(letters)) continue;
-    if (!HEADING_ALLOW.has(letters)) return word;
+    if (HEADING_ALLOW.has(letters) || inCode.has(trimmed(word))) continue;
+    if (/^[A-Z]/.test(word)) upper ??= trimmed(word);
+    else lower ??= trimmed(word);
   }
-  return null;
+  return lower && upper ? { lower, upper } : null;
+}
+
+const notKnown = (unknown: readonly string[]) =>
+  `${quoteList(unknown)} ${unknown.length > 1 ? "aren't" : "isn't"} in the dictionary or the tech word list.`;
+
+/** Every code block and inline code span in the droplet. */
+function allCode(doc: ScanDocument): string[] {
+  return doc.parts.flatMap((part) =>
+    part.blocks.flatMap((b) => [
+      ...(b.inlineCode ?? []),
+      ...(b.type === "code" ? [b.code] : []),
+    ]),
+  );
+}
+
+/**
+ * Words that look like typos of real words (ODY-924), found offline. The
+ * whole droplet's text and code are known first, so a word used in code
+ * anywhere or used 3 or more times passes.
+ */
+async function spellingFlags(doc: ScanDocument): Promise<Flag[]> {
+  const texts = readableText(doc);
+  const context = spellingContext(
+    texts.map((s) => s.text),
+    allCode(doc),
+  );
+  // The words go with the flag, so its link can highlight them (ODY-913)
+  return texts.flatMap((s) => {
+    const typos = likelyTypos(s.text, context, s.code);
+    return typos.length
+      ? [{ ...flag(s.part, s.blockId, notKnown(typos)), words: typos }]
+      : [];
+  });
 }
 
 export const CONTENT_CHECKS: readonly Check[] = [
@@ -192,18 +245,18 @@ export const CONTENT_CHECKS: readonly Check[] = [
     rules: [
       {
         id: "sentence-case",
-        text: "Every heading is in sentence case: only its first word starts with a capital, apart from words on an allowed list (acronyms and names such as SQL and Python)",
+        text: 'Every heading uses one style: sentence case ("Data science for beginners") or Title Case ("Data Science for Beginners"). Short words such as "for" and "with", acronyms, and names such as SQL and Python fit either',
         run: (doc) =>
           doc.parts.flatMap((part) =>
             part.blocks.flatMap((b): Flag[] => {
               if (b.type !== "heading") return [];
-              const bad = capitalizedWord(b.text);
-              return bad
+              const mixed = mixedCase(b.text, b.inlineCode);
+              return mixed
                 ? [
                     flag(
                       part,
                       b.id,
-                      `"${b.text}" capitalizes "${bad}". Only the first word should start with a capital.`,
+                      `"${b.text}" mixes sentence case and Title Case: "${mixed.lower}" is lowercase but "${mixed.upper}" is capitalized. Use one style for the whole heading.`,
                     ),
                   ]
                 : [];
@@ -258,27 +311,18 @@ export const CONTENT_CHECKS: readonly Check[] = [
     rules: [
       {
         id: "dictionary",
-        text: "Every word is in the English dictionary or Odyssey's tech word list (a spell-checker, not AI)",
-        run: (doc) =>
-          readableText(doc).flatMap((s) => {
-            const unknown = unknownWords(s.text, s.code);
-            if (!unknown.length) return [];
-            const verb = unknown.length > 1 ? "aren't" : "isn't";
-            return [
-              flag(
-                s.part,
-                s.blockId,
-                `${quoteList(unknown)} ${verb} in the dictionary or the tech word list.`,
-              ),
-            ];
-          }),
+        text: 'No word looks like a typo of a real word. Words that aren\'t in the dictionary or Odyssey\'s tech word list are flagged only when a real word is one or two letters away ("teh", "recieve"). Names, products, code and words used three or more times pass',
+        run: spellingFlags,
       },
       {
         id: "doubled-words",
         text: 'The same word never appears twice in a row ("the the")',
         run: (doc) =>
           readableText(doc).flatMap((s) => {
-            const m = s.text.match(/\b([A-Za-z]+)\s+\1\b/i);
+            // "that that" and "had had" are correct English (ODY-903)
+            const m = [...s.text.matchAll(/\b([A-Za-z]+)\s+\1\b/gi)].find(
+              (hit) => !DOUBLED_ALLOW.has(hit[1].toLowerCase()),
+            );
             return m ? [flag(s.part, s.blockId, `Repeats "${m[0]}".`)] : [];
           }),
       },

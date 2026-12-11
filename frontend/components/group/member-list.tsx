@@ -10,8 +10,7 @@ type MemberListProps = {
 };
 
 const variantStyles = {
-  creator:
-    "bg-purple-50 dark:bg-purple-900 dark:text-purple-100 text-purple-700",
+  creator: "bg-accent-soft text-accent-strong",
   admin: "bg-yellow-50 dark:bg-yellow-900 dark:text-yellow-100 text-yellow-700",
   manager: "bg-blue-50 dark:bg-blue-900 dark:text-blue-100 text-blue-700",
 };

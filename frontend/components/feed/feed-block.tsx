@@ -2,22 +2,29 @@
 import { Announcement, AuthorizedUser } from "@/types";
 import Link from "next/link";
 import { KudosButton } from "./kudos-button";
+import { ReminderCard, type RemindLaterChoice } from "./reminder-card";
 import {
+  BadgeCheck,
+  Bell,
   Droplet,
   Handshake,
-  ListVideo,
+  Layers,
+  Megaphone,
+  MessageSquareText,
   PartyPopper,
   UsersRound,
-  Info,
-  Check,
-  RotateCcw,
-  MessageSquareText,
-  BadgeCheck,
 } from "lucide-react";
 import { useState } from "react";
 import { ProfileBlock } from "../friends/profile-block";
+import { userTimeZone } from "@/lib/time-zones";
+import {
+  FeedName,
+  FeedRow,
+  FeedRowAvatar,
+  FeedRowIcon,
+  FeedTime,
+} from "./feed-row";
 import { feedColorFor } from "@/lib/feed-colors";
-import { cn } from "@/lib/utils";
 
 interface ParsedContent {
   userName?: string | null;
@@ -26,98 +33,39 @@ interface ParsedContent {
   taskName?: string;
 }
 
+// Figma's Activity icons where it has one (megaphone, layers), else today's
+const TYPE_ICONS: Record<Announcement["type"], typeof Droplet> = {
+  playlist: Layers,
+  droplet: Droplet,
+  group: UsersRound,
+  friend: Handshake,
+  kudos: PartyPopper,
+  system: Megaphone,
+  review_feedback: MessageSquareText,
+  review_published: BadgeCheck,
+  reminder: Bell,
+};
+
 export function FeedBlock({
   announcement,
   authUser,
   onMarkRead,
   onMarkUnread,
+  onRemindLater,
 }: {
   announcement: Announcement;
   authUser: AuthorizedUser;
   onMarkRead?: (id: number) => void | Promise<void>;
   onMarkUnread?: (id: number) => void | Promise<void>;
+  onRemindLater?: (id: number, choice: RemindLaterChoice) => void;
 }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [playlistPopupOpen, setPlaylistPopupOpen] = useState(false);
   const [dropletPopupOpen, setDropletPopupOpen] = useState(false);
   const [groupPopupOpen, setGroupPopupOpen] = useState(false);
 
-  const announcementConfig = {
-    playlist: {
-      icon: <ListVideo size={18} />,
-      label: "Playlist",
-    },
-    droplet: {
-      icon: <Droplet size={18} />,
-      label: "Droplet",
-    },
-    group: {
-      icon: <UsersRound size={18} />,
-      label: "Group",
-    },
-    friend: {
-      icon: <Handshake size={18} />,
-      label: "Friend",
-    },
-    kudos: {
-      icon: <PartyPopper size={18} />,
-      label: "Kudos",
-    },
-    system: {
-      icon: <Info size={18} />,
-      label: "System",
-    },
-    review_feedback: {
-      icon: <MessageSquareText size={18} />,
-      label: "Review feedback",
-    },
-    review_published: {
-      icon: <BadgeCheck size={18} />,
-      label: "Review published",
-    },
-  };
-
-  const config = announcementConfig[announcement.type];
-  const colors = feedColorFor(announcement.type);
-
-  const entityName = (() => {
-    switch (announcement.type) {
-      case "droplet":
-        return announcement.droplet?.name;
-      case "playlist":
-        return announcement.playlist?.name;
-      case "group":
-        return announcement.group?.groupName;
-      case "friend":
-      case "kudos": {
-        const u = announcement.authorized_user;
-        if (!u) return null;
-        const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-        return name || u.email || null;
-      }
-      default:
-        return null;
-    }
-  })();
-
-  function formatDate(dateInput: string | Date | undefined) {
-    if (!dateInput) return "";
-    try {
-      const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
-      if (isNaN(date.getTime())) return "";
-      return new Intl.DateTimeFormat("en-US", {
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
-        hour: "numeric",
-        minute: "numeric",
-        timeZone: "EST",
-      }).format(date);
-    } catch (error) {
-      console.error("Error formatting date:", error);
-      return "";
-    }
-  }
+  // An IANA zone, so daylight saving time applies (ODY-138)
+  const zone = userTimeZone(authUser.timeZone);
 
   function parseContent(content: string, type: string): ParsedContent {
     const cleanContent = content.replace(
@@ -194,107 +142,78 @@ export function FeedBlock({
     }
   };
 
-  const renderStructuredContent = () => {
-    const textClasses = "text-slate-900 dark:text-slate-200";
-    const linkClasses = "cursor-pointer hover:underline";
+  const openProfile = () => setProfileOpen(true);
 
+  // The sentence, with each name a button that opens its popup
+  const renderStructuredContent = () => {
     switch (announcement.type) {
       case "playlist": {
         if (!announcement.playlist) return null;
         return (
-          <div className={`-mt-1 text-left font-medium ${textClasses}`}>
+          <>
             {announcement.authorized_user &&
               parsedContent.action === "created" && (
                 <>
-                  <span
-                    onClick={() => setProfileOpen(true)}
-                    className={`inline ${linkClasses}`}
-                  >
+                  <FeedName onClick={openProfile}>
                     {parsedContent.userName}
-                  </span>
-                  <span>
-                    {"\u00A0"}has created a new playlist:{"\u00A0"}
-                  </span>
+                  </FeedName>{" "}
+                  <span>has created a new playlist: </span>
                 </>
               )}
-            <span
-              onClick={() => setPlaylistPopupOpen(true)}
-              className={linkClasses}
-            >
+            <FeedName onClick={() => setPlaylistPopupOpen(true)}>
               {announcement.playlist.name}
-            </span>
+            </FeedName>
             {parsedContent.action === "updated" && (
-              <span>{"\u00A0"}has been updated</span>
+              <span> has been updated</span>
             )}
-          </div>
+          </>
         );
       }
 
       case "droplet": {
         if (!announcement.droplet) return null;
         return (
-          <div className={`-mt-1 text-left font-medium ${textClasses}`}>
+          <>
             {announcement.authorized_user &&
               parsedContent.action === "created" && (
                 <>
-                  <span
-                    onClick={() => setProfileOpen(true)}
-                    className={`inline ${linkClasses}`}
-                  >
+                  <FeedName onClick={openProfile}>
                     {parsedContent.userName}
-                  </span>
-                  <span>
-                    {"\u00A0"}has created a new droplet:{"\u00A0"}
-                  </span>
+                  </FeedName>{" "}
+                  <span>has created a new droplet: </span>
                 </>
               )}
-            <span
-              onClick={() => setDropletPopupOpen(true)}
-              className={linkClasses}
-            >
+            <FeedName onClick={() => setDropletPopupOpen(true)}>
               {announcement.droplet.name}
-            </span>
+            </FeedName>
             {parsedContent.action === "updated" && (
-              <span>{"\u00A0"}has been updated</span>
+              <span> has been updated</span>
             )}
-          </div>
+          </>
         );
       }
 
       case "group": {
         if (!announcement.group) return null;
-
-        // Use the group entity's name directly, not parsed content
-        const groupName =
-          announcement.group.groupName || announcement.group.groupName;
-
         return (
-          <div className={`-mt-1 text-left font-medium ${textClasses}`}>
+          <>
             {announcement.authorized_user &&
               parsedContent.action === "created" && (
                 <>
-                  <span
-                    onClick={() => setProfileOpen(true)}
-                    className={`inline ${linkClasses}`}
-                  >
+                  <FeedName onClick={openProfile}>
                     {parsedContent.userName}
-                  </span>
-                  <span>
-                    {"\u00A0"}has created a new group:{"\u00A0"}
-                  </span>
+                  </FeedName>{" "}
+                  <span>has created a new group: </span>
                 </>
               )}
-            <span
-              onClick={() => setGroupPopupOpen(true)}
-              className={linkClasses}
-            >
-              {groupName}
-            </span>
+            <FeedName onClick={() => setGroupPopupOpen(true)}>
+              {announcement.group.groupName}
+            </FeedName>
             {(!announcement.authorized_user ||
               parsedContent.action === "updated") && (
-              <span>{"\u00A0"}has been updated</span>
+              <span> has been updated</span>
             )}
-          </div>
+          </>
         );
       }
 
@@ -302,61 +221,30 @@ export function FeedBlock({
         // This should only render if we have both user and droplet
         if (!announcement.authorized_user || !announcement.droplet) return null;
         return (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:gap-1">
-            <div
-              className={`flex flex-wrap items-center font-medium ${textClasses}`}
-            >
-              <span
-                onClick={() => setProfileOpen(true)}
-                className={`inline ${linkClasses}`}
-              >
-                {parsedContent.userName}
-              </span>
-              <span>
-                {"\u00A0"}has just finished{"\u00A0"}
-              </span>
-              <span
-                onClick={() => setDropletPopupOpen(true)}
-                className={linkClasses}
-              >
-                {announcement.droplet.name}
-              </span>
-            </div>
-            <div className="flex flex-1 justify-end">
-              <KudosButton
-                authUser={authUser}
-                announcement={announcement}
-                droplet={announcement.droplet}
-              />
-            </div>
-          </div>
+          <>
+            <FeedName onClick={openProfile}>{parsedContent.userName}</FeedName>{" "}
+            <span>has just finished </span>
+            <FeedName onClick={() => setDropletPopupOpen(true)}>
+              {announcement.droplet.name}
+            </FeedName>
+          </>
         );
       }
 
       case "kudos": {
         if (!announcement.authorized_user) return null;
         return (
-          <div className={`-mt-1 text-left font-medium ${textClasses}`}>
-            <span
-              onClick={() => setProfileOpen(true)}
-              className={`inline ${linkClasses}`}
-            >
-              {parsedContent.userName}
-            </span>
-            <span>
-              {"\u00A0"}has given you kudos for completing{"\u00A0"}
-            </span>
+          <>
+            <FeedName onClick={openProfile}>{parsedContent.userName}</FeedName>{" "}
+            <span>has given you kudos for completing </span>
             {announcement.droplet ? (
-              <span
-                onClick={() => setDropletPopupOpen(true)}
-                className={linkClasses}
-              >
+              <FeedName onClick={() => setDropletPopupOpen(true)}>
                 {announcement.droplet.name}
-              </span>
+              </FeedName>
             ) : (
               <span>{parsedContent.taskName}</span>
             )}
-          </div>
+          </>
         );
       }
 
@@ -365,80 +253,63 @@ export function FeedBlock({
     }
   };
 
-  const renderPlainContent = () => {
+  if (announcement.type === "reminder" && announcement.droplet) {
     return (
-      <div className="-mt-1 text-left font-medium text-slate-900 dark:text-slate-200">
-        {announcement.content}
-      </div>
+      <ReminderCard
+        announcement={announcement}
+        zone={zone}
+        onMarkRead={onMarkRead}
+        onMarkUnread={onMarkUnread}
+        onRemindLater={onRemindLater}
+      />
     );
-  };
+  }
+
+  // A person's initials when the row is about someone, else the type's icon
+  const person =
+    (announcement.type === "friend" || announcement.type === "kudos") &&
+    announcement.authorized_user;
+  const personName = person
+    ? [person.firstName, person.lastName].filter(Boolean).join(" ").trim() ||
+      person.email ||
+      ""
+    : "";
+  const Icon = TYPE_ICONS[announcement.type] ?? Megaphone;
+  const colors = feedColorFor(announcement.type);
 
   return (
     <>
-      <li
-        className={cn(
-          "relative flex flex-col gap-3 rounded-[8px] border p-4",
-          colors.card,
-        )}
+      <FeedRow
+        data-announcement-id={announcement.id}
+        tone={colors.row}
+        leading={
+          person && personName ? (
+            <FeedRowAvatar id={person.id} name={personName} />
+          ) : (
+            <FeedRowIcon className={colors.icon}>
+              <Icon size={16} />
+            </FeedRowIcon>
+          )
+        }
+        meta={<FeedTime value={announcement.firstCreated} zone={zone} />}
+        actions={
+          announcement.type === "friend" && announcement.droplet ? (
+            <KudosButton authUser={authUser} announcement={announcement} />
+          ) : undefined
+        }
+        onMarkRead={onMarkRead && (() => onMarkRead(announcement.id))}
+        onMarkUnread={onMarkUnread && (() => onMarkUnread(announcement.id))}
       >
-        <div
-          className={cn(
-            "flex items-center justify-between gap-2 font-semibold",
-            colors.accent,
-          )}
-        >
-          <div className="flex items-center gap-2">
-            {config.icon}
-            <span className="text-sm">{config.label}</span>
-            {entityName && (
-              <>
-                <span className="text-sm opacity-60">·</span>
-                <span className="truncate text-sm font-medium">
-                  {entityName}
-                </span>
-              </>
-            )}
-          </div>
-          {onMarkRead && (
-            <button
-              type="button"
-              onClick={() => onMarkRead(announcement.id)}
-              aria-label="Mark as read"
-              title="Mark as read"
-              className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-            >
-              <Check size={16} />
-            </button>
-          )}
-          {onMarkUnread && (
-            <button
-              type="button"
-              onClick={() => onMarkUnread(announcement.id)}
-              aria-label="Mark as unread"
-              title="Mark as unread"
-              className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-            >
-              <RotateCcw size={16} />
-            </button>
-          )}
-        </div>
-        <div className="min-w-0">
-          {hasStructuredData()
-            ? renderStructuredContent()
-            : renderPlainContent()}
-          {announcement.authorized_user && announcement.type !== "system" && (
-            <ProfileBlock
-              user={authUser}
-              otherUser={announcement.authorized_user}
-              isOpen={profileOpen}
-              setIsOpen={setProfileOpen}
-            />
-          )}
-        </div>
-        <div className="text-left text-sm font-semibold text-slate-700 dark:text-slate-300">
-          {formatDate(announcement.firstCreated)}
-        </div>
-      </li>
+        {hasStructuredData() ? renderStructuredContent() : announcement.content}
+        {announcement.authorized_user && announcement.type !== "system" && (
+          <ProfileBlock
+            user={authUser}
+            otherUser={announcement.authorized_user}
+            isOpen={profileOpen}
+            setIsOpen={setProfileOpen}
+          />
+        )}
+      </FeedRow>
 
       {/* Playlist Popup */}
       {playlistPopupOpen && announcement.playlist && (
@@ -456,6 +327,7 @@ export function FeedBlock({
               </h2>
               <button
                 onClick={() => setPlaylistPopupOpen(false)}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               >
                 <svg
@@ -505,6 +377,7 @@ export function FeedBlock({
               </h2>
               <button
                 onClick={() => setDropletPopupOpen(false)}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               >
                 <svg
@@ -554,6 +427,7 @@ export function FeedBlock({
               </h2>
               <button
                 onClick={() => setGroupPopupOpen(false)}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               >
                 <svg
@@ -578,7 +452,7 @@ export function FeedBlock({
               href={`/g/${announcement.group.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="block w-full rounded-md bg-purple-600 px-4 py-2 text-center text-sm font-medium text-white hover:bg-purple-700 dark:bg-purple-700 dark:hover:bg-purple-800"
+              className="bg-accent text-on-accent hover:bg-accent-hover block w-full rounded-md px-4 py-2 text-center text-sm font-medium"
               onClick={() => setGroupPopupOpen(false)}
             >
               View Group

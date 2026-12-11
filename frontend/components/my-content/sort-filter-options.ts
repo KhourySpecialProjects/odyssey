@@ -32,14 +32,6 @@ export const DROPLET_CREATOR_FILTERS: {
   options: FilterOption[];
 }[] = [
   {
-    name: "status",
-    label: "Status",
-    options: [
-      { label: "Draft", value: "draft" },
-      { label: "Published", value: "published" },
-    ],
-  },
-  {
     name: "visibility",
     label: "Visibility",
     options: VISIBILITY_OPTIONS,
@@ -120,6 +112,26 @@ export const TAB_ALLOWED_PARAMS: Record<
     "type",
     "difficulty",
   ],
-  playlists: ["tab", "q", "sort", "visibility", "public"],
-  voyages: ["tab", "q", "sort", "visibility"],
+  playlists: ["tab", "q", "sort", "status", "visibility", "public"],
+  voyages: ["tab", "q", "sort", "status", "visibility"],
 };
+
+/** The segmented status control, in display order. `all` clears the URL param. */
+export const STATUS_SEGMENTS = [
+  { value: "all", label: "All" },
+  { value: "draft", label: "Draft" },
+  { value: "review", label: "In review" },
+  { value: "changes", label: "Changes requested" },
+  { value: "live", label: "Live copy" },
+  { value: "published", label: "Published" },
+] as const;
+
+export type StatusSegment = (typeof STATUS_SEGMENTS)[number]["value"];
+
+/** Reads the `status` URL param; unknown values (and old multi-select lists) fall back to the first known value or "all". */
+export function parseStatusParam(raw: string | null): StatusSegment {
+  const first = raw
+    ?.split(",")
+    .find((v) => STATUS_SEGMENTS.some((s) => s.value === v));
+  return (first as StatusSegment | undefined) ?? "all";
+}

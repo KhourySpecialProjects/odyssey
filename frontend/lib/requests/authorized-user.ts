@@ -1,13 +1,8 @@
 "use server";
-import {
-  fetchAPI,
-  flattenAttributes,
-  STRAPI_RESPONSE_FORMAT_HEADER,
-} from "@/lib/utils";
+import { fetchAPI, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
 import { AuthorizedUser } from "@/types";
-import { StrapiRequestParams } from "@/types/strapi";
 import { revalidateTag } from "next/cache";
-import qs from "qs";
+import { z } from "zod";
 import {
   AuthorizedUserSchema,
   UpdateUserInfoSchema,
@@ -16,8 +11,7 @@ import {
 import { getAuthorizedUserRoleIdByTitle } from "./authorized-user-roles";
 import { AuthorizedUserRoleTitle } from "../globals";
 import { CACHE_TAGS } from "../cache-tags";
-import { USER_POPULATES } from "./user-populates";
-import { getCurrentUser } from "../auth/session";
+import { getAuthorizedUsersByEmails } from "./authorized-user-server";
 import { requireRole } from "../auth/require-role";
 import {
   resolveDocumentId,
@@ -27,171 +21,30 @@ import {
 } from "../strapi-document-id";
 import { readJsonOrNull } from "@/lib/strapi-response";
 
+const SearchQuerySchema = z.string().trim().min(1).max(100);
+const UserIdsSchema = z.array(z.number().int().positive()).max(200);
+const EmailListSchema = z.array(z.string().trim().email().max(254)).max(200);
+
 const NEXT_PUBLIC_STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
-/**
- * Gets the desired authorized user by its unique email.
- * @param email The unique email of the desired authorized user.
- * @param options Strapi query modifiers.
- * @param cacheTag Tag(s) for the read. The per-user `CACHE_TAGS.user(email)`
- *   tag is always added, so revalidating it refreshes every cached read of
- *   this user's own record without flushing other users.
- * @returns The authorized user.
- */
-export async function getAuthorizedUserByEmail<
-  T extends Partial<AuthorizedUser> = AuthorizedUser,
->(
-  email: string,
-  {
-    sort,
-    filters,
-    populate = USER_POPULATES.minimal.populate,
-    fields = [...USER_POPULATES.minimal.fields],
-  }: StrapiRequestParams = {},
-  cacheTag: string | string[] = CACHE_TAGS.users,
-): Promise<T> {
-  const path = `/authorized-users`;
-  const urlParams = {
-    sort,
-    filters: {
-      ...filters,
-      email: { $eqi: email },
-    },
-    populate,
-    fields,
-    pagination: {
-      pageSize: 1,
-      page: 1,
-    },
-  };
-
-  const tags = [
-    ...(Array.isArray(cacheTag) ? cacheTag : [cacheTag]),
-    CACHE_TAGS.user(email),
-  ];
-
-  return await fetchAPI<T[]>(path, {
-    urlParams,
-    next: { tags, revalidate: 900 },
-  }).then((authorizedUsers) => authorizedUsers[0]);
-}
-
-/**
- * Batch-fetches authorized users whose email is in the given list.
- * Returns only `id` and `email` — designed for membership resolution, not
- * full profile loads.
- */
-export async function getAuthorizedUsersByEmails(
-  emails: string[],
-): Promise<Array<{ id: number; email: string }>> {
-  if (emails.length === 0) return [];
-
-  const path = `/authorized-users`;
-  const PAGE_SIZE = 100;
-
-  // Chunk emails to stay within Strapi's maxLimit, then fetch all chunks in parallel
-  const chunks: string[][] = [];
-  for (let i = 0; i < emails.length; i += PAGE_SIZE) {
-    chunks.push(emails.slice(i, i + PAGE_SIZE));
-  }
-
-  const results = await Promise.all(
-    chunks.map((chunk) =>
-      fetchAPI<Array<{ id: number; email: string }>>(path, {
-        urlParams: {
-          filters: { email: { $in: chunk } },
-          fields: ["id", "email"],
-          pagination: { pageSize: PAGE_SIZE, page: 1 },
-        },
-        next: { tags: [CACHE_TAGS.users], revalidate: 900 },
-      }),
-    ),
-  );
-
-  return results.flat();
-}
-
-export async function fetchAuthorizedUsers(): Promise<AuthorizedUser[]> {
-  try {
-    let page = 1;
-    const pageSize = 250;
-    let allUsers: AuthorizedUser[] = [];
-
-    while (true) {
-      const query = qs.stringify({
-        // Creation order (id stops tracking it on Strapi v5); id only breaks ties so pages stay stable.
-        sort: ["createdAt", "id"],
-        fields: [
-          "id",
-          "email",
-          "isEnabled",
-          "firstName",
-          "lastName",
-          "bio",
-          "profilePhoto",
-          "linkedin",
-          "github",
-          "website",
-        ],
-        populate: {
-          roles: { fields: ["title"] },
-        },
-        pagination: {
-          page,
-          pageSize,
-        },
-      });
-
-      const response = await fetch(
-        `${NEXT_PUBLIC_STRAPI_API_URL}/api/authorized-users?${query}`,
-        {
-          headers: {
-            Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
-            ...STRAPI_RESPONSE_FORMAT_HEADER,
-          },
-          next: { tags: [CACHE_TAGS.users], revalidate: 900 },
-        },
-      );
-      const data = await response.json();
-
-      const users = flattenAttributes(data.data);
-      allUsers = allUsers.concat(users);
-
-      // If we got fewer than pageSize, we reached the end
-      if (users.length < pageSize) break;
-
-      page++; // fetch next page
-    }
-
-    // Deduplicate by id in case of overlapping pages
-    const seen = new Set<number>();
-    allUsers = allUsers.filter((user) => {
-      if (seen.has(user.id)) return false;
-      seen.add(user.id);
-      return true;
-    });
-
-    return allUsers;
-  } catch (error) {
-    console.error("Database Error:", error);
-    throw new Error("Failed to fetch authorized users data.");
-  }
-}
-
 export async function searchAuthorizedUsers(query: string) {
-  const user = await getCurrentUser();
-  if (!user?.email) {
+  // Any signed-in user (friend search, group and author pickers). A fixed,
+  // narrow query: 20 rows, no roles or account state.
+  const auth = await requireRole([]);
+  if (!auth.ok) {
     throw new Error("User not authenticated");
   }
+  const parsed = SearchQuerySchema.safeParse(query);
+  if (!parsed.success) return [];
 
   return fetchAPI<AuthorizedUser[]>("/authorized-users", {
     urlParams: {
       filters: {
         $or: [
-          { email: { $containsi: query } },
-          { firstName: { $containsi: query } },
-          { lastName: { $containsi: query } },
+          { email: { $containsi: parsed.data } },
+          { firstName: { $containsi: parsed.data } },
+          { lastName: { $containsi: parsed.data } },
         ],
       },
       fields: ["id", "email", "firstName", "lastName", "profilePhoto"],
@@ -201,235 +54,37 @@ export async function searchAuthorizedUsers(query: string) {
   });
 }
 
-// Gets just one enrollment but also returns the response metadata to get pagination data
-export async function fetchAuthorizedUsersMetadata({
-  sort,
-  filters,
-  pagination = { pageSize: 1, page: 1 },
-  populate,
-  fields = ["id"],
-}: StrapiRequestParams = {}): Promise<{
-  data: AuthorizedUser[];
-  meta: {
-    pagination: {
-      page: number;
-      pageCount: number;
-      pageSize: number;
-      total: number;
-    };
-  };
-}> {
-  const path = `/authorized-users`;
-  const urlParams = {
-    sort,
-    filters,
-    populate,
-    fields,
-    pagination,
-  };
-
-  try {
-    const response = await fetchAPI<{
-      data: AuthorizedUser[];
-      meta: {
-        pagination: {
-          page: number;
-          pageCount: number;
-          pageSize: number;
-          total: number;
-        };
-      };
-    }>(path, {
-      urlParams,
-      next: { tags: [CACHE_TAGS.users], revalidate: 900 },
-      flattenResponse: false,
-    });
-
-    return response;
-  } catch (error) {
-    console.error("Error fetching authorized users metadata:", error);
-    return Promise.reject(new Error("Error getting authorized users metadata"));
+/**
+ * Looks up the picker fields for known user ids, so the group and author
+ * pickers can show chips for people already selected. Any signed-in user, a
+ * fixed query, at most 200 ids. Same fields `searchAuthorizedUsers` returns,
+ * plus the profile fields an author card shows.
+ */
+export async function fetchUserCards(ids: number[]) {
+  const auth = await requireRole([]);
+  if (!auth.ok) {
+    throw new Error("User not authenticated");
   }
-}
+  const parsed = UserIdsSchema.safeParse(ids);
+  if (!parsed.success || parsed.data.length === 0) return [];
 
-export async function fetchContentCreators(): Promise<AuthorizedUser[]> {
-  try {
-    const query = qs.stringify({
-      sort: ["lastName"],
-      filters: {
-        roles: {
-          title: {
-            $eq: "Content Creator",
-          },
-        },
-      },
+  return fetchAPI<AuthorizedUser[]>("/authorized-users", {
+    urlParams: {
+      filters: { id: { $in: parsed.data } },
       fields: [
         "id",
-        "email",
-        "isEnabled",
         "firstName",
         "lastName",
-        "bio",
         "profilePhoto",
+        "bio",
         "linkedin",
         "github",
         "website",
       ],
-      populate: {
-        roles: {
-          fields: ["id", "title"],
-        },
-        blocked: {
-          fields: ["id"],
-        },
-        was_blocked: {
-          fields: ["id"],
-        },
-        droplets: {
-          fields: ["id"],
-        },
-      },
-      pagination: {
-        pageSize: 100,
-        page: 1,
-      },
-    });
-    // `authors` is swept by every role change (updateUserInfo,
-    // approveCreationRequest, deleteAuthorizedUser); the time-based revalidate
-    // covers edits made in the Strapi admin. Explicit caching keeps this in
-    // the Next data cache even though /contributors is force-dynamic.
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/authorized-users?" + query,
-      {
-        headers: {
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        next: { tags: [CACHE_TAGS.authors], revalidate: 3600 },
-      },
-    );
-    const data = await response.json();
-    return flattenAttributes(data.data);
-  } catch (error) {
-    console.error("Database Error:", error);
-    throw new Error("Failed to fetch content creators.");
-  }
-}
-const WEBSITE_CREATOR_ORDER = [
-  "sella.j@northeastern.edu",
-  "palazzi.r@northeastern.edu",
-  "palmer.gi@northeastern.edu",
-  "houser.ch@northeastern.edu",
-  "j.almanzar@northeastern.edu",
-  "d.saadat@northeastern.edu",
-  "chapman.w@northeastern.edu",
-  "singh.simran@northeastern.edu",
-  "landerosgonzalez.r@northeastern.edu",
-  "yoon.ash@northeastern.edu",
-  "nafiu.a@northeastern.edu",
-];
-
-export async function fetchWebsiteCreators(): Promise<AuthorizedUser[]> {
-  try {
-    const query = qs.stringify({
-      filters: {
-        email: {
-          $in: WEBSITE_CREATOR_ORDER,
-        },
-      },
-      fields: [
-        "id",
-        "email",
-        "isEnabled",
-        "firstName",
-        "lastName",
-        "bio",
-        "profilePhoto",
-        "linkedin",
-        "github",
-        "website",
-      ],
-      populate: {
-        roles: {
-          fields: ["id", "title"],
-        },
-        blocked: {
-          fields: ["id"],
-        },
-        was_blocked: {
-          fields: ["id"],
-        },
-      },
-      pagination: {
-        pageSize: 50,
-        page: 1,
-      },
-    });
-
-    // Same caching as fetchContentCreators.
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/authorized-users?" + query,
-      {
-        headers: {
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        next: { tags: [CACHE_TAGS.authors], revalidate: 3600 },
-      },
-    );
-
-    const data = await response.json();
-    let creators: AuthorizedUser[] = flattenAttributes(data.data);
-
-    // Sort by the custom order array
-    creators.sort((a, b) => {
-      const indexA = WEBSITE_CREATOR_ORDER.indexOf(a.email);
-      const indexB = WEBSITE_CREATOR_ORDER.indexOf(b.email);
-
-      if (indexA === -1 && indexB === -1) return 0;
-      if (indexA === -1) return 1;
-      if (indexB === -1) return -1;
-      return indexA - indexB;
-    });
-
-    return creators;
-  } catch (error) {
-    console.error("Database Error:", error);
-    throw new Error("Failed to fetch website creators.");
-  }
-}
-
-export async function fetchIsAuthorizedUser(email: string) {
-  try {
-    const query = qs.stringify({
-      filters: {
-        email: {
-          $eq: email,
-        },
-      },
-      fields: ["id", "isEnabled"],
-      pagination: {
-        pageSize: 1,
-        page: 1,
-      },
-    });
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/authorized-users?" + query,
-      {
-        headers: {
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        next: { tags: [CACHE_TAGS.users], revalidate: 900 },
-      },
-    );
-    const data = await response.json();
-    const authorizedUsers = flattenAttributes(data.data);
-    return authorizedUsers.length > 0 && authorizedUsers[0]["isEnabled"];
-  } catch (error) {
-    console.error("Database Error:", error);
-    throw new Error("Failed to fetch authorized users data.");
-  }
+      pagination: { pageSize: 200, page: 1 },
+    },
+    next: { tags: [CACHE_TAGS.users], revalidate: 900 },
+  });
 }
 
 const CreateAuthorizedUser = AuthorizedUserSchema.omit({
@@ -610,6 +265,7 @@ export async function updateUserInfo(
     isEnabled?: boolean;
     isPublic?: boolean;
     firstTime?: boolean;
+    mentorPersonalization?: boolean;
     linkedin?: string | null;
     github?: string | null;
     photo?: string | null;
@@ -622,6 +278,10 @@ export async function updateUserInfo(
     return { ok: false, error: auth.error, data: null };
   }
   const isSelf = auth.user.id === userId;
+  // Self-only: not even an admin sets another user's Mentor choice
+  if (!isSelf && updates.mentorPersonalization !== undefined) {
+    return { ok: false, error: "forbidden", data: null };
+  }
   const isAdmin = auth.user.roles.some(
     (r) => r === AuthorizedUserRoleTitle.SysAdmin,
   );
@@ -655,6 +315,7 @@ export async function updateUserInfo(
       isEnabled,
       isPublic,
       firstTime,
+      mentorPersonalization,
       linkedin,
       github,
       photo,
@@ -676,6 +337,8 @@ export async function updateUserInfo(
     if (isEnabled !== undefined) data.isEnabled = isEnabled;
     if (isPublic !== undefined) data.isPublic = isPublic;
     if (firstTime !== undefined) data.firstTime = firstTime;
+    if (mentorPersonalization !== undefined)
+      data.mentorPersonalization = mentorPersonalization;
     if (linkedin !== undefined) data.linkedin = linkedin;
     if (github !== undefined) data.github = github;
     if (website !== undefined) data.website = website;
@@ -687,18 +350,25 @@ export async function updateUserInfo(
         };
       }
 
-      await fetch(await strapiEntryUrl("authorized-users", userId), {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
+      const res = await fetch(
+        await strapiEntryUrl("authorized-users", userId),
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
+            ...STRAPI_RESPONSE_FORMAT_HEADER,
+          },
+          body: JSON.stringify({ data }),
         },
-        body: JSON.stringify({ data }),
-      });
+      );
+      // A refused save must not look saved (the toggle reverts on ok:false).
+      if (!res.ok) {
+        console.error("Error updating user info: PUT status", res.status);
+        return { ok: false, error: "update_failed", data: null };
+      }
     } catch (err) {
-      // The PUT response was never inspected, so a 404/400 for a missing user
-      // or role was silently ignored. Keep that.
+      // A missing user has nothing to update; keep ignoring it.
       if (!(err instanceof StrapiEntryNotFoundError)) throw err;
     }
     // firstTime and isPublic never appear in another user's cached view: the
@@ -707,7 +377,11 @@ export async function updateUserInfo(
     // getAuthorizedUserByEmail, which carries the per-user tag. Any other
     // field (names, photo, links, roles, isEnabled) is visible in those lists,
     // so it still needs the global sweep. Unknown fields default to global.
-    const SELF_ONLY_FIELDS = new Set(["firstTime", "isPublic"]);
+    const SELF_ONLY_FIELDS = new Set([
+      "firstTime",
+      "isPublic",
+      "mentorPersonalization",
+    ]);
     const selfOnlyChange =
       isSelf && Object.keys(data).every((key) => SELF_ONLY_FIELDS.has(key));
 
@@ -779,56 +453,6 @@ export async function deleteAuthorizedUser(formData: FormData) {
   return { ok: true, error: null, data: null };
 }
 
-// fetching content editors
-export async function fetchContentEditors(): Promise<AuthorizedUser[]> {
-  const pageSize = 100;
-  let page = 1;
-  let allEditors: AuthorizedUser[] = [];
-
-  while (true) {
-    const query = qs.stringify({
-      filters: {
-        roles: {
-          title: {
-            $eq: "Content Editor",
-          },
-        },
-      },
-      fields: ["id", "firstName", "lastName", "email"],
-      populate: {},
-      sort: ["lastName"],
-      pagination: {
-        pageSize,
-        page,
-      },
-    });
-
-    const response = await fetch(
-      `${NEXT_PUBLIC_STRAPI_API_URL}/api/authorized-users?${query}`,
-      {
-        headers: {
-          Authorization: `Bearer ${STRAPI_ACCESS_TOKEN}`,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        next: { tags: [CACHE_TAGS.authors], revalidate: 3600 },
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error("Could not get content editors");
-    }
-
-    const data = await response.json();
-    const editors = flattenAttributes(data.data);
-    allEditors = allEditors.concat(editors);
-
-    if (editors.length < pageSize) break;
-    page++;
-  }
-
-  return allEditors;
-}
-
 /**
  * Resolves a list of emails to authorized user IDs.
  * Creates authorized users for any emails that don't exist yet.
@@ -842,6 +466,11 @@ export async function resolveEmailsToUserIds(
   const auth = await requireRole(USER_PROVISIONING_ROLES);
   if (!auth.ok) throw new Error(auth.error);
 
+  // Each missing email becomes a live account, so refuse anything that isn't a
+  // list of at most 200 well-formed addresses.
+  const parsedEmails = EmailListSchema.safeParse(emails);
+  if (!parsedEmails.success) throw new Error("invalid_input");
+  emails = parsedEmails.data;
   if (emails.length === 0) return [];
 
   const existingUsers = await getAuthorizedUsersByEmails(emails);

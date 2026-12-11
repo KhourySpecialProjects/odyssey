@@ -153,7 +153,7 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
             )}
           </button>
           {executionCount !== null && (
-            <span className="mt-1 block text-center text-[10px] text-slate-400 dark:text-gray-500">
+            <span className="mt-1 block text-center text-xs text-slate-400 dark:text-gray-500">
               [{executionCount}]
             </span>
           )}
@@ -175,18 +175,19 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
       {hasOutput && (
         <div className="border-t border-slate-100 bg-white dark:border-gray-700 dark:bg-gray-950">
           {result.stdout && !result.error && (
-            <pre className="overflow-x-auto px-3 py-2 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-slate-800 dark:text-green-400">
+            <pre className="text-meta overflow-x-auto px-3 py-2 font-mono leading-relaxed whitespace-pre-wrap text-slate-800 dark:text-green-400">
               {result.stdout}
             </pre>
           )}
           {result.error && (
-            <pre className="overflow-x-auto px-3 py-2 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-red-600 dark:text-red-400">
+            <pre className="text-meta overflow-x-auto px-3 py-2 font-mono leading-relaxed whitespace-pre-wrap text-red-600 dark:text-red-400">
               {result.stderr || result.error}
             </pre>
           )}
           {result.plots.length > 0 && (
             <div className="flex flex-col items-center gap-3 px-3 py-3">
               {result.plots.map((src, i) => (
+                // eslint-disable-next-line @next/next/no-img-element -- plot images are runtime data URLs with unknown dimensions
                 <img
                   key={i}
                   src={src}
@@ -255,7 +256,7 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
 
       {/* Status */}
       {pyodide.status === "loading" && (
-        <div className="flex items-center gap-1.5 border-t border-slate-100 px-3 py-1.5 text-[11px] text-slate-400 dark:border-gray-700 dark:text-gray-500">
+        <div className="flex items-center gap-1.5 border-t border-slate-100 px-3 py-1.5 text-xs text-slate-400 dark:border-gray-700 dark:text-gray-500">
           <Loader2 size={10} className="animate-spin" />
           Initializing Python runtime...
         </div>

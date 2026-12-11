@@ -1,8 +1,10 @@
 "use client";
 
 import { Lesson, OpenEndedQuizQuestion, type AiFinding } from "@/types";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { debounce } from "lodash";
+import { registerLessonEditor } from "@/lib/lesson-editor-registry";
 import { useRouter } from "next/navigation";
 import { cn, htmlToText } from "@/lib/utils";
 import { IconPencil, IconLink } from "@tabler/icons-react";
@@ -23,10 +25,11 @@ import {
 } from "@/components/ui/tooltip";
 import { DeleteLessonButton } from "./delete-lesson";
 import { useMemo } from "react";
+import { useSaveTracker } from "@/components/draft/save-state-context";
+import type { SaveOutcome } from "@/lib/save-state";
 import { LessonNameInput } from "@/components/ui/tiptap/lesson-name-input";
 import { QuizQuestion } from "@/types";
 import BlockList from "./block_list";
-import { getDropletBySlug } from "@/lib/requests/droplet";
 
 import { Block } from "@/types";
 import type { Block as BlockNoteBlock } from "@blocknote/core";
@@ -51,6 +54,7 @@ import {
 } from "@/components/draft/review/review-comments-context";
 import { unseenCount } from "@/lib/review-threads";
 import { useShowInLesson } from "@/hooks/use-show-in-lesson";
+import { useScanTarget } from "@/hooks/use-scan-target";
 import { useReviewFocus } from "@/components/draft/review/review-focus-context";
 import { findingMarks } from "@/lib/review-panel/finding-marks";
 import {
@@ -66,7 +70,6 @@ import {
   decorateMarks,
   draftMarkIn,
   carriedMeta,
-  isResolved,
   isOutdatedMark,
   numberComments,
 } from "@/lib/review-comments";
@@ -136,6 +139,8 @@ interface LessonRendererProps {
   /** The draft's id, for the reviewer's comments (ODY-806) */
   dropletId?: number;
   datasets?: Dataset[];
+  /** Which review view a reviewer starts in (`?view=read`) */
+  initialReviewMode?: "read" | "comment";
 }
 
 export function LessonRenderer({
@@ -143,6 +148,7 @@ export function LessonRenderer({
   dropletSlug,
   dropletId,
   datasets = [],
+  initialReviewMode,
 }: LessonRendererProps) {
   const router = useRouter();
   // The hook calls this after it takes a lock on a copy that may be old. It is
@@ -169,7 +175,9 @@ export function LessonRenderer({
 
   // A reviewer comments or reads without the lock, or takes it to edit (ODY-806)
   const isReviewing = !reviewEnded && inReview && isReviewer && !lockLoading;
-  const [viewMode, setViewMode] = useState<"read" | "comment">("comment");
+  const [viewMode, setViewMode] = useState<"read" | "comment">(
+    initialReviewMode ?? "comment",
+  );
   const reviewMode: ReviewMode = isOwnLock ? "edit" : viewMode;
   const reviewComments = useDropletReviewComments(dropletId, isReviewing);
   const { seen } = useThreadSeen();
@@ -213,11 +221,6 @@ export function LessonRenderer({
       void reloadSent?.();
     }
   }, [reviewEnded, reloadSent]);
-  // Only an author marks addressed, and not while it is back in review
-  const onAddress =
-    sentFeedback?.canAddress && !inReview
-      ? sentFeedback.markAddressed
-      : undefined;
   const feedbackReview = sentFeedback?.review ?? null;
   const showFeedback = !!feedbackReview && feedbackComments.length > 0;
   const [classicView, setClassicView] = useState<FeedbackView>("feedback");
@@ -230,6 +233,9 @@ export function LessonRenderer({
   // Read in effect cleanups, which run after the render that set it.
   const discardSavesRef = useRef(false);
   discardSavesRef.current = frozen || reviewEnded;
+  const tracker = useSaveTracker();
+  const bodyKey = `lesson-${lesson.id}-body`;
+  const nameKey = `lesson-${lesson.id}-name`;
 
   /**
    * Handles the result of every lesson write. A refused write (the droplet went
@@ -247,6 +253,19 @@ export function LessonRenderer({
     [],
   );
 
+  /** Maps a write result to what the save state tracks. */
+  const outcome = useCallback(
+    (
+      response: { error?: unknown; ok?: boolean } | null | undefined,
+    ): SaveOutcome =>
+      handleSaveResult(response)
+        ? "dropped"
+        : !response?.ok || response.error
+          ? "failed"
+          : "saved",
+    [handleSaveResult],
+  );
+
   const [blocks, setBlocks] = useState<Block[]>(lesson.blocks);
   const [lastSavedBlocks, setLastSavedBlocks] = useState<Block[]>(
     lesson.blocks,
@@ -261,6 +280,7 @@ export function LessonRenderer({
   // BlockNote and the classic blocks mount once per content version: a refresh
   // after a lock takeover bumps it, which remounts them on the latest content.
   const [blocksV2, setBlocksV2] = useState<unknown>(lesson.blocksV2);
+  const latestV2Ref = useRef<unknown>(lesson.blocksV2);
   const [contentVersion, setContentVersion] = useState(0);
 
   // Each comment found in the current content, or listed as outdated
@@ -489,35 +509,31 @@ export function LessonRenderer({
   ]);
 
   const updateBlocksBackend = useCallback(
-    async (blocks: Block[]) => {
-      const response = await updateLesson(
-        lesson.id,
-        { blocks: blocks as unknown as BaseBlock[] },
-        { skipRevalidation: true },
-      );
-
-      if (handleSaveResult(response)) return;
-      if (!response || response.error || !response.ok) {
-        return;
-      }
-    },
-    [lesson.id, handleSaveResult],
+    (blocks: Block[]) =>
+      tracker.run(bodyKey, async () =>
+        outcome(
+          await updateLesson(
+            lesson.id,
+            { blocks: blocks as unknown as BaseBlock[] },
+            { skipRevalidation: true },
+          ),
+        ),
+      ),
+    [lesson.id, tracker, bodyKey, outcome],
   );
 
   const updateBlocksV2Backend = useCallback(
-    async (blocksV2: unknown) => {
-      const response = await updateLesson(
-        lesson.id,
-        { blocksV2, blocksVersion: "v2" },
-        { skipRevalidation: true },
-      );
-
-      if (handleSaveResult(response)) return;
-      if (!response || response.error || !response.ok) {
-        return;
-      }
-    },
-    [lesson.id, handleSaveResult],
+    (blocksV2: unknown) =>
+      tracker.run(bodyKey, async () =>
+        outcome(
+          await updateLesson(
+            lesson.id,
+            { blocksV2, blocksVersion: "v2" },
+            { skipRevalidation: true },
+          ),
+        ),
+      ),
+    [lesson.id, tracker, bodyKey, outcome],
   );
 
   const debounceUpdateV2 = useMemo(
@@ -526,26 +542,29 @@ export function LessonRenderer({
   );
 
   const updateBlocksBackendReload = useCallback(
-    async (blocks: Block[]) => {
-      const response = await updateLesson(
-        lesson.id,
-        { blocks: blocks as unknown as BaseBlock[] },
-        { reload: true },
-      );
-      handleSaveResult(response);
-    },
-    [lesson.id, handleSaveResult],
+    (blocks: Block[]) =>
+      tracker.run(bodyKey, async () =>
+        outcome(
+          await updateLesson(
+            lesson.id,
+            { blocks: blocks as unknown as BaseBlock[] },
+            { reload: true },
+          ),
+        ),
+      ),
+    [lesson.id, tracker, bodyKey, outcome],
   );
 
   const deleteBlock = useCallback(
     (index: number) => {
-      return () => {
+      return async () => {
         const updatedBlocks = [...blocks];
         updatedBlocks.splice(index, 1);
-        updateBlocksBackendReload(updatedBlocks);
+        tracker.change(bodyKey);
+        await updateBlocksBackendReload(updatedBlocks);
       };
     },
-    [blocks, updateBlocksBackendReload],
+    [blocks, updateBlocksBackendReload, tracker, bodyKey],
   );
 
   const debounceUpdate = useMemo(
@@ -563,6 +582,7 @@ export function LessonRenderer({
 
   useEffect(() => {
     if (editorVersion !== "v1" || isReadOnly) return;
+    if (blocks !== lastSavedBlocksRef.current) tracker.change(bodyKey);
     debounceUpdate(blocks);
     return () => {
       // Once the tab is frozen or the review is over, the server would refuse
@@ -570,7 +590,7 @@ export function LessonRenderer({
       if (discardSavesRef.current) debounceUpdate.cancel();
       else debounceUpdate.flush();
     };
-  }, [blocks, debounceUpdate, editorVersion, isReadOnly]);
+  }, [blocks, debounceUpdate, editorVersion, isReadOnly, tracker, bodyKey]);
 
   useEffect(() => {
     setBlocks(lesson.blocks);
@@ -584,36 +604,18 @@ export function LessonRenderer({
     lastSavedBlocksRef.current = lastSavedBlocks;
   }, [lastSavedBlocks]);
 
-  // Listen for flush-save requests from sidebar Preview button
-  useEffect(() => {
-    const handleFlushSave = async () => {
-      try {
-        if (editorVersion === "v2") {
-          await debounceUpdateV2.flush();
-        } else {
-          await debounceUpdate.flush();
-        }
-      } finally {
-        window.dispatchEvent(new CustomEvent("flush-save-complete"));
-      }
-    };
-
-    window.addEventListener("flush-save-request", handleFlushSave);
-    return () => {
-      window.removeEventListener("flush-save-request", handleFlushSave);
-    };
-  }, [editorVersion, debounceUpdateV2, debounceUpdate]);
-
   const updateNameBackend = useCallback(
-    async (name: string) => {
-      const response = await updateLesson(lesson.id, { name });
-      if (handleSaveResult(response)) return;
-      if (response && !response.error) {
-        const slug = response.data.attributes.slug;
-        router.replace(`/draft/d/${dropletSlug}/${slug}`);
-      }
-    },
-    [lesson.id, dropletSlug, router, handleSaveResult],
+    (name: string) =>
+      tracker.run(nameKey, async () => {
+        const response = await updateLesson(lesson.id, { name });
+        const result = outcome(response);
+        if (result !== "dropped" && response && !response.error) {
+          const slug = response.data.attributes.slug;
+          router.replace(`/draft/d/${dropletSlug}/${slug}`);
+        }
+        return result;
+      }),
+    [lesson.id, dropletSlug, router, tracker, nameKey, outcome],
   );
 
   const handleRegenerateSlug = async () => {
@@ -651,10 +653,7 @@ export function LessonRenderer({
   }, []);
 
   const deleteLessonBackend = useCallback(async () => {
-    const response = await getDropletBySlug(dropletSlug, {
-      fields: ["id"],
-      populate: {},
-    }).then(() => deleteLesson(lesson.id, true));
+    const response = await deleteLesson(lesson.id, true);
     if (handleSaveResult(response)) return;
     if (response && !response.error) {
       router.replace(`/draft/d/${dropletSlug}`);
@@ -670,7 +669,68 @@ export function LessonRenderer({
     debounceUpdate.cancel();
     debounceUpdateV2.cancel();
     debouncedNameUpdate.cancel();
+    tracker.clear(bodyKey, nameKey);
   };
+
+  // Retry re-sends the latest content; a read-only tab never offers it
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
+  const nameRef = useRef(name);
+  nameRef.current = name;
+  useEffect(() => {
+    if (isReadOnly) {
+      tracker.setRetry(bodyKey, null);
+      tracker.setRetry(nameKey, null);
+      return;
+    }
+    tracker.setRetry(bodyKey, () => {
+      if (editorVersion === "v2") {
+        debounceUpdateV2(latestV2Ref.current);
+        debounceUpdateV2.flush();
+      } else {
+        debounceUpdate(blocksRef.current);
+        debounceUpdate.flush();
+      }
+    });
+    tracker.setRetry(nameKey, () => {
+      debouncedNameUpdate(nameRef.current);
+      debouncedNameUpdate.flush();
+    });
+  }, [
+    isReadOnly,
+    editorVersion,
+    tracker,
+    bodyKey,
+    nameKey,
+    debounceUpdate,
+    debounceUpdateV2,
+    debouncedNameUpdate,
+  ]);
+
+  // Tell the sidebar Preview link an editor is mounted and can answer
+  useEffect(() => registerLessonEditor(), []);
+
+  // Listen for flush-save requests from sidebar Preview button. The title has
+  // its own debounced save, so it is flushed with the blocks (ODY-471).
+  useEffect(() => {
+    const handleFlushSave = async () => {
+      try {
+        await Promise.all([
+          editorVersion === "v2"
+            ? debounceUpdateV2.flush()
+            : debounceUpdate.flush(),
+          debouncedNameUpdate.flush(),
+        ]);
+      } finally {
+        window.dispatchEvent(new CustomEvent("flush-save-complete"));
+      }
+    };
+
+    window.addEventListener("flush-save-request", handleFlushSave);
+    return () => {
+      window.removeEventListener("flush-save-request", handleFlushSave);
+    };
+  }, [editorVersion, debounceUpdateV2, debounceUpdate, debouncedNameUpdate]);
 
   // The takeover notice shows for a few seconds after the tab turns editable.
   const [noticeVisible, setNoticeVisible] = useState(false);
@@ -712,6 +772,7 @@ export function LessonRenderer({
     setName(fresh.name);
     setEditorVersion(fresh.blocksVersion === "v2" ? "v2" : "v1");
     setBlocksV2(fresh.blocksV2);
+    latestV2Ref.current = fresh.blocksV2;
     setContentVersion((v) => v + 1);
     return true;
   };
@@ -745,6 +806,8 @@ export function LessonRenderer({
       isOutdatedMark(markId, outdatedIds) ||
       findingResult.outdated.includes(markId),
   });
+  // Go to lesson from a scan flag: scroll to its block, highlight its words
+  useScanTarget();
 
   const handleAddTool = useCallback(
     (blockType: string, calloutType?: string) => {
@@ -770,7 +833,7 @@ export function LessonRenderer({
             Question: "bg-blue-300",
             Important: "bg-orange-300",
             Definition: "bg-green-300",
-            Information: "bg-purple-300",
+            Information: INFO_CALLOUT,
             Caution: "bg-amber-300",
             Default: "bg-sky-100",
           };
@@ -941,7 +1004,7 @@ export function LessonRenderer({
         role="status"
         className={cn(
           liveMessage &&
-            "mx-auto mb-4 flex max-w-2xl items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200",
+            "border-info-border bg-info-soft text-fg mx-auto mb-4 flex max-w-2xl items-center gap-2 rounded-lg border px-4 py-3 text-sm",
         )}
       >
         {liveMessage && <span className="flex-1">{liveMessage}</span>}
@@ -973,6 +1036,7 @@ export function LessonRenderer({
                   : (content: string) => {
                       const textContent = htmlToText(content);
                       setName(textContent);
+                      tracker.change(nameKey);
                       debouncedNameUpdate(textContent);
                     }
               }
@@ -982,7 +1046,10 @@ export function LessonRenderer({
         ) : (
           <div className="mb-3 flex w-full items-center justify-between">
             <div className="inline-flex items-center gap-3">
-              <h1 className="text-[2.5rem] font-bold text-slate-900 dark:text-white">
+              <h1
+                data-lesson-title
+                className="text-[2.5rem] font-bold text-slate-900 dark:text-white"
+              >
                 {name}
               </h1>
               {!isReadOnly && (
@@ -1056,10 +1123,6 @@ export function LessonRenderer({
             review={feedbackReview}
             total={feedbackComments.length}
             newReplies={unseenCount(feedbackComments, seen)}
-            addressed={
-              feedbackComments.filter((c) => c.addressedAt && !isResolved(c))
-                .length
-            }
             inReview={inReview}
             forReviewer={!sentFeedback?.canAddress}
             actions={
@@ -1081,13 +1144,11 @@ export function LessonRenderer({
                 onEdit: refused,
                 onDelete: refused,
                 onResolve: refused,
-                onAddress: onAddress && withClosedNotice(onAddress),
                 onReply:
                   sentFeedback?.reply && withClosedNotice(sentFeedback.reply),
                 replyEdits:
                   sentFeedback?.replyEdits &&
                   closedNoticeEdits(sentFeedback.replyEdits),
-                forCreator: !!sentFeedback?.canAddress,
               }}
             />
           </FeedbackStrip>
@@ -1206,10 +1267,8 @@ export function LessonRenderer({
             numbers={feedbackNumbers}
             outdatedIds={feedbackOutdatedIds}
             blockFor={noBlock}
-            onAddress={onAddress}
             onReply={sentFeedback?.reply}
             replyEdits={sentFeedback?.replyEdits}
-            forCreator={!!sentFeedback?.canAddress}
             litMarkId={litMarkId}
             onLitChange={setLitMarkId}
           >
@@ -1223,6 +1282,18 @@ export function LessonRenderer({
               onOutdated={ignoreOutdated}
             />
           </FeedbackLayer>
+        </div>
+      ) : editorVersion === "v1" && isReviewing && reviewMode === "read" ? (
+        // Read mode, no feedback sent: the same prose text (sent marks use the branch above)
+        <div className="w-full px-10 md:px-40 group-data-[review-panel=open]:md:px-12">
+          <ClassicReviewView
+            blocks={blocks}
+            comments={NO_COMMENTS}
+            reviewState={undefined}
+            draftAnchor={null}
+            litMarkId={null}
+            onOutdated={ignoreOutdated}
+          />
         </div>
       ) : editorVersion === "v1" ? (
         <>
@@ -1243,9 +1314,6 @@ export function LessonRenderer({
       ) : (
         <div className="mt-8 w-full px-10 md:px-40 group-data-[review-panel=open]:md:px-12">
           <div className="w-full min-w-[300px] md:min-w-[700px]">
-            <p className="mb-4 text-right text-sm text-slate-400 italic dark:text-slate-400">
-              Changes saved automatically
-            </p>
             <DatasetProvider datasets={datasets}>
               <PyodideProvider>
                 <FeedbackLayer
@@ -1255,10 +1323,8 @@ export function LessonRenderer({
                   outdatedIds={feedbackOutdatedIds}
                   blockFor={blockFor}
                   blocksFor={blocksFor}
-                  onAddress={onAddress}
                   onReply={sentFeedback?.reply}
                   replyEdits={sentFeedback?.replyEdits}
-                  forCreator={!!sentFeedback?.canAddress}
                   litMarkId={litMarkId}
                   onLitChange={setLitMarkId}
                 >
@@ -1266,7 +1332,15 @@ export function LessonRenderer({
                     <BlockNoteEditor
                       key={`editor-${lesson.id}-${contentVersion}`}
                       initialContent={blocksV2 as unknown as BlockNoteBlock[]}
-                      onChange={isReadOnly ? () => {} : debounceUpdateV2}
+                      onChange={
+                        isReadOnly
+                          ? () => {}
+                          : (content: unknown) => {
+                              latestV2Ref.current = content;
+                              tracker.change(bodyKey);
+                              debounceUpdateV2(content);
+                            }
+                      }
                       editable={!isReadOnly}
                       anchors={
                         showCommentLayer
@@ -1277,6 +1351,7 @@ export function LessonRenderer({
                       }
                       anchorsFoundIn={showFeedback ? live?.doc : undefined}
                       onContent={showFeedback ? handleContent : undefined}
+                      readerLook={isReviewing && reviewMode === "read"}
                     />
                   </CommentLayer>
                 </FeedbackLayer>

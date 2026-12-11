@@ -168,7 +168,7 @@ describe("GroupBlock", () => {
       const archiveButton = screen.getByRole("button", {
         name: /archive group/i,
       });
-      expect(archiveButton).toHaveClass("bg-red-500");
+      expect(archiveButton).toHaveClass("bg-danger-fill");
     });
 
     it("applies link variant to Unarchive button", () => {

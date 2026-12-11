@@ -3,7 +3,7 @@ import { GradientBackground } from "@/components/gradient-bg";
 import {
   fetchContentCreators,
   fetchWebsiteCreators,
-} from "@/lib/requests/authorized-user";
+} from "@/lib/requests/authorized-user-server";
 import { Metadata } from "next";
 
 export const dynamic = "force-dynamic";

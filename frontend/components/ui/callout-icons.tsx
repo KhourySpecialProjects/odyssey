@@ -12,6 +12,8 @@ export function CalloutIcon({ color }: { color: string }) {
   return (() => {
     const iconStyle = "text-black";
     switch (color.split("-")[1]) {
+      case "info":
+        return <BadgeInfo className="text-fg" />;
       case "red":
         return <TriangleAlert className={iconStyle} />;
       case "blue":
@@ -20,8 +22,6 @@ export function CalloutIcon({ color }: { color: string }) {
         return <CircleAlert className={iconStyle} />;
       case "green":
         return <BookOpenText className={iconStyle} />;
-      case "purple":
-        return <BadgeInfo className={iconStyle} />;
       case "amber":
         return <Bell className={iconStyle} />;
       default:

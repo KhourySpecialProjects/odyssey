@@ -7,13 +7,13 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LessonRenderer } from "@/components/draft/lesson/lesson-renderer";
+import { hasLessonEditor } from "@/lib/lesson-editor-registry";
 import { useRouter } from "next/navigation";
 import {
   updateLesson,
   deleteLesson,
   getLatestLessonContent,
 } from "@/lib/requests/lesson";
-import { getDropletBySlug } from "@/lib/requests/droplet";
 import { toast } from "sonner";
 
 jest.mock("@/components/ui/tiptap/lesson-name-input", () => ({
@@ -85,10 +85,6 @@ const mockUseEditingLock = jest.fn().mockReturnValue({
 });
 jest.mock("@/hooks/useEditingLock", () => ({
   useEditingLock: (...args: unknown[]) => mockUseEditingLock(...args),
-}));
-
-jest.mock("@/lib/requests/droplet", () => ({
-  getDropletBySlug: jest.fn(),
 }));
 
 // With `__bnFiresOnMount` set, the editor reports its content on mount, like
@@ -192,7 +188,6 @@ describe("LessonRenderer", () => {
       ok: true,
       data: { attributes: { slug: "updated-slug" } },
     });
-    (getDropletBySlug as jest.Mock).mockResolvedValue({ id: 1 });
     (deleteLesson as jest.Mock).mockResolvedValue({ ok: true });
   });
 
@@ -244,7 +239,58 @@ describe("LessonRenderer", () => {
     });
   });
 
+  describe("Preview sync (ODY-471)", () => {
+    it("registers as a lesson editor only while mounted", () => {
+      expect(hasLessonEditor()).toBe(false);
+      const { unmount } = render(
+        <LessonRenderer lesson={mockLesson} dropletSlug="test-droplet" />,
+      );
+      expect(hasLessonEditor()).toBe(true);
+      unmount();
+      expect(hasLessonEditor()).toBe(false);
+    });
+
+    it("flushes a pending title edit before reporting the flush complete", async () => {
+      jest.useFakeTimers();
+      try {
+        render(
+          <LessonRenderer lesson={mockLesson} dropletSlug="test-droplet" />,
+        );
+        fireEvent.click(screen.getByLabelText("Edit lesson title"));
+        fireEvent.change(screen.getByTestId("lesson-name-field"), {
+          target: { value: "Brand New Title" },
+        });
+        expect(updateLesson).not.toHaveBeenCalledWith(
+          mockLesson.id,
+          expect.objectContaining({ name: "Brand New Title" }),
+        );
+
+        const complete = jest.fn();
+        window.addEventListener("flush-save-complete", complete);
+        await act(async () => {
+          window.dispatchEvent(new CustomEvent("flush-save-request"));
+        });
+        window.removeEventListener("flush-save-complete", complete);
+
+        expect(updateLesson).toHaveBeenCalledWith(
+          mockLesson.id,
+          expect.objectContaining({ name: "Brand New Title" }),
+        );
+        expect(complete).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
   describe("Lesson Name Updates", () => {
+    // The title save is debounced: fire it here, or it lands in a later test.
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => {
+      act(() => jest.runOnlyPendingTimers());
+      jest.useRealTimers();
+    });
+
     it("updates lesson name on input change", async () => {
       render(<LessonRenderer lesson={mockLesson} dropletSlug="test-droplet" />);
 
@@ -562,20 +608,12 @@ describe("LessonRenderer", () => {
 
   describe("Delete Lesson", () => {
     it("deletes lesson and navigates", async () => {
-      (getDropletBySlug as jest.Mock).mockResolvedValue({ id: 5 });
       (deleteLesson as jest.Mock).mockResolvedValue({ ok: true });
 
       render(<LessonRenderer lesson={mockLesson} dropletSlug="test-droplet" />);
 
       const deleteButton = screen.getByTestId("delete-lesson-button");
       fireEvent.click(deleteButton);
-
-      await waitFor(() => {
-        expect(getDropletBySlug).toHaveBeenCalledWith("test-droplet", {
-          fields: ["id"],
-          populate: {},
-        });
-      });
 
       await waitFor(() => {
         expect(deleteLesson).toHaveBeenCalledWith(1, true);
@@ -734,7 +772,7 @@ describe("LessonRenderer", () => {
       // Dialog renders in a portal outside container, query from document
       const popup = document.querySelector(".fixed.inset-0");
       expect(popup).toHaveClass("z-50");
-      expect(popup).toHaveClass("bg-black/80");
+      expect(popup).toHaveClass("bg-overlay");
     });
 
     it("applies dark mode classes to popup", () => {
@@ -742,10 +780,7 @@ describe("LessonRenderer", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Change URL" }));
 
-      // "Enter New URL Slug" is in DialogTitle > DialogHeader > DialogContent
-      const popupContent =
-        screen.getByText("Enter New URL Slug").parentElement?.parentElement;
-      expect(popupContent).toHaveClass("dark:bg-slate-900");
+      expect(screen.getByRole("dialog")).toHaveClass("dark:bg-slate-900");
     });
   });
 

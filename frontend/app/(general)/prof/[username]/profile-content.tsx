@@ -3,28 +3,28 @@
 import React, { useState } from "react";
 import { AuthorizedUser, Enrollment } from "@/types";
 import DOMPurify from "dompurify";
-import {
-  Star,
-  Check,
-  UserPlus,
-  Clock,
-  X,
-  LinkIcon,
-  LinkedinIcon,
-  GithubIcon,
-} from "lucide-react";
+import { Star, Check, UserPlus, Clock, X, LinkIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { sendFriendRequest, cancelFriendRequest } from "@/lib/requests/friends";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getInitials } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { EarnedBadgeGrid } from "@/components/badges/earned-badge-grid";
+import type { EarnedBadgeItem } from "@/lib/badges/earned-list";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconDroplet, IconUsers } from "@tabler/icons-react";
+import {
+  IconBrandGithub,
+  IconBrandLinkedin,
+  IconDroplet,
+  IconUsers,
+} from "@tabler/icons-react";
 
 interface ProfileContentProps {
   userData: AuthorizedUser;
   enrollments: Enrollment[];
+  /** Earned badges; null when the badge read failed. */
+  badges: EarnedBadgeItem[] | null;
   friends: AuthorizedUser[];
   announcements?: unknown[];
   currentUserCompletedIds: number[];
@@ -35,6 +35,7 @@ interface ProfileContentProps {
 export function ProfileContent({
   userData,
   enrollments,
+  badges,
   friends,
   currentUserCompletedIds,
   isViewingOwnProfile,
@@ -130,6 +131,7 @@ export function ProfileContent({
     ...(createdDroplets.length > 0
       ? [{ id: "created", label: "Created", count: createdDroplets.length }]
       : []),
+    { id: "badges", label: "Badges", count: badges?.length ?? 0 },
     { id: "friends", label: "Friends", count: friends.length },
   ];
 
@@ -173,7 +175,7 @@ export function ProfileContent({
                     rel="noopener noreferrer"
                     className="text-[#667085] transition-colors hover:text-[#287697] dark:text-slate-400"
                   >
-                    <LinkedinIcon className="h-5 w-5" />
+                    <IconBrandLinkedin className="h-5 w-5" />
                   </Link>
                 )}
                 {userData.github && (
@@ -187,7 +189,7 @@ export function ProfileContent({
                     rel="noopener noreferrer"
                     className="text-[#667085] transition-colors hover:text-[#287697] dark:text-slate-400"
                   >
-                    <GithubIcon className="h-5 w-5" />
+                    <IconBrandGithub className="h-5 w-5" />
                   </Link>
                 )}
                 {userData.website && (
@@ -326,6 +328,28 @@ export function ProfileContent({
               ))}
             </div>
           )}
+
+          {/* BADGES TAB */}
+          {activeTab === "badges" &&
+            (badges === null ? (
+              <p role="alert" className="text-muted-foreground text-sm">
+                Badges couldn&apos;t load
+              </p>
+            ) : badges.length > 0 ? (
+              <EarnedBadgeGrid items={badges} />
+            ) : isViewingOwnProfile ? (
+              <p className="text-muted-foreground text-sm">
+                Finish a droplet to earn your first badge.{" "}
+                <Link
+                  href="/explore"
+                  className="text-brand-600 font-medium underline"
+                >
+                  Explore droplets
+                </Link>
+              </p>
+            ) : (
+              <p className="text-muted-foreground text-sm">No badges yet</p>
+            ))}
 
           {/* FRIENDS TAB */}
           {activeTab === "friends" &&

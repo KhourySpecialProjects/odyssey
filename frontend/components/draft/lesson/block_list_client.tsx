@@ -7,6 +7,13 @@ import {
   MessageDescription,
   MessageHeader,
 } from "@/components/message";
+// `id` is only unique within one component type, so two blocks of different
+// types can share it. Not-yet-saved blocks have no id and fall back to their
+// position (ODY-754).
+function blockKey(block: Block, index: number): string {
+  return `${block.__component}-${block.id ?? `new-${index}`}`;
+}
+
 export function BlockListClient({
   blocks,
   setBlock,
@@ -15,7 +22,7 @@ export function BlockListClient({
 }: {
   blocks: Block[];
   setBlock: (index: number) => (block: Block) => void;
-  deleteBlock: (index: number) => () => void;
+  deleteBlock: (index: number) => () => void | Promise<void>;
   onMoveBlock: (fromIndex: number, toIndex: number) => void;
 }) {
   const moveBlockUp = useCallback(
@@ -52,7 +59,9 @@ export function BlockListClient({
       <div className="grid grid-cols-1 space-y-8">
         {blocks.map((block, index) => (
           <div
-            key={block._clientId || block.id || `fallback-${index}`}
+            key={blockKey(block, index)}
+            // A scan flag's link scrolls here (ODY-913): the scan's id for a Classic block
+            data-block-id={block.id ?? undefined}
             className="flex w-full flex-col items-center justify-center"
           >
             <BlockTile

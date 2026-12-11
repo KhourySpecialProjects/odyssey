@@ -109,7 +109,7 @@ function VoyageTableRow({
         <Link
           href={`/v/${voyage.slug}`}
           prefetch={false}
-          className="truncate text-[16px] font-medium text-[#101828] underline hover:text-[#2D7597] dark:text-white"
+          className="truncate text-base font-medium text-[#101828] underline hover:text-[#2D7597] dark:text-white"
         >
           {voyage.name}
         </Link>
@@ -120,7 +120,7 @@ function VoyageTableRow({
           <Badge
             variant="outline"
             className={cn(
-              "rounded-[16px] px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+              "rounded-2xl px-[9px] py-[4px] text-sm leading-[18px] font-medium",
               statusConfig.className,
             )}
           >
@@ -132,25 +132,25 @@ function VoyageTableRow({
       </td>
 
       <td className="h-[56px] px-6 py-3">
-        <span className="text-[16px] text-[#101828] dark:text-white">
+        <span className="text-base text-[#101828] dark:text-white">
           {voyage.nodeCount}
         </span>
       </td>
 
       <td className="h-[56px] px-6 py-3">
-        <span className="text-[16px] text-[#101828] dark:text-white">
+        <span className="text-base text-[#101828] dark:text-white">
           {voyage.dropletCount}
         </span>
       </td>
 
       <td className="h-[56px] px-6 py-3">
-        <span className="truncate text-[16px] text-[#101828] dark:text-white">
+        <span className="truncate text-base text-[#101828] dark:text-white">
           {voyage.authorName}
         </span>
       </td>
 
       <td className="h-[56px] px-6 py-3">
-        <span className="text-[16px] text-[#101828] dark:text-white">
+        <span className="text-base text-[#101828] dark:text-white">
           {voyage.createdAt
             ? new Date(voyage.createdAt).toLocaleDateString()
             : "\u2014"}

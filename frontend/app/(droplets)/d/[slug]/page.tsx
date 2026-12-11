@@ -2,13 +2,8 @@ import createDOMPurifier from "isomorphic-dompurify";
 import { DropletTile } from "@/components/droplets/droplet-tile";
 import { EnrollButton } from "@/components/droplets/enroll-button";
 import { Badge } from "@/components/ui/badge";
-import {
-  stripHtmlTags,
-  uppercaseFirstChar,
-  getDifficultyBadgeColor,
-  cn,
-} from "@/lib/utils";
-import { getTagColors } from "@/lib/tag-colors";
+import { stripHtmlTags, uppercaseFirstChar } from "@/lib/utils";
+import { getResumeTarget } from "@/lib/droplet-resume";
 import { IconTarget, IconBook2 } from "@tabler/icons-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -49,56 +44,31 @@ export default async function DropletRoute({ params }: Props) {
   ]);
   if (!droplet) return notFound();
 
-  const isEnrolled = enrollments.some(
+  const currentEnrollment = enrollments.find(
     (e) => e.droplet && e.droplet.id === droplet.id,
+  );
+  const isEnrolled = !!currentEnrollment;
+  const target = getResumeTarget(
+    droplet.lessons,
+    currentEnrollment?.viewedLessons?.map((lesson) => lesson.id) ?? [],
   );
 
   return (
     <>
-      <div className="min-h-screen bg-white pt-6 dark:bg-zinc-950">
-        <div className="px-40">
-          <div className="flex flex-0 flex-row flex-wrap gap-1.5">
-            <Badge
-              variant="outline"
-              className={cn(
-                "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
-                getTagColors(droplet.focusArea).bg,
-                getTagColors(droplet.focusArea).text,
-              )}
-            >
+      <div className="bg-surface min-h-screen pt-6">
+        <div className="px-4 sm:px-10 lg:px-40">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="focus" area={droplet.focusArea}>
               {uppercaseFirstChar(droplet.focusArea)}
             </Badge>
-            <Badge
-              variant="outline"
-              className={cn(
-                "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
-                getTagColors(droplet.type).bg,
-                getTagColors(droplet.type).text,
-              )}
-            >
-              {uppercaseFirstChar(droplet.type)}
-            </Badge>
+            <Badge variant="tag">{uppercaseFirstChar(droplet.type)}</Badge>
             {droplet.difficulty && (
-              <Badge
-                variant="outline"
-                className={cn(
-                  "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
-                  getDifficultyBadgeColor(droplet.difficulty),
-                )}
-              >
+              <Badge variant="tag">
                 {uppercaseFirstChar(droplet.difficulty)}
               </Badge>
             )}
             {droplet.tags?.map((tag) => (
-              <Badge
-                key={tag.id}
-                variant="outline"
-                className={cn(
-                  "rounded-[16px] border-0 px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
-                  getTagColors(tag.name).bg,
-                  getTagColors(tag.name).text,
-                )}
-              >
+              <Badge key={tag.id} variant="tag">
                 {tag.name}
               </Badge>
             ))}
@@ -111,26 +81,34 @@ export default async function DropletRoute({ params }: Props) {
               ></StarRating>
             ) : null}
           </div>
-          <h1 className="mt-6 text-[2.5rem] font-bold text-slate-900 dark:text-white">
+          <h1 className="text-fg mt-4 text-3xl font-bold sm:text-[2.5rem]">
             {droplet.name}
           </h1>
+          {target ? (
+            <div className="mt-4">
+              <EnrollButton
+                droplet={droplet}
+                isEnrolled={isEnrolled}
+                userId={userId}
+                target={target}
+              />
+            </div>
+          ) : null}
           {droplet.description ? (
-            <p className="mt-3 text-pretty text-slate-600 md:text-lg/relaxed lg:text-sm/relaxed xl:text-lg/relaxed dark:text-slate-300">
+            <p className="text-muted mt-4 text-pretty md:text-lg/relaxed">
               {stripHtmlTags(droplet.description)}
             </p>
           ) : null}
         </div>
 
-        <div className="w-full space-y-10 px-40 pt-10 pb-10">
+        <div className="w-full space-y-10 px-4 pt-10 pb-10 sm:px-10 lg:px-40">
           {droplet.overview ? (
             <section>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-                Overview
-              </h2>
+              <h2 className="text-fg text-2xl font-bold">Overview</h2>
 
-              <div className="mt-4 w-full rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] p-8 dark:border-slate-500 dark:bg-slate-800">
+              <div className="bg-subtle mt-4 w-full rounded-lg border p-8">
                 <div
-                  className="prose prose-sky prose-code:text-inherit prose-strong:text-inherit prose-headings:text-inherit max-w-none dark:text-slate-300"
+                  className="prose prose-sky prose-code:text-inherit prose-strong:text-inherit prose-headings:text-inherit max-w-none"
                   dangerouslySetInnerHTML={{
                     __html: createDOMPurifier.sanitize(droplet.overview),
                   }}
@@ -141,10 +119,10 @@ export default async function DropletRoute({ params }: Props) {
 
           {droplet.prerequisites && droplet.prerequisites.length > 0 ? (
             <section>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-fg text-2xl font-bold">
                 Recommended Background
               </h2>
-              <p className="mt-1 text-slate-600 dark:text-slate-300">
+              <p className="text-muted mt-1">
                 Before beginning, we recommend completing the following
                 Droplets:
               </p>
@@ -158,19 +136,17 @@ export default async function DropletRoute({ params }: Props) {
           ) : null}
 
           <section>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-              Learning Objectives
-            </h2>
-            <p className="mt-1 text-slate-600 dark:text-slate-300">
+            <h2 className="text-fg text-2xl font-bold">Learning Objectives</h2>
+            <p className="text-muted mt-1">
               By completing this Droplet, you should:
             </p>
 
-            <div className="mt-4 rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] dark:border-slate-500 dark:bg-slate-800">
-              <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-500">
+            <div className="bg-subtle mt-4 rounded-lg border">
+              <ul className="flex flex-col divide-y">
                 {droplet.learningObjectives.map((objective) => (
                   <li
                     key={`objective-${objective.id}`}
-                    className="inline-flex items-center gap-2 px-4 py-3 leading-snug dark:text-slate-300"
+                    className="text-fg inline-flex items-center gap-2 px-4 py-3 leading-snug"
                   >
                     <IconTarget
                       className="mr-0.5 h-5 w-5 shrink-0"
@@ -184,23 +160,21 @@ export default async function DropletRoute({ params }: Props) {
           </section>
 
           <section>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-              What&rsquo;s Inside
-            </h2>
-            <p className="mt-1 text-slate-600 dark:text-slate-300">
+            <h2 className="text-fg text-2xl font-bold">What&rsquo;s Inside</h2>
+            <p className="text-muted mt-1">
               This Droplet contains the following lessons:
             </p>
 
             {droplet.lessons && droplet.lessons.length > 0 ? (
-              <div className="mt-4 rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] dark:border-slate-500 dark:bg-slate-800">
-                <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-500">
+              <div className="bg-subtle mt-4 rounded-lg border">
+                <ul className="flex flex-col divide-y">
                   {droplet.lessons
                     .sort((a, b) => a.orderIndex - b.orderIndex)
                     .map((lesson) => {
                       return (
                         <li
                           key={`lesson-${lesson.id}`}
-                          className="inline-flex items-center gap-2 px-4 py-3 leading-snug dark:text-slate-300"
+                          className="text-fg inline-flex items-center gap-2 px-4 py-3 leading-snug"
                         >
                           <IconBook2
                             className="mr-0.5 h-5 w-5 shrink-0"
@@ -213,21 +187,19 @@ export default async function DropletRoute({ params }: Props) {
                 </ul>
               </div>
             ) : (
-              <div className="mt-2 rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] p-4 dark:border-slate-500 dark:bg-slate-800 dark:text-slate-300">
+              <div className="bg-subtle text-muted mt-2 rounded-lg border p-4">
                 This Droplet does not have any lessons yet. Check back soon!
               </div>
             )}
           </section>
 
           <section>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-              About the Authors
-            </h2>
-            <p className="mt-1 text-slate-600 dark:text-slate-300">
+            <h2 className="text-fg text-2xl font-bold">About the Authors</h2>
+            <p className="text-muted mt-1">
               This Droplet was written by the following individuals:
             </p>
 
-            <ul className="mt-4 flex flex-col divide-y divide-slate-200 rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] dark:divide-slate-500 dark:border-slate-500 dark:bg-slate-800">
+            <ul className="bg-subtle mt-4 flex flex-col divide-y rounded-lg border">
               {droplet.authorized_users?.map((author) => (
                 <li key={author.id}>
                   <AuthorCard author={author} />
@@ -235,12 +207,6 @@ export default async function DropletRoute({ params }: Props) {
               ))}
             </ul>
           </section>
-
-          {droplet.lessons && droplet.lessons.length > 0 ? (
-            <section>
-              <EnrollButton droplet={droplet} isEnrolled={isEnrolled} />
-            </section>
-          ) : null}
         </div>
       </div>
     </>

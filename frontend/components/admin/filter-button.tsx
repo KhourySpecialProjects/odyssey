@@ -60,7 +60,7 @@ export function FilterButton({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        {/* Button: 89px × 40px, border-radius 8px, 16px horizontal padding */}
+        {/* Button: 89px × 40px, rounded-lg, 16px horizontal padding */}
         <button
           type="button"
           aria-expanded={open}
@@ -68,7 +68,7 @@ export function FilterButton({
           className={cn(
             "flex h-10 w-[89px] items-center justify-center gap-2 rounded-lg border bg-white px-4 text-sm font-medium text-[#344054] transition-all dark:bg-slate-800 dark:text-slate-300",
             active
-              ? "border-[#2D7597] shadow-[0px_0px_4px_#2D7597]"
+              ? "ring-brand border-[#2D7597] ring-1"
               : "border-[#D0D5DD] hover:border-slate-400 dark:border-slate-600",
           )}
         >
@@ -77,15 +77,15 @@ export function FilterButton({
         </button>
       </PopoverTrigger>
 
-      {/* Popout: 216px wide, border-radius 8px, shadow 0px 0px 4px rgba(0,0,0,0.25) */}
+      {/* Popout: 216px wide, rounded-lg, shadow-md */}
       <PopoverContent
         align="start"
         sideOffset={6}
-        className="w-[216px] rounded-lg border-0 p-0 shadow-[0px_0px_4px_rgba(0,0,0,0.25)]"
+        className="w-[216px] rounded-lg border-0 p-0 shadow-md"
       >
         {/* Title */}
         <div className="px-4 pt-4 pb-3">
-          <p className="text-[15px] font-medium text-black">Filter</p>
+          <p className="text-sm font-medium text-black">Filter</p>
         </div>
 
         {/* Divider */}

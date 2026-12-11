@@ -19,6 +19,7 @@ import {
   fetchCreationRequestByUser,
 } from "@/lib/actions";
 import { createAuthorizedUser } from "@/lib/requests/authorized-user";
+import { claimNodeForUser } from "@/lib/requests/voyage-enrollment";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { makeEmptyResponse } from "@/lib/testing/mock-helpers";
@@ -34,6 +35,10 @@ global.fetch = jest.fn();
 
 jest.mock("@/lib/requests/authorized-user", () => ({
   createAuthorizedUser: jest.fn(),
+}));
+
+jest.mock("@/lib/requests/voyage-enrollment", () => ({
+  claimNodeForUser: jest.fn(),
 }));
 
 jest.mock("@/lib/auth/require-role", () => ({
@@ -53,6 +58,10 @@ jest.mock("@aws-sdk/client-s3", () => ({
 
 jest.mock("next/navigation", () => ({
   redirect: jest.fn(),
+}));
+
+jest.mock("next/headers", () => ({
+  headers: jest.fn().mockResolvedValue(new Headers()),
 }));
 
 jest.mock("@/lib/auth/session", () => ({
@@ -270,6 +279,22 @@ describe("Server Actions", () => {
       expect(mockedRevalidateTag).not.toHaveBeenCalledWith(CACHE_TAGS.users);
     });
 
+    it.each(["America/New_York  ", "America/Honolulu", "EST", ""])(
+      "refuses %p without a write, since the enum would reject it",
+      async (zone) => {
+        mockedRequireRole.mockResolvedValueOnce({
+          ok: true,
+          user: { id: 42, email: "user@northeastern.edu", roles: [] },
+        });
+
+        const result = await setTimeZone(zone);
+
+        expect(result).toEqual({ success: false, error: "invalid_time_zone" });
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(mockedRevalidateTag).not.toHaveBeenCalled();
+      },
+    );
+
     it("handles fetch response not ok", async () => {
       (global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: false,
@@ -441,11 +466,10 @@ describe("Server Actions", () => {
     it("successfully creates access request and redirects", async () => {
       const formData = {
         email: "test@northeastern.edu",
-        reason: "Testing",
         givenName: "John",
         familyName: "Doe",
-        college: "Khoury",
-        affiliation: "Student",
+        college: "KCCS",
+        affiliation: "undergraduateStudent",
       };
 
       (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -467,11 +491,10 @@ describe("Server Actions", () => {
     it("handles API error when ok is false", async () => {
       const formData = {
         email: "test@northeastern.edu",
-        reason: "Testing",
         givenName: "John",
         familyName: "Doe",
-        college: "Khoury",
-        affiliation: "Student",
+        college: "KCCS",
+        affiliation: "undergraduateStudent",
       };
 
       (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -495,11 +518,10 @@ describe("Server Actions", () => {
     it("handles API error when ok is true but has error property", async () => {
       const formData = {
         email: "test@northeastern.edu",
-        reason: "Testing",
         givenName: "John",
         familyName: "Doe",
-        college: "Khoury",
-        affiliation: "Student",
+        college: "KCCS",
+        affiliation: "undergraduateStudent",
       };
 
       (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -524,11 +546,10 @@ describe("Server Actions", () => {
       const consoleError = jest.spyOn(console, "error").mockImplementation();
       const formData = {
         email: "test@northeastern.edu",
-        reason: "Testing",
         givenName: "John",
         familyName: "Doe",
-        college: "Khoury",
-        affiliation: "Student",
+        college: "KCCS",
+        affiliation: "undergraduateStudent",
       };
 
       (global.fetch as jest.Mock).mockRejectedValueOnce(
@@ -1303,7 +1324,7 @@ describe("Server Actions", () => {
           }),
       });
 
-      const result = await fetchCreationRequestByUser(1);
+      const result = await fetchCreationRequestByUser();
 
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining("/api/creation-requests"),
@@ -1324,7 +1345,7 @@ describe("Server Actions", () => {
           }),
       });
 
-      const result = await fetchCreationRequestByUser(999);
+      const result = await fetchCreationRequestByUser();
 
       expect(result).toBeNull();
     });
@@ -1335,7 +1356,7 @@ describe("Server Actions", () => {
         ok: false,
       });
 
-      const result = await fetchCreationRequestByUser(1);
+      const result = await fetchCreationRequestByUser();
 
       expect(result).toBeNull();
       expect(consoleError).toHaveBeenCalledWith(
@@ -1350,7 +1371,7 @@ describe("Server Actions", () => {
         new Error("Network error"),
       );
 
-      const result = await fetchCreationRequestByUser(1);
+      const result = await fetchCreationRequestByUser();
 
       expect(result).toBeNull();
       expect(consoleError).toHaveBeenCalledWith(
@@ -1369,7 +1390,7 @@ describe("Server Actions", () => {
           }),
       });
 
-      await fetchCreationRequestByUser(5);
+      await fetchCreationRequestByUser();
 
       const fetchCall = (global.fetch as jest.Mock).mock.calls[0][0];
       expect(fetchCall).toContain("filters");
@@ -1423,7 +1444,7 @@ describe("Server Actions", () => {
           }),
       });
 
-      const result = await fetchCreationRequestByUser(1);
+      const result = await fetchCreationRequestByUser();
 
       expect(result).toBeTruthy();
       expect(result?.id).toBe(1);
@@ -1438,7 +1459,7 @@ describe("Server Actions", () => {
           }),
       });
 
-      await fetchCreationRequestByUser(1);
+      await fetchCreationRequestByUser();
 
       expect(global.fetch).toHaveBeenCalledWith(
         expect.any(String),
@@ -1457,7 +1478,7 @@ describe("Server Actions", () => {
           }),
       });
 
-      await fetchCreationRequestByUser(1);
+      await fetchCreationRequestByUser();
 
       expect(global.fetch).toHaveBeenCalledWith(
         expect.any(String),
@@ -1629,7 +1650,6 @@ describe("Server Actions", () => {
       await createCreationRequest({
         motivation: "m",
         dropletIdea: "d",
-        user: 1,
         voyageNodeId: 9,
       });
 
@@ -1643,7 +1663,10 @@ describe("Server Actions", () => {
         voyageNode: "doc9",
       });
       expect(body.data.voyageNodeId).toBeUndefined();
-      expect(resolveDocumentId).toHaveBeenCalledWith("authorized-users", 1);
+      expect(resolveDocumentId).toHaveBeenCalledWith("authorized-users", {
+        id: 1,
+        documentId: undefined,
+      });
       expect(resolveDocumentId).toHaveBeenCalledWith("voyage-nodes", 9);
     });
 
@@ -1656,7 +1679,6 @@ describe("Server Actions", () => {
       const result = await createCreationRequest({
         motivation: "m",
         dropletIdea: "d",
-        user: 1,
         voyageNodeId: 9,
       });
 
@@ -1700,6 +1722,43 @@ describe("Server Actions", () => {
         "http://localhost:1337/api/creation-requests/doc123",
       );
     });
+
+    it.each([
+      [
+        "returns ok:false",
+        () => ({ ok: false, error: "Node is not unclaimed" }),
+      ],
+      ["throws", () => Promise.reject(new Error("boom"))],
+    ])(
+      "approveCreationRequest reports a node that was not claimed when the claim %s",
+      async (_name, claim) => {
+        jest.spyOn(console, "error").mockImplementation();
+        jest
+          .mocked(claimNodeForUser)
+          .mockImplementation(claim as () => Promise<never>);
+        (global.fetch as jest.Mock)
+          .mockResolvedValueOnce(
+            ok({ data: { attributes: { roles: { data: [{ id: 2 }] } } } }),
+          )
+          .mockResolvedValueOnce(ok({ data: [{ id: 2 }] }))
+          .mockResolvedValueOnce(
+            ok({
+              data: { attributes: { voyageNode: { data: { id: 9 } } } },
+            }),
+          )
+          .mockResolvedValueOnce(ok({}));
+
+        const result = await approveCreationRequest("123", 7);
+
+        expect(claimNodeForUser).toHaveBeenCalledWith(9, 7);
+        expect(result.ok).toBe(false);
+        expect(result.error).toContain("voyage node was not claimed");
+        // The role and delete already happened, so caches still refresh.
+        expect(mockedRevalidateTag).toHaveBeenCalledWith(
+          CACHE_TAGS.creationRequests,
+        );
+      },
+    );
 
     it("approveCreationRequest returns the old fetch-failure result when the user is missing", async () => {
       const consoleError = jest.spyOn(console, "error").mockImplementation();

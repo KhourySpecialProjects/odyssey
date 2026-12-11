@@ -1,23 +1,7 @@
 import type { ClientSafeProvider } from "next-auth/react";
+import { authBaseUrl } from "./callback-url";
 import { authOptions } from "./options";
-
-/**
- * next-auth's API base URL, resolved the way next-auth v4 does
- * (utils/parse-url.js): NEXTAUTH_URL, defaulting to
- * http://localhost:3000/api/auth, with a bare "/" path meaning "/api/auth".
- */
-function authBaseUrl(nextAuthUrl = process.env.NEXTAUTH_URL): string {
-  const fallback = new URL("http://localhost:3000/api/auth");
-  const raw =
-    nextAuthUrl && !nextAuthUrl.startsWith("http")
-      ? `https://${nextAuthUrl}`
-      : nextAuthUrl;
-  const url = new URL(raw || fallback);
-  const path = (
-    url.pathname === "/" ? fallback.pathname : url.pathname
-  ).replace(/\/$/, "");
-  return `${url.origin}${path}`;
-}
+import { TEST_SIGNIN_PROVIDER_ID } from "./test-signin";
 
 /**
  * Server-only. Returns the same map as next-auth's `getProviders()`, built
@@ -35,6 +19,8 @@ export function getLoginProviders(): Record<string, ClientSafeProvider> {
 
   for (const provider of authOptions.providers) {
     const id = provider.options?.id ?? provider.id;
+    // Playwright signs in through the callback; the page never offers it.
+    if (id === TEST_SIGNIN_PROVIDER_ID) continue;
     providers[id] = {
       id,
       name: provider.options?.name ?? provider.name,

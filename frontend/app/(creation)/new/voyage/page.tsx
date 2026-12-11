@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { isAuthorizedUserAdmin, isAuthorizedUserFaculty } from "@/lib/utils";
-import { getPlaylists } from "@/lib/requests/playlist";
+import { getPlaylists } from "@/lib/requests/playlist-reads";
 import { getDroplets } from "@/lib/requests/droplet";
 import { VoyageForm } from "@/components/voyages/voyage-form";
 import { getCachedUser } from "@/lib/requests/cached";

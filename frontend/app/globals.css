@@ -5,46 +5,204 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
-  }
-}
-
-/* Theme colors (HSL channels) behind the `background`, `foreground`,
-   `primary`, `secondary` and `destructive` Tailwind colors, plus the page
-   base colors. Formerly injected by the @lemonsqueezy/wedges plugin. */
+/* Shared colour tokens. Themed values are RGB channels (`rgb(var(--x) / <alpha-value>)`);
+   tokens that carry their own alpha are full colours. Light on :root, dark on .dark. */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 12% 8%;
-    --primary: 255 80% 60%;
-    --primary-300: 255 80% 76%;
-    --primary-500: 255 80% 60%;
-    --primary-600: 255 80% 52%;
-    --secondary: 240 12% 8%;
-    --destructive: 345 90% 60%;
+    color-scheme: light;
+    --bg-canvas: 255 255 255;
+    --bg-surface: 255 255 255;
+    --bg-subtle: 241 245 249;
+    --bg-muted: 226 232 240;
+    --bg-raised: 255 255 255;
+    --bg-overlay: rgba(15, 23, 42, 0.5);
+    --text: 15 23 42;
+    --text-muted: 71 85 105;
+    /* text-subtle: only on canvas, surface or raised (below 4.5:1 on bg-subtle/bg-muted). */
+    --text-subtle: 100 116 139;
+    --text-ink: 12 51 84;
+    --text-on-accent: 255 255 255;
+    --border: 226 232 240;
+    --border-strong: 203 213 225;
+    --border-input: 123 139 161;
+    --accent: 45 117 151;
+    --accent-hover: 38 95 124;
+    --accent-active: 32 79 102;
+    --accent-text: 45 117 151;
+    --accent-text-hover: 31 84 112;
+    --accent-strong-text: 29 74 98;
+    --accent-soft: #eef7fb;
+    --accent-soft-border: #aed8ea;
+    --focus: 45 117 151;
+    --success: 4 120 87;
+    --success-icon: 5 150 105;
+    --success-soft: #ecfdf5;
+    --success-border: #a7f3d0;
+    --warning: 180 83 9;
+    --warning-icon: 217 119 6;
+    --warning-soft: #fffbeb;
+    --warning-border: #fde68a;
+    --danger: 185 28 28;
+    --danger-icon: 220 38 38;
+    --danger-soft: #fef2f2;
+    --danger-border: #fecaca;
+    --danger-fill: 220 38 38;
+    --danger-fill-hover: 185 28 28;
+    --info: 3 105 161;
+    --info-icon: 2 132 199;
+    --info-soft: #f0f9ff;
+    --info-border: #bae6fd;
+    --fa-technical: 37 99 235;
+    --fa-professional: 79 70 229;
+    --fa-personal: 5 150 105;
+    --sea: 242 248 251;
+    --sea-route: 156 197 216;
+    --island-water: 214 236 245;
+    --island-land: 238 247 251;
+    --island-edge: 174 216 234;
+    --island-path: 203 213 225;
+    --island-path-done: 45 117 151;
+    --island-current: 45 117 151;
+    --island-done: 5 150 105;
+    --island-locked: 148 163 184;
+    --island-label: 12 51 84;
+    --island-tree: 52 150 120;
+    --island-sand: 253 230 138;
+    --island-shore: 255 255 255;
+    --island-flag: 220 38 38;
+    --island-node: 255 255 255;
+    --island-node-ring: 45 117 151;
+    --island-shadow: 15 23 42;
+    --island-glow: 125 191 220;
+    --avatar-brand-bg: #d6ecf5;
+    --avatar-brand-fg: 29 74 98;
+    --avatar-indigo-bg: #e0e7ff;
+    --avatar-indigo-fg: 55 48 163;
+    --avatar-emerald-bg: #d1fae5;
+    --avatar-emerald-fg: 6 95 70;
+    --avatar-amber-bg: #fef3c7;
+    --avatar-amber-fg: 146 64 14;
+    --code-bg: 246 248 250;
+    --code-border: 208 215 222;
+    --code-text: 36 41 47;
+    /* code-ln: #57606a (5.4:1); the prototype's #6e7781 is 4.27:1. */
+    --code-ln: 87 96 106;
+    --inline-code-bg: 238 247 251;
+    --inline-code-text: 29 74 98;
+    --tok-keyword: 207 34 46;
+    --tok-string: 10 48 105;
+    --tok-number: 5 80 174;
+    --tok-comment: 87 96 106;
+    --tok-fn: 130 80 223;
+    --hl-yellow: rgba(250, 204, 21, 0.35);
+    --hl-green: rgba(74, 222, 128, 0.3);
+    --hl-blue: rgba(125, 191, 220, 0.4);
+    --hl-pink: rgba(244, 114, 182, 0.3);
+    --inverse-bg: 15 23 42;
+    --inverse-text: 248 250 252;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
+    --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+  }
+
+  /* Mentor uses the brand scale. .mentor-on-white keeps the light values on a surface
+     that stays white in dark mode, such as the lesson's selection toolbar.
+     Before .dark, which overrides them on the page. */
+  :root,
+  .mentor-on-white {
+    --mentor: 199 54% 38%;
+    --mentor-text: 200 55% 26%;
+    --mentor-soft: 198 53% 96%;
+    --mentor-line: 198 54% 80%;
+    --onboarding: 198 53% 39%;
   }
 
   .dark {
-    --background: 240 12% 8%;
-    --foreground: 0 0% 100%;
-    --primary: 255 80% 68%;
-    --primary-600: 255 80% 60%;
-    --secondary: 0 0% 100%;
+    color-scheme: dark;
+    --bg-canvas: 11 18 32;
+    --bg-surface: 15 24 41;
+    --bg-subtle: 24 37 59;
+    --bg-muted: 38 50 74;
+    --bg-raised: 18 29 49;
+    --bg-overlay: rgba(2, 6, 14, 0.7);
+    --text: 226 232 240;
+    --text-muted: 170 182 200;
+    --text-subtle: 138 153 174;
+    --text-ink: 230 241 248;
+    --text-on-accent: 255 255 255;
+    --border: 34 48 71;
+    --border-strong: 51 65 90;
+    --border-input: 100 116 139;
+    --accent: 45 117 151;
+    --accent-hover: 38 95 124;
+    --accent-active: 42 106 137;
+    --accent-text: 108 192 224;
+    --accent-text-hover: 143 208 232;
+    --accent-strong-text: 174 216 234;
+    --accent-soft: rgba(74, 171, 207, 0.14);
+    --accent-soft-border: rgba(74, 171, 207, 0.42);
+    --focus: 125 191 220;
+    --success: 52 211 153;
+    --success-icon: 52 211 153;
+    --success-soft: rgba(52, 211, 153, 0.12);
+    --success-border: rgba(52, 211, 153, 0.35);
+    --warning: 251 191 36;
+    --warning-icon: 251 191 36;
+    --warning-soft: rgba(251, 191, 36, 0.12);
+    --warning-border: rgba(251, 191, 36, 0.35);
+    --danger: 248 113 113;
+    --danger-icon: 248 113 113;
+    --danger-soft: rgba(248, 113, 113, 0.12);
+    --danger-border: rgba(248, 113, 113, 0.35);
+    --info: 56 189 248;
+    --info-icon: 56 189 248;
+    --info-soft: rgba(56, 189, 248, 0.12);
+    --info-border: rgba(56, 189, 248, 0.35);
+    --fa-technical: 96 165 250;
+    --fa-professional: 129 140 248;
+    --fa-personal: 52 211 153;
+    --sea: 15 27 45;
+    --sea-route: 58 95 120;
+    --island-current: 108 192 224;
+    --island-done: 52 211 153;
+    --avatar-brand-bg: rgba(74, 171, 207, 0.22);
+    --avatar-brand-fg: 174 216 234;
+    --avatar-indigo-bg: rgba(129, 140, 248, 0.22);
+    --avatar-indigo-fg: 199 210 254;
+    --avatar-emerald-bg: rgba(52, 211, 153, 0.2);
+    --avatar-emerald-fg: 167 243 208;
+    --avatar-amber-bg: rgba(251, 191, 36, 0.2);
+    --avatar-amber-fg: 253 230 138;
+    --code-bg: 13 17 23;
+    --code-border: 48 54 61;
+    --code-text: 230 237 243;
+    --code-ln: 139 148 158;
+    --inline-code-bg: 22 48 64;
+    --inline-code-text: 174 216 234;
+    --tok-keyword: 255 123 114;
+    --tok-string: 165 214 255;
+    --tok-number: 121 192 255;
+    --tok-comment: 139 148 158;
+    --tok-fn: 210 168 255;
+    --hl-yellow: rgba(250, 204, 21, 0.28);
+    --hl-green: rgba(74, 222, 128, 0.24);
+    --hl-blue: rgba(125, 191, 220, 0.3);
+    --hl-pink: rgba(244, 114, 182, 0.24);
+    --inverse-bg: 226 232 240;
+    --inverse-text: 15 23 42;
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+    --mentor: 197 66% 65%;
+    --mentor-text: 198 54% 80%;
+    --mentor-soft: 200 45% 17%;
+    --mentor-line: 199 54% 38%;
+    --onboarding: 198 55% 55%;
   }
 
   html {
-    color: hsl(var(--foreground));
-    background-color: hsl(var(--background));
+    color: rgb(var(--text));
+    background-color: rgb(var(--bg-canvas));
   }
 }
 
@@ -54,9 +212,26 @@
   }
 }
 
+/* Links and images are natively draggable, and dropping one into an input or
+   the editor pastes its URL (ODY-472). Backstop for every link and image not
+   covered by draggable={false}. The BlockNote editor (drag handles, image
+   blocks) and the dnd-kit handles are not links or images, so they are
+   untouched; text selection is unaffected. */
+a:not(.ProseMirror a):not(.bn-container a),
+img:not(.ProseMirror img):not(.bn-container img) {
+  -webkit-user-drag: none;
+}
+
 *:not(.ProseMirror):not(.ProseMirror *)::selection {
   background: rgb(0, 120, 215); /* Blue highlight */
   color: white;
+}
+
+/* Highlight mode previews a selection in the mode's colour. */
+.mode-selection::selection,
+.mode-selection *::selection {
+  background: var(--mode-selection);
+  color: inherit;
 }
 
 /* Fix invisible text in the last selected table cell during cell selection.
@@ -80,42 +255,33 @@
   }
 }
 
-/* Apply the animation to the box */
-.sliding-notes-bar {
-  animation: slideInFromRight 300ms ease-out; /* ease-out for smooth animation */
+@keyframes slideOutToRight {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
-/* Ensure dark mode compatibility for prose and bg-sky-50 elements */
+/* Radix Presence keeps the panel mounted until the close animation ends. */
+.sliding-notes-bar[data-state="open"] {
+  animation: slideInFromRight 300ms ease-out;
+}
+
+.sliding-notes-bar[data-state="closed"] {
+  animation: slideOutToRight 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sliding-notes-bar {
+    animation: none !important;
+  }
+}
+
+/* Callout lists follow the text tokens in both themes */
 .callout-bullet-list li::marker {
-  color: #334155;
-}
-
-/* Fix for invisible text in dark mode (non-code elements only).
-   Code blocks handle their own dark-mode colors via .dark .hljs below. */
-.dark .prose blockquote,
-.dark .prose blockquote *,
-.dark .bg-sky-50,
-.dark .bg-sky-50 * {
-  color: white;
-}
-
-/* Prevent the global dark-mode color override from breaking Sandpack/CodeMirror syntax highlighting */
-.dark .sp-wrapper pre,
-.dark .sp-wrapper pre *,
-.dark .sp-wrapper code,
-.dark .sp-wrapper code * {
-  color: unset;
-}
-
-/* Specific fix for callout bullet list items in dark mode */
-.dark .callout-bullet-list li {
-  color: #334155;
-}
-
-/* Dark background for sky-50 elements */
-.dark .bg-sky-50,
-.dark [class*="bg-sky-50"] {
-  background-color: rgb(15 23 42) !important;
+  color: rgb(var(--text-muted));
 }
 
 @keyframes slideInLeft {
@@ -182,18 +348,11 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
 .prose :where(code):not(:where([class~="not-prose"] *)):not(:where(pre *)) {
   padding: 0.15em 0.35em;
   border-radius: 4px;
-  border: 1px solid #e0e0e0;
-  background-color: #f8f8f8;
+  border: 1px solid rgb(var(--border));
+  background-color: rgb(var(--inline-code-bg));
   font-size: 0.9em;
-  color: #e01e5a;
+  color: rgb(var(--inline-code-text));
   font-weight: inherit;
-}
-.dark
-  .prose
-  :where(code):not(:where([class~="not-prose"] *)):not(:where(pre *)) {
-  border-color: #4a4a4a;
-  background-color: #2d2d2d;
-  color: #e06b85;
 }
 
 /* Lesson highlights (generic-block-renderer.tsx). A highlight is one piece
@@ -227,18 +386,41 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   text-underline-offset: 0.2em;
 }
 
+/* Mentor: a cited passage flashes when its Source is pressed */
+::highlight(mentor-source) {
+  background-color: #fef08a;
+  /* Highlighted text is always black, so this reads in both themes */
+  color: #000;
+}
+.mentor-source--flash {
+  outline: 2px solid hsl(var(--mentor));
+  outline-offset: 2px;
+}
+
 /* Review comments (ODY-806), as the redesign prototype draws them
    (ui-redesign/comments.css): teal is what the reviewer is doing, amber only
    marks a comment. Marks are drawn by lib/anchors. */
+/* Shared with lesson notes (ODY-1015): the --rc-* below point at these */
 :root {
-  --rc-accent: #2d7597;
+  --mark-accent: #2d7597;
+  --mark-accent-soft-border: #aed8ea;
+  --mark-wash: rgba(45, 117, 151, 0.07);
+  --mark-tint-strong: rgba(245, 158, 11, 0.38);
+}
+.dark {
+  --mark-accent-soft-border: rgba(74, 171, 207, 0.42);
+  --mark-wash: rgba(125, 191, 220, 0.09);
+  --mark-tint-strong: rgba(251, 191, 36, 0.36);
+}
+:root {
+  --rc-accent: var(--mark-accent);
   --rc-accent-text: #2d7597;
   --rc-accent-soft: #eef7fb;
-  --rc-accent-soft-border: #aed8ea;
-  --rc-wash: rgba(45, 117, 151, 0.07);
+  --rc-accent-soft-border: var(--mark-accent-soft-border);
+  --rc-wash: var(--mark-wash);
   --rc-caret-glow: rgba(45, 117, 151, 0.32);
   --rc-tint: rgba(245, 158, 11, 0.2);
-  --rc-tint-strong: rgba(245, 158, 11, 0.38);
+  --rc-tint-strong: var(--mark-tint-strong);
   --rc-tint-line: #b45309;
   --rc-draft: rgba(45, 117, 151, 0.16);
   --rc-subtle: #64748b;
@@ -246,11 +428,11 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
 .dark {
   --rc-accent-text: #6cc0e0;
   --rc-accent-soft: rgba(74, 171, 207, 0.14);
-  --rc-accent-soft-border: rgba(74, 171, 207, 0.42);
-  --rc-wash: rgba(125, 191, 220, 0.09);
+  --rc-accent-soft-border: var(--mark-accent-soft-border);
+  --rc-wash: var(--mark-wash);
   --rc-caret-glow: rgba(125, 191, 220, 0.45);
   --rc-tint: rgba(251, 191, 36, 0.2);
-  --rc-tint-strong: rgba(251, 191, 36, 0.36);
+  --rc-tint-strong: var(--mark-tint-strong);
   --rc-tint-line: #fbbf24;
   --rc-draft: rgba(125, 191, 220, 0.2);
   --rc-subtle: #8a99ae;
@@ -277,17 +459,27 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   background-color: var(--rc-tint-strong);
 }
 /* Picked in the panel (ODY-849): a ring that stays, and a one-off flash */
-.review-mark--focus:not(.anchor-badge) {
+.review-mark--focus:not(.anchor-badge),
+.lesson-mark--lit:not(.anchor-badge) {
   outline: 2px solid var(--rc-accent);
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .review-mark--flash {
+  .review-mark--flash,
+  .lesson-mark--flash {
     animation: review-flash 600ms ease-out;
   }
   @keyframes review-flash {
     from {
-      background-color: var(--rc-tint-strong);
+      background-color: var(--mark-tint-strong);
+    }
+  }
+  .mentor-source--flash {
+    animation: mentor-source-flash 1.5s ease-out forwards;
+  }
+  @keyframes mentor-source-flash {
+    to {
+      outline-color: transparent;
     }
   }
 }
@@ -301,6 +493,12 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
 .review-mark--draft {
   background-color: var(--rc-draft);
   border-bottom: 2px solid var(--rc-accent);
+}
+/* A scan's spelling flag, opened from the scan page (ODY-913, hooks/use-scan-target.ts) */
+::highlight(scan-spelling) {
+  background-color: #fef3c7;
+  text-decoration: underline wavy #d97706;
+  text-decoration-thickness: 1.5px;
 }
 /* AI findings (ODY-849): band colours mirror lib/review-panel/colors.ts */
 .review-finding--good {
@@ -355,7 +553,8 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   content: attr(data-badge);
 }
 /* Comment tags step back while findings show */
-main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
+[data-review-panel]:has(.review-finding)
+  .rc-tag:not(:hover):not(:focus-visible) {
   opacity: 0.45;
 }
 /* A comment at a spot: its letters have no line, only the caret beside them,
@@ -516,15 +715,34 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .hljs {
   background: transparent;
 }
+/* Typography defaults pre text to light grey; the code tokens set it for both themes. */
 .prose pre {
-  background-color: #f6f8fa;
-  border: 1px solid #e1e4e8;
-  color: #24292e; /* Typography's --tw-prose-pre-code defaults to light gray for dark bg; override for our light bg */
+  background-color: rgb(var(--code-bg));
+  border: 1px solid rgb(var(--code-border));
+  color: rgb(var(--code-text));
 }
-.dark .prose pre {
-  background-color: #161b22;
-  border-color: #30363d;
-  color: #c9d1d9; /* Restore readable light text for dark background */
+
+/* The five token colours, one rule set for both themes */
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ {
+  color: rgb(var(--tok-keyword));
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-meta .hljs-string {
+  color: rgb(var(--tok-string));
+}
+.hljs-number,
+.hljs-literal {
+  color: rgb(var(--tok-number));
+}
+.hljs-title.function_ {
+  color: rgb(var(--tok-fn));
 }
 
 /* github.css was designed for #ffffff — three of its token colors fall
@@ -543,7 +761,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .hljs-comment,
 .hljs-code,
 .hljs-formula {
-  color: #57606a; /* was #6a737d (4.1:1) → now 5.4:1 */
+  color: rgb(var(--tok-comment));
 }
 
 /* driver.js tour — custom popover styling */
@@ -559,7 +777,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 }
 
 .draft-tour-popover .driver-popover-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #111827;
   margin-bottom: 6px;
@@ -568,7 +786,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 }
 
 .draft-tour-popover .driver-popover-description {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #4b5563;
   line-height: 1.6;
   text-align: left;
@@ -581,7 +799,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 }
 
 .draft-tour-popover .driver-popover-progress-text {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #9ca3af;
 }
 
@@ -589,7 +807,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .draft-tour-popover .driver-popover-prev-btn,
 .draft-tour-popover .driver-popover-done-btn {
   border-radius: 7px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500 !important;
   padding: 6px 14px;
   border: none;
@@ -621,7 +839,7 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 
 .draft-tour-popover .driver-popover-close-btn {
   color: #9ca3af;
-  font-size: 18px;
+  font-size: 1.125rem;
   top: 14px;
   right: 14px;
 }
@@ -630,53 +848,32 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
   color: #374151;
 }
 
-/* Dark-mode syntax highlighting: github-dark token colors.
-   These override the github.css light theme imported at the top.
-   Placed last so they win on equal specificity. */
+/* Dark-mode syntax highlighting: github-dark colours for tokens without a shared token. */
 .dark .hljs {
-  color: #c9d1d9;
+  color: rgb(var(--code-text));
   background: transparent;
-}
-.dark .hljs-doctag,
-.dark .hljs-keyword,
-.dark .hljs-meta .hljs-keyword,
-.dark .hljs-template-tag,
-.dark .hljs-template-variable,
-.dark .hljs-type,
-.dark .hljs-variable.language_ {
-  color: #ff7b72;
 }
 .dark .hljs-title,
 .dark .hljs-title.class_,
-.dark .hljs-title.class_.inherited__,
-.dark .hljs-title.function_ {
-  color: #d2a8ff;
+.dark .hljs-title.class_.inherited__ {
+  color: rgb(var(--tok-fn));
 }
 .dark .hljs-attr,
 .dark .hljs-attribute,
-.dark .hljs-literal,
 .dark .hljs-meta,
-.dark .hljs-number,
 .dark .hljs-operator,
 .dark .hljs-variable,
 .dark .hljs-selector-attr,
 .dark .hljs-selector-class,
 .dark .hljs-selector-id {
-  color: #79c0ff;
+  color: rgb(var(--tok-number));
 }
-.dark .hljs-regexp,
-.dark .hljs-string,
-.dark .hljs-meta .hljs-string {
-  color: #a5d6ff;
+.dark .hljs-variable.language_ {
+  color: rgb(var(--tok-keyword));
 }
 .dark .hljs-built_in,
 .dark .hljs-symbol {
   color: #ffa657;
-}
-.dark .hljs-code,
-.dark .hljs-comment,
-.dark .hljs-formula {
-  color: #8b949e;
 }
 .dark .hljs-name,
 .dark .hljs-quote,
@@ -709,4 +906,121 @@ main:has(.review-finding) .rc-tag:not(:hover):not(:focus-visible) {
 .dark .hljs-deletion {
   color: #ffdcd7;
   background-color: #67060c;
+}
+
+/* Explore card colours (ODY-1046). One scoped class per focus area and type
+   (`cov-personal-skill` …), using ODY-1032's palettes: technical is
+   periwinkle (knowledge) and blue-green (skill), professional lavender and pink,
+   personal sage and sand. Children use bg-cov-sea, text-cov-ink etc. Ink
+   colours the badge icon on its raised disc. Identity only: never a progress
+   or status signal. Light on the class, dark under .dark. */
+@layer base {
+  .cov-personal-skill {
+    --cov-sea: 253 244 222;
+    --cov-shallow: 248 226 173;
+    --cov-land: 232 172 69;
+    --cov-core: 201 138 30;
+    --cov-ink: 110 71 6;
+  }
+  .cov-personal-knowledge {
+    --cov-sea: 239 245 228;
+    --cov-shallow: 217 233 191;
+    --cov-land: 171 203 124;
+    --cov-core: 132 173 80;
+    --cov-ink: 69 97 27;
+  }
+  .cov-professional-skill {
+    --cov-sea: 252 234 242;
+    --cov-shallow: 246 204 222;
+    --cov-land: 236 159 192;
+    --cov-core: 218 111 157;
+    --cov-ink: 138 36 86;
+  }
+  .cov-professional-knowledge {
+    --cov-sea: 238 235 251;
+    --cov-shallow: 214 208 246;
+    --cov-land: 171 159 240;
+    --cov-core: 132 116 229;
+    --cov-ink: 68 52 166;
+  }
+  .cov-technical-skill {
+    --cov-sea: 228 242 248;
+    --cov-shallow: 197 228 241;
+    --cov-land: 134 203 169;
+    --cov-core: 79 165 132;
+    --cov-ink: 29 93 120;
+  }
+  .cov-technical-knowledge {
+    --cov-sea: 232 237 248;
+    --cov-shallow: 204 216 239;
+    --cov-land: 150 174 219;
+    --cov-core: 109 139 198;
+    --cov-ink: 45 74 130;
+  }
+  .dark .cov-personal-skill {
+    --cov-sea: 42 34 15;
+    --cov-shallow: 69 56 26;
+    --cov-land: 160 125 50;
+    --cov-core: 194 151 60;
+    --cov-ink: 255 224 160;
+  }
+  .dark .cov-personal-knowledge {
+    --cov-sea: 27 36 18;
+    --cov-shallow: 45 59 28;
+    --cov-land: 109 140 62;
+    --cov-core: 134 168 77;
+    --cov-ink: 214 234 176;
+  }
+  .dark .cov-professional-skill {
+    --cov-sea: 43 22 35;
+    --cov-shallow: 74 36 56;
+    --cov-land: 168 80 122;
+    --cov-core: 200 101 149;
+    --cov-ink: 255 195 221;
+  }
+  .dark .cov-professional-knowledge {
+    --cov-sea: 27 25 52;
+    --cov-shallow: 44 39 84;
+    --cov-land: 106 92 192;
+    --cov-core: 129 115 222;
+    --cov-ink: 212 204 255;
+  }
+  .dark .cov-technical-skill {
+    --cov-sea: 16 41 58;
+    --cov-shallow: 23 64 90;
+    --cov-land: 46 127 98;
+    --cov-core: 61 156 121;
+    --cov-ink: 169 222 242;
+  }
+  .dark .cov-technical-knowledge {
+    --cov-sea: 19 28 48;
+    --cov-shallow: 31 45 74;
+    --cov-land: 79 106 159;
+    --cov-core: 106 134 191;
+    --cov-ink: 196 211 242;
+  }
+}
+
+/* Shared by every cover so all islands belong to one chart (ODY-1040). On
+   :root and .dark, not a class, so Tailwind never purges them. The flag is
+   the achievement amber; card colour stays identity only. */
+:root {
+  --cov-sand: 244 229 192;
+  --cov-flag: 249 168 37;
+}
+.dark {
+  --cov-sand: 125 109 75;
+  --cov-flag: 251 191 36;
+}
+
+/* Emblem drawn as a mask filled with the card's ink, on the `sea` field only
+   (never on `land`, where ink can drop below 3:1 in dark). Set
+   --emblem: url("data:image/svg+xml,…") inline from the sanitized emblem
+   (or the focus-area icon). */
+@layer utilities {
+  .cov-emblem {
+    -webkit-mask: var(--emblem) center / contain no-repeat;
+    mask: var(--emblem) center / contain no-repeat;
+    background-color: rgb(var(--cov-ink));
+  }
 }

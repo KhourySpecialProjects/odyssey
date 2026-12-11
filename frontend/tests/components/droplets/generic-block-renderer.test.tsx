@@ -11,6 +11,7 @@ import { HighlightLayer } from "@/components/droplets/lessons/highlight-layer";
 import hljs from "highlight.js/lib/core";
 import katex from "katex";
 import { Highlight } from "@/types";
+import { useHighlightModeStore } from "@/stores/highlight-mode-store";
 
 // The renderer lazy-loads ./highlighter, which configures the real
 // highlight.js/lib/core (shared with this file) and fetches grammars on demand.
@@ -119,6 +120,9 @@ describe("GenericBlockRenderer", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    useHighlightModeStore.setState({ color: "#fff300", on: false });
     window.getSelection()?.removeAllRanges();
 
     // JSDOM has no layout, so give selections a place on the page
@@ -891,6 +895,25 @@ describe("GenericBlockRenderer", () => {
       expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
     });
 
+    it("preselects the last picked colour next time", async () => {
+      const first = render(
+        <GenericBlockRenderer {...defaultProps} block={sqlBlock} />,
+      );
+      selectText(first.container, "SQL");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Highlight Green" }),
+      );
+      first.unmount();
+
+      const second = render(
+        <GenericBlockRenderer {...defaultProps} block={sqlBlock} />,
+      );
+      selectText(second.container, "SQL");
+      expect(
+        await screen.findByRole("button", { name: "Highlight Green" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+
     it("works from the keyboard: Tab reaches the toolbar, arrows move, Enter applies", async () => {
       const user = userEvent.setup();
       const { container } = render(
@@ -1008,6 +1031,81 @@ describe("GenericBlockRenderer", () => {
 
       expect(defaultProps.onDeleteHighlight).toHaveBeenCalledWith([7]);
       expect(defaultProps.onHighlight).not.toHaveBeenCalled();
+    });
+
+    it("Explain sends the selected text and keeps the selection and toolbar, with no highlight", async () => {
+      const onExplain = jest.fn();
+      const { container } = render(
+        <GenericBlockRenderer
+          {...defaultProps}
+          block={sqlBlock}
+          onExplain={onExplain}
+        />,
+      );
+
+      selectText(container, "SQL");
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Explain with Mentor" }),
+      );
+
+      expect(onExplain).toHaveBeenCalledWith("SQL");
+      expect(defaultProps.onHighlight).not.toHaveBeenCalled();
+      expect(screen.getByRole("toolbar")).toBeInTheDocument();
+      expect(window.getSelection()?.toString()).toBe("SQL");
+    });
+
+    it("Explain on a clicked highlight keeps focus on Explain, and the toolbar follows the highlight as the lesson reflows", async () => {
+      // JSDOM has no ResizeObserver: this one reports a reflow on demand
+      let reflow = () => {};
+      const realObserver = global.ResizeObserver;
+      global.ResizeObserver = class {
+        constructor(callback: ResizeObserverCallback) {
+          reflow = () => callback([], this as unknown as ResizeObserver);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      try {
+        const onExplain = jest.fn();
+        const { container } = render(
+          <GenericBlockRenderer
+            {...defaultProps}
+            block={sqlBlock}
+            highlights={[
+              makeHighlight({ id: 7, position: { start: 6, end: 9 } }),
+            ]}
+            onExplain={onExplain}
+          />,
+        );
+        const [piece] = pieces(container, 7) as HTMLElement[];
+        fireEvent.click(piece);
+        const explain = screen.getByRole("button", {
+          name: "Explain with Mentor",
+        });
+        explain.focus();
+        await userEvent.keyboard("{Enter}");
+
+        expect(onExplain).toHaveBeenCalledWith("SQL");
+        expect(explain).toHaveFocus();
+
+        // A panel opens beside the lesson: the highlight is now lower down
+        jest.spyOn(piece, "getBoundingClientRect").mockReturnValue({
+          top: 300,
+          bottom: 320,
+          left: 50,
+          right: 80,
+          width: 30,
+          height: 20,
+          x: 50,
+          y: 300,
+          toJSON: () => ({}),
+        } as DOMRect);
+        act(() => reflow());
+        expect(screen.getByRole("toolbar").style.top).toBe("292px");
+      } finally {
+        global.ResizeObserver = realObserver;
+      }
     });
   });
 

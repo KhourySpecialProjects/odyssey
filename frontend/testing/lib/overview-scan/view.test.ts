@@ -1,11 +1,19 @@
 import { RULES_VERSION } from "@/lib/overview-scan/config";
-import { DROPLET_SECTIONS, buildScanView } from "@/lib/overview-scan/view";
+import {
+  DROPLET_SECTIONS,
+  applyDismissals,
+  buildScanView,
+  flagKeyId,
+  scanFlagDomId,
+} from "@/lib/overview-scan/view";
 import type {
   Check,
   CheckResult,
   Flag,
   OverviewScan,
   RuleResult,
+  ScanDismissal,
+  ScanFlagKey,
 } from "@/lib/overview-scan/types";
 
 const rule = (id: string) => ({ id, text: `Rule ${id}`, run: () => [] });
@@ -17,11 +25,16 @@ const check = (id: string, group: Check["group"], ruleIds = ["a"]): Check => ({
   scope: "s",
   rules: ruleIds.map(rule),
 });
-const flag = (partId: string, blockId: string | null = null): Flag => ({
+const flag = (
+  partId: string,
+  blockId: string | null = null,
+  words?: string[],
+): Flag => ({
   partId,
   blockId,
   message: "msg",
   severity: "warn",
+  ...(words && { words }),
 });
 const ruleResult = (
   id: string,
@@ -58,8 +71,12 @@ const LESSONS = [
   { id: 11, name: "First", slug: "first" },
   { id: 12, name: "Second", slug: "second" },
 ];
-const build = (scan: OverviewScan | null, checks: readonly Check[] = CHECKS) =>
-  buildScanView({ checks, scan, lessons: LESSONS, slug: "drop" });
+const build = (
+  scan: OverviewScan | null,
+  checks: readonly Check[] = CHECKS,
+  contentHash?: string,
+) =>
+  buildScanView({ checks, scan, lessons: LESSONS, contentHash, slug: "drop" });
 const allChecks = (v: ReturnType<typeof build>) =>
   v.columns.flatMap((c) => c.checks);
 
@@ -201,7 +218,31 @@ describe("buildScanView", () => {
   });
 
   it.each([
-    ["a lesson", flag("12", "b1"), "Lesson 2 · Second", "/draft/d/drop/second"],
+    // A lesson link names its block and any words to highlight (ODY-913)
+    [
+      "a lesson",
+      flag("12", "b1"),
+      "Lesson 2 · Second",
+      "/draft/d/drop/second?block=b1",
+    ],
+    [
+      "a lesson's spelling",
+      flag("12", "b1", ["recieve", "don’t"]),
+      "Lesson 2 · Second",
+      "/draft/d/drop/second?block=b1&words=recieve%2Cdon%E2%80%99t",
+    ],
+    [
+      "a lesson name's spelling",
+      flag("12", null, ["Teh"]),
+      "Lesson 2 · Second",
+      "/draft/d/drop/second?block=title&words=Teh",
+    ],
+    [
+      "a whole-lesson flag",
+      flag("12"),
+      "Lesson 2 · Second",
+      "/draft/d/drop/second",
+    ],
     [
       "a mapped section",
       flag("droplet", "tags"),
@@ -235,33 +276,15 @@ describe("buildScanView", () => {
     expect(v.columns[0].checks[0].flagCount).toBe(1);
   });
 
-  // The scan ran at 15:04 UTC.
+  // ODY-878: compares the saved content hash with the current one
   it.each([
-    ["the droplet is newer", "2026-11-03T16:00:00.000Z", [], true],
-    [
-      "one lesson is newer",
-      "2026-11-03T10:00:00.000Z",
-      ["2026-11-03T10:00:00.000Z", "2026-11-03T16:00:00.000Z"],
-      true,
-    ],
-    [
-      "all are older or equal",
-      "2026-11-03T15:04:00.000Z",
-      ["2026-11-03T09:00:00.000Z"],
-      false,
-    ],
-    ["nothing has a date", undefined, [undefined], false],
-  ])("editedSince when %s", (_n, dropletUpdatedAt, lessonDates, expected) => {
-    const lessons = lessonDates.map((updatedAt, i) => ({
-      id: i,
-      name: "L",
-      slug: "l",
-      updatedAt,
-    }));
-    const args = { checks: CHECKS, lessons, dropletUpdatedAt, slug: "drop" };
-    expect(buildScanView({ ...args, scan: scanOf([]) }).editedSince).toBe(
-      expected,
-    );
+    ["the hashes match", "aaa", "aaa", false],
+    ["the hashes differ", "aaa", "bbb", true],
+    // Scans saved before the hash existed show nothing rather than guess
+    ["the scan has no hash", undefined, "bbb", false],
+  ])("editedSince when %s", (_n, saved, contentHash, expected) => {
+    const scan = scanOf([], { contentHash: saved });
+    expect(build(scan, CHECKS, contentHash).editedSince).toBe(expected);
   });
 
   it("says edited since when a flagged lesson no longer exists", () => {
@@ -290,9 +313,189 @@ describe("buildScanView", () => {
       checks: CHECKS,
       scan: null,
       lessons: [],
-      dropletUpdatedAt: "2030-01-01T00:00:00.000Z",
+      contentHash: "bbb",
       slug: "drop",
     });
     expect(v.editedSince).toBe(false);
+  });
+});
+
+describe("applyDismissals (ODY-905)", () => {
+  const msg = (
+    partId: string,
+    message: string,
+    severity: Flag["severity"] = "warn",
+  ): Flag => ({
+    partId,
+    blockId: "b",
+    message,
+    severity,
+  });
+  const dismissal = (
+    key: Partial<ScanFlagKey>,
+    dismissedAt = "2026-11-09T10:00:00.000Z",
+    dismissedBy: string | null = "Ada Lovelace",
+  ): ScanDismissal => ({
+    checkId: "c1",
+    ruleId: "a",
+    partId: "11",
+    blockId: "b",
+    message: "one",
+    ...key,
+    dismissedAt,
+    dismissedBy,
+  });
+  // c1 needs attention from two flags; s1 passes; m1 couldn't check; s2 not run
+  const view = () =>
+    build(
+      scanOf([
+        result("c1", "warn", [
+          ruleResult("a", "warn", [msg("11", "one"), msg("12", "two")]),
+        ]),
+        result("s1", "pass"),
+        result("m1", "unknown", [
+          ruleResult("a", "unknown", [
+            {
+              partId: "droplet",
+              blockId: null,
+              message: "failed",
+              severity: "unknown",
+            },
+          ]),
+        ]),
+      ]),
+    );
+  const checkOf = (v: ReturnType<typeof build>, id: string) =>
+    allChecks(v).find((c) => c.id === id)!;
+
+  it("changes nothing with no dismissals", () => {
+    expect(applyDismissals(view(), [])).toEqual(view());
+  });
+
+  it("matches only when all five fields are equal", () => {
+    const v = applyDismissals(view(), [
+      dismissal({ message: "One" }),
+      dismissal({ blockId: null }),
+      dismissal({ ruleId: "b" }),
+      dismissal({ checkId: "s1" }),
+      dismissal({ partId: "12" }),
+    ]);
+    expect(v).toEqual(view());
+  });
+
+  it("passes a check once all its flags are dismissed, and moves the count", () => {
+    const v = applyDismissals(view(), [
+      dismissal({}),
+      dismissal(
+        { partId: "12", message: "two" },
+        "2026-11-09T11:00:00.000Z",
+        null,
+      ),
+    ]);
+    const c1 = checkOf(v, "c1");
+    expect(c1).toMatchObject({
+      status: "pass",
+      savedStatus: "warn",
+      flagCount: 0,
+      dismissedCount: 2,
+    });
+    expect(c1.rules[0]).toMatchObject({ status: "pass", flags: [] });
+    expect(c1.rules[0].dismissed).toEqual([
+      expect.objectContaining({ message: "one", dismissedBy: "Ada Lovelace" }),
+      expect.objectContaining({ message: "two", dismissedBy: null }),
+    ]);
+    expect(v.counts).toEqual({
+      passed: 2,
+      needsAttention: 0,
+      couldNotCheck: 1,
+    });
+  });
+
+  it("keeps a check that still has a flag needing attention", () => {
+    const c1 = checkOf(applyDismissals(view(), [dismissal({})]), "c1");
+    expect(c1).toMatchObject({
+      status: "warn",
+      flagCount: 1,
+      dismissedCount: 1,
+    });
+  });
+
+  it("keeps warn when only a couldn't-check flag beside a warn flag is dismissed", () => {
+    const v = build(
+      scanOf([
+        result("c1", "warn", [
+          ruleResult("a", "warn", [
+            msg("11", "one"),
+            msg("11", "hmm", "unknown"),
+          ]),
+        ]),
+      ]),
+    );
+    const c1 = checkOf(
+      applyDismissals(v, [dismissal({ message: "hmm" })]),
+      "c1",
+    );
+    expect(c1.status).toBe("warn");
+  });
+
+  it("passes a rule that failed once its error flag is dismissed", () => {
+    const v = applyDismissals(view(), [
+      dismissal({
+        checkId: "m1",
+        partId: "droplet",
+        blockId: null,
+        message: "failed",
+      }),
+    ]);
+    expect(checkOf(v, "m1").status).toBe("pass");
+    expect(v.counts.couldNotCheck).toBe(0);
+  });
+
+  it("shows the earliest of two dismissals for one flag", () => {
+    const v = applyDismissals(view(), [
+      dismissal({}, "2026-11-09T12:00:00.000Z", "Grace Hopper"),
+      dismissal({}, "2026-11-09T09:00:00.000Z", "Ada Lovelace"),
+    ]);
+    expect(checkOf(v, "c1").rules[0].dismissed).toEqual([
+      expect.objectContaining({
+        dismissedBy: "Ada Lovelace",
+        dismissedAt: "2026-11-09T09:00:00.000Z",
+      }),
+    ]);
+  });
+
+  it("leaves a check that hasn't run alone", () => {
+    const v = applyDismissals(view(), [dismissal({ checkId: "s2" })]);
+    expect(checkOf(v, "s2")).toEqual(checkOf(view(), "s2"));
+  });
+});
+
+describe("flag keys", () => {
+  const key: ScanFlagKey = {
+    checkId: "c1",
+    ruleId: "a",
+    partId: "11",
+    blockId: "b",
+    message: "one",
+  };
+
+  it("puts each flag's key on its view", () => {
+    const v = build(
+      scanOf([
+        result("c1", "warn", [
+          ruleResult("a", "warn", [{ ...key, severity: "warn" }]),
+        ]),
+      ]),
+    );
+    expect(allChecks(v)[0].rules[0].flags[0].key).toEqual(key);
+  });
+
+  it("gives each flag a stable element id that differs when the key does", () => {
+    expect(scanFlagDomId(key)).toBe(scanFlagDomId({ ...key }));
+    expect(scanFlagDomId(key)).toMatch(/^scan-flag-[a-z0-9]+$/);
+    expect(scanFlagDomId(key)).not.toBe(
+      scanFlagDomId({ ...key, message: "two" }),
+    );
+    expect(flagKeyId(key)).not.toBe(flagKeyId({ ...key, blockId: null }));
   });
 });

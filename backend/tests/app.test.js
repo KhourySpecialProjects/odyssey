@@ -46,6 +46,16 @@ describe('Strapi boot', () => {
     expect(Array.isArray(res.body.data)).toBe(true);
   });
 
+  // Strapi 5.63+ answers 400 past arrayLimit; the frontend sends whole groups in `$in`.
+  it('accepts a REST $in list longer than 100 ids', async () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `filters[id][$in][${i}]=${i + 1}`);
+    const res = await request(strapi.server.httpServer)
+      .get(`/api/tags?${ids.join('&')}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+  });
+
   it('rejects GET /api/tags without a token', async () => {
     const res = await request(strapi.server.httpServer).get('/api/tags');
     expect([401, 403]).toContain(res.status);

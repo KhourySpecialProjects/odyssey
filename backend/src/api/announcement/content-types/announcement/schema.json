@@ -22,7 +22,8 @@
         "group",
         "kudos",
         "review_feedback",
-        "review_published"
+        "review_published",
+        "reminder"
       ],
       "required": true
     },
@@ -72,6 +73,16 @@
       "mappedBy": "announcement"
     },
     "readAt": {
+      "type": "datetime"
+    },
+    "reminderCount": {
+      "type": "integer",
+      "min": 0
+    },
+    "reminderSnoozedUntil": {
+      "type": "datetime"
+    },
+    "reminderMutedUntil": {
       "type": "datetime"
     }
   }

@@ -1,9 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { BASE_URL } from "../fixtures";
 
 test.describe("About Page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(`${BASE_URL}/about`);
+    await page.goto("/about");
   });
 
   test("displays About Odyssey heading and description", async ({ page }) => {
@@ -28,7 +27,7 @@ test.describe("About Page", () => {
 
 test.describe("About Page Navigation", () => {
   test("can navigate to About from landing page footer", async ({ page }) => {
-    await page.goto(BASE_URL);
+    await page.goto("/");
     await page.getByRole("link", { name: "About Odyssey" }).click();
     await expect(
       page.getByRole("heading", { name: "About Odyssey" }),

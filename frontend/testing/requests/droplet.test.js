@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth/session";
-import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user";
+import { getAuthorizedUserByEmail } from "@/lib/requests/authorized-user-server";
 import {
   createDroplet,
   createNewTag,
@@ -11,7 +11,6 @@ import {
   getDraftDroplets,
   getInReviewDroplets,
   getRandomFunFactDroplet,
-  updateDropletAverageRating,
   updateDropletFunFact,
   updateDroplet,
   archiveDroplet,
@@ -19,11 +18,14 @@ import {
   favoriteDroplet,
   getFavoritedDropletIds,
 } from "@/lib/requests/droplet";
-import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment";
+import { updateDropletAverageRating } from "@/lib/requests/droplet-rating";
+import { getEnrollmentByUserAndDroplet } from "@/lib/requests/enrollment-server";
 import { revalidateTag } from "next/cache";
 import { fetchAPI } from "@/lib/utils";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { makeEmptyResponse } from "@/lib/testing/mock-helpers";
+
+jest.mock("server-only", () => ({}));
 
 jest.mock("@/lib/requests/lesson", () => ({
   addLesson: jest.fn(),
@@ -34,8 +36,10 @@ jest.mock("@/lib/auth/require-role", () => ({
 }));
 
 jest.mock("@/lib/auth/review-freeze", () => ({
+  loadDropletForWrite: jest.fn(),
   checkDropletUpdate: jest.fn(),
   checkDropletContentWrite: jest.fn(),
+  checkDropletDelete: jest.fn(),
   checkPublishDraft: jest.fn(),
 }));
 
@@ -50,17 +54,44 @@ function allowReviewFreeze() {
     .requireMock("@/lib/auth/require-role")
     .requireRole.mockResolvedValue(ADMIN_GATE);
   const freeze = jest.requireMock("@/lib/auth/review-freeze");
+  freeze.loadDropletForWrite.mockResolvedValue({
+    id: 10,
+    documentId: "doc10",
+    name: "Original Droplet",
+    inReview: false,
+    status: "published",
+    originalDropletId: null,
+    ownerIds: [],
+  });
   freeze.checkDropletUpdate.mockResolvedValue({ ok: true });
   freeze.checkDropletContentWrite.mockResolvedValue({ ok: true });
+  freeze.checkDropletDelete.mockResolvedValue({
+    ok: true,
+    refuseInReview: false,
+    refusePublished: false,
+  });
   freeze.checkPublishDraft.mockResolvedValue({ ok: true });
 }
 allowReviewFreeze();
+
+/** Signs in as this user, a System Admin (these tests are about the request logic). */
+function signInAs(id) {
+  jest.requireMock("@/lib/auth/require-role").requireRole.mockResolvedValue({
+    ok: true,
+    user: { ...ADMIN_GATE.user, id, documentId: `doc${id}` },
+  });
+}
+function signedOut() {
+  jest
+    .requireMock("@/lib/auth/require-role")
+    .requireRole.mockResolvedValue({ ok: false, error: "unauthenticated" });
+}
 jest.mock("next/cache", () => ({
   revalidatePath: jest.fn(),
   revalidateTag: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -72,7 +103,7 @@ jest.mock("@/lib/requests/lesson-delete", () => ({
   deleteLessonRecord: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/enrollment", () => ({
+jest.mock("@/lib/requests/enrollment-server", () => ({
   getEnrollmentByUserAndDroplet: jest.fn(),
 }));
 
@@ -90,32 +121,18 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  allowReviewFreeze();
   getCurrentUser.mockResolvedValue({ email: "test@example.com" });
   getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
 });
 
 describe("deepDeleteDroplet", () => {
-  it("successfully deletes a droplet and revalidates tags", async () => {
-    const { fetchAPI } = require("@/lib/utils");
-    const {
-      deleteLessonRecord: deleteLessonMock,
-    } = require("@/lib/requests/lesson-delete");
+  const sent = () => {
+    const [url, init] = global.fetch.mock.calls[0];
+    return { url, method: init.method, body: JSON.parse(init.body) };
+  };
 
-    fetchAPI.mockResolvedValueOnce([
-      {
-        id: 123,
-        name: "Test Droplet",
-        lessons: [{ id: 1 }, { id: 2 }],
-        authorized_users: [{ id: 1 }],
-        tags: [],
-        prerequisites: [],
-        postrequisites: [],
-        nextSteps: [],
-        learningObjectives: [],
-      },
-    ]);
-    deleteLessonMock.mockResolvedValue({ ok: true });
-
+  it("deletes through the backend route and revalidates tags", async () => {
     global.fetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ data: { id: 123 } }),
@@ -124,32 +141,12 @@ describe("deepDeleteDroplet", () => {
     const result = await deepDeleteDroplet(123);
 
     expect(result).toEqual({ ok: true, error: null, data: { id: 123 } });
-    expect(revalidateTag).toHaveBeenCalledWith("authors");
-    expect(revalidateTag).toHaveBeenCalledWith("droplets");
-    expect(revalidateTag).toHaveBeenCalledWith("enrollments");
-    // Lessons are deleted with revalidate=false, and lesson pages are tagged
-    // only with `lesson`, so deepDeleteDroplet must flush it itself.
-    expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.lesson);
-    expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.allUserContent);
-    expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.allUserDashboards);
-  });
-
-  it("treats an empty 204 as success (Strapi v5)", async () => {
-    const { fetchAPI } = require("@/lib/utils");
-    const {
-      deleteLessonRecord: deleteLessonMock,
-    } = require("@/lib/requests/lesson-delete");
-
-    fetchAPI.mockResolvedValueOnce([
-      { id: 123, name: "Test Droplet", lessons: [{ id: 1 }] },
-    ]);
-    deleteLessonMock.mockResolvedValue({ ok: true });
-    global.fetch.mockResolvedValueOnce(makeEmptyResponse(204));
-
-    const result = await deepDeleteDroplet(123);
-
-    expect(result).toEqual({ ok: true, error: null, data: null });
-    expect(deleteLessonMock).toHaveBeenCalledWith(1, false);
+    expect(sent()).toMatchObject({
+      url: expect.stringMatching(/\/api\/droplets\/doc123\/deep-delete$/),
+      method: "POST",
+      body: { refuseInReview: false, refusePublished: false },
+    });
+    // Lesson pages are tagged only with `lesson`, so flush it too.
     for (const tag of [
       CACHE_TAGS.authors,
       CACHE_TAGS.droplets,
@@ -162,6 +159,54 @@ describe("deepDeleteDroplet", () => {
     ]) {
       expect(revalidateTag).toHaveBeenCalledWith(tag);
     }
+  });
+
+  it.each([
+    ["an author", { refuseInReview: true, refusePublished: true }],
+    [
+      "a privileged non-author",
+      { refuseInReview: false, refusePublished: false },
+    ],
+    ["a privileged author", { refuseInReview: true, refusePublished: false }],
+  ])("sends the flags checkDropletDelete returns for %s", async (_n, flags) => {
+    jest
+      .requireMock("@/lib/auth/review-freeze")
+      .checkDropletDelete.mockResolvedValue({ ok: true, ...flags });
+    global.fetch.mockResolvedValueOnce(makeEmptyResponse(200));
+
+    await deepDeleteDroplet(123);
+
+    expect(sent().body).toEqual(flags);
+    allowReviewFreeze();
+  });
+
+  it.each([
+    [409, "in_review"],
+    [403, "Failed to delete droplet."],
+    [500, "Failed to delete droplet."],
+  ])("maps a %i response to %s without revalidating", async (status, error) => {
+    global.fetch.mockResolvedValueOnce({
+      ok: false,
+      status,
+      json: () => Promise.resolve({ error: { message: "x" } }),
+    });
+
+    expect(await deepDeleteDroplet(123)).toEqual({
+      ok: false,
+      error,
+      data: null,
+    });
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it("treats an empty 204 as success", async () => {
+    global.fetch.mockResolvedValueOnce(makeEmptyResponse(204));
+
+    expect(await deepDeleteDroplet(123)).toEqual({
+      ok: true,
+      error: null,
+      data: null,
+    });
   });
 
   it("handles droplet deletion failure", async () => {
@@ -655,10 +700,8 @@ describe("Droplet API Functions", () => {
 
       const mockDroplet = { id: 1, slug: "test-droplet" };
 
-      const result = await archiveDroplet(mockDroplet, true);
+      const result = await archiveDroplet(mockDroplet.id, true);
 
-      expect(getCurrentUser).toHaveBeenCalled();
-      expect(getAuthorizedUserByEmail).toHaveBeenCalledWith("test@example.com");
       expect(getEnrollmentByUserAndDroplet).toHaveBeenCalledWith(1, 1);
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringMatching("/api/enrollments/enrollment-1"),
@@ -675,13 +718,11 @@ describe("Droplet API Functions", () => {
       expect(revalidateTag).toHaveBeenCalledWith("enrollments-1");
     });
 
-    it("handles missing user email", async () => {
-      getCurrentUser.mockResolvedValue(null);
+    it("refuses a signed-out caller", async () => {
+      signedOut();
 
-      const mockDroplet = { id: 1, slug: "test-droplet" };
-
-      const result = await archiveDroplet(mockDroplet, true);
-      expect(result).toEqual({ success: false, error: expect.any(Error) });
+      const result = await archiveDroplet(1, true);
+      expect(result).toEqual({ success: false, error: "unauthenticated" });
       expect(revalidateTag).not.toHaveBeenCalled();
     });
   });
@@ -730,21 +771,14 @@ describe("Droplet API Functions", () => {
 
       const dropletData = {
         name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
+        focusArea: "technical",
+        type: "knowledge",
         tagIds: [1, 2],
         learningObjectives: ["Objective 1", "Objective 2"],
       };
 
       const result = await createDroplet(dropletData);
 
-      expect(getCurrentUser).toHaveBeenCalled();
-      expect(getAuthorizedUserByEmail).toHaveBeenCalledWith(
-        "test@example.com",
-        {
-          populate: {},
-        },
-      );
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringMatching(/\/api\/droplets$/),
         expect.objectContaining({
@@ -753,8 +787,8 @@ describe("Droplet API Functions", () => {
             data: {
               name: "Test Droplet",
               slug: "pending~slug",
-              focusArea: "Test Area",
-              type: "test",
+              focusArea: "technical",
+              type: "knowledge",
               tags: {
                 connect: ["doc1", "doc2"],
               },
@@ -808,8 +842,8 @@ describe("Droplet API Functions", () => {
 
       const dropletData = {
         name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
+        focusArea: "technical",
+        type: "knowledge",
         tagIds: [1, 2],
         learningObjectives: ["Objective 1"],
       };
@@ -824,13 +858,13 @@ describe("Droplet API Functions", () => {
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 
-    it("handles missing user email", async () => {
-      getCurrentUser.mockResolvedValue(null);
+    it("refuses a signed-out caller", async () => {
+      signedOut();
 
       const dropletData = {
         name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
+        focusArea: "technical",
+        type: "knowledge",
         tagIds: [1, 2],
         learningObjectives: ["Objective 1"],
       };
@@ -839,28 +873,7 @@ describe("Droplet API Functions", () => {
 
       expect(result).toEqual({
         ok: false,
-        error: "Database Error: Failed to create droplet.",
-        data: null,
-      });
-      expect(revalidateTag).not.toHaveBeenCalled();
-    });
-
-    it("handles missing author", async () => {
-      getAuthorizedUserByEmail.mockResolvedValue(null);
-
-      const dropletData = {
-        name: "Test Droplet",
-        focusArea: "Test Area",
-        type: "test",
-        tagIds: [1, 2],
-        learningObjectives: ["Objective 1"],
-      };
-
-      const result = await createDroplet(dropletData);
-
-      expect(result).toEqual({
-        ok: false,
-        error: "Database Error: Failed to create droplet.",
+        error: "unauthenticated",
         data: null,
       });
       expect(revalidateTag).not.toHaveBeenCalled();
@@ -932,7 +945,7 @@ describe("Droplet API Functions", () => {
         { id: 1, dropletsFavorited: [{ id: 10 }, { id: 20 }] },
       ]);
 
-      const ids = await getFavoritedDropletIds(1);
+      const ids = await getFavoritedDropletIds();
 
       expect(ids).toEqual([10, 20]);
       expect(fetchAPI).toHaveBeenCalledWith(
@@ -949,12 +962,12 @@ describe("Droplet API Functions", () => {
 
     it("returns an empty list when the user has no favorites", async () => {
       fetchAPI.mockResolvedValueOnce([{ id: 1 }]);
-      expect(await getFavoritedDropletIds(1)).toEqual([]);
+      expect(await getFavoritedDropletIds()).toEqual([]);
     });
 
     it("returns an empty list when the user is not found", async () => {
       fetchAPI.mockResolvedValueOnce([]);
-      expect(await getFavoritedDropletIds(1)).toEqual([]);
+      expect(await getFavoritedDropletIds()).toEqual([]);
     });
   });
 
@@ -986,10 +999,7 @@ describe("Droplet API Functions", () => {
         json: () => Promise.resolve({ data: { id: 1 } }),
       });
 
-      const result = await favoriteDroplet(
-        { id: 1, slug: "test-droplet" },
-        true,
-      );
+      const result = await favoriteDroplet(1, true);
 
       expect(result).toEqual({ success: true });
       // Favorites are per-user; the global droplets cache stays warm.
@@ -1004,10 +1014,7 @@ describe("Droplet API Functions", () => {
         ok: false,
       });
 
-      const result = await favoriteDroplet(
-        { id: 1, slug: "test-droplet" },
-        true,
-      );
+      const result = await favoriteDroplet(1, true);
 
       expect(result).toEqual({ success: false, error: expect.any(Error) });
       expect(revalidateTag).not.toHaveBeenCalled();
@@ -1021,8 +1028,7 @@ describe("duplicateDroplet", () => {
     const { fetchAPI } = require("@/lib/utils");
     fetchAPI.mockReset();
     jest.clearAllMocks();
-    getCurrentUser.mockResolvedValue({ email: "test@test.com" });
-    getAuthorizedUserByEmail.mockResolvedValue({ id: 5 });
+    signInAs(5);
   });
 
   it("successfully duplicates a droplet", async () => {
@@ -1165,12 +1171,12 @@ describe("duplicateDroplet", () => {
   });
 
   it("fails when user not authenticated", async () => {
-    getCurrentUser.mockResolvedValue(null);
+    signedOut();
 
     const result = await duplicateDroplet(10);
 
     expect(result.ok).toBe(false);
-    expect(result.isExisting).toBe(false);
+    expect(result.error).toBe("unauthenticated");
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 

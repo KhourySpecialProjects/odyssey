@@ -249,7 +249,7 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
             )}
           </button>
           {executionCount !== null && (
-            <span className="mt-1 block text-center text-[10px] text-slate-400 dark:text-gray-500">
+            <span className="mt-1 block text-center text-xs text-slate-400 dark:text-gray-500">
               [{executionCount}]
             </span>
           )}
@@ -292,7 +292,7 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
               />
               {(isEditable || !isViewMode) && (
                 <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100">
-                  <span className="rounded bg-white/90 px-1.5 py-0.5 text-[11px] text-slate-400 shadow-sm dark:bg-gray-800/90 dark:text-gray-400">
+                  <span className="rounded bg-white/90 px-1.5 py-0.5 text-xs text-slate-400 shadow-sm dark:bg-gray-800/90 dark:text-gray-400">
                     Click to edit
                   </span>
                 </div>
@@ -308,7 +308,7 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
               onClick={toggleEditable}
               onMouseDown={(e) => e.stopPropagation()}
               className={cn(
-                "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                "flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
                 isEditable
                   ? "bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
                   : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-gray-800 dark:text-gray-500 dark:hover:bg-gray-700",
@@ -326,14 +326,14 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
         <div className="border-t border-slate-100 bg-white dark:border-gray-700 dark:bg-gray-950">
           {/* Text output */}
           {result.stdout && !result.error && (
-            <pre className="overflow-x-auto px-3 py-2 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-slate-800 dark:text-green-400">
+            <pre className="text-meta overflow-x-auto px-3 py-2 font-mono leading-relaxed whitespace-pre-wrap text-slate-800 dark:text-green-400">
               {result.stdout}
             </pre>
           )}
 
           {/* Error output */}
           {result.error && (
-            <pre className="overflow-x-auto px-3 py-2 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-red-600 dark:text-red-400">
+            <pre className="text-meta overflow-x-auto px-3 py-2 font-mono leading-relaxed whitespace-pre-wrap text-red-600 dark:text-red-400">
               {result.stderr || result.error}
             </pre>
           )}
@@ -440,7 +440,7 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
                 rows={Math.max(3, testCode.split("\n").length)}
                 spellCheck={false}
               />
-              <p className="mt-1 text-[10px] text-slate-400 dark:text-gray-500">
+              <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
                 Write Python assert statements. These are hidden from students
                 but run when they click &quot;Run Tests&quot;.
               </p>
@@ -451,13 +451,13 @@ print("__TEST_RESULTS__" + _json.dumps(_test_results))
 
       {/* Status bar */}
       {pyodide.status === "loading" && (
-        <div className="flex items-center gap-1.5 border-t border-slate-100 px-3 py-1.5 text-[11px] text-slate-400 dark:border-gray-700 dark:text-gray-500">
+        <div className="flex items-center gap-1.5 border-t border-slate-100 px-3 py-1.5 text-xs text-slate-400 dark:border-gray-700 dark:text-gray-500">
           <Loader2 size={10} className="animate-spin" />
           Initializing Python runtime...
         </div>
       )}
       {pyodide.status === "error" && (
-        <div className="border-t border-red-100 px-3 py-1.5 text-[11px] text-red-500 dark:border-red-900/50 dark:text-red-400">
+        <div className="border-t border-red-100 px-3 py-1.5 text-xs text-red-500 dark:border-red-900/50 dark:text-red-400">
           Python runtime failed to load. Check your network connection.
         </div>
       )}

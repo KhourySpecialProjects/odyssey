@@ -1,6 +1,6 @@
 function StatCardSkeleton() {
   return (
-    <div className="h-auto min-h-[100px] animate-pulse rounded-[20px] bg-[#FCFCFD] shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] md:h-[130px] dark:bg-slate-800">
+    <div className="h-auto min-h-[100px] animate-pulse rounded-2xl bg-[#FCFCFD] shadow-xs md:h-[130px] dark:bg-slate-800">
       <div className="px-3 pt-3 md:px-[27px] md:pt-[14px]">
         <div className="h-4 w-[80px] rounded bg-slate-200 md:h-[18px] md:w-[120px] dark:bg-slate-700" />
         <div className="mt-2 h-7 w-[60px] rounded bg-slate-200 md:mt-[10px] md:h-[40px] md:w-[80px] dark:bg-slate-700" />
@@ -13,7 +13,7 @@ function StatCardSkeleton() {
 function ChartSkeleton({ height = "h-[280px]" }: { height?: string }) {
   return (
     <div
-      className={`${height} animate-pulse rounded-[20px] bg-[#FCFCFD] shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] dark:bg-slate-800`}
+      className={`${height} animate-pulse rounded-2xl bg-[#FCFCFD] shadow-xs dark:bg-slate-800`}
     >
       <div className="px-5 pt-4">
         <div className="h-[20px] w-[180px] rounded bg-slate-200 dark:bg-slate-700" />

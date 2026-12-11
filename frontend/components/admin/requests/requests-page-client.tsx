@@ -175,14 +175,14 @@ function AccessRequestRow({ request }: { request: AccessRequest }) {
     >
       {/* Name */}
       <td className="h-[56px] py-3 pr-6 pl-[30px]">
-        <p className="truncate text-[16px] font-medium text-[#101828] dark:text-white">
+        <p className="truncate text-base font-medium text-[#101828] dark:text-white">
           {displayName}
         </p>
       </td>
 
       {/* Email */}
       <td className="h-[56px] px-6 py-[11px]">
-        <p className="truncate text-[16px] font-normal text-[#101828] dark:text-white">
+        <p className="truncate text-base font-normal text-[#101828] dark:text-white">
           {request.email}
         </p>
       </td>
@@ -191,7 +191,7 @@ function AccessRequestRow({ request }: { request: AccessRequest }) {
       <td className="h-[56px] px-6 py-[11px]">
         <Badge
           variant="outline"
-          className="rounded-[16px] border-0 bg-[#f2f4f7] px-[9px] py-[4px] text-[14px] leading-[18px] font-medium text-[#60646c] dark:bg-slate-700 dark:text-slate-300"
+          className="rounded-2xl border-0 bg-[#f2f4f7] px-[9px] py-[4px] text-sm leading-[18px] font-medium text-[#60646c] dark:bg-slate-700 dark:text-slate-300"
         >
           {collegeLabel(request.college)}
         </Badge>
@@ -268,7 +268,7 @@ function CreationRequestRow({ request }: { request: CreationRequest }) {
         <td className="h-[56px] py-3 pr-6 pl-[30px]">
           <button
             onClick={() => setModalOpen(true)}
-            className="truncate text-[16px] font-medium text-[#101828] underline dark:text-white"
+            className="truncate text-base font-medium text-[#101828] underline dark:text-white"
           >
             {displayName}
           </button>
@@ -276,7 +276,7 @@ function CreationRequestRow({ request }: { request: CreationRequest }) {
 
         {/* Email */}
         <td className="h-[56px] px-6 py-[11px]">
-          <p className="truncate text-[16px] font-normal text-[#101828] dark:text-white">
+          <p className="truncate text-base font-normal text-[#101828] dark:text-white">
             {request.user?.email ?? "—"}
           </p>
         </td>
@@ -675,10 +675,10 @@ export function RequestsPageClient({
   return (
     <div className="space-y-6">
       {/* Tabs */}
-      <div className="relative inline-flex h-[45px] items-center rounded-[97px] border border-[#D0D5DD] bg-[#fcfcfd] dark:border-slate-600 dark:bg-slate-800">
+      <div className="relative inline-flex h-[45px] items-center rounded-full border border-[#D0D5DD] bg-[#fcfcfd] dark:border-slate-600 dark:bg-slate-800">
         {/* Sliding indicator */}
         <div
-          className="absolute h-[37px] rounded-[35px] bg-[#2D7597] transition-all duration-200 ease-in-out"
+          className="absolute h-[37px] rounded-full bg-[#2D7597] transition-all duration-200 ease-in-out"
           style={{ left: pill.left, width: pill.width }}
         />
         {[
@@ -692,7 +692,7 @@ export function RequestsPageClient({
             }}
             onClick={() => setActiveTab(tab.key)}
             className={cn(
-              "relative z-10 mx-1 h-[37px] rounded-[35px] px-5 text-[16px] font-normal transition-colors duration-200",
+              "relative z-10 mx-1 h-[37px] rounded-full px-5 text-base font-normal transition-colors duration-200",
               activeTab === tab.key
                 ? "text-white"
                 : "text-[#202630] hover:text-[#2D7597] dark:text-slate-300",

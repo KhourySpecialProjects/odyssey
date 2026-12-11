@@ -4,6 +4,7 @@ import UnauthorizedRoute from "@/app/(general)/unauthorized/page";
 import { cn, getPath, isAuthorizedUserAdmin } from "@/lib/utils";
 import { Droplet, User } from "@/types";
 import {
+  IconCircleCheck,
   IconLock,
   IconArrowLeft,
   IconLayoutSidebarLeftExpand,
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/tooltip";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useHeaderOffset } from "@/hooks/use-header-offset";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Label } from "../ui/label";
 import { Progress } from "../ui/progress";
@@ -60,7 +62,7 @@ export default function Sidebar({
 }) {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [isCreatingDraft, setIsCreatingDraft] = useState(false);
-  const [headerHeight, setHeaderHeight] = useState(69);
+  const { height: headerHeight, top: headerTop } = useHeaderOffset();
   const sidebarRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -97,23 +99,17 @@ export default function Sidebar({
       : 0;
 
   useLayoutEffect(() => {
-    const updateHeaderHeight = () => {
-      const header = document.querySelector<HTMLElement>(".sticky.top-0.z-50");
-      if (header) setHeaderHeight(header.getBoundingClientRect().height);
-    };
-
     const handleResize = () => {
       if (window.innerWidth < 1280) {
         setExpanded(false);
       }
-      updateHeaderHeight();
     };
 
-    updateHeaderHeight();
     handleResize();
 
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only setup: collapses the sidebar at mount and on resize; setExpanded is a state setter from the parent
   }, []);
 
   useEffect(() => {
@@ -201,9 +197,10 @@ export default function Sidebar({
       {/* Mobile header - visible on small screens, hidden when sidebar is open */}
       <div
         className={cn(
-          "fixed top-[107px] right-0 left-0 z-40 w-full items-center gap-2 border-b border-b-slate-200 bg-white/80 px-3 py-2 text-sm backdrop-blur-sm xl:hidden dark:border-b-slate-700 dark:bg-slate-800/80",
+          "duration-base fixed right-0 left-0 z-40 w-full items-center gap-2 border-b border-b-slate-200 bg-white/80 px-3 py-2 text-sm backdrop-blur-sm transition-[top] ease-out motion-reduce:transition-none xl:hidden dark:border-b-slate-700 dark:bg-slate-800/80",
           expanded ? "hidden" : "inline-flex",
         )}
+        style={{ top: headerTop }}
       >
         <button
           aria-controls="sidebar"
@@ -230,7 +227,8 @@ export default function Sidebar({
         <button
           aria-controls="sidebar"
           type="button"
-          className="fixed top-[120px] left-3 z-40 hidden items-center rounded-lg bg-white p-2 text-slate-800 shadow-md transition-all hover:bg-slate-100 focus:ring-2 focus:ring-slate-200 focus:outline-none xl:inline-flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:focus:ring-slate-600"
+          className="fixed left-3 z-40 hidden items-center rounded-lg bg-white p-2 text-slate-800 shadow-md transition-all hover:bg-slate-100 focus:ring-2 focus:ring-slate-200 focus:outline-none xl:inline-flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:focus:ring-slate-600"
+          style={{ top: headerHeight + 12 }}
           onClick={() => setExpanded(true)}
         >
           <IconLayoutSidebarLeftExpand className="h-5 w-5 dark:text-white" />
@@ -245,7 +243,7 @@ export default function Sidebar({
           "fixed left-0 z-40 w-64 transition-transform",
           expanded ? "translate-x-0" : "-translate-x-full",
         )}
-        style={{ top: headerHeight, bottom: 0 }}
+        style={{ top: headerTop, bottom: 0 }}
         aria-label="Sidebar"
       >
         <div className="flex h-full flex-col overflow-y-auto border-r border-[#D0D5DD] bg-[#FCFCFD] py-4 xl:justify-between xl:pb-0 dark:border-slate-700 dark:bg-slate-900">
@@ -253,9 +251,11 @@ export default function Sidebar({
             <div className="flex flex-row items-center justify-between pb-2">
               <Link
                 href="/explore"
-                className="flex flex-1 items-center p-2 text-[#344054] transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                aria-label="Back to Explore"
+                className="flex flex-1 items-center gap-2 p-2 text-[#344054] transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
               >
                 <IconArrowLeft className="h-5 w-5 flex-shrink-0" />
+                <span className="text-sm font-medium">Explore</span>
               </Link>
               <div className="flex items-center">
                 {(author || isAdmin) && (
@@ -374,6 +374,16 @@ export default function Sidebar({
                           <span className="text-sm leading-snug">
                             {lesson.name}
                           </span>
+                          {!isLocked &&
+                            completedLessonIds.includes(lesson.id) && (
+                              <>
+                                <IconCircleCheck
+                                  className="ml-auto h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Completed</span>
+                              </>
+                            )}
                           {isLocked && (
                             <IconLock
                               className="ml-auto h-4 w-4 shrink-0 text-slate-400"
@@ -412,7 +422,9 @@ export default function Sidebar({
 
           <div className="bottom-0 left-0 mt-4 w-full space-y-4 border-t border-t-slate-200 bg-slate-50 p-2 xl:sticky xl:mb-0 xl:flex-col xl:px-3 dark:bg-slate-800">
             <div className="px-2">
-              <Label>{dropletProgress}% complete</Label>
+              <Label>
+                {totalLessonsCompleted} of {totalLessons} lessons
+              </Label>
               <Progress
                 value={dropletProgress}
                 className="mt-1.5 border border-[#D0D5DD] dark:border-slate-700"
@@ -430,10 +442,10 @@ export default function Sidebar({
             <AlertDialogDescription>
               {droplet.status === "published" ? (
                 <>
-                  We'll check if you already have a draft for this droplet. If
-                  not, a new draft titled "[EDIT] {droplet.name}" will be
-                  created. You'll be able to make changes without affecting the
-                  live content.
+                  We&apos;ll check if you already have a draft for this droplet.
+                  If not, a new draft titled &quot;[EDIT] {droplet.name}&quot;
+                  will be created. You&apos;ll be able to make changes without
+                  affecting the live content.
                 </>
               ) : (
                 <>

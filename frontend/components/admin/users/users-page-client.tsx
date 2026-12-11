@@ -232,7 +232,7 @@ function UserTableRow({ user: initialUser }: { user: AuthorizedUser }) {
             </Avatar>
             <Link
               href={`/prof/${user.email.split("@")[0]}`}
-              className="truncate text-[16px] font-medium text-[#101828] underline transition-colors hover:text-[#2D7597] dark:text-white dark:hover:text-[#5aadc9]"
+              className="truncate text-base font-medium text-[#101828] underline transition-colors hover:text-[#2D7597] dark:text-white dark:hover:text-[#5aadc9]"
             >
               {displayName}
               {!user.isEnabled && (
@@ -257,7 +257,7 @@ function UserTableRow({ user: initialUser }: { user: AuthorizedUser }) {
                     key={role.title}
                     variant="outline"
                     className={cn(
-                      "rounded-[16px] px-[9px] py-[4px] text-[14px] leading-[18px] font-medium",
+                      "rounded-2xl px-[9px] py-[4px] text-sm leading-[18px] font-medium",
                       config.className,
                     )}
                   >
@@ -376,7 +376,10 @@ function UserTableRow({ user: initialUser }: { user: AuthorizedUser }) {
 
       {/* Activity Dialog */}
       <Dialog open={activityOpen} onOpenChange={setActivityOpen}>
-        <DialogContent className="max-h-[80vh] max-w-3xl overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&:hover::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&:hover::-webkit-scrollbar-thumb]:bg-slate-600">
+        <DialogContent
+          className="max-h-[80vh] max-w-3xl"
+          bodyClassName="[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&:hover::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&:hover::-webkit-scrollbar-thumb]:bg-slate-600"
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <IconActivity className="h-5 w-5" />
@@ -423,7 +426,7 @@ function UserTableRow({ user: initialUser }: { user: AuthorizedUser }) {
                         isCompletion
                           ? "border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950"
                           : isQuiz
-                            ? "border-purple-200 bg-purple-50 dark:border-purple-800 dark:bg-purple-950"
+                            ? "border-accent-soft-border bg-accent-soft text-accent-strong"
                             : "border-slate-200 dark:border-slate-700",
                       )}
                     >

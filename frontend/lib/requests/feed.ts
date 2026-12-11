@@ -10,14 +10,33 @@ import {
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "../cache-tags";
 import { requireRole } from "@/lib/auth/require-role";
+import { canViewProfile } from "@/lib/auth/profile-access";
+import { assertOwner, type AuthUser } from "@/lib/auth/guards";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
-import { getCurrentUser } from "../auth/session";
-import { getAuthorizedUserId } from "../auth/current-user-id";
+import {
+  createSystemAnnouncement,
+  WELCOME_ANNOUNCEMENTS,
+} from "@/lib/system-announcement";
+import {
+  earliestDue,
+  reminderHeadline,
+  reminderProgress,
+} from "@/lib/reminder-progress";
+import { templateState } from "@/lib/reminder-rules";
+import {
+  FILTER_VALUES,
+  toFeedRoles,
+} from "@/components/feed/feed-filter-params";
+import { getAuthorizedUserByEmail } from "./authorized-user-server";
 import { getCachedUserSocial } from "./cached";
-import { resolveDocumentId, strapiEntryUrl } from "../strapi-document-id";
+import { resolveDocumentId } from "../strapi-document-id";
+import { writeAnnouncementRead } from "../announcement-reads";
+import { writeReminderState } from "@/lib/reminders";
 
 const NEXT_PUBLIC_STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
+
+const REVIEW_TYPES = ["review_feedback", "review_published"];
 
 export type FeedPage = {
   data: Announcement[];
@@ -44,8 +63,8 @@ function friendIdsOf(
 
 /**
  * Which announcements the viewer's feed includes, as a Strapi `$or` filter.
- * Shared by the feed and by the read/unread check, so a user can mark read
- * exactly the cards they can see.
+ * Shared by the feed, the nav count and the read/unread check, so a user can
+ * mark read exactly the cards they can see.
  *
  * Pre-computes the IDs needed using fast, minimal queries run in parallel, so
  * the announcements query needs only simple $in filters, not nested joins.
@@ -53,7 +72,7 @@ function friendIdsOf(
 async function buildVisibilityFilters(
   userId: number,
   email: string,
-): Promise<any[]> {
+): Promise<Record<string, unknown>[]> {
   // Fetch group IDs, playlist IDs, enrolled droplet IDs, and friend IDs in
   // parallel. Friends come from the social graph the activity layout already
   // reads (request-deduped there; a Data Cache hit from a Server Action).
@@ -107,13 +126,19 @@ async function buildVisibilityFilters(
       ),
     ]);
 
-  const orFilters: any[] = [];
+  const orFilters: Record<string, unknown>[] = [];
 
   if (groupIds.length > 0) {
-    orFilters.push({ group: { id: { $in: groupIds } } });
+    orFilters.push({
+      group: { id: { $in: groupIds } },
+      type: { $ne: "reminder" },
+    });
   }
   if (playlistIds.length > 0) {
-    orFilters.push({ playlist: { id: { $in: playlistIds } } });
+    orFilters.push({
+      playlist: { id: { $in: playlistIds } },
+      type: { $ne: "reminder" },
+    });
   }
   if (friendIds.length > 0) {
     orFilters.push({
@@ -142,7 +167,13 @@ async function buildVisibilityFilters(
 
   // Review outcomes reach only the recipient
   orFilters.push({
-    type: { $in: ["review_feedback", "review_published"] },
+    type: { $in: REVIEW_TYPES },
+    authorized_user: { id: { $eq: userId } },
+  });
+
+  // Reminders reach only their owner
+  orFilters.push({
+    type: "reminder",
     authorized_user: { id: { $eq: userId } },
   });
   return orFilters;
@@ -168,7 +199,10 @@ async function buildFeedQuery(
         ...(archived
           ? [{ reads: { authorized_user: { id: { $eq: userId } } } }]
           : []),
-        ...(types?.length ? [{ type: { $in: types } }] : []),
+        // Review outcomes have no pill, so any pill selection keeps them
+        ...(types?.length
+          ? [{ type: { $in: [...types, ...REVIEW_TYPES] } }]
+          : []),
       ],
     },
     ...(archived ? {} : { unreadBy: userId }),
@@ -189,12 +223,11 @@ export async function fetchAnnouncements(
   options?: { archived?: boolean },
 ): Promise<FeedPage> {
   const archived = options?.archived ?? false;
-  const sessionUser = await getCurrentUser();
-  const userId = await getAuthorizedUserId(sessionUser);
-  if (!sessionUser?.email || !userId) {
+  const gate = await requireRole([]);
+  if (!gate.ok) {
     throw new Error("Not authenticated");
   }
-  const email = sessionUser.email;
+  const { id: userId, email } = gate.user;
   // Arguments arrive from the client unchecked.
   const pageNumber =
     typeof page === "number" && Number.isInteger(page) && page > 0 ? page : 1;
@@ -293,8 +326,9 @@ export async function fetchAnnouncements(
     }
     const data = await response.json();
     const flattened = flattenAttributes(data.data);
+    const rows: Announcement[] = Array.isArray(flattened) ? flattened : [];
     return {
-      data: Array.isArray(flattened) ? flattened : [],
+      data: await attachReminderData(rows, userId, email),
       pagination: data.meta?.pagination ?? {
         page: 1,
         pageSize: 25,
@@ -308,306 +342,318 @@ export async function fetchAnnouncements(
   }
 }
 
-export async function createFriendAnnouncement(
-  droplet: Droplet,
-  user: AuthorizedUser,
-) {
+type LessonRef = { id: number; name: string; slug: string; orderIndex: number };
+
+/** Adds progress, Up next, due date and headline to the viewer's reminders. */
+async function attachReminderData(
+  rows: Announcement[],
+  userId: number,
+  email: string,
+): Promise<Announcement[]> {
+  const reminders = rows.filter((r) => r.type === "reminder");
+  if (reminders.length === 0) return rows;
+  const dropletIds = [
+    ...new Set(reminders.map((r) => r.droplet?.id).filter((id) => id != null)),
+  ] as number[];
+
+  let enrollments: {
+    droplet?: { id: number; lessons?: LessonRef[] };
+    viewedLessons?: { id: number }[];
+    lastProgressDate?: string | null;
+    createdAt?: string;
+  }[] = [];
+  let dueRows: {
+    dueDate: string;
+    droplet?: { id: number };
+    group?: { groupName?: string };
+  }[] = [];
+  let timeZone: string | null | undefined;
   try {
-    const curDate = new Date();
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          data: {
-            authorized_user: await resolveDocumentId(
-              "authorized-users",
-              user.id,
-            ),
-            content: `${user.firstName ? user.firstName + " " + user.lastName : user.email} has completed ${droplet.name}.`,
-            firstCreated: curDate,
-            droplet: await resolveDocumentId("droplets", droplet.id),
-            type: "friend",
+    [enrollments, dueRows, timeZone] = await Promise.all([
+      fetchAPI<typeof enrollments>("/enrollments", {
+        urlParams: {
+          filters: {
+            authorizedUser: { id: { $eq: userId } },
+            droplet: { id: { $in: dropletIds } },
           },
-        }),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      console.error("Response:", await response.text());
-      throw new Error("Failed to create announcement");
-    }
-
-    revalidateTag(CACHE_TAGS.announcements);
-    return { success: true };
-  } catch (error) {
-    console.error("Error:", error);
-    return { success: false, error };
-  }
-}
-
-export async function createKudosAnnouncement(
-  user: AuthorizedUser,
-  announcementId: number,
-  droplet: Droplet,
-) {
-  try {
-    const response = await fetch(
-      await strapiEntryUrl("announcements", announcementId),
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${process.env.STRAPI_ACCESS_TOKEN}`,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-        body: JSON.stringify({
-          data: {
-            kudosGiven: {
-              connect: [await resolveDocumentId("authorized-users", user.id)],
+          fields: ["id", "lastProgressDate", "createdAt"],
+          populate: {
+            viewedLessons: { fields: ["id"] },
+            droplet: {
+              fields: ["id"],
+              populate: {
+                lessons: { fields: ["id", "name", "slug", "orderIndex"] },
+              },
             },
           },
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to update kudos status");
-    }
-  } catch (error) {
-    console.error("Error updating kudos:", error);
-    throw error;
-  }
-  try {
-    const curDate = new Date();
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          data: {
-            authorized_user: await resolveDocumentId(
-              "authorized-users",
-              user.id,
-            ),
-            content: `${user.firstName ? user.firstName + " " + user.lastName : user.email} has given you kudos for completing ${droplet.name}`,
-            droplet: await resolveDocumentId("droplets", droplet.id),
-            firstCreated: curDate,
-            type: "kudos",
-          },
-        }),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
+          pagination: { pageSize: 250, page: 1 },
         },
-      },
-    );
-
-    if (!response.ok) {
-      console.error("Response:", await response.text());
-      throw new Error("Failed to create announcement");
-    }
-
-    revalidateTag(CACHE_TAGS.announcements);
-    return { success: true };
-  } catch (error) {
-    console.error("Error:", error);
-    return { success: false, error };
-  }
-}
-
-export async function createPlaylistAnnouncement(
-  playlistName: string,
-  id: number,
-) {
-  try {
-    const curDate = new Date();
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          data: {
-            playlist: await resolveDocumentId("playlists", id),
-            content: `${playlistName} has been updated. Click to view this playlist!`,
-            firstCreated: curDate,
-            type: "playlist",
-          },
-        }),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
+        next: {
+          tags: [CACHE_TAGS.enrollments(userId), CACHE_TAGS.droplets],
+          revalidate: 900,
         },
-      },
-    );
-
-    if (!response.ok) {
-      console.error("Response:", await response.text());
-      throw new Error("Failed to create announcement");
-    }
-
-    revalidateTag(CACHE_TAGS.announcements);
-    return { success: true };
-  } catch (error) {
-    console.error("Error:", error);
-    return { success: false, error };
-  }
-}
-
-export async function createGroupAnnouncement(groupName: string, id: number) {
-  try {
-    const curDate = new Date();
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          data: {
-            group: await resolveDocumentId("groups", id),
-            content: `${groupName} has been updated. Click to view this group!`,
-            firstCreated: curDate,
-            type: "group",
+      }),
+      // Only rows with a droplet; playlist due dates are ignored for now
+      fetchAPI<typeof dueRows>("/due-dates", {
+        urlParams: {
+          filters: {
+            authorized_user: { id: { $eq: userId } },
+            droplet: { id: { $in: dropletIds } },
+            dueDate: { $notNull: true },
           },
-        }),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      console.error("Response:", await response.text());
-      throw new Error("Failed to create announcement");
-    }
-
-    revalidateTag(CACHE_TAGS.announcements);
-    return { success: true };
-  } catch (error) {
-    console.error("Error:", error);
-    return { success: false, error };
-  }
-}
-
-export async function createDropletAnnouncement(name: string, id: number) {
-  try {
-    const curDate = new Date();
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          data: {
-            droplet: await resolveDocumentId("droplets", id),
-            content: `${name} has been updated. Click to view this droplet!`,
-            firstCreated: curDate,
-            type: "droplet",
+          sort: ["dueDate:asc"],
+          fields: ["dueDate"],
+          populate: {
+            droplet: { fields: ["id"] },
+            group: { fields: ["groupName"] },
           },
-        }),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
+          pagination: { pageSize: 250, page: 1 },
         },
-      },
-    );
-
-    if (!response.ok) {
-      console.error("Response:", await response.text());
-      throw new Error("Failed to create announcement");
-    }
-
-    revalidateTag(CACHE_TAGS.announcements);
-    return { success: true };
+        next: { tags: [CACHE_TAGS.allDueDates], revalidate: 900 },
+      }),
+      // A failed lookup falls back to Boston rather than failing the feed
+      getAuthorizedUserByEmail<Pick<AuthorizedUser, "id" | "timeZone">>(email, {
+        fields: ["id", "timeZone"],
+      })
+        .then((u) => u?.timeZone)
+        .catch(() => null),
+    ]);
   } catch (error) {
-    console.error("Error:", error);
-    return { success: false, error };
+    // The cards still render, just without progress or a due date
+    console.error("Error loading reminder progress:", error);
   }
-}
 
-export async function createSystemAnnouncement(
-  content: string,
-  authUser: AuthorizedUser,
-) {
-  // Defensive guard: refuse to create an orphaned announcement (one with no
-  // authorized_user). Orphans are broadcast to every user's feed, so a bad
-  // call here would show duplicate system messages to the entire platform.
-  // TypeScript guarantees the signature, but we've had runtime cases where
-  // the caller passed a partially-hydrated user object with id=undefined.
-  if (!authUser?.id) {
-    console.error("createSystemAnnouncement: refusing to create orphan", {
-      content,
-      authUser,
-    });
+  const now = new Date();
+
+  return rows.map((row) => {
+    if (row.type !== "reminder") return row;
+    const name = row.droplet?.name ?? "this droplet";
+    const enrollment = enrollments.find(
+      (e) => e.droplet?.id === row.droplet?.id,
+    );
+    const computed = enrollment
+      ? reminderProgress(
+          enrollment.droplet?.lessons ?? [],
+          (enrollment.viewedLessons ?? []).map((l) => l.id),
+        )
+      : { progress: null, nextLesson: null, started: false };
+    const due = earliestDue(
+      dueRows.filter((d) => d.droplet?.id === row.droplet?.id),
+    );
+    const headline = reminderHeadline(
+      name,
+      templateState(
+        {
+          progress: computed.progress,
+          started: computed.started,
+          idleFrom:
+            enrollment?.lastProgressDate ?? enrollment?.createdAt ?? null,
+          dueDate: due?.dueDate ?? null,
+          enrolledAt: enrollment?.createdAt ?? null,
+        },
+        now,
+        timeZone,
+      ),
+    );
     return {
-      success: false,
-      error: "Invalid authUser — announcement not created",
+      ...row,
+      reminder: {
+        ...computed,
+        headline,
+        ...due,
+      },
     };
-  }
+  });
+}
 
+/** Posts one announcement row. Callers have already checked the actor. */
+async function postAnnouncement(data: Record<string, unknown>) {
+  const response = await fetch(
+    NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        data: { ...data, firstCreated: new Date().toISOString() },
+      }),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
+        ...STRAPI_RESPONSE_FORMAT_HEADER,
+      },
+    },
+  );
+  if (!response.ok) {
+    console.error("Response:", await response.text());
+    throw new Error("Failed to create announcement");
+  }
+  revalidateTag(CACHE_TAGS.announcements);
+}
+
+/**
+ * "<you> has completed <droplet>" for the signed-in user's friends. The
+ * author is the caller and the droplet's name comes from Strapi, so neither
+ * can be set from the browser.
+ */
+export async function createFriendAnnouncement(droplet: Pick<Droplet, "id">) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
   try {
-    // Skip if this exact system announcement already exists for this user
-    const existing = await fetchAPI<{ id: number }[]>("/announcements", {
+    const [row] = await fetchAPI<{ name: string }[]>("/droplets", {
       urlParams: {
-        filters: {
-          $and: [
-            { authorized_user: { id: { $eq: authUser.id } } },
-            { type: { $eq: "system" } },
-            { content: { $eq: content } },
-          ],
-        },
-        fields: ["id"],
+        filters: { id: { $eq: droplet.id } },
+        fields: ["id", "name"],
         pagination: { pageSize: 1, page: 1 },
       },
       cache: "no-store",
     });
-    if (existing.length > 0) {
-      return { success: true };
-    }
-
-    const curDate = new Date();
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          data: {
-            authorized_user: await resolveDocumentId(
-              "authorized-users",
-              authUser.id,
-            ),
-            content: content,
-            firstCreated: curDate,
-            type: "system",
-          },
-        }),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
-        },
+    if (!row) return { success: false, error: "forbidden" };
+    const [me] = await fetchAPI<
+      Pick<AuthorizedUser, "firstName" | "lastName">[]
+    >("/authorized-users", {
+      urlParams: {
+        filters: { id: { $eq: gate.user.id } },
+        fields: ["id", "firstName", "lastName"],
+        pagination: { pageSize: 1, page: 1 },
       },
-    );
-
-    if (!response.ok) {
-      console.error("Response:", await response.text());
-      throw new Error("Failed to create announcement");
-    }
-
-    revalidateTag(CACHE_TAGS.announcements);
+      cache: "no-store",
+    });
+    const who = me?.firstName
+      ? `${me.firstName} ${me.lastName}`
+      : gate.user.email;
+    await postAnnouncement({
+      authorized_user: await resolveDocumentId(
+        "authorized-users",
+        gate.user.id,
+      ),
+      content: `${who} has completed ${row.name}.`,
+      droplet: await resolveDocumentId("droplets", droplet.id),
+      type: "friend",
+    });
     return { success: true };
   } catch (error) {
     console.error("Error:", error);
     return { success: false, error };
   }
+}
+
+type UpdateKind = {
+  collection: "playlists" | "groups" | "droplets";
+  relation: "playlist" | "group" | "droplet";
+  nameField: "name" | "groupName";
+  /** Relations whose members may announce an update to this record. */
+  ownerRelations: string[];
+  bypassRoles: AuthorizedUserRoleTitle[];
+  suffix: string;
+};
+
+const UPDATE_KINDS = {
+  playlist: {
+    collection: "playlists",
+    relation: "playlist",
+    nameField: "name",
+    ownerRelations: ["authorized_users"],
+    bypassRoles: [AuthorizedUserRoleTitle.SysAdmin],
+    suffix: "playlist",
+  },
+  group: {
+    collection: "groups",
+    relation: "group",
+    nameField: "groupName",
+    ownerRelations: ["creator", "admins", "managers"],
+    bypassRoles: [AuthorizedUserRoleTitle.SysAdmin],
+    suffix: "group",
+  },
+  droplet: {
+    collection: "droplets",
+    relation: "droplet",
+    nameField: "name",
+    ownerRelations: ["authorized_users"],
+    bypassRoles: [
+      AuthorizedUserRoleTitle.SysAdmin,
+      AuthorizedUserRoleTitle.ContentEditor,
+    ],
+    suffix: "droplet",
+  },
+} satisfies Record<string, UpdateKind>;
+
+/**
+ * "<name> has been updated" for a playlist, group or droplet. Only people who
+ * own the record may announce it, and the name comes from Strapi.
+ */
+async function announceUpdate(
+  kind: keyof typeof UPDATE_KINDS,
+  id: number,
+  user: AuthUser,
+) {
+  const spec: UpdateKind = UPDATE_KINDS[kind];
+  try {
+    const [row] = await fetchAPI<Record<string, unknown>[]>(
+      `/${spec.collection}`,
+      {
+        urlParams: {
+          filters: { id: { $eq: id } },
+          fields: ["id", spec.nameField],
+          populate: Object.fromEntries(
+            spec.ownerRelations.map((r) => [r, { fields: ["id"] }]),
+          ),
+          pagination: { pageSize: 1, page: 1 },
+        },
+        cache: "no-store",
+      },
+    );
+    if (!row) return { success: false, error: "forbidden" };
+    const ownerIds = spec.ownerRelations.flatMap((r) => {
+      const v = row[r] as { id: number } | { id: number }[] | null | undefined;
+      return Array.isArray(v) ? v.map((u) => u.id) : v ? [v.id] : [];
+    });
+    const owner = assertOwner(ownerIds, user, {
+      bypassRoles: spec.bypassRoles,
+    });
+    if (!owner.ok) return { success: false, error: owner.error };
+    await postAnnouncement({
+      [spec.relation]: await resolveDocumentId(spec.collection, id),
+      content: `${row[spec.nameField]} has been updated. Click to view this ${spec.suffix}!`,
+      type: spec.relation,
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Error:", error);
+    return { success: false, error };
+  }
+}
+
+export async function createPlaylistAnnouncement(id: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  return announceUpdate("playlist", id, gate.user);
+}
+
+export async function createGroupAnnouncement(id: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  return announceUpdate("group", id, gate.user);
+}
+
+export async function createDropletAnnouncement(id: number) {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  return announceUpdate("droplet", id, gate.user);
+}
+
+/**
+ * The two welcome cards for the signed-in user, nobody else. The text is
+ * fixed here: system announcements are never written from client input
+ * (`createSystemAnnouncement` lives in a server-only module).
+ */
+export async function createWelcomeAnnouncements() {
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  let result: { success: boolean; error?: unknown } = { success: true };
+  for (const content of WELCOME_ANNOUNCEMENTS) {
+    const r = await createSystemAnnouncement(content, gate.user.id);
+    if (!r.success) result = r;
+  }
+  return result;
 }
 
 /**
@@ -673,87 +719,46 @@ export async function createSystemBroadcast(content: string) {
  * Idempotent: an already-read announcement is left as it is.
  */
 export async function markAnnouncementRead(id: number) {
-  return setReadState(id, true);
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  return setReadState(id, true, gate.user);
 }
 
 /**
  * Mark an announcement as unread for the signed-in user only: removes their
- * read rows so it shows in the Unread feed again.
+ * read rows so it shows in the Unread feed again. A reminder also loses its
+ * snooze and mute.
  */
 export async function markAnnouncementUnread(id: number) {
-  return setReadState(id, false);
+  const gate = await requireRole([]);
+  if (!gate.ok) return { success: false, error: gate.error };
+  return setReadState(id, false, gate.user);
 }
 
 async function setReadState(
   id: number,
   read: boolean,
+  user: AuthUser,
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const access = await assertAnnouncementVisible(id);
+    const access = await assertAnnouncementVisible(id, user);
     if (!access.ok) return { success: false, error: access.error };
 
-    const existing = await fetchAPI<{ id: number; documentId?: string }[]>(
-      "/announcement-reads",
-      {
-        urlParams: {
-          filters: {
-            announcement: { id: { $eq: id } },
-            authorized_user: { id: { $eq: access.userId } },
-          },
-          fields: ["id"],
-          pagination: { pageSize: 25, page: 1 },
-        },
-        cache: "no-store",
-      },
-    );
-
-    if (read && existing.length === 0) {
-      const response = await fetch(
-        NEXT_PUBLIC_STRAPI_API_URL + "/api/announcement-reads",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            data: {
-              announcement: access.documentId,
-              authorized_user: await resolveDocumentId(
-                "authorized-users",
-                access.userId,
-              ),
-            },
-          }),
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-            ...STRAPI_RESPONSE_FORMAT_HEADER,
-          },
-        },
+    if (!read && access.type === "reminder") {
+      // An unread reminder never keeps a snooze or mute (ODY-980)
+      await writeReminderState(
+        { id, documentId: access.documentId },
+        { read: false, reminderSnoozedUntil: null, reminderMutedUntil: null },
+        access.userId,
       );
-      if (!response.ok) {
-        throw new Error(
-          `Failed to mark announcement as read (${response.status})`,
-        );
-      }
+      return { success: true };
     }
 
-    if (!read) {
-      for (const row of existing) {
-        const response = await fetch(
-          await strapiEntryUrl("announcement-reads", row),
-          {
-            method: "DELETE",
-            headers: {
-              Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-              ...STRAPI_RESPONSE_FORMAT_HEADER,
-            },
-          },
-        );
-        if (!response.ok) {
-          throw new Error(
-            `Failed to mark announcement as unread (${response.status})`,
-          );
-        }
-      }
-    }
+    await writeAnnouncementRead(
+      { id, documentId: access.documentId },
+      access.userId,
+      read,
+    );
 
     // Read state is per user, so only this user's feed changes.
     revalidateTag(CACHE_TAGS.userFeed(access.userId));
@@ -774,126 +779,79 @@ async function setReadState(
  */
 async function assertAnnouncementVisible(
   id: number,
+  user: AuthUser,
 ): Promise<
-  | { ok: true; userId: number; documentId: string }
+  | { ok: true; userId: number; documentId: string; type?: string }
   | { ok: false; error: string }
 > {
-  const sessionUser = await getCurrentUser();
-  const userId = await getAuthorizedUserId(sessionUser);
-  if (!sessionUser?.email || !userId) {
-    return { ok: false, error: "Not authenticated" };
-  }
+  const userId = user.id;
   if (!Number.isInteger(id) || id <= 0) {
     return { ok: false, error: "Announcement not found" };
   }
 
-  const orFilters = await buildVisibilityFilters(userId, sessionUser.email);
+  const orFilters = await buildVisibilityFilters(userId, user.email);
   // Filter the list endpoint by id: single-entry routes need a documentId, and
   // this needs no lookup.
-  const [announcement] = await fetchAPI<{ id: number; documentId?: string }[]>(
-    "/announcements",
-    {
-      urlParams: {
-        filters: { $and: [{ id: { $eq: id } }, { $or: orFilters }] },
-        fields: ["id"],
-        pagination: { pageSize: 1, page: 1 },
-      },
-      cache: "no-store",
+  const [announcement] = await fetchAPI<
+    { id: number; documentId?: string; type?: string }[]
+  >("/announcements", {
+    urlParams: {
+      filters: { $and: [{ id: { $eq: id } }, { $or: orFilters }] },
+      fields: ["id", "type"],
+      pagination: { pageSize: 1, page: 1 },
     },
-  );
+    cache: "no-store",
+  });
 
   if (!announcement?.documentId) {
     return { ok: false, error: "Announcement not found" };
   }
-  return { ok: true, userId, documentId: announcement.documentId };
+  return {
+    ok: true,
+    userId,
+    documentId: announcement.documentId,
+    type: announcement.type,
+  };
 }
 
 /**
- * Count unread (non-archived) announcements for the current user.
- * Used for the nav badge.
+ * The nav badge: unread rows of `roles` (default: the Unread tab's types).
+ * Read state is per user, so it matches the Unread tab, broadcasts included.
  */
-export async function getUnreadAnnouncementCount(): Promise<number> {
+export async function getUnreadAnnouncementCount(
+  roles?: string[],
+): Promise<number | null> {
   try {
-    const { pagination } = await fetchAnnouncements(1, undefined, {
+    const types = Array.isArray(roles) ? roles : toFeedRoles(FILTER_VALUES);
+    // The shared filters treat no types as "all", but the tab shows nothing
+    if (types.length === 0) return 0;
+    const gate = await requireRole([]);
+    if (!gate.ok) throw new Error("Not authenticated");
+    const userId = gate.user.id;
+    const feedQuery = await buildFeedQuery(userId, gate.user.email, {
       archived: false,
+      types: types.filter((t) => typeof t === "string"),
     });
-    return pagination.total;
-  } catch (error) {
-    console.error("Error fetching unread count:", error);
-    return 0;
-  }
-}
-
-export async function fetchAnnouncementById(id: number) {
-  try {
-    const query = qs.stringify({
-      sort: ["firstCreated:desc"],
-      filters: {
-        id: { $eq: id },
-      },
-      populate: {
-        authorized_user: {
-          fields: [
-            "id",
-            "email",
-            "firstName",
-            "lastName",
-            "bio",
-            "github",
-            "linkedin",
-            "profilePhoto",
-            "website",
-          ],
-          populate: {
-            blocked: {
-              fields: ["id"],
-            },
-            was_blocked: {
-              fields: ["id"],
-            },
-          },
-        },
-        playlist: {
-          fields: ["id", "name", "slug", "description", "isPublic"],
-          populate: {
-            droplets: {
-              fields: ["id", "name", "slug"],
-              populate: {
-                lessons: {
-                  fields: ["id", "name", "slug"],
-                },
-              },
-            },
-          },
-        },
-        droplet: {
-          fields: ["id", "name", "slug"],
-        },
-        group: {
-          fields: ["id", "slug"],
-        },
-      },
-      pagination: {
-        pageSize: 1,
-        page: 1,
-      },
-    });
-
-    const response = await fetch(
-      NEXT_PUBLIC_STRAPI_API_URL + "/api/announcements?" + query,
+    const data = await fetchAPI<{ meta?: { pagination?: { total?: number } } }>(
+      "/announcements",
       {
-        headers: {
-          Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
-          ...STRAPI_RESPONSE_FORMAT_HEADER,
+        urlParams: {
+          ...feedQuery,
+          fields: ["id"],
+          pagination: { pageSize: 1, page: 1 },
         },
-        next: { tags: [CACHE_TAGS.announcements], revalidate: 900 },
+        next: {
+          tags: [CACHE_TAGS.announcements, CACHE_TAGS.userFeed(userId)],
+          revalidate: 900,
+        },
+        flattenResponse: false,
       },
     );
-    const data = await response.json();
-    return flattenAttributes(data.data);
+    return data.meta?.pagination?.total ?? 0;
   } catch (error) {
-    console.error("Database Error:", error);
-    throw new Error("Failed to fetch announcement data.");
+    console.error("Error fetching unread count:", error);
+    // null = unknown, so callers keep what they show instead of hiding it
+    return null;
   }
 }
 
@@ -901,6 +859,10 @@ export async function fetchUserAnnouncements(
   userId: number,
   page?: number,
 ): Promise<Announcement[]> {
+  // The profile's activity: yours, or a public profile's (admins see all).
+  const gate = await requireRole([]);
+  if (!gate.ok) return [];
+  if (!(await canViewProfile(gate.user, userId))) return [];
   try {
     const query = qs.stringify({
       sort: ["firstCreated:desc"],
@@ -929,7 +891,10 @@ export async function fetchUserAnnouncements(
       },
       pagination: {
         pageSize: 10,
-        page: page || 1,
+        page:
+          typeof page === "number" && Number.isInteger(page) && page > 0
+            ? page
+            : 1,
       },
     });
 

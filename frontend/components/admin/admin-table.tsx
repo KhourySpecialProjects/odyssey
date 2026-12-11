@@ -50,7 +50,7 @@ export function AdminTable({
 
       {/* Desktop table */}
       <div className={mobileCards ? "hidden md:block" : ""}>
-        <div className="overflow-hidden rounded-[8px] border border-[#D0D5DD] dark:border-slate-700">
+        <div className="overflow-hidden rounded-lg border border-[#D0D5DD] dark:border-slate-700">
           <table className="w-full table-fixed">
             <colgroup>
               {columns.map((col, i) => (
@@ -62,7 +62,7 @@ export function AdminTable({
                 {columns.map((col, i) => (
                   <th
                     key={i}
-                    className={`h-[55px] ${i === 0 ? "py-3 pr-6 pl-[30px]" : "px-6 py-3"} text-left text-[15px] font-medium text-[#667085] dark:text-slate-400`}
+                    className={`h-[55px] ${i === 0 ? "py-3 pr-6 pl-[30px]" : "px-6 py-3"} text-left text-sm font-medium text-[#667085] dark:text-slate-400`}
                   >
                     {col.label}
                   </th>

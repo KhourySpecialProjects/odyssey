@@ -1,13 +1,16 @@
 "use client";
 
 import { DueDate, Playlist } from "@/types";
-import { PlaylistCard } from "../playlists/playlist-card";
+import { PlaylistContentCard } from "./playlist-content-card";
 import { useSearch } from "@/contexts/SearchContext";
 import { useMemo } from "react";
 import { AdminPagination } from "@/components/admin/admin-pagination";
 import { useSortKey } from "@/hooks/use-sort-key";
 import { useUrlPage } from "@/hooks/use-url-page";
 import { sortPlaylists } from "@/lib/playlist-sort";
+import { IconLayoutList } from "@tabler/icons-react";
+import { ResultCount } from "@/components/explore/result-count";
+import { NoResults } from "@/components/explore/no-results";
 
 const ITEMS_PER_PAGE = 9;
 
@@ -16,11 +19,15 @@ export function SortedPlaylistsGrid({
   sortKey,
   dueDates,
   currentUserId,
+  completedLessonIds,
+  emblemUrls,
 }: {
   playlistsWithCompletion: Playlist[];
   sortKey?: string;
   dueDates?: DueDate[];
   currentUserId?: number;
+  completedLessonIds?: number[];
+  emblemUrls?: Record<number, string>;
 }) {
   const { searchQuery } = useSearch();
   const [page, setPage] = useUrlPage();
@@ -42,18 +49,33 @@ export function SortedPlaylistsGrid({
     startIndex + ITEMS_PER_PAGE,
   );
 
+  if (filteredPlaylists.length === 0) {
+    return (
+      <>
+        <ResultCount count={0} type="playlists" />
+        <NoResults
+          icon={<IconLayoutList className="text-muted h-7 w-7" stroke={1.5} />}
+          title="No playlists found"
+          message="There are no playlists that match your search."
+        />
+      </>
+    );
+  }
+
   return (
     <section>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <ResultCount count={filteredPlaylists.length} type="playlists" />
+      <ul className="mt-4 grid grid-flow-row auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {paginatedPlaylists.map((playlist) => (
-          <PlaylistCard
+          <PlaylistContentCard
             key={playlist.id}
             playlist={playlist}
+            completedLessonIds={completedLessonIds}
+            emblemUrls={emblemUrls}
             dueDate={
               dueDates?.find((dueDate) => dueDate.playlist?.id === playlist.id)
                 ?.dueDate || ""
             }
-            dashboardPage={true}
             isArchived={playlist.isArchived ?? false}
             isCreator={
               currentUserId
@@ -64,7 +86,7 @@ export function SortedPlaylistsGrid({
             }
           />
         ))}
-      </div>
+      </ul>
       <AdminPagination
         currentPage={currentPage}
         totalPages={totalPages}

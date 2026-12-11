@@ -4,10 +4,7 @@ import { toast } from "sonner";
 import userEvent from "@testing-library/user-event";
 import { TimeZone } from "@/types";
 import { updateUserInfo } from "@/lib/requests/authorized-user";
-import {
-  createEnrollment,
-  getEnrollmentsByAuthorizedUser,
-} from "@/lib/requests/enrollment";
+import { createEnrollment } from "@/lib/requests/enrollment";
 import { getDropletById } from "@/lib/requests/droplet";
 
 jest.mock("@/lib/requests/authorized-user", () => ({
@@ -15,7 +12,7 @@ jest.mock("@/lib/requests/authorized-user", () => ({
 }));
 
 jest.mock("@/lib/requests/feed", () => ({
-  createSystemAnnouncement: jest.fn(),
+  createWelcomeAnnouncements: jest.fn(),
 }));
 
 jest.mock("@/lib/actions", () => ({
@@ -23,7 +20,6 @@ jest.mock("@/lib/actions", () => ({
 }));
 
 jest.mock("@/lib/requests/enrollment", () => ({
-  getEnrollmentsByAuthorizedUser: jest.fn(),
   createEnrollment: jest.fn(),
 }));
 
@@ -75,6 +71,7 @@ describe("FirstVisitPopup", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (updateUserInfo as jest.Mock).mockResolvedValue({ ok: true });
   });
 
   describe("form validation and submission", () => {
@@ -156,10 +153,7 @@ describe("FirstVisitPopup", () => {
     });
   });
 
-  it("enrolls in the intro droplet when an enrollment's droplet is null", async () => {
-    (getEnrollmentsByAuthorizedUser as jest.Mock).mockResolvedValueOnce([
-      { id: "1", droplet: null },
-    ]);
+  it("enrolls in the intro droplet on the way out", async () => {
     (getDropletById as jest.Mock).mockResolvedValueOnce({ id: 43 });
 
     const { getByRole, getByLabelText } = render(
@@ -200,5 +194,26 @@ describe("FirstVisitPopup", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "Please enter your last name before continuing",
     );
+  });
+
+  it("shows an error and stays open when saving firstTime fails", async () => {
+    (updateUserInfo as jest.Mock).mockResolvedValue({ ok: false });
+    const { getByRole, getByLabelText } = render(
+      <FirstVisitPopup user={mockUser} />,
+    );
+    fireEvent.change(getByLabelText("First name"), { target: { value: "J" } });
+    fireEvent.change(getByLabelText("Last name"), { target: { value: "D" } });
+    fireEvent.change(getByLabelText("Choose a time zone..."), {
+      target: { value: "America/New_York" },
+    });
+    await act(async () => {
+      fireEvent.keyDown(getByRole("dialog", { hidden: true }), {
+        key: "Escape",
+      });
+    });
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn't save your information. Please try again.",
+    );
+    expect(createEnrollment).not.toHaveBeenCalled();
   });
 });

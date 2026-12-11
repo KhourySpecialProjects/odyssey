@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { EmptyState } from "@/components/ui/empty-state";
+import { NoResults } from "@/components/explore/no-results";
 import { IconDroplet } from "@tabler/icons-react";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { getCachedEnrollmentsWithLessonIds } from "@/lib/requests/cached";
@@ -21,10 +22,12 @@ export async function DropletsGrid({
   sortKey,
   completion,
   droplets,
+  emblemUrls,
 }: {
   sortKey?: string;
   completion?: boolean;
   droplets: Droplet[];
+  emblemUrls?: Record<number, string>;
 }) {
   const user = await getCurrentUser();
   let enrolledDropletIds: number[] = [];
@@ -41,8 +44,8 @@ export async function DropletsGrid({
     currentUserId = userId;
     [enrollments, dueDates, favoritedDropletIds] = await Promise.all([
       getCachedEnrollmentsWithLessonIds(userId),
-      getUserDueDates(userId),
-      getFavoritedDropletIds(userId),
+      getUserDueDates(),
+      getFavoritedDropletIds(),
     ]);
 
     const withDroplet = enrollments.filter(hasDroplet);
@@ -73,13 +76,8 @@ export async function DropletsGrid({
 
   if (!dropletsWithCompletion || dropletsWithCompletion.length === 0) {
     return (
-      <EmptyState
-        icon={
-          <IconDroplet
-            className="h-7 w-7 text-[#475569] dark:text-slate-400"
-            stroke={1.5}
-          />
-        }
+      <NoResults
+        icon={<IconDroplet className="text-muted h-7 w-7" stroke={1.5} />}
         title="No droplets found"
         message="There are no droplets that match those filters."
       />
@@ -97,12 +95,7 @@ export async function DropletsGrid({
     if (completedDroplets.length === 0) {
       return (
         <EmptyState
-          icon={
-            <IconDroplet
-              className="h-7 w-7 text-[#475569] dark:text-slate-400"
-              stroke={1.5}
-            />
-          }
+          icon={<IconDroplet className="text-muted h-7 w-7" stroke={1.5} />}
           title="No completed droplets"
           message="You haven't completed any droplets yet."
         />
@@ -139,6 +132,8 @@ export async function DropletsGrid({
       archivedDropletIds={archivedDropletIds}
       favoritedDropletIds={favoritedDropletIds}
       currentUserId={currentUserId}
+      emblemUrls={emblemUrls}
+      signedIn={!!userId}
     />
   );
 }

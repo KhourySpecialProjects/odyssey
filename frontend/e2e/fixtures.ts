@@ -1,7 +1,8 @@
 import { test as base, expect } from "@playwright/test";
 
-/** Base URL for all E2E tests — points to the dev deployment */
-export const BASE_URL = "https://dev.khouryodyssey.org";
+/** Site under test: E2E_BASE_URL, the dev deployment by default. */
+export const BASE_URL =
+  process.env.E2E_BASE_URL ?? "https://dev.khouryodyssey.org";
 
 /** Common selectors used across multiple tests */
 export const SELECTORS = {
@@ -14,12 +15,12 @@ export const SELECTORS = {
  * Use `odysseyTest` instead of `test` for convenient navigation and assertions.
  */
 export const odysseyTest = base.extend<{
-  /** Navigate to a path on the dev site */
+  /** Navigate to a path on the site under test */
   navigateTo: (path: string) => Promise<void>;
 }>({
   navigateTo: async ({ page }, use) => {
     await use(async (path: string) => {
-      await page.goto(`${BASE_URL}${path}`);
+      await page.goto(path);
     });
   },
 });

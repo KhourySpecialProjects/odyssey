@@ -246,7 +246,7 @@ describe("DropletBlock", () => {
         const hideButton = screen.getByRole("button", {
           name: /hide droplet/i,
         });
-        expect(hideButton).toHaveClass("bg-red-500");
+        expect(hideButton).toHaveClass("bg-danger-fill");
       });
 
       it("applies link variant to Show button", () => {

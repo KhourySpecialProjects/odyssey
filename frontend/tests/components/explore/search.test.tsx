@@ -35,7 +35,7 @@ describe("Search", () => {
       </SearchProvider>,
     );
 
-    const input = screen.getByPlaceholderText("Search...");
+    const input = screen.getByPlaceholderText("Search droplets");
     await userEvent.type(input, "test query");
 
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -69,7 +69,7 @@ describe("Search", () => {
       </SearchProvider>,
     );
 
-    await userEvent.type(screen.getByPlaceholderText("Search..."), "p");
+    await userEvent.type(screen.getByPlaceholderText("Search droplets"), "p");
 
     // Straight away, not after the 300 ms debounce
     expect(replaceStateSpy).toHaveBeenCalledWith(
@@ -87,9 +87,66 @@ describe("Search", () => {
       </SearchProvider>,
     );
 
-    expect(screen.getByPlaceholderText("Search...")).toHaveValue("py");
+    expect(screen.getByPlaceholderText("Search droplets")).toHaveValue("py");
     await new Promise((resolve) => setTimeout(resolve, 350));
     // Before ODY-865 the mount effect deleted q from the URL
     expect(replaceStateSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["", "Search droplets"],
+    ["contentType=playlists", "Search playlists"],
+    ["contentType=voyages", "Search voyages"],
+    ["contentType=bogus", "Search droplets"],
+  ])("sets the placeholder from the tab (%s)", (query, placeholder) => {
+    mockSearchParams = new URLSearchParams(query);
+    render(
+      <SearchProvider>
+        <Search />
+      </SearchProvider>,
+    );
+    expect(screen.getByPlaceholderText(placeholder)).toBeVisible();
+  });
+
+  it("focuses the field when / is pressed", async () => {
+    render(
+      <SearchProvider>
+        <Search />
+      </SearchProvider>,
+    );
+    const input = screen.getByPlaceholderText("Search droplets");
+    expect(input).toHaveAttribute("aria-keyshortcuts", "/");
+    await userEvent.keyboard("/");
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("");
+  });
+
+  it("leaves / alone in another input or with a modifier key", async () => {
+    render(
+      <SearchProvider>
+        <input aria-label="other" />
+        <Search />
+      </SearchProvider>,
+    );
+    const other = screen.getByLabelText("other");
+    await userEvent.click(other);
+    await userEvent.keyboard("/");
+    expect(other).toHaveFocus();
+    expect(other).toHaveValue("/");
+
+    other.blur();
+    await userEvent.keyboard("{Control>}/{/Control}");
+    expect(screen.getByPlaceholderText("Search droplets")).not.toHaveFocus();
+  });
+
+  it("shows the / hint only while the field is empty", async () => {
+    const { container } = render(
+      <SearchProvider>
+        <Search />
+      </SearchProvider>,
+    );
+    expect(container.querySelector("kbd")).toHaveTextContent("/");
+    await userEvent.type(screen.getByPlaceholderText("Search droplets"), "py");
+    expect(container.querySelector("kbd")).toBeNull();
   });
 });

@@ -1,5 +1,4 @@
 import { CustomBlockNoteBlock } from "@/types";
-import { v4 as uuidv4 } from "uuid";
 
 interface ParseResult {
   title: string;
@@ -219,6 +218,11 @@ type TextSegment = {
  * Parse inline markdown formatting into BlockNote text segments.
  * Handles: ***bold+italic***, **bold**, *italic*, ~~strikethrough~~,
  * `inline code`, <u>underline</u>
+ *
+ * The editor schema has no strike or underline style (lib/blocknote/schema.ts
+ * hides them, written as a toolbar choice), and a lesson holding a style the
+ * schema lacks cannot be opened. Dropping them here is the ODY-754 choice. So ~~strikethrough~~ and <u>underline</u> keep their text
+ * and lose the styling (ODY-754).
  */
 function parseBoldItalic(text: string): TextSegment[] {
   const segments: TextSegment[] = [];
@@ -250,17 +254,13 @@ function parseBoldItalic(text: string): TextSegment[] {
       segments.push({ text: match[3], type: "text", styles: { italic: true } });
     } else if (match[4]) {
       // ~~strikethrough~~
-      segments.push({ text: match[4], type: "text", styles: { strike: true } });
+      segments.push({ text: match[4], type: "text", styles: {} });
     } else if (match[5]) {
       // `inline code`
       segments.push({ text: match[5], type: "text", styles: { code: true } });
     } else if (match[6]) {
       // <u>underline</u>
-      segments.push({
-        text: match[6],
-        type: "text",
-        styles: { underline: true },
-      });
+      segments.push({ text: match[6], type: "text", styles: {} });
     }
 
     lastIndex = match.index + match[0].length;
@@ -281,7 +281,7 @@ function parseBoldItalic(text: string): TextSegment[] {
  */
 function createHeading(text: string, level: 1 | 2 | 3): CustomBlockNoteBlock {
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "heading",
     props: {
       level,
@@ -320,7 +320,7 @@ function parseCallout(line: string): CustomBlockNoteBlock | null {
   }
 
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "callout",
     props: {
       calloutType,
@@ -389,7 +389,7 @@ function createTrueFalseQuiz(items: string[]): CustomBlockNoteBlock {
   const answer = items[1]?.toLowerCase() === "true";
 
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "quiz-true-false",
     props: {
       question,
@@ -410,7 +410,7 @@ function createOpenEndedQuiz(items: string[]): CustomBlockNoteBlock {
   const correctAnswer = items[1] || "";
 
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "quiz-open-ended",
     props: {
       question,
@@ -440,7 +440,7 @@ function createMultipleChoiceQuiz(items: string[]): CustomBlockNoteBlock {
   });
 
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "quiz-multiple-choice",
     props: {
       options,
@@ -501,7 +501,7 @@ function createLatexBlock(
   displayMode: boolean,
 ): CustomBlockNoteBlock {
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "latex",
     props: {
       content,
@@ -580,7 +580,7 @@ function createTable(rows: string[][]): CustomBlockNoteBlock {
   }));
 
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "table",
     props: {
       textColor: "default",
@@ -589,7 +589,7 @@ function createTable(rows: string[][]): CustomBlockNoteBlock {
       rows: tableRows,
       type: "tableContent",
       columnWidths: rows[0].map(() => null),
-    } as any,
+    },
     children: [],
   };
 }
@@ -623,7 +623,7 @@ function parseList(
     }
 
     blocks.push({
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       type: listType === "numbered" ? "numberedListItem" : "bulletListItem",
       props: {
         textColor: "default",
@@ -668,7 +668,7 @@ function parseNestedList(
 
     const text = trimmed.substring(2).trim();
     const block: CustomBlockNoteBlock = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       type: "bulletListItem",
       props: {
         textColor: "default",
@@ -724,7 +724,7 @@ function parseCodeBlock(
 
   return {
     block: {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       type: "codeBlock",
       props: {
         language,
@@ -747,7 +747,7 @@ function parseCodeBlock(
  */
 function parseParagraph(text: string): CustomBlockNoteBlock {
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "paragraph",
     props: {
       textColor: "default",
@@ -761,7 +761,7 @@ function parseParagraph(text: string): CustomBlockNoteBlock {
 
 function createSeparator(): CustomBlockNoteBlock {
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "paragraph",
     props: {
       textColor: "default",
@@ -775,7 +775,7 @@ function createSeparator(): CustomBlockNoteBlock {
 
 function createImageBlock(url: string): CustomBlockNoteBlock {
   return {
-    id: uuidv4(),
+    id: crypto.randomUUID(),
     type: "image",
     props: {
       url,

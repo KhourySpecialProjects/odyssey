@@ -72,6 +72,7 @@ export function useThreadRefresh(
     window.addEventListener("focus", wake);
     return () => {
       active.current = false;
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the cleanup bumps the counter on purpose, so a refresh still in flight is ignored; it is not a DOM node ref
       generation.current++;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", wake);

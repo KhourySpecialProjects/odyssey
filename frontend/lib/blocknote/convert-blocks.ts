@@ -4,6 +4,7 @@
  * (e.g., presentation mode) without duplicating 250+ lines of conversion logic.
  */
 import katex from "katex";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { Block, CustomBlockNoteBlock } from "@/types";
 import { SLIDE_BREAK_MARKER } from "@/lib/blocknote/slide-break";
 import { COLUMN_BREAK_MARKER } from "@/lib/blocknote/column-break";
@@ -18,6 +19,7 @@ type BlockNoteTextStyles = {
   underline?: boolean;
   code?: boolean;
   latex?: boolean;
+  inlineLatex?: boolean;
 };
 
 type BlockNoteInlineContent = {
@@ -90,7 +92,7 @@ function renderTextWithStyles(
 ): string {
   if (!styles) return escapeHtml(text);
 
-  if (styles.latex) {
+  if (styles.latex || styles.inlineLatex) {
     return `$${text}$`;
   }
 
@@ -357,9 +359,9 @@ function convertSingleBlock(blockAny: any, blockIndex: number): Block | null {
         question: "bg-blue-300",
         important: "bg-orange-300",
         definition: "bg-green-300",
-        "more-information": "bg-purple-300",
+        "more-information": INFO_CALLOUT,
         caution: "bg-amber-300",
-        default: "bg-sky-50 dark:bg-sky-200",
+        default: INFO_CALLOUT,
       };
 
       const calloutContent = (blockAny.content ??
@@ -903,4 +905,29 @@ export function convertBlockNoteToV1Blocks(
   }
 
   return processedBlocks.filter((block): block is Block => block !== null);
+}
+
+type LessonBlocks = {
+  blocksVersion?: string | null;
+  blocks?: Block[] | null;
+  blocksV2?: CustomBlockNoteBlock[] | null;
+};
+
+/** The BlockNote blocks the learner page draws a lesson from, or null for its Classic ones */
+export function blockNoteBlocksOf(
+  lesson: LessonBlocks,
+): CustomBlockNoteBlock[] | null {
+  return lesson.blocksVersion === "v2" && lesson.blocksV2
+    ? lesson.blocksV2
+    : null;
+}
+
+/**
+ * The blocks the learner page draws: a BlockNote lesson's, converted, else
+ * its Classic blocks. Mentor reads lessons through it too (ODY-882), so the
+ * quiz ids it finds are the ones the page renders.
+ */
+export function displayBlocksOf(lesson: LessonBlocks): Block[] {
+  const blocksV2 = blockNoteBlocksOf(lesson);
+  return blocksV2 ? convertBlockNoteToV1Blocks(blocksV2) : lesson.blocks ?? [];
 }

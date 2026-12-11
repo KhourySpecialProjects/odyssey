@@ -2,29 +2,40 @@
 
 import { revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { accessRequestSchema } from "./validations/access-request";
 import { reportSchema } from "./validations/report";
-import type { CreationRequest, TimeZone } from "@/types";
-import {
-  S3Client,
-  PutObjectCommand,
-  DeleteObjectCommand,
-} from "@aws-sdk/client-s3";
-import { v4 as uuidv4 } from "uuid";
+import type { CreationRequest } from "@/types";
+import { isTimeZone } from "./time-zones";
+import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { Buffer } from "node:buffer";
 import { writeFile, mkdir, unlink } from "node:fs/promises";
 import path from "node:path";
+import {
+  isLocal,
+  LOCAL_UPLOADS_DIR,
+  s3,
+  storeImage,
+  removeImage,
+} from "@/lib/storage/image-store";
+import { checkDropletContentWrite } from "@/lib/auth/review-freeze";
 import { createAuthorizedUser } from "./requests/authorized-user";
 import { claimNodeForUser } from "./requests/voyage-enrollment";
 import { creationRequestSchema } from "./validations/creation-request";
 import { MAX_DATASET_FILE_SIZE } from "./validations/dataset";
 import qs from "qs";
-import { flattenAttributes, STRAPI_RESPONSE_FORMAT_HEADER } from "@/lib/utils";
+import {
+  fetchAPI,
+  flattenAttributes,
+  STRAPI_RESPONSE_FORMAT_HEADER,
+} from "@/lib/utils";
 import { CACHE_TAGS } from "./cache-tags";
 import Anthropic from "@anthropic-ai/sdk";
-import { getCurrentUser } from "@/lib/auth/session";
-import { checkRateLimit } from "@/lib/import/rate-limiter";
+import {
+  checkRateLimit,
+  formatRateLimitError,
+} from "@/lib/import/rate-limiter";
 import { requireRole } from "@/lib/auth/require-role";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
 import {
@@ -38,63 +49,107 @@ import { readJsonOrNull } from "@/lib/strapi-response";
 const STRAPI_API_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL;
 const STRAPI_ACCESS_TOKEN = process.env.STRAPI_ACCESS_TOKEN;
 
-const isLocal = process.env.NODE_ENV === "development";
-const LOCAL_UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
+/** Roles that author content: they may upload and delete images and files. */
+const AUTHOR_ROLES = [
+  AuthorizedUserRoleTitle.SysAdmin,
+  AuthorizedUserRoleTitle.ContentCreator,
+  AuthorizedUserRoleTitle.ContentEditor,
+  AuthorizedUserRoleTitle.Faculty,
+];
 
-const s3 = new S3Client({
-  region: process.env.AWS_REGION || "us-east-2",
-});
-
-export async function uploadImage(formData: FormData) {
-  if (
-    !formData.get("image") ||
-    formData.get("image") == undefined ||
-    (formData.get("image") as File).size == 0
-  ) {
-    return { ok: false, error: "no image", url: null };
-  }
-  try {
-    const file = formData.get("image") as File;
-    const fileName = `${uuidv4()}-${encodeURIComponent(file.name)}`;
-    const buffer = Buffer.from(await file.arrayBuffer());
-
-    if (isLocal) {
-      await mkdir(LOCAL_UPLOADS_DIR, { recursive: true });
-      await writeFile(path.join(LOCAL_UPLOADS_DIR, fileName), buffer);
-      return { ok: true, error: null, url: `/uploads/${fileName}` };
-    }
-
-    const bucketName = process.env.AWS_S3_BUCKET_NAME!;
-    const rootPath = process.env.AWS_S3_BUCKET_ROOT!;
-
-    const uploadParams = {
-      Bucket: bucketName,
-      Key: `${rootPath}/${fileName}`,
-      Body: buffer,
-      ContentType: file.type,
-      CacheControl: "public, max-age=604800, immutable",
-    };
-
-    const response = await s3.send(new PutObjectCommand(uploadParams));
-    if (response["$metadata"].httpStatusCode != 200) {
-      return { ok: false, error: "Failed to upload image.", url: null };
-    }
-    return {
-      ok: true,
-      error: null,
-      url: `${process.env.AWS_S3_BUCKET_URL}/${rootPath}/${fileName}`,
-    };
-  } catch (err) {
-    console.error(err);
-    return {
-      ok: false,
-      error: "Database Error: Failed to upload image.",
-      url: null,
-    };
-  }
+/** The caller's address from the proxy header (the ALB appends it last). */
+async function callerAddress(): Promise<string> {
+  const forwarded = (await headers()).get("x-forwarded-for");
+  return forwarded?.split(",").pop()?.trim() || "unknown";
 }
 
-export async function deleteDataset(fileUrl: string) {
+/** Reads a positive integer droplet id from a form field, or null. */
+function parseDropletId(value: FormDataEntryValue | null): number | null {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * Uploads an image.
+ *
+ * Who may call (ODY-510):
+ * - `purpose=avatar`: any signed-in user (profile photos in settings, and an
+ *   admin editing a user's photo). Image files only.
+ * - Otherwise (lesson and editor images): an authoring role. When the form
+ *   carries a `dropletId`, the caller must also have write rights on that
+ *   droplet (author, or System Admin / Content Editor, and not frozen).
+ *   The editor blocks have no droplet in scope, so they send none.
+ * Uploads get fresh random keys, so leaving `dropletId` out can't overwrite
+ * anything. The sign-in photo sync uses `storeImage` directly (no session).
+ */
+export async function uploadImage(formData: FormData) {
+  const isAvatar = formData.get("purpose") === "avatar";
+  const gate = await requireRole(isAvatar ? [] : AUTHOR_ROLES);
+  if (!gate.ok) return { ok: false, error: gate.error, url: null };
+
+  const file = formData.get("image");
+  if (!file || typeof file === "string" || file.size == 0) {
+    return { ok: false, error: "no image", url: null };
+  }
+  if (isAvatar && !file.type.startsWith("image/")) {
+    return { ok: false, error: "Please choose an image file.", url: null };
+  }
+
+  const rawDropletId = formData.get("dropletId");
+  if (!isAvatar && rawDropletId !== null) {
+    const dropletId = parseDropletId(rawDropletId);
+    if (dropletId === null) {
+      return { ok: false, error: "forbidden", url: null };
+    }
+    const check = await checkDropletContentWrite(gate.user, dropletId);
+    if (!check.ok) return { ok: false, error: check.error, url: null };
+  }
+
+  return storeImage(file);
+}
+
+const ALLOWED_DATASET_EXTENSIONS = new Set(["csv", "json", "xlsx"]);
+
+/**
+ * Deletes a dataset file from storage (a removed dataset, or the clean-up
+ * after a failed save). The caller needs write rights on `dropletId`
+ * (ODY-510). If a dataset record already points at this file, it must belong
+ * to that same droplet, so one author can't delete another droplet's file.
+ */
+export async function deleteDataset(fileUrl: string, dropletId: number) {
+  const gate = await requireRole(AUTHOR_ROLES);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  const check = await checkDropletContentWrite(gate.user, dropletId);
+  if (!check.ok) return { ok: false, error: check.error };
+
+  // Images, avatars and notebooks share the bucket root and no record ties
+  // them to this droplet, so only dataset-type files may be removed here.
+  const extension = fileUrl.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
+  if (!ALLOWED_DATASET_EXTENSIONS.has(extension)) {
+    return { ok: false, error: "forbidden" };
+  }
+
+  try {
+    const records = await fetchAPI<
+      { id: number; droplet?: { id: number } | null }[]
+    >("/datasets", {
+      urlParams: {
+        filters: { fileUrl: { $eq: fileUrl } },
+        fields: ["id"],
+        populate: { droplet: { fields: ["id"] } },
+        pagination: { pageSize: 100, page: 1 },
+      },
+      cache: "no-store",
+    });
+    if (records?.some((r) => r.droplet?.id !== dropletId)) {
+      return { ok: false, error: "forbidden" };
+    }
+  } catch (err) {
+    console.error(err);
+    return { ok: false, error: "Could not verify edit access." };
+  }
+
   try {
     // Local file deletion
     if (isLocal && fileUrl.startsWith("/uploads/")) {
@@ -143,40 +198,26 @@ export async function deleteDataset(fileUrl: string) {
 }
 
 export async function createAuthorizedUserWithState(
-  _prevState: any,
+  _prevState: unknown,
   formData: FormData,
 ) {
+  // Sign-in only here; createAuthorizedUser applies the role rule itself.
+  const gate = await requireRole([]);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
   return createAuthorizedUser(formData);
 }
 
+/**
+ * Deletes an uploaded image by file name. System Admin only (ODY-510): a file
+ * name carries no droplet, so ownership can't be checked, and any author
+ * could otherwise delete another author's image or a user's avatar. The
+ * editor's clean-up calls this fire-and-forget, so authors just leave an
+ * unused file behind.
+ */
 export async function deleteImage(fileName: string) {
-  try {
-    if (isLocal) {
-      const resolved = path.resolve(LOCAL_UPLOADS_DIR, fileName);
-      if (!resolved.startsWith(LOCAL_UPLOADS_DIR + path.sep)) {
-        return { ok: false, error: "Invalid file path" };
-      }
-      await unlink(resolved);
-      return { ok: true, error: null };
-    }
-
-    const bucketName = process.env.AWS_S3_BUCKET_NAME!;
-    const rootPath = process.env.AWS_S3_BUCKET_ROOT!;
-
-    const uploadParams = {
-      Bucket: bucketName,
-      Key: `${rootPath}/${fileName}`,
-    };
-
-    const response = await s3.send(new DeleteObjectCommand(uploadParams));
-
-    if (response["$metadata"].httpStatusCode != 204) {
-      return { ok: false, error: "Failed to delete image" };
-    }
-    return { ok: true, error: null };
-  } catch (err) {
-    return { ok: false, error: "Failed to delete image" };
-  }
+  const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  return removeImage(fileName);
 }
 
 export async function setTimeZone(zone: string) {
@@ -185,6 +226,10 @@ export async function setTimeZone(zone: string) {
     return { ok: false, error: auth.error };
   }
   const { user } = auth;
+  // The timeZone enum rejects anything else, and Intl throws on it (ODY-627).
+  if (!isTimeZone(zone)) {
+    return { success: false, error: "invalid_time_zone" };
+  }
 
   try {
     const response = await fetch(
@@ -201,7 +246,7 @@ export async function setTimeZone(zone: string) {
         },
         body: JSON.stringify({
           data: {
-            timeZone: zone as TimeZone,
+            timeZone: zone,
           },
         }),
       },
@@ -256,8 +301,26 @@ export async function deleteReport(id: string) {
 }
 
 export async function createBugReport(formData: z.infer<typeof reportSchema>) {
+  // The report button is in the footer of every page, so signed-out visitors
+  // can send one (public, ODY-510). A signed-in caller is rate-limited by
+  // email and tier, with the roles requireRole loads from Strapi, so a stale
+  // or forged session can't raise the tier. Anyone else is limited by address
+  // at the lowest tier.
+  const gate = await requireRole([]);
+  const limiter = gate.ok
+    ? { key: gate.user.email, roles: gate.user.roles }
+    : { key: `ip:${await callerAddress()}`, roles: [] };
+  const parsed = reportSchema.safeParse(formData);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid report.",
+      data: null,
+    };
+  }
+
   try {
-    const { sessionUrl, ...strapiData } = formData; // sessionUrl excluded from Strapi
+    const { sessionUrl, ...strapiData } = parsed.data; // sessionUrl excluded from Strapi
 
     const response = await fetch(STRAPI_API_URL + "/api/reports", {
       method: "POST",
@@ -280,7 +343,7 @@ export async function createBugReport(formData: z.infer<typeof reportSchema>) {
     revalidateTag(CACHE_TAGS.reports);
 
     // Fire Linear issue creation — must not throw or block the return below
-    await createLinearIssue({ ...strapiData, sessionUrl });
+    await createLinearIssue({ ...strapiData, sessionUrl }, limiter);
 
     return { ok: true, data };
   } catch (err) {
@@ -293,6 +356,7 @@ async function createLinearIssue(
   formData: Omit<z.infer<typeof reportSchema>, "sessionUrl"> & {
     sessionUrl?: string;
   },
+  limiter: { key: string; roles: AuthorizedUserRoleTitle[] },
 ) {
   const anthropic = new Anthropic({
     apiKey: process.env.ANTHROPIC_API_KEY || "placeholder",
@@ -300,10 +364,8 @@ async function createLinearIssue(
 
   // Rate-limit the AI call (gracefully falls back to placeholder on limit)
   let generatedSections = "";
-  const user = await getCurrentUser();
-  const rateLimited =
-    user?.email &&
-    !checkRateLimit(user.email, user.roles ?? [], "bug-report").allowed;
+  const rateLimited = !checkRateLimit(limiter.key, limiter.roles, "bug-report")
+    .allowed;
 
   if (rateLimited) {
     // Skip AI — use placeholder sections below
@@ -408,10 +470,34 @@ ${formData.sessionUrl ? `[View session at time of report](${formData.sessionUrl}
 export async function createAccessRequest(
   formData: z.infer<typeof accessRequestSchema>,
 ) {
+  // Open to people without an account (ODY-510), so it is allowlisted as
+  // public. Unknown fields are stripped, and one address gets a few tries an
+  // hour. The address comes from the proxy header, which the ALB sets.
+  const parsed = accessRequestSchema.safeParse(formData);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid request.",
+      data: null,
+    };
+  }
+  const limit = checkRateLimit(
+    `ip:${await callerAddress()}`,
+    [],
+    "access-request",
+  );
+  if (!limit.allowed) {
+    return {
+      ok: false,
+      error: formatRateLimitError(limit.retryAfterMs ?? 0),
+      data: null,
+    };
+  }
+
   try {
     const response = await fetch(STRAPI_API_URL + "/api/access-requests", {
       method: "POST",
-      body: JSON.stringify({ data: formData }),
+      body: JSON.stringify({ data: parsed.data }),
       headers: {
         "Content-Type": "application/json",
         Authorization: "Bearer " + STRAPI_ACCESS_TOKEN,
@@ -436,6 +522,8 @@ export async function createAccessRequest(
 
 const DeleteAccessRequest = z.object({ id: z.string() });
 export async function deleteAccessRequest(formData: FormData) {
+  const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
   const { id } = DeleteAccessRequest.parse({
     id: formData.get("id"),
   });
@@ -472,11 +560,25 @@ export async function deleteAccessRequest(formData: FormData) {
  * Creates a new creation request
  */
 export async function createCreationRequest(
-  formData: z.infer<typeof creationRequestSchema>,
+  formData: Omit<z.infer<typeof creationRequestSchema>, "user">,
 ) {
+  // The requester is always the caller: the form sends no user id, and any
+  // `user` field a direct caller adds is stripped (ODY-510).
+  const gate = await requireRole([]);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+  const parsed = creationRequestSchema.omit({ user: true }).safeParse(formData);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid request.",
+      data: null,
+    };
+  }
+
   try {
     // Map form field voyageNodeId to Strapi relation field voyageNode
-    const { voyageNodeId, user, ...rest } = formData;
+    const { voyageNodeId, ...rest } = parsed.data;
+    const user = { id: gate.user.id, documentId: gate.user.documentId };
     let userDocumentId: string;
     let voyageNodeDocumentId: string | null = null;
     let failingRelation = "user";
@@ -588,7 +690,7 @@ export async function approveCreationRequest(
 
     const userData = await userResponse.json();
     const currentRoles = userData.data.attributes.roles?.data || [];
-    const currentRoleIds = currentRoles.map((role: any) => role.id);
+    const currentRoleIds = currentRoles.map((role: { id: number }) => role.id);
 
     // Find the Content Creator role ID
     const rolesResponse = await fetch(
@@ -722,14 +824,23 @@ export async function approveCreationRequest(
     }
 
     // If the request was tied to a voyage node, auto-claim it for the applicant
+    let claimError: string | null = null;
     if (voyageNodeId !== null) {
       try {
-        await claimNodeForUser(voyageNodeId, userId);
+        const claim = await claimNodeForUser(voyageNodeId, userId);
+        if (!claim.ok) {
+          console.error(
+            "Failed to auto-claim voyage node after approval:",
+            claim.error,
+          );
+          claimError = claim.error ?? "unknown error";
+        }
       } catch (claimErr) {
         console.error(
           "Failed to auto-claim voyage node after approval:",
           claimErr,
         );
+        claimError = "unknown error";
       }
     }
 
@@ -737,6 +848,14 @@ export async function approveCreationRequest(
     revalidateTag(CACHE_TAGS.creationRequests);
     revalidateTag(CACHE_TAGS.authors);
     revalidateTag(CACHE_TAGS.voyages);
+    if (claimError) {
+      // The role is granted and the request is gone by now, so say that.
+      return {
+        ok: false,
+        error: `Approved as Content Creator, but the voyage node was not claimed: ${claimError}`,
+        data: null,
+      };
+    }
     return { ok: true, error: null, data: null };
   } catch (err) {
     console.error(err);
@@ -752,6 +871,9 @@ export async function approveCreationRequest(
  * Deletes a creation request
  */
 export async function deleteCreationRequest(requestId: string) {
+  const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
+  if (!gate.ok) return { ok: false, error: gate.error, data: null };
+
   try {
     const response = await fetch(
       await strapiEntryUrl("creation-requests", requestId),
@@ -797,6 +919,11 @@ export async function deleteCreationRequest(requestId: string) {
  * Fetches all creation requests with user information
  */
 export async function fetchCreationRequests(): Promise<CreationRequest[]> {
+  // System Admin only (ODY-510). Callers are the admin pages, so a refused
+  // caller gets an empty list instead of a crashed page.
+  const gate = await requireRole([AuthorizedUserRoleTitle.SysAdmin]);
+  if (!gate.ok) return [];
+
   try {
     let page = 1;
     const pageSize = 250;
@@ -853,6 +980,10 @@ export async function fetchCreationRequests(): Promise<CreationRequest[]> {
 }
 
 const MAX_NOTEBOOK_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const NOTEBOOK_KEY_PATTERN = (rootPath: string) =>
+  new RegExp(
+    `^${rootPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/notebooks/[0-9a-f-]{36}\\.ipynb$`,
+  );
 
 /**
  * Saves notebook JSON content to S3.
@@ -865,6 +996,12 @@ export async function saveNotebookContent(
   notebookJson: string,
   existingUrl?: string,
 ): Promise<{ ok: boolean; error: string | null; url: string | null }> {
+  // Authoring roles only (ODY-510). Nothing in the app calls this yet and no
+  // record ties a notebook object to a droplet or an enrollment, so neither
+  // ownership can be checked. Until one does, learners are refused too.
+  const gate = await requireRole(AUTHOR_ROLES);
+  if (!gate.ok) return { ok: false, error: gate.error, url: null };
+
   try {
     // Validate size before parsing (cheap check first)
     if (Buffer.byteLength(notebookJson, "utf8") > MAX_NOTEBOOK_FILE_SIZE) {
@@ -911,13 +1048,18 @@ export async function saveNotebookContent(
     if (existingUrl) {
       // Extract S3 key from the existing URL
       // URL format: {bucketUrl}/{rootPath}/notebooks/{filename}
+      // Only an existing notebook object may be overwritten, never another
+      // key in the bucket.
       const prefix = `${bucketUrl}/`;
       s3Key = existingUrl.startsWith(prefix)
         ? existingUrl.slice(prefix.length)
         : existingUrl;
+      if (!NOTEBOOK_KEY_PATTERN(rootPath).test(s3Key)) {
+        return { ok: false, error: "Invalid notebook URL.", url: null };
+      }
       returnUrl = existingUrl;
     } else {
-      const fileName = `${uuidv4()}.ipynb`;
+      const fileName = `${crypto.randomUUID()}.ipynb`;
       s3Key = `${rootPath}/notebooks/${fileName}`;
       returnUrl = `${bucketUrl}/${s3Key}`;
     }
@@ -951,13 +1093,15 @@ export async function saveNotebookContent(
 }
 
 /**
- * Fetches creation request for a specific user
- * @param userId - The ID of the authorized user
+ * Fetches the signed-in user's own creation request (ODY-510: the user comes
+ * from the session, never from an argument).
  * @returns The creation request if found, null otherwise
  */
-export async function fetchCreationRequestByUser(
-  userId: number,
-): Promise<CreationRequest | null> {
+export async function fetchCreationRequestByUser(): Promise<CreationRequest | null> {
+  const gate = await requireRole([]);
+  if (!gate.ok) return null;
+  const userId = gate.user.id;
+
   try {
     const query = qs.stringify({
       filters: {
@@ -1005,9 +1149,20 @@ export async function fetchCreationRequestByUser(
   }
 }
 
-const ALLOWED_DATASET_EXTENSIONS = new Set(["csv", "json", "xlsx"]);
-
+/**
+ * Uploads a dataset file. The form must carry the `dropletId` it will attach
+ * to, and the caller needs write rights on that droplet (ODY-510).
+ */
 export async function uploadDataset(formData: FormData) {
+  const gate = await requireRole(AUTHOR_ROLES);
+  if (!gate.ok) return { ok: false, error: gate.error, url: null };
+  const dropletId = parseDropletId(formData.get("dropletId"));
+  if (dropletId === null) {
+    return { ok: false, error: "forbidden", url: null };
+  }
+  const check = await checkDropletContentWrite(gate.user, dropletId);
+  if (!check.ok) return { ok: false, error: check.error, url: null };
+
   const file = formData.get("file") as File | null;
 
   if (!file || file.size === 0) {
@@ -1032,7 +1187,7 @@ export async function uploadDataset(formData: FormData) {
   }
 
   try {
-    const fileName = `${uuidv4()}-${encodeURIComponent(file.name)}`;
+    const fileName = `${crypto.randomUUID()}-${encodeURIComponent(file.name)}`;
     const buffer = Buffer.from(await file.arrayBuffer());
 
     if (isLocal) {

@@ -4,12 +4,15 @@ import { JSONContent } from "@tiptap/react";
 import { strapiJSONToTiptapJSON, tiptapJSONToStrapiJSON } from "@/lib/utils";
 import { useCallback } from "react";
 import { debounce } from "lodash";
-import { Trash2Icon, Ban } from "lucide-react";
+import { Ban } from "lucide-react";
+import { DeleteBlockButton } from "./delete-block-button";
 import { CalloutBlockInput } from "@/components/ui/tiptap/callout-block-input";
 import { useState } from "react";
 import CalloutTypeTool from "@/components/ui/tiptap/toolbar/tools/callout-type-tool";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { CalloutIcon } from "@/components/ui/callout-icons";
+import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { BlockNode } from "@/types/strapi";
 import { revalidateLesson } from "@/lib/requests/lesson";
 
@@ -28,7 +31,7 @@ export function CalloutEditor({
 }: {
   block: CalloutBlock;
   updateBlock: (block: CalloutBlock) => void;
-  deleteBlock: () => void;
+  deleteBlock: () => void | Promise<void>;
 }) {
   const [iconEnabled, setIconEnabled] = useState(block.iconEnabled);
 
@@ -42,8 +45,10 @@ export function CalloutEditor({
       content: temp,
       type: "info",
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the debounced updater keeps one identity; adding updateBlock would recreate it and drop pending debounced calls
   }, []);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the debounced updater keeps one identity; adding updateBlock would recreate it and drop pending debounced calls
   useCallback(debounce(handleUpdate, 1000), []);
 
   const handleToggleIcon = () => {
@@ -57,13 +62,16 @@ export function CalloutEditor({
     setIconEnabled(!iconEnabled);
   };
 
+  const color = calloutColor(block.color) || INFO_CALLOUT;
+  const isInfo = color === INFO_CALLOUT;
+
   return (
-    <div
-      className={`w-full rounded-md border border-[#D0D5DD] p-4 hover:shadow-md dark:border-slate-600 ${block.color || "bg-sky-50 dark:bg-sky-200"} `}
-    >
+    <div className={`w-full rounded-md border p-4 hover:shadow-md ${color} `}>
       <div className={`mb-4 flex w-full flex-row items-center justify-between`}>
         <div className="flex flex-row items-center">
-          <h2 className="text-lg dark:text-black">Callout Block</h2>
+          <h2 className={cn("text-lg", !isInfo && "dark:text-black")}>
+            Callout Block
+          </h2>
           {block.color && !block.color.includes("sky") && (
             <div className="relative">
               <Button
@@ -72,7 +80,7 @@ export function CalloutEditor({
                 onClick={handleToggleIcon}
                 role="toggleButton"
               >
-                <CalloutIcon color={block.color || "bg-sky-300"}></CalloutIcon>
+                <CalloutIcon color={color}></CalloutIcon>
                 {!iconEnabled && (
                   <Ban className="absolute top-0 left-0 h-full w-full text-red-500" />
                 )}
@@ -83,11 +91,7 @@ export function CalloutEditor({
         <div className="flex flex-row items-center gap-2">
           <CalloutTypeTool block={block} updateBlock={updateBlock} />
 
-          <Trash2Icon
-            className="cursor-pointer text-red-600 hover:text-red-700"
-            onClick={deleteBlock}
-            role="trash"
-          />
+          <DeleteBlockButton onDelete={deleteBlock} role="trash" />
         </div>
       </div>
       <CalloutBlockInput

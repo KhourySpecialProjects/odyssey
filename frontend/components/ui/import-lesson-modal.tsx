@@ -85,7 +85,7 @@ export function ImportLessonModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-4xl">
         <DialogHeader>
           <DialogTitle>Import Lesson from Markdown</DialogTitle>
           <DialogDescription>
@@ -103,13 +103,16 @@ export function ImportLessonModal({
                 <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
                   Your markdown must follow our specific format
                 </p>
-                <button
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
                   onClick={() => setShowGuide(!showGuide)}
-                  className="mt-1 flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                  before={<BookOpen />}
+                  className="mt-1 h-auto gap-1 px-0 text-xs"
                 >
-                  <BookOpen className="h-3 w-3" />
                   {showGuide ? "Hide" : "View"} format guide
-                </button>
+                </Button>
               </div>
             </div>
           </div>

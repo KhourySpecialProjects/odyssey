@@ -1,19 +1,18 @@
 "use client";
 
-import { Announcement, AuthorizedUser, Droplet } from "@/types";
+import { Announcement, AuthorizedUser } from "@/types";
 import { Button } from "../ui/button";
 import { giveKudos } from "@/lib/kudos";
 import { ThumbsUp } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 export function KudosButton({
   announcement,
-  droplet,
   authUser,
 }: {
   announcement: Announcement;
-  droplet: Droplet;
   authUser: AuthorizedUser;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -34,7 +33,7 @@ export function KudosButton({
 
   const handleClick = () => {
     startTransition(async () => {
-      const result = await giveKudos(announcement.id, droplet);
+      const result = await giveKudos(announcement.id);
       if (result.success) {
         toast.success("Kudos given!");
         if (!kudosGiven) setKudosCount((count) => count + 1);
@@ -45,29 +44,28 @@ export function KudosButton({
     });
   };
 
+  // Figma "Activity item": a quiet "👍 Give kudos" at the row's end
   return (
     <Button
       type="button"
-      size="xs"
+      variant="ghost"
+      size="sm"
       onClick={handleClick}
       disabled={isPending || kudosGiven}
       aria-label={kudosGiven ? "Kudos already given" : "Give kudos"}
-      className={`rounded-3xl bg-transparent text-slate-500 hover:bg-transparent dark:bg-transparent dark:text-slate-200 dark:hover:bg-transparent`}
+      className={cn(
+        "text-meta text-muted hover:text-fg h-7 gap-1.5 px-2 font-normal disabled:opacity-100",
+        kudosGiven && "text-accent-text",
+      )}
     >
-      <div className="flex flex-row items-center gap-1">
-        {kudosCount > 0 && (
-          <p className="text-xl font-bold text-slate-900 dark:text-slate-200">
-            {kudosCount}
-          </p>
-        )}
-        <ThumbsUp
-          className={`h-6 w-6 ${
-            kudosGiven
-              ? "fill-slate-900 stroke-slate-900 dark:fill-slate-200 dark:stroke-slate-200"
-              : "fill-none stroke-slate-900 hover:fill-slate-900 dark:stroke-slate-200 dark:hover:fill-slate-200"
-          }`}
-        />
-      </div>
+      <ThumbsUp
+        aria-hidden="true"
+        className={cn("size-3.5", kudosGiven && "fill-current")}
+      />
+      <span>{kudosGiven ? "Kudos given" : "Give kudos"}</span>
+      {kudosCount > 0 && (
+        <span className="text-fg font-medium tabular-nums">{kudosCount}</span>
+      )}
     </Button>
   );
 }

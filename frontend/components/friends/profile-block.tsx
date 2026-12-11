@@ -12,13 +12,8 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Button } from "../ui/button";
-import {
-  Github,
-  Linkedin,
-  User2Icon,
-  ExternalLink,
-  LinkIcon,
-} from "lucide-react";
+import { User2Icon, ExternalLink, LinkIcon } from "lucide-react";
+import { IconBrandGithub, IconBrandLinkedin } from "@tabler/icons-react";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { getInitials } from "@/lib/utils";
@@ -77,22 +72,34 @@ export function ProfileBlock({
           </DialogTitle>
           <div className="flex justify-center space-x-2">
             {otherUser.linkedin && (
-              <Link href={otherUser.linkedin} legacyBehavior role="link">
-                <a target="_blank" rel="noopener noreferrer">
-                  <Linkedin />
+              <Link href={otherUser.linkedin} legacyBehavior>
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="LinkedIn profile (opens in new tab)"
+                >
+                  <IconBrandLinkedin />
                 </a>
               </Link>
             )}
             {otherUser.github && (
-              <Link href={otherUser.github} legacyBehavior role="link">
-                <a target="_blank" rel="noopener noreferrer">
-                  <Github />
+              <Link href={otherUser.github} legacyBehavior>
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="GitHub profile (opens in new tab)"
+                >
+                  <IconBrandGithub />
                 </a>
               </Link>
             )}
             {otherUser.website && (
-              <Link href={otherUser.website} legacyBehavior role="link">
-                <a target="_blank" rel="noopener noreferrer">
+              <Link href={otherUser.website} legacyBehavior>
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Website profile (opens in new tab)"
+                >
                   <LinkIcon />
                 </a>
               </Link>

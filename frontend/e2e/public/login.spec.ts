@@ -1,9 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { BASE_URL } from "../fixtures";
 
 test.describe("Login Page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(`${BASE_URL}/auth/login`);
+    await page.goto("/auth/login");
   });
 
   test("displays Log In heading", async ({ page }) => {
@@ -34,14 +33,14 @@ test.describe("Login Page — Redirect", () => {
     page,
   }) => {
     // Droplet pages require auth per middleware config
-    await page.goto(`${BASE_URL}/d/some-droplet`);
+    await page.goto("/d/some-droplet");
     await expect(page).toHaveURL(/\/auth\/login|\/api\/auth/);
   });
 
   test("unauthenticated access to admin redirects to login", async ({
     page,
   }) => {
-    await page.goto(`${BASE_URL}/admin`);
+    await page.goto("/admin");
     await expect(page).toHaveURL(/\/auth\/login|\/api\/auth/);
   });
 });

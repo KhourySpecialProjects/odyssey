@@ -2,7 +2,11 @@ import type { Core } from "@strapi/strapi";
 import { markClaimedVoyageNodesAuthored } from './lib/lifecycle-utils';
 import { seedReviewCriteria, upgradeReviewCriteria } from './lib/review-criteria-seed';
 import { seedAiScoringSettings } from './lib/ai-scoring-settings';
+import { seedMentorSettings } from './lib/mentor-settings';
 import { backfillReviewRounds } from './lib/review-round-backfill';
+import { backfillReviewSubmissions } from './lib/review-submission-backfill';
+import { backfillTimeZones } from './lib/time-zone-backfill';
+import { backfillLastProgress } from './lib/enrollment-progress-backfill';
 import { backfillAnnouncementReads } from './lib/announcement-read-backfill';
 
 const SLUG_UPDATE_HANDLERS = [
@@ -79,12 +83,43 @@ export default {
       strapi.log.error('Could not seed the AI scoring settings', error);
     }
 
+    // Mentor starts switched off; never blocks startup.
+    try {
+      if (await seedMentorSettings()) strapi.log.info('Seeded the Mentor settings');
+    } catch (error) {
+      strapi.log.error('Could not seed the Mentor settings', error);
+    }
+
     // Droplets already in review start at round 1; never blocks startup.
     try {
       const count = await backfillReviewRounds();
       if (count > 0) strapi.log.info(`Backfilled reviewRound on ${count} in-review droplet(s)`);
     } catch (error) {
       strapi.log.error('Could not backfill review rounds', error);
+    }
+
+    // In-review droplets get submittedAt/submittedBy without a new updatedAt (ODY-1004); never blocks startup.
+    try {
+      const count = await backfillReviewSubmissions();
+      if (count > 0) strapi.log.info(`Backfilled the submission stamp on ${count} in-review droplet(s)`);
+    } catch (error) {
+      strapi.log.error('Could not backfill review submissions', error);
+    }
+
+    // Time zones saved with the old enum values (padded, America/Honolulu) get fixed (ODY-627); never blocks startup.
+    try {
+      const count = await backfillTimeZones();
+      if (count > 0) strapi.log.info(`Fixed the time zone on ${count} user(s)`);
+    } catch (error) {
+      strapi.log.error('Could not backfill user time zones', error);
+    }
+
+    // Started enrollments with no last progress get their updatedAt (ODY-928); never blocks startup.
+    try {
+      const count = await backfillLastProgress();
+      if (count > 0) strapi.log.info(`Backfilled lastProgressDate on ${count} enrollment(s)`);
+    } catch (error) {
+      strapi.log.error('Could not backfill enrollment last progress', error);
     }
 
     // Targeted rows already marked read keep that state per user; never blocks startup.

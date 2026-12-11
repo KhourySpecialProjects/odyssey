@@ -13,6 +13,7 @@ import {
   IconUserPlus,
   IconMessageReport,
   IconMap,
+  IconSparkles,
   type IconProps,
 } from "@tabler/icons-react";
 
@@ -28,7 +29,8 @@ export type AdminNavVariant =
   | "Access Manager"
   | "Creators Manager"
   | "Reports"
-  | "Voyages";
+  | "Voyages"
+  | "Scorecard Prompts";
 
 // ——— Per-icon sub-components ———
 function NavIcon({
@@ -85,6 +87,10 @@ export function VoyagesIcon({ active }: { active: boolean }) {
   return <NavIcon Icon={IconMap} active={active} />;
 }
 
+export function ScorecardPromptsIcon({ active }: { active: boolean }) {
+  return <NavIcon Icon={IconSparkles} active={active} />;
+}
+
 // ——— Nav item definitions ———
 export const NAV_ITEMS: {
   label: string;
@@ -134,6 +140,12 @@ export const NAV_ITEMS: {
     variant: "Reports",
     href: "/admin/reports",
     Icon: ReportsIcon,
+  },
+  {
+    label: "Scorecard Prompts",
+    variant: "Scorecard Prompts",
+    href: "/admin/scorecard-prompts",
+    Icon: ScorecardPromptsIcon,
   },
 ];
 
@@ -192,7 +204,7 @@ export function AdminNav({ property1 }: AdminNavProps) {
     <nav
       ref={navRef}
       aria-label="Admin navigation"
-      className="fixed left-0 z-40 hidden w-64 flex-shrink-0 flex-col border-r border-[#D0D5DD] bg-[#FCFCFD] md:flex dark:border-slate-700 dark:bg-slate-900"
+      className="fixed left-[var(--app-sidebar-w,0px)] z-40 hidden w-64 flex-shrink-0 flex-col border-r border-[#D0D5DD] bg-[#FCFCFD] transition-[left] duration-200 ease-out motion-reduce:transition-none md:flex dark:border-slate-700 dark:bg-slate-900"
       style={{ top: headerHeight, bottom: 0 }}
     >
       <ul className="mt-6 flex flex-col gap-1 px-3">

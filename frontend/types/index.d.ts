@@ -26,7 +26,8 @@ export type AnnouncementType =
   | "group"
   | "kudos"
   | "review_feedback"
-  | "review_published";
+  | "review_published"
+  | "reminder";
 
 export type HighlightColor =
   | "#f9a8d4"
@@ -89,7 +90,7 @@ export type User = {
 };
 
 export type AuthorizedUser = {
-  groups: any;
+  groups: unknown;
   id: number;
   documentId?: string;
   email: string;
@@ -102,6 +103,8 @@ export type AuthorizedUser = {
   github: string;
   website: string;
   firstTime: boolean;
+  mentorPersonalization?: boolean; // self-only; missing counts as on (ODY-935)
+  onboardedAt?: string | null; // set once by saveLearnerProfile (ODY-953)
   firstName: string;
   lastName: string;
   bio: string;
@@ -149,9 +152,14 @@ export type NavItem = {
   label: string;
   isHidden?: boolean;
   icon?: React.ReactNode;
+  /** Path prefix that marks the link current, when it differs from href's path */
+  activePrefix?: string;
+  /** Pages under this section, in the top bar's dropdown */
+  menu?: NavItem[];
 };
 
 export type GeneralConfig = {
+  /** The top bar's links */
   mainNav: NavItem[];
 };
 
@@ -247,6 +255,26 @@ export type Tag = {
   droplets: Droplet[];
 };
 
+export type LearnerGoal = "class" | "career" | "self" | "browsing";
+
+/** One student's quiz answers (ODY-953). Student data: never log or capture it. */
+export type LearnerProfile = {
+  id: number;
+  documentId?: string;
+  goal: LearnerGoal | null;
+  focusAreas: FocusArea[];
+  interests: Pick<Tag, "id" | "name" | "slug">[];
+  interestNote: string | null;
+};
+
+/** What saveLearnerProfile accepts. An omitted key is left unchanged, and null or [] clears it. */
+export type LearnerProfileInput = {
+  goal?: LearnerGoal | null;
+  focusAreas?: FocusArea[];
+  interestTagIds?: number[];
+  interestNote?: string | null;
+};
+
 export type LearningObjective = {
   id: number;
   objective: string;
@@ -280,7 +308,13 @@ export type Droplet = {
   authorized_users?: AuthorizedUser[];
   isArchived?: boolean;
   inReview?: boolean;
+  /** Create list: set when a reviewer sent changes back (not fetched yet) */
+  changesRequested?: boolean;
+  /** Create list: the reviewer's summary note shown under the title (not fetched yet) */
+  reviewNote?: string | null;
   reviewRound?: number | null;
+  submittedAt?: string | null;
+  submittedBy?: Pick<AuthorizedUser, "id" | "firstName" | "lastName"> | null;
   funFact?: string;
   averageRating?: number;
   usersFavorited?: AuthorizedUser[];
@@ -288,6 +322,61 @@ export type Droplet = {
   presentationEnabled?: boolean;
   createdAt?: string;
   updatedAt?: string;
+};
+
+export type RecommendationSurface =
+  | "activity"
+  | "recap"
+  | "completion"
+  | "onboarding";
+
+export type RecommendationRule =
+  | "next-in-voyage" // rule 1, voyage
+  | "next-in-playlist" // rule 1, playlist
+  | "postrequisite" // rule 2
+  | "co-completion" // rule 3
+  | "interest" // rule 4, quiz tags and focus areas
+  | "popular"; // rule 5, rating/popularity fallback (also the stub)
+
+/** The droplet fields every recommendation carries, with nested relations trimmed to what is fetched. */
+export type RecommendedDroplet = Omit<
+  Pick<
+    Droplet,
+    | "id"
+    | "documentId"
+    | "name"
+    | "slug"
+    | "type"
+    | "focusArea"
+    | "difficulty"
+    | "description"
+    | "averageRating"
+    | "tags"
+    | "lessons"
+    | "authorized_users"
+  >,
+  "lessons" | "tags" | "authorized_users" | "documentId"
+> & {
+  documentId: string;
+  lessons?: Pick<Lesson, "id" | "documentId">[];
+  tags?: Pick<Tag, "id" | "documentId" | "name" | "slug">[];
+  authorized_users?: Pick<
+    AuthorizedUser,
+    "id" | "documentId" | "firstName" | "lastName"
+  >[];
+};
+
+/** One recommended droplet, why it was picked and by which rule. */
+export type Recommendation = {
+  droplet: RecommendedDroplet;
+  reason: string;
+  rule: RecommendationRule;
+};
+
+export type RecommendationOptions = {
+  surface: RecommendationSurface;
+  limit: number;
+  excludeDropletIds?: number[];
 };
 
 export type QuizAnswerOption = {
@@ -330,6 +419,7 @@ export type Enrollment = {
   isArchived: boolean;
   notes: Note[];
   completionDate: Date;
+  lastProgressDate?: string | null;
 };
 
 export type EnrollmentWithDroplet = Enrollment & { droplet: Droplet };
@@ -414,15 +504,25 @@ export type GroupListResponse = {
   };
 };
 
-export type ActionResponse<T = any> = {
+export type ActionResponse<T = unknown> = {
   ok: boolean;
   data?: T | null;
-  error?: any;
+  error?: unknown;
   message?: string;
 };
 
 export type Friendship = {
   authorized_users: AuthorizedUser[];
+};
+
+/** Worked out when the feed loads, never stored on the reminder. */
+export type ReminderFeedData = {
+  headline: string;
+  progress: { viewed: number; total: number } | null;
+  nextLesson: { name: string; slug: string } | null;
+  started: boolean;
+  dueDate?: string;
+  dueGroupName?: string;
 };
 
 export type Announcement = {
@@ -436,6 +536,10 @@ export type Announcement = {
   authorized_user?: AuthorizedUser;
   playlist?: Playlist;
   kudosGiven?: AuthorizedUser[];
+  reminderCount?: number | null;
+  reminderSnoozedUntil?: string | null;
+  reminderMutedUntil?: string | null;
+  reminder?: ReminderFeedData;
 };
 
 export type ReviewState = "open" | "sent" | "published";
@@ -518,6 +622,18 @@ export type ReviewCriterionSnapshot = Pick<
   "id" | "name" | "lessonDescription" | "overallDescription" | "order"
 >;
 
+export type ReviewLessonChange = {
+  id: number;
+  title: string;
+  change: "added" | "changed" | "unchanged";
+};
+
+export type ReviewChanges = {
+  liveCopy: boolean;
+  lessons: ReviewLessonChange[];
+  removed: { id: number; title: string }[];
+};
+
 export type Review = {
   id: number;
   documentId?: string;
@@ -543,8 +659,6 @@ export type ReviewComment = {
   body: string;
   author?: AuthorizedUser | null;
   resolvedAt?: string | null;
-  /** The creator marked it addressed; only the reviewer resolves it (ODY-807) */
-  addressedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
   /** Set on a reply: the root comment it belongs to */
@@ -609,7 +723,7 @@ export type TimeZone =
   | "America/Phoenix"
   | "America/Los_Angeles"
   | "America/Anchorage"
-  | "America/Honolulu"
+  | "Pacific/Honolulu"
   | "America/Bogota"
   | "America/Lima"
   | "America/Caracas"
@@ -654,8 +768,8 @@ export type DueDate = {
 export type CreationRequest = {
   id: number;
   documentId?: string;
-  motivation: String;
-  dropletIdea: String;
+  motivation: string;
+  dropletIdea: string;
   user: AuthorizedUser;
   voyageNode?: VoyageNode;
 };
@@ -710,6 +824,22 @@ export interface VoyageNodeCompletion {
   voyageEnrollment?: VoyageEnrollment;
 }
 
+/** A day a learner finished at least one new lesson, in their time zone (ODY-918) */
+export interface StreakDayEntry {
+  id: number;
+  documentId?: string;
+  /** `<userId>:<date>`, unique */
+  key: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** The lessons finished for the first time that day */
+  lessonIds: number[];
+  /** A missed day the learner spent a revive on (ODY-920) */
+  revived?: boolean;
+  user?: AuthorizedUser;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- BlockNote block props/content are dynamic, and consumers read arbitrary keys */
 interface CustomBlockNoteBlock {
   id: string;
   type: string;
@@ -723,3 +853,4 @@ interface CustomBlockNoteBlock {
       };
   children: any[];
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */

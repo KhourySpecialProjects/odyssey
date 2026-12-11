@@ -12,13 +12,15 @@ import { QuizBlock } from "@/components/droplets/lessons/quiz";
 import { OpenEndedQuizBlock } from "@/components/droplets/lessons/open-ended-quiz";
 import { CodeBlockViewer } from "@/components/draft/lesson/code-block-viewer";
 import { CalloutIcon } from "@/components/ui/callout-icons";
+import { calloutColor, INFO_CALLOUT } from "@/lib/callout-color";
 import { BlocksRenderer } from "@strapi/blocks-react-renderer";
 import { TableRenderer } from "@/components/droplets/lessons/table-renderer";
 import DOMPurify from "isomorphic-dompurify";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import dynamic from "next/dynamic";
-import { parseSandpackFiles } from "@/lib/utils";
+import { cn, parseSandpackFiles } from "@/lib/utils";
+import { replaceDollarMath } from "@/lib/latex-dollars";
 
 const SandpackViewer = dynamic(
   () =>
@@ -37,28 +39,12 @@ interface PresentationBlockRendererProps {
 
 // Process LaTeX markers left inside generic block HTML ($ ... $ and $$ ... $$)
 function processLatexInHtml(content: string): string {
-  // Display-mode LaTeX: $$...$$
-  content = content.replace(/\$\$(.*?)\$\$/g, (_match, latex) => {
-    try {
-      return `<div class="my-4 flex justify-center">${katex.renderToString(latex, { throwOnError: false, displayMode: true })}</div>`;
-    } catch {
-      return _match;
-    }
+  return replaceDollarMath(content, {
+    display: (latex) =>
+      `<div class="my-4 flex justify-center">${katex.renderToString(latex, { throwOnError: false, displayMode: true })}</div>`,
+    inline: (latex) =>
+      katex.renderToString(latex, { throwOnError: false, displayMode: false }),
   });
-
-  // Inline LaTeX: $...$
-  content = content.replace(/\$([^$\n]+?)\$/g, (_match, latex) => {
-    try {
-      return katex.renderToString(latex, {
-        throwOnError: false,
-        displayMode: false,
-      });
-    } catch {
-      return _match;
-    }
-  });
-
-  return content;
 }
 
 /**
@@ -128,18 +114,22 @@ export function PresentationBlockRenderer({
     case "droplets.generic":
       return <GenericBlockDisplay block={block} />;
 
-    case "droplets.callout":
+    case "droplets.callout": {
+      const color = calloutColor(block.color) || INFO_CALLOUT;
       return (
         <div
-          className={`my-6 flex items-start gap-4 rounded-lg p-6 text-lg ${block.color}`}
+          className={`my-6 flex items-start gap-4 rounded-lg p-6 text-lg ${color}`}
         >
-          {block.iconEnabled && <CalloutIcon color={block.color} />}
-          <div className="flex-1 text-slate-900">
+          {block.iconEnabled && <CalloutIcon color={color} />}
+          <div
+            className={cn("flex-1", color !== INFO_CALLOUT && "text-slate-900")}
+          >
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <BlocksRenderer content={block.content as any} />
           </div>
         </div>
       );
+    }
 
     case "droplets.quiz":
       return (

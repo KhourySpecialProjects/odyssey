@@ -3,11 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { ReviewTranscript } from "@/components/draft/review/review-transcript";
 import { useSharedReviewComments } from "@/components/draft/review/review-comments-context";
-import {
-  acceptAiScores,
-  sendFeedback,
-  unconfirmScores,
-} from "@/lib/requests/reviews";
+import { acceptAiScores, unconfirmScores } from "@/lib/requests/reviews";
 import {
   ReviewFocusProvider,
   useReviewFocus,
@@ -15,6 +11,7 @@ import {
 import { mockAiFinding } from "@/testing/mocks/reviewsMock";
 import { startAiScoring } from "@/lib/requests/ai-scoring";
 import type { ReviewPanelData } from "@/lib/requests/reviews";
+import { publishBlockedReason } from "@/lib/review-panel/model";
 
 const push = jest.fn();
 const refresh = jest.fn();
@@ -88,15 +85,13 @@ beforeEach(() => {
   } as never);
 });
 
-const publish = () => screen.getByRole("button", { name: "Publish droplet" });
-
 describe("footer", () => {
   it.each([
     ["with scores", "/draft/d/intro", panel(), null],
     ["on the scan page", "/draft/d/intro/scan", panel(), "page"],
     ["without scores", "/draft/d/intro", null, null],
   ])(
-    "puts the scan link under Send feedback and Publish: %s",
+    "holds only the Pre-publish checks link: %s",
     (_n, path, data, current) => {
       pathname = path;
       render(<ReviewTranscript droplet={droplet} panel={data} />);
@@ -104,69 +99,25 @@ describe("footer", () => {
       const link = screen.getByRole("link", { name: "Pre-publish checks" });
       expect(link).toHaveAttribute("href", "/draft/d/intro/scan");
       expect(link.getAttribute("aria-current")).toBe(current);
-      const after = (el: HTMLElement) =>
-        el.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING;
-      expect(after(publish())).toBeTruthy();
-      expect(
-        after(screen.getByRole("button", { name: "Send feedback" })),
-      ).toBeTruthy();
       expect(link.closest("footer")).not.toBeNull();
+      for (const name of ["Approve & publish", "Request changes"]) {
+        expect(screen.queryByRole("button", { name })).toBeNull();
+      }
     },
   );
-
-  it("disables Publish until every Overall score has a value", async () => {
-    const { rerender } = render(
-      <ReviewTranscript
-        droplet={droplet}
-        panel={panel([score(null, { value: null })])}
-      />,
-    );
-
-    expect(publish()).toHaveAttribute("aria-disabled", "true");
-    const help = screen.getByText(/Confirm the Overall Score to publish/);
-    expect(help).toHaveClass("sr-only");
-    expect(publish()).toHaveAccessibleDescription(help.textContent ?? "");
-
-    rerender(
-      <ReviewTranscript
-        droplet={droplet}
-        panel={panel([score(null, { value: 2 })])}
-      />,
-    );
-    expect(publish()).not.toHaveAttribute("aria-disabled");
-    await userEvent.click(publish());
-    expect(
-      screen.getByPlaceholderText("Enter droplet name"),
-    ).toBeInTheDocument();
-  });
-
-  it("still renders the footer when the scores did not load", async () => {
-    render(<ReviewTranscript droplet={droplet} panel={null} />);
-
-    expect(publish()).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByText("Couldn't load scores. Reload to try again."),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Send feedback" }),
-    );
-    expect(
-      screen.getByRole("heading", { name: "Send feedback" }),
-    ).toBeVisible();
-  });
 });
 
 describe("summary note", () => {
-  it("is labelled optional and has a placeholder", () => {
+  it("is labelled and has a placeholder", () => {
     render(<ReviewTranscript droplet={droplet} panel={panel()} />);
 
-    expect(screen.getByLabelText("Summary note (optional)")).toHaveAttribute(
+    expect(screen.getByLabelText("Summary note")).toHaveAttribute(
       "placeholder",
       "Anything the creator should know about the droplet as a whole",
     );
   });
 
-  it("is saved in localStorage and pre-fills Send feedback", async () => {
+  it("is saved in localStorage", async () => {
     render(<ReviewTranscript droplet={droplet} panel={panel()} />);
 
     await userEvent.type(
@@ -176,14 +127,6 @@ describe("summary note", () => {
     expect(localStorage.getItem("review-note:70")).toBe(
       "Needs a clearer intro",
     );
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Send feedback" }),
-    );
-    expect(screen.getByLabelText(/optional summary/i)).toHaveValue(
-      "Needs a clearer intro",
-    );
-    expect(sendFeedback).not.toHaveBeenCalled();
   });
 
   it("restores a saved note", () => {
@@ -484,19 +427,23 @@ describe("per-criterion state and the shell link", () => {
 });
 
 describe("confirm and undo end to end", () => {
-  it("confirming the Overall card enables Publish", async () => {
+  it("confirming the Overall card tells the shell Publish may run", async () => {
     jest.mocked(acceptAiScores).mockResolvedValue({
       ok: true,
       error: null,
       data: [{ key: "70:overall:2", value: 2 }],
     } as never);
+    const onScoresChange = jest.fn();
     render(
       <ReviewTranscript
         droplet={droplet}
         panel={panel([score(null, { value: null, aiValue: 2 })])}
+        onScoresChange={onScoresChange}
       />,
     );
-    expect(publish()).toHaveAttribute("aria-disabled", "true");
+    const blocked = () =>
+      publishBlockedReason(criteria, onScoresChange.mock.lastCall[0]);
+    expect(blocked()).toMatch(/Confirm the Overall Score/);
     const overall = screen.getByRole("region", { name: "Overall Score" });
 
     await userEvent.click(
@@ -505,7 +452,7 @@ describe("confirm and undo end to end", () => {
 
     expect(acceptAiScores).toHaveBeenCalledWith(70, null);
     await within(overall).findByText("Scores confirmed");
-    expect(publish()).not.toHaveAttribute("aria-disabled");
+    expect(blocked()).toBeUndefined();
   });
 
   it("Undo calls unconfirmScores and the card goes back to To confirm", async () => {

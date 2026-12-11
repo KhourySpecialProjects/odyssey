@@ -1,10 +1,5 @@
 const {
-  getEnrollmentsByAuthorizedUser,
-  getEnrollmentsForGroupMembers,
   changeEnrollmentRating,
-  getEnrollByID,
-  calculateDropletAverageRating,
-  fetchEnrollmentMetadata,
   updateEnrollmentFirstTime,
   createEnrollment,
   createEnrollmentFromEmail,
@@ -12,13 +7,20 @@ const {
   updateViewedLessons,
   recordMissingCompletion,
   updateCompletionDate,
-  createEnrollmentDirect,
 } = require("../../lib/requests/enrollment");
+const {
+  getEnrollmentsByAuthorizedUser,
+  getEnrollmentsForGroupMembers,
+  getEnrollByID,
+  calculateDropletAverageRating,
+  fetchEnrollmentMetadata,
+  createEnrollmentDirect,
+} = require("../../lib/requests/enrollment-server");
 
 const { getCurrentUser } = require("../../lib/auth/session");
 const {
   getAuthorizedUserByEmail,
-} = require("../../lib/requests/authorized-user");
+} = require("../../lib/requests/authorized-user-server");
 const { flattenAttributes, fetchAPI } = require("../../lib/utils");
 const {
   resolveDocumentId,
@@ -29,6 +31,8 @@ const {
 const mockEnrollments = require("../mocks/enrollmentsMock");
 const { makeEmptyResponse } = require("../../lib/testing/mock-helpers");
 const { CACHE_TAGS } = require("../../lib/cache-tags");
+const { recordStreakDay } = require("../../lib/streak-days");
+const { clearReminderOnProgress } = require("../../lib/reminders");
 
 jest.mock("../../lib/utils", () => ({
   fetchAPI: jest.fn(),
@@ -47,8 +51,54 @@ jest.mock("../../lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("../../lib/requests/authorized-user", () => ({
+// The real gate reads the session and Strapi roles; here it follows the
+// getCurrentUser / getAuthorizedUserByEmail mocks each test already sets up.
+jest.mock("../../lib/auth/require-role", () => ({
+  requireRole: jest.fn(async () => {
+    const { getCurrentUser } = require("../../lib/auth/session");
+    const {
+      getAuthorizedUserByEmail,
+    } = require("../../lib/requests/authorized-user-server");
+    const session = await getCurrentUser();
+    if (!session?.email) return { ok: false, error: "unauthenticated" };
+    const user = await getAuthorizedUserByEmail(session.email);
+    if (!user?.id) return { ok: false, error: "unauthenticated" };
+    return {
+      ok: true,
+      user: {
+        id: user.id,
+        documentId: user.documentId,
+        email: session.email,
+        roles: [],
+      },
+    };
+  }),
+}));
+
+jest.mock("../../lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
+}));
+
+jest.mock("server-only", () => ({}));
+
+jest.mock("../../lib/requests/droplet-rating", () => ({
+  updateDropletAverageRating: jest.fn(),
+}));
+
+// Tested in testing/lib/streak-days.test.ts; here only whether it's called
+jest.mock("../../lib/streak-days", () => ({
+  recordStreakDay: jest.fn(async () => true),
+}));
+
+// Tested in testing/lib/reminders.test.ts; here only whether it's called
+jest.mock("../../lib/reminders", () => ({
+  clearReminderOnProgress: jest.fn(async () => true),
+}));
+
+// Voyage steps have their own tests (enrollment-voyage-steps.test.ts); keep
+// them from using up the fetchAPI responses queued here.
+jest.mock("../../lib/requests/voyage-enrollment-server", () => ({
+  checkAndCompleteVoyageNode: jest.fn(),
 }));
 
 jest.mock("next/cache", () => ({
@@ -67,6 +117,13 @@ afterEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
 });
+
+// An enrollment owned by user 1 (the signed-in user in these tests), as the
+// ownership check loads it before any write.
+const ownEnrollment = (ownerId = 1) =>
+  fetchAPI.mockResolvedValue([
+    { id: 123, documentId: "doc123", authorizedUser: { id: ownerId } },
+  ]);
 
 describe("Enrollment Tests", () => {
   const { revalidateTag } = require("next/cache");
@@ -342,11 +399,8 @@ describe("Enrollment Tests", () => {
       expect(result).toEqual({ success: true });
       expect(revalidateTag).toHaveBeenCalledWith("enrollments-1");
       const body = JSON.parse(global.fetch.mock.calls[0][1].body).data;
-      expect(body).toEqual(
-        expect.objectContaining({ rating: 3, isComplete: true }),
-      );
-      // Rating completes the droplet, so it records when
-      expect(body.completionDate).toEqual(expect.any(String));
+      // Rating never completes the droplet (ODY-629)
+      expect(body).toEqual({ rating: 3 });
     });
 
     it("PUTs to the fetched enrollment's documentId without a lookup", async () => {
@@ -370,23 +424,6 @@ describe("Enrollment Tests", () => {
       );
     });
 
-    it("keeps an existing completionDate", async () => {
-      getCurrentUser.mockResolvedValue({ email: "test@northeastern.edu" });
-      getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
-      fetchAPI.mockResolvedValueOnce(
-        owned({ completionDate: "2025-01-01T00:00:00.000Z" }),
-      );
-      global.fetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: { id: 24 } }),
-      });
-
-      await changeEnrollmentRating(3, "24");
-
-      const body = JSON.parse(global.fetch.mock.calls[0][1].body).data;
-      expect(body).toEqual({ rating: 3, isComplete: true });
-    });
-
     it("rejects an enrollment that belongs to another user", async () => {
       getCurrentUser.mockResolvedValue({ email: "test@northeastern.edu" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
@@ -405,7 +442,7 @@ describe("Enrollment Tests", () => {
       const result = await changeEnrollmentRating(3, "24");
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Failed to rate enrollment");
+      expect(result.error).toBe("unauthenticated");
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 
@@ -415,7 +452,7 @@ describe("Enrollment Tests", () => {
       const result = await changeEnrollmentRating(3, "24");
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Failed to rate enrollment");
+      expect(result.error).toBe("unauthenticated");
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 
@@ -452,6 +489,97 @@ describe("Enrollment Tests", () => {
 
       expect(result.success).toBe(false);
       expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    describe("droplet average rating", () => {
+      const {
+        updateDropletAverageRating,
+      } = require("../../lib/requests/droplet-rating");
+      const fiveRatings = [4, 4, 4, 4, 4].map((rating, i) => ({
+        id: i + 1,
+        rating,
+      }));
+
+      const arrange = () => {
+        getCurrentUser.mockResolvedValue({ email: "test@northeastern.edu" });
+        getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+        global.fetch.mockResolvedValue({
+          ok: true,
+          json: async () => ({ data: { id: 24 } }),
+        });
+      };
+
+      it("reads the droplet id with the enrollment", async () => {
+        arrange();
+        fetchAPI.mockResolvedValueOnce(owned({ droplet: { id: 9 } }));
+        fetchAPI.mockResolvedValueOnce(fiveRatings);
+
+        await changeEnrollmentRating(4, "24");
+
+        expect(fetchAPI.mock.calls[0][1].urlParams.populate).toEqual({
+          authorizedUser: { fields: ["id"] },
+          droplet: { fields: ["id"] },
+        });
+      });
+
+      it("recomputes and stores the average on the server after a rating", async () => {
+        arrange();
+        fetchAPI.mockResolvedValueOnce(owned({ droplet: { id: 9 } }));
+        fetchAPI.mockResolvedValueOnce(fiveRatings);
+
+        const result = await changeEnrollmentRating(4, "24");
+
+        expect(result).toEqual({ success: true });
+        expect(updateDropletAverageRating).toHaveBeenCalledWith(4, 9);
+      });
+
+      it("skips the average when the enrollment has no droplet", async () => {
+        arrange();
+        fetchAPI.mockResolvedValueOnce(owned({ droplet: null }));
+
+        const result = await changeEnrollmentRating(4, "24");
+
+        expect(result).toEqual({ success: true });
+        expect(fetchAPI).toHaveBeenCalledTimes(1);
+        expect(updateDropletAverageRating).not.toHaveBeenCalled();
+      });
+
+      it("still returns success when the average step fails", async () => {
+        arrange();
+        fetchAPI.mockResolvedValueOnce(owned({ droplet: { id: 9 } }));
+        fetchAPI.mockRejectedValueOnce(new Error("strapi down"));
+
+        const result = await changeEnrollmentRating(4, "24");
+
+        expect(result).toEqual({ success: true });
+        expect(updateDropletAverageRating).not.toHaveBeenCalled();
+        expect(console.error).toHaveBeenCalled();
+      });
+
+      it("still returns success when storing the average fails", async () => {
+        arrange();
+        fetchAPI.mockResolvedValueOnce(owned({ droplet: { id: 9 } }));
+        fetchAPI.mockResolvedValueOnce(fiveRatings);
+        updateDropletAverageRating.mockRejectedValueOnce(new Error("nope"));
+
+        const result = await changeEnrollmentRating(4, "24");
+
+        expect(result).toEqual({ success: true });
+      });
+
+      it("does not write or recompute for another user's enrollment", async () => {
+        arrange();
+        fetchAPI.mockResolvedValueOnce(
+          owned({ authorizedUser: { id: 2 }, droplet: { id: 9 } }),
+        );
+
+        const result = await changeEnrollmentRating(4, "24");
+
+        expect(result.success).toBe(false);
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(fetchAPI).toHaveBeenCalledTimes(1);
+        expect(updateDropletAverageRating).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -573,6 +701,7 @@ describe("Enrollment Tests", () => {
   });
 
   describe("updateEnrollmentFirstTime", () => {
+    beforeEach(() => ownEnrollment());
     it("should successfully update isFirstTime", async () => {
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
@@ -612,7 +741,10 @@ describe("Enrollment Tests", () => {
 
       await updateEnrollmentFirstTime("123");
 
-      expect(strapiEntryUrl).toHaveBeenCalledWith("enrollments", "123");
+      expect(strapiEntryUrl).toHaveBeenCalledWith("enrollments", {
+        id: "123",
+        documentId: "doc123",
+      });
       expect(global.fetch.mock.calls[0][0]).toBe(
         "http://strapi/api/enrollments/docE1",
       );
@@ -884,8 +1016,7 @@ describe("Enrollment Tests", () => {
 
       const result = await deleteEnrollment({ droplet: 123 });
 
-      expect(result.error).toBe("Database Error: Failed to unenroll.");
-      expect(consoleError).toHaveBeenCalled();
+      expect(result.error).toBe("unauthenticated");
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 
@@ -895,8 +1026,7 @@ describe("Enrollment Tests", () => {
 
       const result = await deleteEnrollment({ droplet: 123 });
 
-      expect(result.error).toBe("Database Error: Failed to unenroll.");
-      expect(consoleError).toHaveBeenCalled();
+      expect(result.error).toBe("unauthenticated");
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 
@@ -1066,8 +1196,7 @@ describe("Enrollment Tests", () => {
 
       const result = await createEnrollment(mockDroplet, []);
 
-      expect(result.error).toBe("Database Error: Failed to enroll.");
-      expect(consoleError).toHaveBeenCalled();
+      expect(result.error).toBe("unauthenticated");
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 
@@ -1130,7 +1259,64 @@ describe("Enrollment Tests", () => {
 
     beforeEach(() => {
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
-      getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      getAuthorizedUserByEmail.mockResolvedValue({
+        id: 1,
+        timeZone: "America/Chicago",
+      });
+    });
+
+    it("lights the learner's streak on a lesson's first view, in their time zone", async () => {
+      fetchAPI.mockResolvedValueOnce([enrollment()]);
+      global.fetch.mockResolvedValueOnce(stored([1, 2, 3]));
+
+      await updateViewedLessons("123", 3, [1, 2, 3, 4]);
+
+      expect(getAuthorizedUserByEmail).toHaveBeenCalledWith("test@test.com", {
+        fields: ["id", "email", "timeZone"],
+      });
+      expect(recordStreakDay).toHaveBeenCalledWith(
+        { id: 1, timeZone: "America/Chicago" },
+        3,
+      );
+    });
+
+    it("saves the view and lights the streak in no time zone when the extra read finds no row", async () => {
+      // The first read is requireRole's (this file's mock), the second the timeZone read
+      getAuthorizedUserByEmail
+        .mockResolvedValueOnce({ id: 1 })
+        .mockResolvedValueOnce(undefined);
+      fetchAPI.mockResolvedValueOnce([enrollment()]);
+      global.fetch.mockResolvedValueOnce(stored([1, 2, 3]));
+
+      const result = await updateViewedLessons("123", 3, [1, 2, 3, 4]);
+
+      expect(result).toEqual({ success: true, alreadyViewed: false });
+      expect(recordStreakDay).toHaveBeenCalledWith(
+        { id: 1, timeZone: undefined },
+        3,
+      );
+      expect(revalidateTag).toHaveBeenCalledWith(CACHE_TAGS.enrollments(1));
+    });
+
+    it("clears the droplet's reminder on a first view, and still succeeds if nothing was cleared", async () => {
+      fetchAPI.mockResolvedValueOnce([enrollment()]);
+      global.fetch.mockResolvedValueOnce(stored([1, 2, 3]));
+      clearReminderOnProgress.mockResolvedValueOnce(false);
+
+      const result = await updateViewedLessons("123", 3, [1, 2, 3, 4]);
+
+      expect(clearReminderOnProgress).toHaveBeenCalledWith({ id: 1 }, 9);
+      expect(result).toEqual({ success: true, alreadyViewed: false });
+    });
+
+    it("skips the reminder clear for an enrollment with no droplet", async () => {
+      fetchAPI.mockResolvedValueOnce([enrollment({ droplet: null })]);
+      global.fetch.mockResolvedValueOnce(stored([1, 2, 3]));
+
+      const result = await updateViewedLessons("123", 3, [1, 2, 3, 4]);
+
+      expect(result).toMatchObject({ success: true });
+      expect(clearReminderOnProgress).not.toHaveBeenCalled();
     });
 
     it("adds the lesson with a relation connect instead of rewriting the list", async () => {
@@ -1149,8 +1335,25 @@ describe("Enrollment Tests", () => {
       expect(init.method).toBe("PUT");
       expect(bodyOf(global.fetch.mock.calls[0])).toEqual({
         viewedLessons: { connect: ["docL3"] },
+        lastProgressDate: expect.any(String),
       });
       expect(revalidateTag).toHaveBeenCalledWith("enrollments-1");
+    });
+
+    it("sets lastProgressDate to the time of a lesson's first view", async () => {
+      jest.useFakeTimers({ now: new Date("2026-11-12T15:30:00.000Z") });
+      try {
+        fetchAPI.mockResolvedValueOnce([enrollment()]);
+        global.fetch.mockResolvedValueOnce(stored([1, 2, 3]));
+
+        await updateViewedLessons("123", 3, [1, 2, 3, 4]);
+
+        expect(bodyOf(global.fetch.mock.calls[0]).lastProgressDate).toBe(
+          "2026-11-12T15:30:00.000Z",
+        );
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("uses the fetched documentIds without any lookup", async () => {
@@ -1183,6 +1386,7 @@ describe("Enrollment Tests", () => {
 
       expect(bodyOf(global.fetch.mock.calls[0])).toEqual({
         viewedLessons: { connect: ["docResolved3"] },
+        lastProgressDate: expect.any(String),
       });
     });
 
@@ -1265,8 +1469,10 @@ describe("Enrollment Tests", () => {
       const result = await updateViewedLessons("123", 3, [1, 2, 3, 4]);
 
       expect(result).toEqual({ success: true, alreadyViewed: true });
-      expect(global.fetch).not.toHaveBeenCalled();
+      expect(global.fetch).not.toHaveBeenCalled(); // so lastProgressDate stays
       expect(revalidateTag).not.toHaveBeenCalled();
+      expect(recordStreakDay).not.toHaveBeenCalled();
+      expect(clearReminderOnProgress).not.toHaveBeenCalled();
     });
 
     it("marks complete when every lesson was already viewed but completion wasn't recorded", async () => {
@@ -1322,7 +1528,7 @@ describe("Enrollment Tests", () => {
       const result = await updateViewedLessons("123", 3, [1, 2, 3, 4]);
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Failed to update viewed lessons");
+      expect(result.error).toBe("unauthenticated");
     });
 
     it("reports failure when the save is rejected", async () => {
@@ -1421,6 +1627,7 @@ describe("Enrollment Tests", () => {
   });
 
   describe("updateCompletionDate", () => {
+    beforeEach(() => ownEnrollment());
     it("should successfully set completion date", async () => {
       getCurrentUser.mockResolvedValue({
         email: "test@test.com",
@@ -1458,7 +1665,10 @@ describe("Enrollment Tests", () => {
 
       await updateCompletionDate("123");
 
-      expect(strapiEntryUrl).toHaveBeenCalledWith("enrollments", "123");
+      expect(strapiEntryUrl).toHaveBeenCalledWith("enrollments", {
+        id: "123",
+        documentId: "doc123",
+      });
       expect(global.fetch.mock.calls[0][0]).toBe(
         "http://strapi/api/enrollments/docE1",
       );
@@ -1483,7 +1693,7 @@ describe("Enrollment Tests", () => {
       const result = await updateCompletionDate("123");
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Failed to add completion date");
+      expect(result.error).toBe("unauthenticated");
       expect(revalidateTag).not.toHaveBeenCalled();
     });
 

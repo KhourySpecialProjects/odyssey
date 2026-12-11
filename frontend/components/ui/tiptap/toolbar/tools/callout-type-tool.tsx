@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { INFO_CALLOUT } from "@/lib/callout-color";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 import {
@@ -7,7 +8,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 import { CalloutIcon } from "@/components/ui/callout-icons";
 import { BlockNode } from "@/types/strapi";
 
@@ -32,14 +32,16 @@ export default function CalloutTypeTool({
   return (
     <Popover open={open}>
       <PopoverTrigger asChild disabled={false}>
-        <button
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Callout type"
           onClick={() => {
             setOpen(!open);
           }}
-          className={cn(open ? "" : "", "rounded-md border border-transparent")}
         >
-          <Menu color="#000000" />
-        </button>
+          <Menu />
+        </Button>
       </PopoverTrigger>
       <PopoverContent>
         <div>
@@ -119,14 +121,14 @@ export default function CalloutTypeTool({
                 __component: "droplets.callout",
                 content: block.content,
                 type: "info",
-                color: "bg-purple-300",
+                color: INFO_CALLOUT,
               });
             }}
             variant={dropdownVariants}
-            className="mb-1 w-full border border-slate-200 bg-purple-300 dark:bg-purple-300 dark:text-black"
+            className="bg-info-soft border-info-border text-fg mb-1 w-full border"
           >
             More Information
-            {<CalloutIcon color={"bg-purple-300"}></CalloutIcon>}
+            {<CalloutIcon color={"bg-info-soft"}></CalloutIcon>}
           </Button>
           <Button
             onClick={(e) => {

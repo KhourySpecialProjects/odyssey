@@ -24,7 +24,7 @@ export function StatusCircle({
       aria-hidden="true"
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full leading-none font-bold",
-        small ? "size-[15px] text-[10px]" : "size-5 text-xs",
+        small ? "size-[15px] text-xs" : "size-5 text-xs",
         LOOK[status],
       )}
     >

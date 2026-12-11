@@ -379,6 +379,7 @@ describe('POST /droplets/:id/submit-review', () => {
     });
     const { review, reviewer } = made[0];
     const lessonRef = { lesson: lesson.documentId };
+    // An old mark is not carried (ODY-897)
     const addressedAt = '2026-10-28T12:00:00.000Z';
     const top = await comment(review, { ...lessonRef, addressedAt });
     await comment(review, { ...lessonRef, body: 'R1', parent: top.documentId });
@@ -392,7 +393,7 @@ describe('POST /droplets/:id/submit-review', () => {
     });
     const byBody = Object.fromEntries(copies.map((c) => [c.body, c]));
     expect(byBody['Please fix this'].carriedFrom.id).toBe(top.id);
-    expect(byBody['Please fix this'].addressedAt).toBe(addressedAt);
+    expect(byBody['Please fix this'].addressedAt).toBeNull();
     expect(byBody.R1).toBeUndefined();
 
     // Round 2 is sent too, then submitted again: round 3's copy still points
@@ -431,6 +432,80 @@ describe('POST /droplets/:id/submit-review', () => {
     expect((await readDraft(draft.id)).reviewRound).toBe(2);
     expect(await reviewsOf(draft.id)).toHaveLength(2);
     expect(await countComments()).toBe(commentsBefore);
+  });
+
+  describe('submit stamps', () => {
+    const stamps = async (id) =>
+      strapi.documents(DROPLET_UID).findFirst({
+        filters: { id },
+        populate: { submittedBy: { fields: ['id'] } },
+      });
+
+    it('sets both on a changing submit, keeps them on a repeat, and keeps them through withdraw and feedback', async () => {
+      const { draft, made } = await setupReviewDraft({ inReview: true, reviews: [{ state: 'open' }] });
+      await withdraw(draft);
+      const user = await strapi.documents(USER_UID).create({ data: userData() });
+
+      expect((await post(draft.id, 'submit-review', { submitterId: user.id })).status).toBe(200);
+      const first = await stamps(draft.id);
+      expect(first.submittedAt).toBeTruthy();
+      expect(first.submittedBy.id).toBe(user.id);
+
+      const repeat = await post(draft.id, 'submit-review', { submitterId: made[0].reviewer.id });
+      expect(repeat.body.data.changed).toBe(false);
+      const same = await stamps(draft.id);
+      expect(same.submittedAt).toBe(first.submittedAt);
+      expect(same.submittedBy.id).toBe(user.id);
+
+      await post(draft.id, 'withdraw-review');
+      const kept = await stamps(draft.id);
+      expect(kept.submittedAt).toBe(first.submittedAt);
+      expect(kept.submittedBy.id).toBe(user.id);
+    });
+
+    it('send-feedback leaves both stamps', async () => {
+      const { draft, made } = await setupReviewDraft({ inReview: true, reviews: [{ state: 'open' }] });
+      await withdraw(draft);
+      const user = await strapi.documents(USER_UID).create({ data: userData() });
+      await post(draft.id, 'submit-review', { submitterId: user.id });
+      const before = await stamps(draft.id);
+
+      const res = await post(draft.id, 'send-feedback', { reviewerId: made[0].reviewer.id, summaryNote: 'Note' });
+
+      expect(res.status).toBe(200);
+      const after = await stamps(draft.id);
+      expect(after.submittedAt).toBe(before.submittedAt);
+      expect(after.submittedBy.id).toBe(user.id);
+    });
+
+    it('a resubmit without submitterId sets a new time and clears submittedBy', async () => {
+      const { draft } = await setupReviewDraft();
+      const user = await strapi.documents(USER_UID).create({ data: userData() });
+      await post(draft.id, 'submit-review', { submitterId: user.id });
+      const first = await stamps(draft.id);
+      await post(draft.id, 'withdraw-review');
+      await new Promise((r) => setTimeout(r, 5));
+
+      expect((await post(draft.id, 'submit-review')).status).toBe(200);
+
+      const after = await stamps(draft.id);
+      expect(new Date(after.submittedAt).getTime()).toBeGreaterThan(new Date(first.submittedAt).getTime());
+      expect(after.submittedBy).toBeNull();
+    });
+
+    it.each([
+      ['an unknown user', { submitterId: 999999 }, 404],
+      ['a bad id', { submitterId: 'x' }, 400],
+    ])('refuses %s and changes nothing', async (_label, body, status) => {
+      const { draft } = await setupReviewDraft();
+
+      const res = await post(draft.id, 'submit-review', body);
+
+      expect(res.status).toBe(status);
+      const after = await stamps(draft.id);
+      expect(after.inReview).toBeFalsy();
+      expect(after.submittedAt).toBeNull();
+    });
   });
 
   it('answers 409 for a published droplet', async () => {
@@ -582,7 +657,7 @@ describe('POST /droplets/:id/send-feedback', () => {
     });
     const before = json(await reviewsOf(draft.id));
 
-    const res = await send(draft.id, { reviewerId: made[0].reviewer.id });
+    const res = await send(draft.id, { reviewerId: made[0].reviewer.id, summaryNote: 'Note' });
 
     expect(res.status).toBe(409);
     expect(json(await reviewsOf(draft.id))).toEqual(before);
@@ -597,7 +672,7 @@ describe('POST /droplets/:id/send-feedback', () => {
     });
     await withdraw(draft);
 
-    const res = await send(draft.id, { reviewerId: made[0].reviewer.id });
+    const res = await send(draft.id, { reviewerId: made[0].reviewer.id, summaryNote: 'Note' });
 
     expect(res.status).toBe(409);
     expect((await reviewsOf(draft.id))[0].state).toBe('open');
@@ -610,7 +685,7 @@ describe('POST /droplets/:id/send-feedback', () => {
     });
     const other = await strapi.documents(USER_UID).create({ data: userData() });
 
-    const res = await send(draft.id, { reviewerId: other.id });
+    const res = await send(draft.id, { reviewerId: other.id, summaryNote: 'Note' });
 
     expect(res.status).toBe(404);
   });
@@ -624,10 +699,58 @@ describe('POST /droplets/:id/send-feedback', () => {
 
     expect((await send(draft.id, {})).status).toBe(400);
     expect((await send(draft.id, { reviewerId, x: 1 })).status).toBe(400);
-    expect(
-      (await send(draft.id, { reviewerId, summaryNote: 'x'.repeat(5001) })).status,
-    ).toBe(400);
     expect((await reviewsOf(draft.id))[0].state).toBe('open');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['empty', ''],
+    ['blank', '   '],
+    ['too long', 'x'.repeat(5001)],
+  ])('refuses a %s summaryNote with 400 and changes nothing', async (_label, summaryNote) => {
+    const { draft, made } = await setupReviewDraft({
+      inReview: true,
+      reviews: [{ state: 'open' }],
+    });
+
+    const res = await send(draft.id, { reviewerId: made[0].reviewer.id, summaryNote });
+
+    expect(res.status).toBe(400);
+    expect((await reviewsOf(draft.id))[0].state).toBe('open');
+    expect((await readDraft(draft.id)).inReview).toBe(true);
+  });
+
+  it('stores the trimmed note', async () => {
+    const { draft, made } = await setupReviewDraft({
+      inReview: true,
+      reviews: [{ state: 'open' }],
+    });
+
+    await send(draft.id, { reviewerId: made[0].reviewer.id, summaryNote: '  Fix lesson 2.  ' });
+
+    expect((await reviewsOf(draft.id))[0].summaryNote).toBe('Fix lesson 2.');
+  });
+
+  it("answers 403 to one of the draft's authors, and changes nothing", async () => {
+    const { draft, authorRows } = await setupReviewDraft({ inReview: true, authors: 1 });
+    const review = await strapi.documents(REVIEW_UID).create({
+      data: reviewData({
+        key: `${draft.id}:${authorRows[0].id}:${draft.reviewRound}`,
+        round: draft.reviewRound,
+        droplet: draft.documentId,
+        reviewer: authorRows[0].documentId,
+      }),
+    });
+
+    const res = await send(draft.id, { reviewerId: authorRows[0].id, summaryNote: 'Mine' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.name).toBe('ForbiddenError');
+    expect((await reviewsOf(draft.id))[0].state).toBe('open');
+    expect((await readDraft(draft.id)).inReview).toBe(true);
+    expect(await announcementsFor([draft.id])).toHaveLength(0);
+    expect(review.state).toBe('open');
   });
 
   it('rolls back when an announcement fails', async () => {
@@ -639,7 +762,7 @@ describe('POST /droplets/:id/send-feedback', () => {
     const spy = failAfter(ANNOUNCEMENT_UID, 'create');
     const logSpy = jest.spyOn(strapi.log, 'error').mockImplementation(() => {});
     try {
-      const res = await send(draft.id, { reviewerId: made[0].reviewer.id });
+      const res = await send(draft.id, { reviewerId: made[0].reviewer.id, summaryNote: 'Note' });
       expect(spy).toHaveBeenCalled();
       expect(res.status).toBe(500);
     } finally {
@@ -918,6 +1041,22 @@ describe('POST /droplets/:id/publish-review ([EDIT])', () => {
     }
   });
 
+  it('answers 403 to an author with an open review, and changes nothing', async () => {
+    const s = await setupEditReview();
+    const authorReview = await s.newReview(s.authors[0], 'open');
+    await confirmOveralls(authorReview);
+    const before = await worldSnapshot(s);
+
+    const res = await publishReview(s.draft.id, {
+      reviewerId: s.authors[0].id,
+      originalDropletId: s.original.id,
+    });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.name).toBe('ForbiddenError');
+    expect(await worldSnapshot(s)).toEqual(before);
+  });
+
   it('passes with zero active criteria', async () => {
     const s = await setupEditReview();
     const criteria = await activeCriteria();
@@ -1029,7 +1168,7 @@ describe('POST /droplets/:id/publish-review ([EDIT])', () => {
   it('answers 409 to a Publish after the review was sent', async () => {
     const s = await setupEditReview();
     await confirmOveralls(s.review);
-    const sent = await post(s.draft.id, 'send-feedback', { reviewerId: s.reviewer.id });
+    const sent = await post(s.draft.id, 'send-feedback', { reviewerId: s.reviewer.id, summaryNote: 'Note' });
     expect(sent.status).toBe(200);
 
     const res = await publishReview(s.draft.id, {
@@ -1089,6 +1228,30 @@ describe('POST /droplets/:id/publish-review (new droplet)', () => {
       s.authorRows.map((a) => a.id).sort(),
     );
     expect(announcements[0].content).toBe(`"${s.draft.name}" was reviewed and published.`);
+  });
+
+  it('answers 403 to an author with an open review, and changes nothing', async () => {
+    const s = await setupNew();
+    const authorReview = await strapi.documents(REVIEW_UID).create({
+      data: reviewData({
+        key: `${s.draft.id}:${s.authorRows[0].id}:${s.draft.reviewRound}`,
+        round: s.draft.reviewRound,
+        droplet: s.draft.documentId,
+        reviewer: s.authorRows[0].documentId,
+      }),
+    });
+    await confirmOveralls(authorReview);
+
+    const res = await publishReview(s.draft.id, {
+      reviewerId: s.authorRows[0].id,
+      originalDropletId: null,
+    });
+
+    expect(res.status).toBe(403);
+    const row = await readDraft(s.draft.id);
+    expect(row.status).toBe('draft');
+    expect(row.inReview).toBe(true);
+    expect(await announcementsFor([s.draft.id])).toHaveLength(0);
   });
 
   it('answers 409 to a second publish, and leaves the review published', async () => {

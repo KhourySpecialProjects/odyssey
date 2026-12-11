@@ -42,7 +42,11 @@ jest.mock("@blocknote/core", () => ({
     propSchema: config.propSchema,
     ...spec,
   })),
-  createBlockNoteExtension: jest.fn((options) => options),
+  createExtension: jest.fn((options) => options),
+}));
+
+jest.mock("@blocknote/core/extensions", () => ({
+  TableHandlesExtension: jest.fn(),
 }));
 
 jest.mock("@/components/ui/blocknote/blocks/callout-block", () => ({
@@ -314,6 +318,22 @@ describe("BlockNoteEditorClient", () => {
     expect(editorContainer).toHaveClass("border");
   });
 
+  it("readerLook drops the box, sizes BlockNote's text and hides break rows", async () => {
+    const { container } = render(
+      <BlockNoteEditorClient onChange={mockOnChange} readerLook />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("blocknote-view")).toBeInTheDocument();
+    });
+
+    const box = container.querySelector(".blocknote-no-link");
+    expect(box).not.toHaveClass("border");
+    expect(box).not.toHaveClass("rounded-lg");
+    expect(box).toHaveClass("[&_.bn-default-styles]:text-lg");
+    expect(box).toHaveClass("[&_[data-content-type=slide-break]]:hidden");
+    expect(box).toHaveClass("[&_[data-content-type=column-break]]:hidden");
+  });
+
   describe("review comment marks (ODY-806)", () => {
     const anchor = {
       id: "comment-1",
@@ -353,7 +373,9 @@ describe("BlockNoteEditorClient", () => {
       const extension = options.extensions.find(
         (e: { key: string }) => e.key === "reviewAnchors",
       );
-      expect(extension.plugins[0].spec.key.key).toMatch(/^anchors\$/);
+      expect(extension.prosemirrorPlugins[0].spec.key.key).toMatch(
+        /^anchors\$/,
+      );
     });
 
     it("redraws when the anchors change", async () => {

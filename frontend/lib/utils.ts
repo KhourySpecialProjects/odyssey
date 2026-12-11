@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { parse } from "node-html-parser";
 import qs from "qs";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import {
   AuthorizedUserRoleTitle,
   AuthorizedUserAdminRoles,
@@ -9,6 +9,31 @@ import {
 import { JSONContent } from "@tiptap/react";
 import type { BlockNode, TextNode } from "@/types/strapi";
 import type { DropletDifficulty } from "@/types";
+
+// Custom scale names from tailwind.config.ts, so twMerge reads text-ui as a size, not a colour.
+export const CUSTOM_FONT_SIZES = [
+  "display",
+  "title",
+  "title-sm",
+  "lesson-title",
+  "section",
+  "card",
+  "lesson",
+  "body",
+  "ui",
+  "meta",
+  "label",
+];
+
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [{ text: CUSTOM_FONT_SIZES }],
+      duration: [{ duration: ["fast", "base", "slow"] }],
+      "max-w": [{ "max-w": ["measure", "container"] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -79,7 +104,7 @@ export const STRAPI_RESPONSE_FORMAT_HEADER = {
 export async function fetchAPI<T>(
   path: string,
   config: {
-    urlParams?: Object;
+    urlParams?: object;
     options?: RequestInit;
     next?: { revalidate?: number; tags?: string[] };
     flattenResponse?: boolean;
@@ -144,6 +169,8 @@ export async function fetchAPI<T>(
   }
 }
 
+// Strapi payloads are untyped and callers use the result as typed data, so `any` stays here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function flattenAttributes(data: any): any {
   if (!data) return null;
 
@@ -151,10 +178,11 @@ export function flattenAttributes(data: any): any {
     return data.map(flattenAttributes);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let flattened: { [key: string]: any } = {};
 
   if (data.attributes) {
-    for (let key in data.attributes) {
+    for (const key in data.attributes) {
       if (
         typeof data.attributes[key] === "object" &&
         data.attributes[key] !== null &&
@@ -168,7 +196,7 @@ export function flattenAttributes(data: any): any {
   }
 
   // Copying non-attributes and non-data properties
-  for (let key in data) {
+  for (const key in data) {
     if (key !== "attributes" && key !== "data") {
       flattened[key] = data[key];
     }
@@ -182,6 +210,8 @@ export function flattenAttributes(data: any): any {
   return flattened;
 }
 
+// Callers expect `text: string`, but textContent is typed as possibly undefined, so the rows stay `any`.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function extractHeadings(html: string): any[] {
   if (!html || html.length === 0) return [];
 
@@ -609,72 +639,134 @@ export function parseSandpackFiles(
   }
 }
 
-// Helper function to convert BlockNote JSON to markdown
+/* eslint-disable @typescript-eslint/no-explicit-any -- BlockNote block props/content are dynamic, and the converters read arbitrary keys */
+// Converts BlockNote inline content (styled text and links) to markdown.
+// Anything that isn't an array (e.g. a table's content object) yields "".
+function inlineContentToMarkdown(content: unknown): string {
+  if (!Array.isArray(content)) return "";
+
+  return content
+    .map((item: any) => {
+      if (item?.type === "link") {
+        return `[${inlineContentToMarkdown(item.content)}](${item.href ?? ""})`;
+      }
+
+      let formatted = item?.text || "";
+
+      // Apply text styles
+      if (item?.styles?.bold) formatted = `**${formatted}**`;
+      if (item?.styles?.italic) formatted = `*${formatted}*`;
+      if (item?.styles?.underline) formatted = `<u>${formatted}</u>`;
+      if (item?.styles?.strike) formatted = `~~${formatted}~~`;
+      if (item?.styles?.code) formatted = `\`${formatted}\``;
+
+      return formatted;
+    })
+    .join("");
+}
+
+// Converts BlockNote table content to a markdown table. Markdown tables need
+// a header, so the first row becomes it. Cells are either inline content
+// arrays or { type: "tableCell", content } objects, depending on the editor.
+function tableContentToMarkdown(content: any): string {
+  const rows: string[][] = (content?.rows ?? []).map((row: any) =>
+    (row?.cells ?? []).map((cell: any) =>
+      inlineContentToMarkdown(Array.isArray(cell) ? cell : cell?.content)
+        .replace(/\|/g, "\\|")
+        .replace(/\n/g, " "),
+    ),
+  );
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  if (width === 0) return "";
+
+  const toLine = (cells: string[]) =>
+    `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
+
+  return [
+    toLine(rows[0]),
+    toLine(Array(width).fill("---")),
+    ...rows.slice(1).map(toLine),
+  ].join("\n");
+}
+
+function blockNoteBlockToMarkdown(block: any): string {
+  const props = block.props ?? {};
+  const text = inlineContentToMarkdown(block.content);
+
+  switch (block.type) {
+    case "heading": {
+      const level = "#".repeat(props.level || 1);
+      return `${level} ${text}`;
+    }
+
+    case "paragraph":
+      return text || "";
+
+    case "bulletListItem":
+      return `- ${text}`;
+
+    case "numberedListItem":
+      return `1. ${text}`;
+
+    case "table":
+      return tableContentToMarkdown(block.content);
+
+    case "image": {
+      const imgCaption = props.caption || "";
+      return props.url ? `![${imgCaption}](${props.url})` : "";
+    }
+
+    case "video":
+      return props.url
+        ? `#### Video\n\nVideo Link: ${props.url}${props.caption ? `\n\n*${props.caption}*` : ""}`
+        : "";
+
+    case "callout": {
+      const calloutType = props.calloutType || "default";
+      return `> **${calloutType.charAt(0).toUpperCase() + calloutType.slice(1)}**\n> \n> ${text}`;
+    }
+
+    case "quiz-true-false":
+      return `#### True/False Question\n\n**Q:** ${props.question}\n\n**Correct Answer:** ${props.correctAnswer ? "True" : "False"}`;
+
+    case "quiz-open-ended":
+      return `#### Open-Ended Question\n\n**Q:** ${props.question}\n\n**Answer:** ${props.correctAnswer}`;
+
+    case "quiz-multiple-choice": {
+      const options = props.options
+        ?.map(
+          (opt: any, idx: number) =>
+            `   ${idx + 1}. ${opt.text} ${opt.isCorrect ? "✓ (Correct)" : ""}`,
+        )
+        .join("\n");
+      return `#### Multiple Choice Question\n\n**Q:** ${props.question}\n\n${options}`;
+    }
+
+    default:
+      return "";
+  }
+}
+
+// Helper function to convert BlockNote JSON to markdown. Nested blocks
+// (e.g. indented list items) are indented under their parent.
 export function convertBlockNoteToMarkdown(blocks: any[]): string {
+  if (!Array.isArray(blocks)) return "";
+
   return blocks
     .map((block) => {
-      const text =
-        block.content
-          ?.map((content: any) => {
-            let formatted = content.text || "";
+      const markdown = blockNoteBlockToMarkdown(block);
+      const children = convertBlockNoteToMarkdown(block.children);
+      if (!children) return markdown;
+      if (!markdown) return children;
 
-            // Apply text styles
-            if (content.styles?.bold) formatted = `**${formatted}**`;
-            if (content.styles?.italic) formatted = `*${formatted}*`;
-            if (content.styles?.underline) formatted = `<u>${formatted}</u>`;
-            if (content.styles?.strike) formatted = `~~${formatted}~~`;
-            if (content.styles?.code) formatted = `\`${formatted}\``;
-
-            return formatted;
-          })
-          .join("") || "";
-
-      switch (block.type) {
-        case "heading":
-          const level = "#".repeat(block.props.level);
-          return `${level} ${text}`;
-
-        case "paragraph":
-          return text || "";
-
-        case "bulletListItem":
-          return `- ${text}`;
-
-        case "numberedListItem":
-          return `1. ${text}`;
-
-        case "image":
-          const imgCaption = block.props.caption || "";
-          return block.props.url ? `![${imgCaption}](${block.props.url})` : "";
-
-        case "video":
-          return block.props.url
-            ? `#### Video\n\nVideo Link: ${block.props.url}${block.props.caption ? `\n\n*${block.props.caption}*` : ""}`
-            : "";
-
-        case "callout":
-          const calloutType = block.props.calloutType || "default";
-          return `> **${calloutType.charAt(0).toUpperCase() + calloutType.slice(1)}**\n> \n> ${text}`;
-
-        case "quiz-true-false":
-          return `#### True/False Question\n\n**Q:** ${block.props.question}\n\n**Correct Answer:** ${block.props.correctAnswer ? "True" : "False"}`;
-
-        case "quiz-open-ended":
-          return `#### Open-Ended Question\n\n**Q:** ${block.props.question}\n\n**Answer:** ${block.props.correctAnswer}`;
-
-        case "quiz-multiple-choice":
-          const options = block.props.options
-            ?.map(
-              (opt: any, idx: number) =>
-                `   ${idx + 1}. ${opt.text} ${opt.isCorrect ? "✓ (Correct)" : ""}`,
-            )
-            .join("\n");
-          return `#### Multiple Choice Question\n\n**Q:** ${block.props.question}\n\n${options}`;
-
-        default:
-          return "";
-      }
+      const indent = block.type === "numberedListItem" ? "   " : "  ";
+      const indented = children
+        .split("\n")
+        .map((line) => (line ? indent + line : line))
+        .join("\n");
+      return `${markdown}\n\n${indented}`;
     })
     .filter((line) => line !== "")
     .join("\n\n");
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */

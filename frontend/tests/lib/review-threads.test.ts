@@ -164,13 +164,17 @@ describe("threadsAwaitingReviewer", () => {
     if (!threads) expect(out.lastReplyAt).toBeNull();
   });
 
-  it("counts two threads and returns the newer reply time", () => {
+  it("counts two threads and returns the newer reply's time and author", () => {
     const out = threadsAwaitingReviewer(
       [1, 2],
-      [reply(10, 1, AUTHOR, "2026-01-01"), reply(11, 2, AUTHOR, "2026-02-01")],
-      new Set([AUTHOR]),
+      [reply(10, 1, AUTHOR, "2026-01-01"), reply(11, 2, OTHER, "2026-02-01")],
+      new Set([AUTHOR, OTHER]),
       REVIEWER,
     );
-    expect(out).toEqual({ threads: 2, lastReplyAt: "2026-02-01" });
+    expect(out).toEqual({
+      threads: 2,
+      lastReplyAt: "2026-02-01",
+      lastReplyAuthorId: OTHER,
+    });
   });
 });

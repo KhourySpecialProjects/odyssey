@@ -16,7 +16,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { uploadImage } from "@/lib/actions";
-import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useOffClick } from "@/components/draft/metadata/hooks/useOffClick";
 
@@ -57,19 +56,17 @@ export default function ImageToolButton({ editor }: { editor: Editor | null }) {
   return (
     <Popover open={open}>
       <PopoverTrigger asChild disabled={disabled}>
-        <button
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onClick={() => {
             setOpen(!open);
             editor?.chain().focus().run();
           }}
-          className={cn(
-            disabled ? "" : "hover:border-slate-200",
-            "rounded-md border border-transparent p-2.5",
-          )}
           title="Image"
         >
           <ImagePlusIcon size={17} />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent ref={ref}>
         <form action={formAction} role="form">
@@ -198,12 +195,15 @@ const FileUpload = ({
       {file && (
         <div className="flex w-full items-center justify-between">
           <span className="flex-grow truncate">{file.name}</span>
-          <button
-            className="ml-2 rounded bg-red-500 px-2 py-1 text-white"
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="ml-2"
             onClick={handleRemoveFile}
           >
             Remove
-          </button>
+          </Button>
         </div>
       )}
     </div>

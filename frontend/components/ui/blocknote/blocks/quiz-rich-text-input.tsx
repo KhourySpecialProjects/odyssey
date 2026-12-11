@@ -37,6 +37,10 @@ const BASE_EXTENSIONS = [
     blockquote: false,
     horizontalRule: false,
     codeBlock: false, // replaced by CodeBlockLowlight below
+    link: false,
+    underline: false,
+    trailingNode: false,
+    listKeymap: false,
   }),
   CodeBlockLowlight.extend({
     addNodeView() {
@@ -55,6 +59,8 @@ interface QuizRichTextInputProps {
   onChange: (html: string) => void;
   placeholder?: string;
   minHeight?: string;
+  /** Not editable (the block's editor is locked) */
+  readOnly?: boolean;
 }
 
 export function QuizRichTextInput({
@@ -62,6 +68,7 @@ export function QuizRichTextInput({
   onChange,
   placeholder = "Type here...",
   minHeight = "60px",
+  readOnly = false,
 }: QuizRichTextInputProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -69,6 +76,7 @@ export function QuizRichTextInput({
   const editor = useEditor({
     extensions: [...BASE_EXTENSIONS, Placeholder.configure({ placeholder })],
     content: "",
+    editable: !readOnly,
     onUpdate({ editor: e }) {
       if (!e.isDestroyed) {
         onChangeRef.current(e.getHTML());
@@ -88,9 +96,14 @@ export function QuizRichTextInput({
     if (!editor || initialized.current) return;
     initialized.current = true;
     if (value?.trim()) {
-      editor.commands.setContent(value, false);
+      editor.commands.setContent(value, { emitUpdate: false });
     }
   }, [editor]); // intentional: one-shot init, value prop is not reactive
+
+  useEffect(() => {
+    if (editor && editor.isEditable === readOnly)
+      editor.setEditable(!readOnly, false);
+  }, [editor, readOnly]);
 
   return (
     <div

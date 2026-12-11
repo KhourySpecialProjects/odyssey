@@ -1,3 +1,4 @@
+jest.mock("server-only", () => ({}));
 import { getLoginProviders } from "@/lib/auth/login-providers";
 import { authOptions } from "@/lib/auth/options";
 
@@ -11,7 +12,7 @@ jest.mock("@/lib/auth/azure", () => ({
   getUserPhoto: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   fetchIsAuthorizedUser: jest.fn(),
 }));
 

@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import Sidebar from "@/components/droplets/sidebar";
 import { usePathname, useRouter } from "next/navigation";
 import { AuthorizedUserRoleTitle } from "@/lib/globals";
@@ -111,6 +117,32 @@ describe("Sidebar", () => {
 
   // ... rest of your tests remain the same
 
+  describe("header offset (ODY-1044)", () => {
+    it("places the title bar and open button under the header with inline tops", () => {
+      const header = document.createElement("header");
+      header.setAttribute("data-site-header", "");
+      header.getBoundingClientRect = () => ({ height: 65 }) as DOMRect;
+      document.body.appendChild(header);
+      const { container } = render(
+        <Sidebar
+          user={mockUser}
+          author={false}
+          droplet={mockDroplet}
+          completedLessonIds={[]}
+          expanded={false}
+          setExpanded={mockSetExpanded}
+        />,
+      );
+      const bar = screen.getByTestId("sidebar-overlay").closest("div.fixed");
+      expect(bar).toHaveStyle({ top: "65px" });
+      expect(
+        screen.getAllByRole("button", { name: /open sidebar/i })[1],
+      ).toHaveStyle({ top: "77px" });
+      expect(container.innerHTML).not.toMatch(/top-\[(107|120)px\]/);
+      header.remove();
+    });
+  });
+
   describe("Authentication", () => {
     it("renders unauthorized page when user is null", () => {
       render(
@@ -217,6 +249,61 @@ describe("Sidebar", () => {
 
       const homeLink = container.querySelector('a[href="/explore"]');
       expect(homeLink).toBeInTheDocument();
+    });
+
+    it("labels the back arrow for screen readers", () => {
+      render(
+        <Sidebar
+          user={mockUser}
+          author={false}
+          droplet={mockDroplet}
+          completedLessonIds={[]}
+          expanded={true}
+          setExpanded={mockSetExpanded}
+        />,
+      );
+
+      expect(
+        screen.getByRole("link", { name: "Back to Explore" }),
+      ).toHaveAttribute("href", "/explore");
+    });
+
+    it("checks completed lessons and leaves the rest unmarked", () => {
+      render(
+        <Sidebar
+          user={mockUser}
+          author={false}
+          droplet={mockDroplet}
+          completedLessonIds={[1]}
+          expanded={true}
+          setExpanded={mockSetExpanded}
+          enrollmentId="e1"
+        />,
+      );
+
+      const lesson1 = screen.getByText("Lesson 1").closest("a")!;
+      const lesson2 = screen.getByText("Lesson 2").closest("a")!;
+      expect(within(lesson1).getByText("Completed")).toBeInTheDocument();
+      expect(within(lesson1).queryByTestId("lock-icon")).toBeNull();
+      expect(within(lesson2).queryByText("Completed")).toBeNull();
+    });
+
+    it("shows a lock, not a check, on a locked lesson", () => {
+      render(
+        <Sidebar
+          user={mockUser}
+          author={false}
+          droplet={mockDroplet}
+          completedLessonIds={[3]}
+          expanded={true}
+          setExpanded={mockSetExpanded}
+          enrollmentId="e1"
+        />,
+      );
+
+      const lesson3 = screen.getByText("Lesson 3").closest("a")!;
+      expect(within(lesson3).getByTestId("lock-icon")).toBeInTheDocument();
+      expect(within(lesson3).queryByText("Completed")).toBeNull();
     });
   });
 
@@ -331,7 +418,7 @@ describe("Sidebar", () => {
   });
 
   describe("Progress Calculation", () => {
-    it("shows 0% when no lessons completed", () => {
+    it("shows 0 of 3 lessons when no lessons completed", () => {
       render(
         <Sidebar
           user={mockUser}
@@ -343,7 +430,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("0% complete")).toBeInTheDocument();
+      expect(screen.getByText("0 of 3 lessons")).toBeInTheDocument();
     });
 
     it("calculates progress correctly with some lessons completed", () => {
@@ -358,7 +445,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("33% complete")).toBeInTheDocument();
+      expect(screen.getByText("1 of 3 lessons")).toBeInTheDocument();
     });
 
     it("counts lessons marked viewed in this session before the save lands", () => {
@@ -380,7 +467,7 @@ describe("Sidebar", () => {
       // "Next" on lesson 2 marks it viewed while its save is still running
       act(() => useViewedLessonsStore.getState().markViewed("42", 2));
 
-      expect(screen.getByText("67% complete")).toBeInTheDocument();
+      expect(screen.getByText("2 of 3 lessons")).toBeInTheDocument();
       expect(lesson3Link()).not.toHaveClass("pointer-events-none");
       useViewedLessonsStore.setState({ pendingViewed: {} });
     });
@@ -399,7 +486,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("33% complete")).toBeInTheDocument();
+      expect(screen.getByText("1 of 3 lessons")).toBeInTheDocument();
     });
 
     it("shows 100% when all lessons completed", () => {
@@ -414,7 +501,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("100% complete")).toBeInTheDocument();
+      expect(screen.getByText("3 of 3 lessons")).toBeInTheDocument();
     });
 
     it("handles completion with extra IDs not in droplet", () => {
@@ -429,7 +516,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("67% complete")).toBeInTheDocument();
+      expect(screen.getByText("2 of 3 lessons")).toBeInTheDocument();
     });
 
     it("handles droplet with no lessons", () => {
@@ -448,7 +535,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText(/complete/)).toBeInTheDocument();
+      expect(screen.getByText(/of \d+ lessons/)).toBeInTheDocument();
     });
   });
 
@@ -907,7 +994,7 @@ describe("Sidebar", () => {
         />,
       );
 
-      expect(screen.getByText("0% complete")).toBeInTheDocument();
+      expect(screen.getByText("0 of 3 lessons")).toBeInTheDocument();
     });
 
     it("handles very long droplet name", () => {

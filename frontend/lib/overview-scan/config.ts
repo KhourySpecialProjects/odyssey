@@ -2,7 +2,7 @@ import { RUNNABLE_LANGUAGES } from "@/lib/code-languages";
 
 // Saved with every scan (ODY-788). Change it whenever a rule or a limit below
 // changes, so a result from older rules can be told apart.
-export const RULES_VERSION = "2026-11-03";
+export const RULES_VERSION = "2026-12-03";
 
 // Every limit and list the scan's rules use, with the prototype's key names.
 // Each check's ticket adds its own keys. Never import network.ts here: it's
@@ -95,6 +95,30 @@ export const CONFIG = {
     "Khoury",
     "Northeastern",
   ] as readonly string[],
+  // Words that are correct twice in a row ("He said that that was fine")
+  doubledWordsAllow: ["that", "had"] as readonly string[],
+  // Short words a heading may write either way, so they fit sentence case and
+  // Title Case alike ("Data Science for Beginners", "Lists vs Tuples")
+  headingShortWords: [
+    "a",
+    "an",
+    "the",
+    "and",
+    "but",
+    "or",
+    "for",
+    "nor",
+    "of",
+    "on",
+    "in",
+    "to",
+    "at",
+    "by",
+    "with",
+    "as",
+    "vs",
+    "vs.",
+  ] as readonly string[],
   maxAvgSentenceWords: 25,
   maxParagraphSentences: 5,
   maxLessonNameChars: 60,
@@ -113,6 +137,7 @@ export const CONFIG = {
     dev devs df dict dicts div dropdown dropdowns dtype dtypes enum enums frontend getter getters
     github gitignore hashmap href html http https ide ides iloc img init instantiation ipynb isna
     javascript jpeg jpg js json jsx jupyter kotlin localhost macos matplotlib
+    callout heatmap lifecycle lookups loopback quartiles routable viewport
     loc md middleware modularity monospaced namespace namespaces npm nullable nullish numpy
     pandas param params png programmatically pseudocode py pytorch readme
     refactor refactored refactoring regex repo repos resizable reusability

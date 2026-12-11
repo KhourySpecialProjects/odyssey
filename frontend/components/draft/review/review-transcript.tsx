@@ -10,13 +10,11 @@ import {
   START_FAILED,
   startErrorMessage,
 } from "@/lib/review-panel/ai-messages";
-import { ContentActionButton } from "@/components/draft/metadata/content-action-button";
 import { useDismissedFindings } from "@/hooks/use-dismissed-findings";
 import { useReviewScores } from "@/hooks/use-review-scores";
 import { useSummaryNote } from "@/hooks/use-summary-note";
 import {
   cardStatus,
-  overallConfirmed,
   visibleFindings,
   type PanelScore,
 } from "@/lib/review-panel/model";
@@ -34,10 +32,16 @@ const SUMMARY_NOTE_MAX = 5000;
 
 type TranscriptDroplet = Pick<
   Droplet,
-  "id" | "name" | "slug" | "status" | "inReview" | "lessons"
+  | "id"
+  | "name"
+  | "slug"
+  | "status"
+  | "inReview"
+  | "lessons"
+  | "originalDropletId"
 >;
 
-/** The panel with its scores, dismissals, summary note and footer actions wired (ODY-805) */
+/** The panel with its scores, dismissals, summary note and the Pre-publish checks link (ODY-805) */
 export function ReviewTranscript({
   droplet,
   panel,
@@ -130,46 +134,9 @@ export function ReviewTranscript({
   const lessonGone = (f: AiFinding) =>
     f.lessonId !== null && !lessons.some((l) => l.id === f.lessonId);
 
-  const confirmed = !!panel && overallConfirmed(panel.criteria, scores);
-  const anyScores = scores.some((s) => s.value !== null || s.aiValue !== null);
-  const disabledReason = !panel
-    ? "Couldn't load scores. Reload to try again."
-    : confirmed
-      ? undefined
-      : anyScores
-        ? "Confirm the Overall Score to publish. Send feedback shares only scores you've confirmed."
-        : "Score with AI, then confirm the scores to publish. You can send comments at any time.";
-  const help =
-    disabledReason ??
-    "Publishing makes the droplet live. Send feedback returns it to the authors with your comments and confirmed scores.";
-  const helpId = useId();
-
   const footer = (
     <footer className="shrink-0 border-t border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-      <p id={helpId} className="sr-only">
-        {help}
-      </p>
-      <div className="flex gap-2">
-        <div className="flex-1">
-          <ContentActionButton
-            droplet={droplet as Droplet}
-            actionType="sendFeedback"
-            buttonText="Send feedback"
-            initialNote={note}
-            describedBy={helpId}
-          />
-        </div>
-        <div className="flex-1">
-          <ContentActionButton
-            droplet={droplet as Droplet}
-            actionType="publishWithReview"
-            buttonText="Publish droplet"
-            disabledReason={disabledReason}
-            describedBy={helpId}
-          />
-        </div>
-      </div>
-      <ScanLink slug={droplet.slug} className="mt-2" />
+      <ScanLink slug={droplet.slug} />
     </footer>
   );
 
@@ -184,7 +151,7 @@ export function ReviewTranscript({
             {droplet.name}
           </p>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            The scores couldn&apos;t be loaded. You can still send feedback.
+            The scores couldn&apos;t be loaded. You can still request changes.
           </p>
         </div>
         {footer}
@@ -204,10 +171,7 @@ export function ReviewTranscript({
         htmlFor={noteId}
         className="block text-sm font-medium text-[#344054] dark:text-slate-200"
       >
-        Summary note{" "}
-        <span className="font-normal text-[#667085] dark:text-slate-400">
-          (optional)
-        </span>
+        Summary note
       </label>
       <textarea
         id={noteId}
@@ -218,8 +182,8 @@ export function ReviewTranscript({
         onChange={(e) => setNote(e.target.value)}
         className="mt-1 w-full resize-y rounded-md border border-slate-300 p-2 text-sm text-slate-900 placeholder:text-[#667085] focus:border-[#2D7597] focus:ring-1 focus:ring-[#2D7597] focus:outline-none dark:border-[#33425c] dark:bg-[#0b1220] dark:text-slate-100 dark:placeholder:text-slate-500"
       />
-      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-        Kept in this browser. It pre-fills Send feedback.
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        Kept in this browser. It pre-fills Request changes.
       </p>
     </div>
   );

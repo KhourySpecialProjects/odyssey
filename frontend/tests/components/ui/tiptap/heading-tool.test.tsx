@@ -36,9 +36,6 @@ describe("HeadingTool", () => {
       <HeadingTool editor={mockEditor} number={1} />,
     );
 
-    expect(container.firstChild).toHaveClass(
-      "bg-slate-200",
-      "dark:bg-slate-700",
-    );
+    expect(container.firstChild).toHaveAttribute("aria-pressed", "true");
   });
 });

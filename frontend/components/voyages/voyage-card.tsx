@@ -11,6 +11,8 @@ interface VoyageCardProps {
   isArchived?: boolean;
   isCreator?: boolean;
   dashboardPage?: boolean;
+  /** Overrides the default `/v/{slug}` link. */
+  href?: string;
 }
 
 export function VoyageCard({
@@ -18,6 +20,7 @@ export function VoyageCard({
   isArchived,
   isCreator,
   dashboardPage,
+  href,
 }: VoyageCardProps) {
   async function changeVisibility() {
     try {
@@ -61,12 +64,12 @@ export function VoyageCard({
 
   return (
     <Link
-      href={`/v/${voyage.slug}`}
+      href={href ?? `/v/${voyage.slug}`}
       className="group flex h-full w-full flex-col rounded-lg border border-[#D0D5DD] bg-[#fcfcfd] hover:border-slate-300 dark:border-slate-500 dark:bg-slate-800"
     >
       <div className="flex flex-1 flex-col p-6">
         {voyage.status === "draft" && (
-          <span className="mb-1 inline-flex w-fit items-center rounded-[16px] bg-slate-200 px-[9px] py-[4px] text-xs leading-[18px] font-semibold text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
+          <span className="mb-1 inline-flex w-fit items-center rounded-2xl bg-slate-200 px-[9px] py-[4px] text-xs leading-[18px] font-semibold text-slate-600 opacity-90 dark:bg-slate-600 dark:text-slate-300">
             Draft
           </span>
         )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface PageNavProps {
@@ -28,29 +29,33 @@ export function PageNav({ currentPage, updatePage, totalPages }: PageNavProps) {
   return (
     <div className="mt-4 flex items-center justify-end">
       <div className="flex gap-2">
-        <button
+        <Button
           key="prev"
+          variant="ghost"
+          size="icon-sm"
           onClick={handlePrevPage}
           disabled={currentPage === 1}
           aria-label="chevron-left"
-          className={`${currentPage === 1 ? "text-slate-400 dark:text-slate-600" : ""} ${totalPages === 0 ? "invisible" : "visible"}`}
+          className={totalPages === 0 ? "invisible" : "visible"}
         >
           <ChevronLeft />
-        </button>
+        </Button>
 
         {/* Page Numbers */}
         {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) =>
           (pageNum >= currentPage - 1 && pageNum <= currentPage + 1) ||
           pageNum == totalPages ||
           pageNum == 1 ? (
-            <button
+            <Button
               key={`page-${pageNum}`}
+              variant={pageNum === currentPage ? "outline" : "ghost"}
+              size="sm"
               onClick={() => handlePageClick(pageNum)}
               disabled={currentPage == pageNum}
-              className={`p-2 ${pageNum === currentPage ? "rounded-md border border-slate-300" : ""} font-bold`}
+              className="font-bold"
             >
               {pageNum}
-            </button>
+            </Button>
           ) : totalPages > 3 &&
             (pageNum === totalPages - 1 || pageNum === 2) ? (
             <div key={`ellipsis-${pageNum}`} className="flex items-end pb-2">
@@ -58,15 +63,17 @@ export function PageNav({ currentPage, updatePage, totalPages }: PageNavProps) {
             </div>
           ) : null,
         )}
-        <button
+        <Button
           key="next"
+          variant="ghost"
+          size="icon-sm"
           onClick={handleNextPage}
           disabled={currentPage === totalPages}
           aria-label="chevron-right"
-          className={`${currentPage === totalPages ? "text-slate-400 dark:text-slate-600" : ""} ${totalPages === 0 ? "invisible" : "visible"}`}
+          className={totalPages === 0 ? "invisible" : "visible"}
         >
           <ChevronRight />
-        </button>
+        </Button>
       </div>
     </div>
   );

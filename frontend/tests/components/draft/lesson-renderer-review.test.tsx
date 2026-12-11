@@ -23,11 +23,14 @@ jest.mock("@/components/draft/lesson/delete-lesson", () => ({
 jest.mock("@/components/draft/lesson/blocknote-editor", () => ({
   BlockNoteEditor: ({
     anchors,
+    readerLook,
   }: {
     anchors?: { id: string; className?: string }[];
+    readerLook?: boolean;
   }) => (
     <div
       data-testid="blocknote-editor"
+      data-reader-look={String(!!readerLook)}
       data-anchors={(anchors ?? []).map((a) => a.id).join(",")}
       data-focused={(anchors ?? [])
         .filter((a) => a.className?.includes("review-mark--focus"))
@@ -49,7 +52,6 @@ jest.mock("@/lib/requests/droplet", () => ({ getDropletBySlug: jest.fn() }));
 jest.mock("@/lib/requests/reviews", () => ({
   getMyReview: jest.fn(),
   getReviewForDroplet: jest.fn(),
-  markAddressed: jest.fn(),
   replyToComment: jest.fn(),
   getOrOpenReview: jest.fn(),
   addComment: jest.fn(),
@@ -193,6 +195,43 @@ describe("who sees the review bar", () => {
   });
 });
 
+describe("the starting mode (?view=read)", () => {
+  it.each([
+    ["read", "Read"],
+    [undefined, "Comment"],
+  ] as const)("initialReviewMode %s selects %s", async (mode, label) => {
+    render(
+      <LessonRenderer
+        lesson={lesson}
+        dropletSlug="d"
+        dropletId={3}
+        initialReviewMode={mode}
+      />,
+    );
+    await act(async () => {});
+
+    expect(screen.getByRole("button", { name: label })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+});
+
+describe("the reader look", () => {
+  it("is on in Read mode and off in Comment mode", async () => {
+    const user = userEvent.setup();
+    await renderLesson();
+    const editor = () => screen.getByTestId("blocknote-editor");
+    expect(editor()).toHaveAttribute("data-reader-look", "false");
+
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    expect(editor()).toHaveAttribute("data-reader-look", "true");
+
+    await user.click(screen.getByRole("button", { name: "Comment" }));
+    expect(editor()).toHaveAttribute("data-reader-look", "false");
+  });
+});
+
 describe("the three modes", () => {
   it("Read hides the comment strip and Comment brings it back", async () => {
     const user = userEvent.setup();
@@ -260,7 +299,7 @@ describe("the comment strip", () => {
     );
   });
 
-  it("says how many were carried over and marked addressed (ODY-807)", async () => {
+  it("says how many were carried over, and nothing of an old addressed mark (ODY-807)", async () => {
     const from = { id: 100, review: { round: 1 } };
     jest.mocked(getMyReview).mockResolvedValue({
       ok: true,
@@ -282,7 +321,7 @@ describe("the comment strip", () => {
 
     const strip = await screen.findByTestId("review-comment-strip");
     expect(strip).toHaveTextContent("2 carried over from round 1");
-    expect(strip).toHaveTextContent("1 marked addressed by the creator");
+    expect(strip).not.toHaveTextContent(/addressed/i);
   });
 
   it("says when the comments couldn't load", async () => {
@@ -588,23 +627,16 @@ describe("a Classic lesson (Task 7)", () => {
     expect(screen.queryByTestId("block-list")).toBeNull();
   });
 
-  it("goes back to the block editors in Read mode", async () => {
+  it("keeps the prose view, not the block editors, in Read mode", async () => {
     const user = userEvent.setup();
     await renderClassic();
 
     await user.click(screen.getByRole("button", { name: "Read" }));
 
-    expect(screen.queryByTestId("classic-review-view")).toBeNull();
-    expect(screen.getByTestId("block-list")).toBeInTheDocument();
-  });
-
-  it("keeps the block editors inert after leaving Comment mode", async () => {
-    const user = userEvent.setup();
-    await renderClassic();
-
-    await user.click(screen.getByRole("button", { name: "Read" }));
-
-    expect(screen.getByTestId("block-list").closest("[inert]")).not.toBeNull();
+    expect(screen.getByTestId("classic-review-view")).toHaveTextContent(
+      "A loop repeats code.",
+    );
+    expect(screen.queryByTestId("block-list")).toBeNull();
   });
 });
 

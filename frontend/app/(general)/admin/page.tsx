@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 function StatCardSkeleton() {
   return (
-    <div className="h-[130px] animate-pulse rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
+    <div className="h-[130px] animate-pulse rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
       <div className="px-[27px] pt-[14px]">
         <div className="h-[18px] w-[120px] rounded bg-slate-200 dark:bg-slate-700" />
         <div className="mt-[10px] h-[40px] w-[80px] rounded bg-slate-200 dark:bg-slate-700" />
@@ -32,7 +32,7 @@ function StatCardSkeleton() {
 function ChartSkeleton({ height = "h-[280px]" }: { height?: string }) {
   return (
     <div
-      className={`${height} animate-pulse rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800`}
+      className={`${height} animate-pulse rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800`}
     >
       <div className="px-5 pt-4">
         <div className="h-[20px] w-[180px] rounded bg-slate-200 dark:bg-slate-700" />
@@ -53,18 +53,18 @@ interface StatCardProps {
 
 function StatCard({ title, value, lastMonth, trend }: StatCardProps) {
   return (
-    <Card className="h-full min-h-[100px] rounded-[20px] border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
+    <Card className="h-full min-h-[100px] rounded-2xl border border-[#D0D5DD] bg-[#FCFCFD] dark:border-slate-600 dark:bg-slate-800">
       <div className="flex h-full flex-col justify-center px-3 md:px-[27px]">
-        <p className="text-sm leading-none font-normal text-black md:text-[18px] dark:text-white">
+        <p className="text-sm leading-none font-normal text-black md:text-lg dark:text-white">
           {title}
         </p>
         <div className="mt-2 flex items-center gap-1 md:mt-[10px] md:gap-[7px]">
-          <span className="text-2xl leading-none font-semibold text-black md:text-[40px] dark:text-white">
+          <span className="text-2xl leading-none font-semibold text-black md:text-4xl dark:text-white">
             {value}
           </span>
           {trend && (
             <span
-              className={`flex items-center gap-1 rounded-[36px] px-1.5 py-0.5 text-xs font-normal md:gap-[7px] md:px-[10px] md:py-[5px] md:text-[15px] ${
+              className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-normal md:gap-[7px] md:px-[10px] md:py-[5px] md:text-sm ${
                 trend.direction === "up"
                   ? "bg-[#f0f9f5] text-[#1ea438] dark:bg-[#1ea438]/10"
                   : "bg-[#fcefe9] text-[#ce3131] dark:bg-[#ce3131]/10"
@@ -79,7 +79,7 @@ function StatCard({ title, value, lastMonth, trend }: StatCardProps) {
             </span>
           )}
         </div>
-        <p className="mt-1 text-xs text-black md:mt-[8px] md:text-[16px] dark:text-slate-300">
+        <p className="mt-1 text-xs text-black md:mt-[8px] md:text-base dark:text-slate-300">
           Last month: {lastMonth}
         </p>
       </div>
@@ -183,7 +183,7 @@ export default function Page() {
           <h1 className="text-4xl leading-tight font-semibold text-black dark:text-white">
             Admin
           </h1>
-          <p className="mt-3 text-sm text-[#475569] md:text-[20px] dark:text-slate-400">
+          <p className="mt-3 text-sm text-[#475569] md:text-xl dark:text-slate-400">
             View Odyssey statistics and edit existing information.
           </p>
         </div>

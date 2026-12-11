@@ -1,6 +1,5 @@
 import {
   addLesson,
-  completeLesson,
   deleteLesson,
   markLessonAsComplete,
   getLessonBySlug,
@@ -31,6 +30,10 @@ jest.mock("@/lib/auth/review-freeze", () => ({
   checkDropletContentWrite: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
+jest.mock("@/lib/auth/droplet-read", () => ({
+  checkLessonRead: jest.fn().mockResolvedValue({ ok: true }),
+}));
+
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
   stripHtmlTags: jest.fn((str) => str),
@@ -45,7 +48,7 @@ jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/lib/requests/authorized-user", () => ({
+jest.mock("@/lib/requests/authorized-user-server", () => ({
   getAuthorizedUserByEmail: jest.fn(),
 }));
 
@@ -456,9 +459,10 @@ describe("Lesson API Functions", () => {
       const { getCurrentUser } = require("@/lib/auth/session");
       const {
         getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
+      } = require("@/lib/requests/authorized-user-server");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
 
       fetchMock.mockResolvedValueOnce({
         ok: true,
@@ -475,9 +479,10 @@ describe("Lesson API Functions", () => {
       const { getCurrentUser } = require("@/lib/auth/session");
       const {
         getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
+      } = require("@/lib/requests/authorized-user-server");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 9 }]);
       jest
         .mocked(strapiEntryUrl)
         .mockResolvedValueOnce("http://strapi/api/enrollments/docE9");
@@ -509,9 +514,10 @@ describe("Lesson API Functions", () => {
       const { getCurrentUser } = require("@/lib/auth/session");
       const {
         getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
+      } = require("@/lib/requests/authorized-user-server");
       getCurrentUser.mockResolvedValue({ email: "test@test.com" });
       getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 9 }]);
       jest
         .mocked(strapiEntryUrl)
         .mockRejectedValueOnce(new StrapiEntryNotFoundError("missing"));
@@ -524,6 +530,7 @@ describe("Lesson API Functions", () => {
     });
 
     it("handles errors when marking as complete", async () => {
+      require("@/lib/utils").fetchAPI.mockResolvedValue([{ id: 1 }]);
       fetchMock.mockResolvedValueOnce({
         ok: false,
         json: () => Promise.resolve({ error: "Failed" }),
@@ -531,37 +538,6 @@ describe("Lesson API Functions", () => {
 
       const result = await markLessonAsComplete("enrollment-1", [1, 2], 3);
       expect(result).toBe(false);
-      expect(revalidateTag).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("completeLesson", () => {
-    it("successfully completes a lesson", async () => {
-      const { getCurrentUser } = require("@/lib/auth/session");
-      const {
-        getAuthorizedUserByEmail,
-      } = require("@/lib/requests/authorized-user");
-      getCurrentUser.mockResolvedValue({ email: "test@test.com" });
-      getAuthorizedUserByEmail.mockResolvedValue({ id: 1 });
-
-      fetchMock.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ data: { id: 1 } }),
-      } as Response);
-
-      const result = await completeLesson(1, [1, 2, 3]);
-      expect(result).toEqual({ success: true });
-      expect(revalidateTag).toHaveBeenCalledWith("enrollments-1");
-    });
-
-    it("handles errors", async () => {
-      fetchMock.mockRejectedValueOnce(new Error("Network error"));
-
-      const result = await completeLesson(1, [1, 2, 3]);
-      expect(result).toEqual({
-        success: false,
-        error: expect.any(Error),
-      });
       expect(revalidateTag).not.toHaveBeenCalled();
     });
   });

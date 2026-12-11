@@ -10,7 +10,6 @@ import {
 import { Input } from "../../../input";
 import { Button } from "../../../button";
 import { XIcon, Link2Icon } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useOffClick } from "@/components/draft/metadata/hooks/useOffClick";
 
 export default function LinkToolButton({ editor }: { editor: Editor | null }) {
@@ -40,15 +39,14 @@ export default function LinkToolButton({ editor }: { editor: Editor | null }) {
   return (
     <Popover open={open}>
       <PopoverTrigger asChild onClick={handleOpen}>
-        <button
-          className={cn(
-            editor?.isActive("link") ? "bg-slate-200 dark:bg-slate-700" : "",
-            "rounded-md border border-transparent p-2.5 hover:border-slate-200",
-          )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-pressed={editor?.isActive("link")}
           title="Link"
         >
           <Link2Icon size={17} />
-        </button>
+        </Button>
       </PopoverTrigger>
 
       <PopoverContent autoFocus={false} ref={ref}>
