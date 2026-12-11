@@ -145,7 +145,7 @@
     "recharts": "^2.15.0",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^2.2.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
     "typo-js": "^1.4.0",
     "xlsx-js-style": "^1.2.0",
