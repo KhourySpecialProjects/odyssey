@@ -13,6 +13,7 @@ import { EnvironmentBanner } from "@/components/debug/environmentBanner";
 import Footer from "@/components/footer/page";
 import { Suspense } from "react";
 import { HeaderWrapper } from "@/components/header/header-wrapper";
+import { AppSidebarFrame } from "@/components/app-sidebar/app-sidebar-frame";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -60,13 +61,15 @@ export default function RootLayout({
                       </Suspense>
                     </div>
 
-                    <main
-                      id="main-content"
-                      tabIndex={-1}
-                      className="flex-grow focus:outline-none"
-                    >
-                      {children}
-                    </main>
+                    <AppSidebarFrame>
+                      <main
+                        id="main-content"
+                        tabIndex={-1}
+                        className="flex-grow focus:outline-none"
+                      >
+                        {children}
+                      </main>
+                    </AppSidebarFrame>
                     <Footer />
                   </div>
                   <Suspense fallback={null}>
