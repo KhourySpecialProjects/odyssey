@@ -44,22 +44,27 @@ function loadRead(userId: number): string | null {
   }
 }
 
-function saveRead(userId: number, key: string | null) {
+/** False when storage is blocked: it reads as unread again next visit. */
+function saveRead(userId: number, key: string | null): boolean {
   try {
     if (key) localStorage.setItem(storageKey(userId), key);
     else localStorage.removeItem(storageKey(userId));
+    return true;
   } catch {
-    // Storage is blocked: it reads as unread again next visit
+    return false;
   }
 }
 
 /** Loads the card's read marker into the shared store; undefined until then. */
 function useStreakReadKey(userId: number) {
   const readKey = useFeedUnreadStore((s) => s.streakReadKey);
-  useEffect(
-    () => useFeedUnreadStore.getState().setStreakReadKey(loadRead(userId)),
-    [userId],
-  );
+  useEffect(() => {
+    const s = useFeedUnreadStore.getState();
+    // A mark this session couldn't save beats the stale stored one, e.g.
+    // when the phone menu's bell mounts
+    if (s.streakReadUnsaved === userId) return;
+    s.setStreakReadKey(loadRead(userId));
+  }, [userId]);
   return readKey;
 }
 
@@ -89,8 +94,8 @@ export function useStreakFeedCard(
   if ((tab === "read") !== isRead) return null;
 
   const mark = (key: string | null) => {
-    saveRead(userId, key);
-    useFeedUnreadStore.getState().setStreakReadKey(key);
+    const saved = saveRead(userId, key);
+    useFeedUnreadStore.getState().setStreakReadKey(key, saved ? null : userId);
   };
   return (
     <StreakFeedCard

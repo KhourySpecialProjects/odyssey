@@ -12,14 +12,17 @@ export const useFeedUnreadStore = create<{
   serverCount: number | null;
   feedCount: number | null;
   streakReadKey: string | null | undefined;
+  /** The user whose marker couldn't be saved; storage mustn't replace it */
+  streakReadUnsaved: number | null;
   setServerCount: (count: number) => void;
   setFeedCount: (count: number | null) => void;
   adjustFeedCount: (delta: number) => void;
-  setStreakReadKey: (key: string | null) => void;
+  setStreakReadKey: (key: string | null, unsavedFor?: number | null) => void;
 }>()((set) => ({
   serverCount: null,
   feedCount: null,
   streakReadKey: undefined,
+  streakReadUnsaved: null,
   setServerCount: (serverCount) => set({ serverCount }),
   setFeedCount: (feedCount) => set({ feedCount }),
   adjustFeedCount: (delta) =>
@@ -27,5 +30,6 @@ export const useFeedUnreadStore = create<{
       // Unclamped so a rollback undoes its own step; the badge hides <= 0
       feedCount: (s.feedCount ?? s.serverCount ?? 0) + delta,
     })),
-  setStreakReadKey: (streakReadKey) => set({ streakReadKey }),
+  setStreakReadKey: (streakReadKey, unsavedFor = null) =>
+    set({ streakReadKey, streakReadUnsaved: unsavedFor }),
 }));
