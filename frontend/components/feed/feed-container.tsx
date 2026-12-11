@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useLayoutEffect, useEffect, useRef } from "react";
+import React, { useState, useLayoutEffect, useEffect } from "react";
 import { IconUserPlus } from "@tabler/icons-react";
 import { AuthorizedUser } from "@/types";
 import { FriendRequestFeedBlock } from "../friends/friend-request-feed-block";
 import Link from "next/link";
-import { FeedLeftNav } from "./feed-left-nav";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import {
   DropdownMenu,
@@ -26,7 +25,6 @@ export function FeedContainer({
   children: React.ReactNode;
 }) {
   const [headerHeight, setHeaderHeight] = useState(69);
-  const leftRef = useRef<HTMLElement>(null);
 
   useEffect(
     () => useFeedUnreadStore.getState().setServerCount(unreadCount),
@@ -43,23 +41,6 @@ export function FeedContainer({
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  useEffect(() => {
-    const update = () => {
-      const footer = document.querySelector<HTMLElement>("footer");
-      if (!footer) return;
-      const footerTop = footer.getBoundingClientRect().top;
-      const bottom = Math.max(0, window.innerHeight - footerTop);
-      if (leftRef.current) leftRef.current.style.bottom = `${bottom}px`;
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, []);
-
   // Get pending requests (filtered for blocked)
   const pendingRequests = (authUser.received_requests || []).filter(
     (req) =>
@@ -74,19 +55,9 @@ export function FeedContainer({
 
   return (
     <>
-      {/* Left sidebar — fixed */}
-      <nav
-        ref={leftRef}
-        aria-label="Content navigation"
-        className="fixed left-0 z-40 hidden w-[260px] border-r border-[#D0D5DD] bg-[#FCFCFD] md:block dark:border-slate-700 dark:bg-slate-900"
-        style={{ top: headerHeight }}
-      >
-        <FeedLeftNav userId={authUser.id} unreadCount={unreadCount} />
-      </nav>
-
-      {/* Content row: center + right column */}
+      {/* Content row: center + right column. The left sidebar is the app's (ODY-1052) */}
       <div
-        className="flex items-stretch md:ml-[260px]"
+        className="flex items-stretch"
         style={{ "--header-h": `${headerHeight}px` } as React.CSSProperties}
       >
         {/* Center */}
