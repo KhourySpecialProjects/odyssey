@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { usePathname, useRouter } from "next/navigation";
 import { Header, isLessonPath } from "@/components/header/index";
 import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
+import type { Streak } from "@/lib/streaks";
+import { makeStreak } from "@/testing/mocks/streakMock";
+import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 import { useLessonPanelStore } from "@/stores/lesson-panel-store";
 import type { User } from "@/types";
 
@@ -15,7 +18,7 @@ jest.mock("next-themes", () => ({
   useTheme: () => ({ resolvedTheme: "light", setTheme: jest.fn() }),
 }));
 jest.mock("@/components/streaks/streak-pill", () => ({
-  StreakPill: () => null,
+  StreakPill: () => <button type="button">Streak</button>,
 }));
 
 const signedIn = (...roles: Role[]) =>
@@ -27,11 +30,20 @@ const signedIn = (...roles: Role[]) =>
 
 const renderHeader = (
   user: User | undefined,
-  { pathname = "/home", reviewCount = null as number | null } = {},
+  {
+    pathname = "/home",
+    reviewCount = null as number | null,
+    streak = null as Streak | null,
+  } = {},
 ) => {
   jest.mocked(usePathname).mockReturnValue(pathname);
   return render(
-    <Header user={user} authorizedUser={null} reviewCount={reviewCount} />,
+    <Header
+      user={user}
+      authorizedUser={null}
+      reviewCount={reviewCount}
+      streak={streak}
+    />,
   );
 };
 
@@ -43,6 +55,11 @@ const scrollTo = (y: number) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useFeedUnreadStore.setState({
+    serverCount: null,
+    feedCount: null,
+    streakReadKey: undefined,
+  });
   jest.mocked(useRouter).mockReturnValue({ push: jest.fn() } as never);
   Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
 });
@@ -83,6 +100,48 @@ describe("Header (ODY-1001)", () => {
       "href",
       "/creation-request",
     );
+  });
+
+  it("puts the bell between the streak pill and the account menu", () => {
+    useFeedUnreadStore.setState({ serverCount: 2 });
+    renderHeader(signedIn(Role.User), { streak: makeStreak() });
+
+    const streakBtn = screen.getByRole("button", { name: "Streak" });
+    const bell = screen.getByRole("link", { name: "Notifications, 2 unread" });
+    const account = screen.getByRole("button", { name: /Account menu/ });
+    expect(
+      streakBtn.compareDocumentPosition(bell) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      bell.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("moves the bell into the phone menu below sm", async () => {
+    const user = userEvent.setup();
+    useFeedUnreadStore.setState({ serverCount: 2 });
+    renderHeader(signedIn(Role.User));
+    expect(
+      screen.getByRole("link", { name: "Notifications, 2 unread" }),
+    ).toHaveClass("hidden", "sm:flex");
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const row = within(screen.getByRole("dialog", { name: "Menu" })).getByRole(
+      "link",
+      { name: "Notifications, 2 unread" },
+    );
+    expect(row).toHaveAttribute("href", "/home");
+    expect(row.closest("li")).toHaveClass("sm:hidden");
+
+    await user.click(row);
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+  });
+
+  it("shows no bell signed out", () => {
+    renderHeader(undefined);
+
+    expect(screen.queryByRole("link", { name: /^Notifications/ })).toBeNull();
   });
 
   it("adds Review, with the queue count, and Admin for an admin", () => {
