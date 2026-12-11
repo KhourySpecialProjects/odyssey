@@ -14,8 +14,7 @@ import {
 } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 import { formatUnreadCount } from "@/lib/unread-count";
-import { useFeedUnreadStore } from "@/stores/feed-unread-store";
-import { useStreakUnread } from "@/components/streaks/streak-feed-card";
+import { useFeedUnreadCount } from "@/hooks/use-feed-unread-count";
 import { RailTooltip } from "@/components/app-sidebar/rail-tooltip";
 import { UnreadBadge } from "./unread-badge";
 
@@ -46,11 +45,7 @@ export function FeedLeftNav({
   collapsed?: boolean;
 }) {
   const pathname = usePathname();
-  const announcements = useFeedUnreadStore(
-    (s) => s.feedCount ?? unreadCount ?? s.serverCount ?? 0,
-  );
-  const streakUnread = useStreakUnread(userId);
-  const feedUnread = announcements + (streakUnread ? 1 : 0);
+  const feedUnread = useFeedUnreadCount(userId, unreadCount);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto py-6">
