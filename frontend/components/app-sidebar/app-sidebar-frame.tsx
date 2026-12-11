@@ -41,5 +41,5 @@ export async function AppSidebarFrame({ children }: { children: ReactNode }) {
 
 async function UnreadCount() {
   const count = await getUnreadAnnouncementCount();
-  return <FeedServerCount count={count ?? 0} />;
+  return <FeedServerCount count={count} />;
 }

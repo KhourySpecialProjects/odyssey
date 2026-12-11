@@ -25,6 +25,7 @@ import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
 import { LoginButton } from "./login-button";
 import { Logo } from "./logo";
 import { NavLinks } from "./nav-links";
+import { NotificationBell } from "./notification-bell";
 import { profileHref, UserDropdown } from "./user-dropdown";
 
 /** A lesson reader page, /d/<droplet>/<lesson> (not the droplet's recap). */
@@ -134,6 +135,15 @@ export function Header({
 
             {user && (
               <ul className="flex flex-col gap-1 border-t pt-4">
+                {/* Phones: the bell's row, since the bar has no room (ODY-1028) */}
+                <li className="sm:hidden">
+                  <NotificationBell
+                    variant="menu"
+                    userId={authorizedUser?.id ?? user.id}
+                    rowClassName={menuRowCls}
+                    onClick={closeMenu}
+                  />
+                </li>
                 <li>
                   <Link
                     href={profileHref(user)}
@@ -215,6 +225,7 @@ export function Header({
           {user ? (
             <>
               {streak && <StreakPill streak={streak} />}
+              <NotificationBell userId={authorizedUser?.id ?? user.id} />
               <UserDropdown
                 user={user}
                 authorizedUser={authorizedUser}

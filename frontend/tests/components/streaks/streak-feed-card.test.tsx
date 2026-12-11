@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import {
   latestUnlock,
   useStreakFeedCard,
+  useStreakUnread,
 } from "@/components/streaks/streak-feed-card";
 import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 import { useStreakStore } from "@/stores/streak-store";
@@ -14,8 +15,12 @@ function Feed({ tab, shown }: { tab: "unread" | "read"; shown?: boolean }) {
 const card = () => screen.queryByRole("listitem");
 
 beforeEach(() => {
+  jest.restoreAllMocks();
   localStorage.clear();
-  useFeedUnreadStore.setState({ streakReadKey: undefined });
+  useFeedUnreadStore.setState({
+    streakReadKey: undefined,
+    streakReadUnsaved: null,
+  });
   useStreakStore.setState({
     streak: makeStreak({ current: 24, litToday: true }),
   });
@@ -98,4 +103,19 @@ it("shares the read marker, so marking it read in the feed updates the badge", a
   expect(useFeedUnreadStore.getState().streakReadKey).toBe(
     latestUnlock(makeStreak({ current: 24, litToday: true }))?.key,
   );
+});
+
+it("keeps a read mark that couldn't be saved when another badge mounts", async () => {
+  jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("storage blocked");
+  });
+  function Badge() {
+    return <p>{useStreakUnread(7) ? "unread" : "read"}</p>;
+  }
+  render(<Feed tab="unread" />);
+  await userEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+
+  render(<Badge />); // e.g. the phone menu's bell, mounted on open
+
+  expect(screen.getByText("read")).toBeInTheDocument();
 });
