@@ -29,7 +29,7 @@ const STATUS_ERRORS: Record<number, "sharing_off" | "not_found" | "limit"> = {
   429: "limit",
 };
 
-/** Records one 👍/👎 (and the opt-in shared text) for a Mentor answer (ODY-890). */
+/** Records one up/down vote (and the opt-in shared text) for a Mentor answer (ODY-890). */
 export async function saveMentorFeedback(input: unknown): Promise<SaveResult> {
   const gate = await requireRole([]);
   if (!gate.ok) return { ok: false, error: gate.error };
