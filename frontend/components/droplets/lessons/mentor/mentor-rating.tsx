@@ -1,9 +1,11 @@
 "use client";
 
+import { ArrowBigDown, ArrowBigUp } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { trackMentor } from "@/lib/mentor/analytics";
+import { cn } from "@/lib/utils";
 import type { Citation, MentorKind } from "@/lib/mentor/types";
 import { saveMentorFeedback } from "@/lib/requests/mentor-feedback";
 
@@ -53,10 +55,12 @@ export type MentorFeedback = {
   announce?: (text: string) => void;
 };
 
-const toolClass =
-  "inline-flex items-center gap-1 rounded text-xs text-slate-600 hover:text-slate-900 aria-disabled:opacity-60 aria-pressed:bg-slate-200 aria-pressed:text-slate-900 dark:text-slate-300 dark:hover:text-white dark:aria-pressed:bg-slate-700 dark:aria-pressed:text-white";
+const voteClass =
+  "inline-flex items-center rounded p-0.5 text-slate-500 hover:bg-slate-100 aria-disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800";
+const upClass = "hover:text-accent-text aria-pressed:text-accent-text";
+const downClass = "hover:text-danger-icon aria-pressed:text-danger-icon";
 
-/** 👍/👎 for one finished answer, plus the opt-in share tick (ODY-890). */
+/** Up/down vote arrows for one finished answer, plus the opt-in share tick (ODY-890). */
 export function MentorRating({
   kind,
   dropletId,
@@ -195,9 +199,13 @@ export function MentorRating({
         aria-pressed={rating === "up"}
         aria-disabled={saving}
         onClick={() => rate("up")}
-        className={toolClass}
+        className={cn(voteClass, upClass)}
       >
-        👍
+        <ArrowBigUp
+          aria-hidden
+          className="size-4"
+          fill={rating === "up" ? "currentColor" : "none"}
+        />
       </button>
       <button
         ref={down}
@@ -206,9 +214,13 @@ export function MentorRating({
         aria-pressed={rating === "down"}
         aria-disabled={saving}
         onClick={() => rate("down")}
-        className={toolClass}
+        className={cn(voteClass, downClass)}
       >
-        👎
+        <ArrowBigDown
+          aria-hidden
+          className="size-4"
+          fill={rating === "down" ? "currentColor" : "none"}
+        />
       </button>
       {rating && canShare && (
         <span className="flex basis-full items-center gap-2 text-xs text-slate-600 dark:text-slate-300">

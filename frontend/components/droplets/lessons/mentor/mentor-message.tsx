@@ -39,7 +39,7 @@ export function MentorMessage({
   /** Resolves true once saved; leave out where there is no notes bar */
   onSave?: () => Promise<boolean>;
   onRetry?: () => void;
-  /** Shows 👍/👎 on a finished answer */
+  /** Shows the up/down vote arrows on a finished answer */
   feedback?: MentorFeedback;
   /** The student message right before this answer */
   questionText?: string;
