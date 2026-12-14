@@ -57,10 +57,8 @@ export type MentorFeedback = {
 
 const voteClass =
   "inline-flex items-center rounded p-0.5 text-slate-500 hover:bg-slate-100 aria-disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800";
-const upClass =
-  "hover:text-orange-600 aria-pressed:text-orange-600 dark:hover:text-orange-400 dark:aria-pressed:text-orange-400";
-const downClass =
-  "hover:text-indigo-600 aria-pressed:text-indigo-600 dark:hover:text-indigo-400 dark:aria-pressed:text-indigo-400";
+const upClass = "hover:text-accent-text aria-pressed:text-accent-text";
+const downClass = "hover:text-danger-icon aria-pressed:text-danger-icon";
 
 /** Up/down vote arrows for one finished answer, plus the opt-in share tick (ODY-890). */
 export function MentorRating({
