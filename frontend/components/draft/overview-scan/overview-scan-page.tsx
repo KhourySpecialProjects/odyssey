@@ -217,7 +217,7 @@ export function OverviewScanPage({
   const time = commentTime(ranAt ?? undefined);
 
   return (
-    <div className="min-h-full">
+    <div>
       <header className="flex flex-col gap-2.5 border-b border-[#eaecf0] px-9 pt-[18px] pb-4">
         <Link
           href={`/draft/d/${slug}`}
