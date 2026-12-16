@@ -44,20 +44,32 @@ export const HIGHLIGHTS: Highlight[] = [
     tone: "cov-professional-knowledge",
     audience: "For creators and reviewers",
     title: "Review and publishing",
-    lede: "Reviewers score every lesson in a Scorecard, AI can suggest those scores, and authors run pre-publish checks before they submit.",
+    lede: "Reviewers score every lesson in a Scorecard and AI can suggest those scores. Authors answer comments in threads and run pre-publish checks before they submit.",
     parts: [
       {
         title: "Scorecard and Score with AI",
         points: [
           "Score each lesson and the whole droplet on five criteria: tone, style, flow, scaffolding and quality.",
           "Score with AI suggests every score and points to the passages behind it. You confirm each one before the author sees it.",
-          "Comment on a whole block or on a few words. Authors reply in a thread, and you can reply back.",
-          "The review bar tracks which lessons you've opened. Approve or request changes from one place.",
-          "The review queue is a table: newest first, who submitted, and how long each draft has waited. Drafts where the author has replied show under Waiting on you.",
+          "Comment on a whole block or on a few words.",
         ],
         shot: {
           src: "/whats-new/review-scorecard.webp",
           alt: "A draft in review with the Scorecard open beside it. Each lesson has a row of score circles, the AI suggestions are waiting to be confirmed, and one comment on the description is pending.",
+          width: 1600,
+          height: 1300,
+        },
+      },
+      {
+        title: "Review comment threads",
+        points: [
+          "Authors reply to each comment in a thread, and the reviewer can reply back. Replies stay open while the draft is back in review.",
+          "Replies read like a chat. Press Enter to send, and edit or delete your own.",
+          "Threads check for new replies every 30 seconds and when you come back to the tab, so there's no need to reload.",
+        ],
+        shot: {
+          src: "/whats-new/review-threads.webp",
+          alt: "An author's draft with the reviewer's feedback. Comment 1 on the description is open as a thread: the reviewer's comment, the author's reply, and a newer reply from the reviewer marked New.",
           width: 1600,
           height: 1300,
         },
@@ -109,33 +121,6 @@ export const HIGHLIGHTS: Highlight[] = [
     ],
   },
   {
-    id: "home",
-    label: "Home and Explore",
-    tone: "cov-personal-knowledge",
-    audience: "For everyone",
-    title: "A new Home and Explore",
-    lede: "A new top bar and sidebar on every page, a Home that shows what to do next, and an Explore page that's quicker to scan.",
-    parts: [
-      {
-        points: [
-          "Home shows what to resume, what's due, droplets recommended for you, and your feed.",
-          "Recommendations come from your interests and what you've finished. Mark one Not interested to hide it.",
-          "New students take a short quiz about their goal, areas and topics, then get three droplets to start with.",
-          "A notification bell with your unread count, and ⌘K search from anywhere.",
-          "Explore has one filter bar with counts. Filters stay in the address bar, so you can share a search.",
-          "Every card has a sea-chart cover. The boat moves as you progress, and a flag goes up when you finish.",
-          "Dark mode works across the app.",
-        ],
-        shot: {
-          src: "/whats-new/home.webp",
-          alt: "Home for a student: droplets recommended for you, the feed filters, and a reminder card with its due date and a Resume button.",
-          width: 1200,
-          height: 1200,
-        },
-      },
-    ],
-  },
-  {
     id: "notes",
     label: "Notes",
     tone: "cov-personal-skill",
@@ -146,7 +131,6 @@ export const HIGHLIGHTS: Highlight[] = [
       {
         points: [
           "Turn on highlight mode, pick a colour, and select text to highlight it. On touch screens, tap Highlight.",
-          "Highlights can span paragraphs, work in every kind of block, and stay in place when the author edits the lesson.",
           "Notes are cards in lesson order, each with the text it quotes. They save as you type.",
           "Click a note to jump to its text. Hover over either one and the other lights up.",
           "Save a Mentor answer as a note. It's labelled From Mentor.",
@@ -167,7 +151,7 @@ export const HIGHLIGHTS: Highlight[] = [
     tone: "cov-professional-skill",
     audience: "For students",
     title: "Streaks, badges and reminders",
-    lede: "Small reasons to come back: a daily streak, a badge for droplets you finish, and a reminder when a droplet stalls.",
+    lede: "More incentives to come back: a daily streak, a badge for droplets you finish, and a reminder when progress stalls.",
     parts: [
       {
         points: [
@@ -189,6 +173,18 @@ export const HIGHLIGHTS: Highlight[] = [
 ];
 
 export const AREAS: Area[] = [
+  {
+    title: "General UI overhaul",
+    items: [
+      "A new top bar and sidebar on every page.",
+      "Home shows what to resume, what's due, droplets recommended for you, and your feed.",
+      "Recommendations come from your interests and what you've finished. Mark one Not interested to hide it.",
+      "New students take a short quiz about their goal, areas and topics, then get three droplets to start with.",
+      "A notification bell with your unread count, and ⌘K search from anywhere.",
+      "Explore has one filter bar with counts. Filters stay in the address bar, so you can share a search.",
+      "Every card has a sea-chart cover. The boat moves as you progress, and a flag goes up when you finish.",
+    ],
+  },
   {
     title: "Reviewing and publishing",
     items: [

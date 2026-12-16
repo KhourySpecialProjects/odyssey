@@ -14,8 +14,7 @@ import {
 
 export const metadata: Metadata = {
   title: "What's new in Odyssey V3",
-  description:
-    "Everything new in Odyssey V3: Review with a Scorecard and pre-publish checks, AI Mentor, a new Home and Explore, notes and highlights, streaks and badges.",
+  description: "Click an island to jump to that feature's section.",
 };
 
 const SHELL = "mx-auto w-full max-w-container px-4 md:px-8";
@@ -97,8 +96,7 @@ export default function WhatsNewPage() {
           What&apos;s new in Odyssey V3
         </h1>
         <p className="text-card text-muted max-w-measure md:text-section mt-4">
-          Everything we&apos;ve shipped since October, starting with the five
-          biggest changes. Pick an island to jump to it.
+          Click an island to jump to that feature&apos;s section.
         </p>
         <div className="mt-10">
           <ReleaseChart highlights={HIGHLIGHTS} />
@@ -123,8 +121,7 @@ export default function WhatsNewPage() {
               Everything else in V3
             </h2>
             <p className="text-card text-muted mt-3">
-              Smaller features and fixes, grouped by where you&apos;ll find
-              them.
+              Other features and fixes, grouped by where you&apos;ll find them.
             </p>
           </div>
           <div className="mt-10 gap-x-12 md:columns-2 lg:columns-3">
