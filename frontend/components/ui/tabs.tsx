@@ -39,6 +39,7 @@ export function Tabs({
   items,
   className,
   contentClassName = "mt-4",
+  forceMount,
   "aria-label": ariaLabel,
   ...root
 }: {
@@ -50,6 +51,8 @@ export function Tabs({
   className?: string;
   /** Classes for each tab's content; defaults to a top margin */
   contentClassName?: string;
+  /** Keeps inactive panels mounted (hidden) so their state survives a tab switch */
+  forceMount?: boolean;
 }) {
   const uncontrolled =
     root.value === undefined && root.defaultValue === undefined;
@@ -84,6 +87,7 @@ export function Tabs({
         <TabsPrimitive.Content
           key={item.value}
           value={item.value}
+          forceMount={forceMount || undefined}
           // Radix leaves an empty `hidden` panel; a `flex` class would show it
           className={cn(contentClassName, "data-[state=inactive]:hidden")}
         >

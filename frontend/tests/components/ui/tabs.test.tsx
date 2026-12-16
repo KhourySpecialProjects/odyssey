@@ -41,6 +41,14 @@ describe("Tabs", () => {
     expect(screen.queryByText("Panel A")).not.toBeInTheDocument();
   });
 
+  it("keeps inactive panels mounted and hidden with forceMount", () => {
+    render(<Tabs aria-label="Sections" items={items} forceMount />);
+    expect(screen.getByText("Panel B")).toBeInTheDocument();
+    expect(
+      screen.getByText("Panel B").closest("[role=tabpanel]"),
+    ).toHaveAttribute("data-state", "inactive");
+  });
+
   // Radix keeps an empty `hidden` div; a caller's `flex` would otherwise show it
   it("hides inactive panels even when contentClassName sets display", () => {
     const { container } = render(
