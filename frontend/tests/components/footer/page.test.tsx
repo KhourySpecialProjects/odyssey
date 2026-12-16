@@ -30,6 +30,6 @@ describe("Footer", () => {
       "href",
       "/contributors",
     );
-    expect(screen.getByText("Features")).toHaveAttribute("href", "/features");
+    expect(screen.getByText("What's new")).toHaveAttribute("href", "/features");
   });
 });
