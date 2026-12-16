@@ -2,9 +2,11 @@ import { ReactElement } from "react";
 import FeedPage from "@/app/(general)/home/page";
 import { HomeHero } from "@/components/home/home-hero";
 import { HeroSkeleton } from "@/components/home/hero-skeleton";
-import { RecentMentorChats } from "@/components/feed/recent-mentor-chats";
+import { HomeTabs } from "@/components/home/home-tabs";
+import { MentorChatsPanel } from "@/components/home/mentor-chats-panel";
 import { FeedCenterContent } from "@/components/feed/feed-center-content";
 import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";
+import { getHomeHero } from "@/lib/home/get-home-hero";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getRecommendations } from "@/lib/recommendations";
 import { getCachedUserSocial } from "@/lib/requests/cached";
@@ -23,9 +25,15 @@ jest.mock("@/components/feed/feed-center-content", () => ({
   FeedCenterContent: jest.fn(() => null),
 }));
 
-jest.mock("@/components/feed/recent-mentor-chats", () => ({
-  RecentMentorChats: jest.fn(() => null),
+jest.mock("@/components/home/home-tabs", () => ({
+  HomeTabs: jest.fn(() => null),
 }));
+
+jest.mock("@/components/home/mentor-chats-panel", () => ({
+  MentorChatsPanel: jest.fn(() => null),
+}));
+
+jest.mock("@/lib/home/get-home-hero", () => ({ getHomeHero: jest.fn() }));
 
 jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
@@ -66,22 +74,28 @@ const stream = async (slot: Slot) => {
   )) as ReactElement<Props>;
 };
 
-/** Renders the page, then what streams into each <Suspense>: the strip and the feed. The recent chats card sits between them. */
+type TabsProps = {
+  userId: number;
+  forYou: Slot;
+  activity: Slot;
+  mentorChats: Slot;
+};
+
+/** Renders the page, then what streams into each tab panel's <Suspense>. */
 async function renderPage(search: Record<string, string | string[]> = {}) {
   const page = (await FeedPage({
     searchParams: Promise.resolve(search),
-  })) as ReactElement<{
-    children: [Slot, Slot, Slot, ReactElement<{ children: Slot }>];
-  }>;
-  const [heroSlot, stripSlot, chatsSlot, feedBox] = page.props.children;
-  const feedSlot = feedBox.props.children;
+  })) as ReactElement<{ children: [Slot, ReactElement<TabsProps>] }>;
+  const [heroSlot, tabs] = page.props.children;
+  const { forYou, activity, mentorChats } = tabs.props;
   return {
     shell: page,
     heroSlot,
-    chatsSlot,
-    feedSlot,
-    streamed: await stream(feedSlot),
-    strip: await stream(stripSlot),
+    tabs,
+    chatsSlot: mentorChats,
+    feedSlot: activity,
+    streamed: await stream(activity),
+    strip: await stream(forYou),
   };
 }
 
@@ -150,11 +164,31 @@ describe("Activity feed page", () => {
     expect(page.props.fallback.props).toEqual({ authUser, pending: true });
   });
 
-  it("renders the recent Mentor chats card between the picks and the feed", async () => {
-    const { shell, chatsSlot } = await renderPage();
+  it("puts the picks, feed and Mentor chats into the tabs", async () => {
+    const { shell, tabs } = await renderPage();
 
     expect(shell.props).toMatchObject({ className: "flex h-full flex-col" });
-    expect(chatsSlot.props.children.type).toBe(RecentMentorChats);
+    expect(tabs.type).toBe(HomeTabs);
+    expect(tabs.props.userId).toBe(5);
+  });
+
+  it.each([
+    [{ kind: "droplet", href: "/d/git/branching" }, "/d/git/branching"],
+    [
+      { kind: "voyage", stats: { continueTarget: { href: "/d/beta" } } },
+      "/d/beta",
+    ],
+    [{ kind: "suggested" }, "/explore"],
+    [null, "/explore"],
+  ])("points the Ask box at %j -> %s", async (hero, href) => {
+    jest.mocked(getHomeHero).mockResolvedValue(hero as never);
+
+    const { chatsSlot } = await renderPage();
+    const panel = await stream(chatsSlot);
+
+    expect(getHomeHero).toHaveBeenCalledWith(5);
+    expect(panel.type).toBe(MentorChatsPanel);
+    expect(panel.props.askHref).toBe(href);
   });
 
   it("fetches for the URL's filters", async () => {
