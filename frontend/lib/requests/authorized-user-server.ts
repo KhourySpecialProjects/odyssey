@@ -262,15 +262,17 @@ const WEBSITE_CREATOR_ORDER = [
   "landerosgonzalez.r@northeastern.edu",
   "yoon.ash@northeastern.edu",
   "nafiu.a@northeastern.edu",
+  "ja.zeng@northeastern.edu",
+  "a.buisir@northeastern.edu",
+  "br.cai@northeastern.edu",
 ];
 
 export async function fetchWebsiteCreators(): Promise<PublicCreator[]> {
   try {
     const query = qs.stringify({
+      // Case-insensitive: stored emails keep whatever case the account was made with.
       filters: {
-        email: {
-          $in: WEBSITE_CREATOR_ORDER,
-        },
+        $or: WEBSITE_CREATOR_ORDER.map((email) => ({ email: { $eqi: email } })),
       },
       fields: [
         "id",
@@ -306,8 +308,8 @@ export async function fetchWebsiteCreators(): Promise<PublicCreator[]> {
 
     // Sort by the custom order array
     creators.sort((a, b) => {
-      const indexA = WEBSITE_CREATOR_ORDER.indexOf(a.email);
-      const indexB = WEBSITE_CREATOR_ORDER.indexOf(b.email);
+      const indexA = WEBSITE_CREATOR_ORDER.indexOf(a.email?.toLowerCase());
+      const indexB = WEBSITE_CREATOR_ORDER.indexOf(b.email?.toLowerCase());
 
       if (indexA === -1 && indexB === -1) return 0;
       if (indexA === -1) return 1;
