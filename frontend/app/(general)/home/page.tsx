@@ -7,6 +7,8 @@ import {
   parseFilters,
   toFeedRoles,
 } from "@/components/feed/feed-filter-params";
+import { HeroSkeleton } from "@/components/home/hero-skeleton";
+import { HomeHero } from "@/components/home/home-hero";
 import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";
 import { RecommendationStrip } from "@/components/recommendations/recommendation-strip";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -65,6 +67,9 @@ export default async function FeedPage({ searchParams }: Props) {
 
   return (
     <div className="flex h-full flex-col">
+      <Suspense fallback={<HeroSkeleton />}>
+        <HomeHero userId={authUser.id} />
+      </Suspense>
       <Suspense
         fallback={
           <div className="mb-6 shrink-0">

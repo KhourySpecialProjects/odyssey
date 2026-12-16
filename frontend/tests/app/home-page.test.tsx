@@ -1,5 +1,7 @@
 import { ReactElement } from "react";
 import FeedPage from "@/app/(general)/home/page";
+import { HomeHero } from "@/components/home/home-hero";
+import { HeroSkeleton } from "@/components/home/hero-skeleton";
 import { RecentMentorChats } from "@/components/feed/recent-mentor-chats";
 import { FeedCenterContent } from "@/components/feed/feed-center-content";
 import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";
@@ -11,6 +13,10 @@ import { fetchAnnouncements } from "@/lib/requests/feed";
 jest.mock("next/navigation", () => ({
   notFound: jest.fn(() => "not-found"),
   redirect: jest.fn(),
+}));
+
+jest.mock("@/components/home/home-hero", () => ({
+  HomeHero: jest.fn(() => null),
 }));
 
 jest.mock("@/components/feed/feed-center-content", () => ({
@@ -65,12 +71,13 @@ async function renderPage(search: Record<string, string | string[]> = {}) {
   const page = (await FeedPage({
     searchParams: Promise.resolve(search),
   })) as ReactElement<{
-    children: [Slot, Slot, ReactElement<{ children: Slot }>];
+    children: [Slot, Slot, Slot, ReactElement<{ children: Slot }>];
   }>;
-  const [stripSlot, chatsSlot, feedBox] = page.props.children;
+  const [heroSlot, stripSlot, chatsSlot, feedBox] = page.props.children;
   const feedSlot = feedBox.props.children;
   return {
     shell: page,
+    heroSlot,
     chatsSlot,
     feedSlot,
     streamed: await stream(feedSlot),
@@ -102,6 +109,14 @@ describe("Activity feed page", () => {
     });
     expect(strip.type).toBe(ActivityRecommendations);
     expect(strip.props.initialPicks).toBe(picks);
+  });
+
+  it("streams the hero above the picks behind a skeleton, without waiting on it", async () => {
+    const { heroSlot } = await renderPage();
+
+    expect(heroSlot.props.fallback.type).toBe(HeroSkeleton);
+    expect(heroSlot.props.children.type).toBe(HomeHero);
+    expect(heroSlot.props.children.props).toEqual({ userId: 5 });
   });
 
   it("server-renders page 1 of the unread feed as initial data", async () => {
