@@ -1130,7 +1130,10 @@ describe("group requests under auth (ODY-503)", () => {
         urlParams: {
           sort: ["dueDate:asc"],
           filters: { $and: [{ authorized_user: { id: { $eq: 5 } } }] },
-          populate: itemPopulate,
+          populate: {
+            ...itemPopulate,
+            group: { fields: ["id", "groupName", "slug"] },
+          },
           fields: ["dueDate"],
           pagination: { page: 1, pageSize: 1000 },
         },

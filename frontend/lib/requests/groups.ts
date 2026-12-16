@@ -1246,7 +1246,10 @@ export async function getUserDueDates({
           ...(groupId ? [{ group: { id: { $eq: groupId } } }] : []),
         ],
       },
-      populate: DUE_DATE_ITEM_POPULATE,
+      populate: {
+        ...DUE_DATE_ITEM_POPULATE,
+        group: { fields: ["id", "groupName", "slug"] },
+      },
       fields: [...(fields || []), "dueDate"],
     },
     next: { tags: [CACHE_TAGS.allDueDates], revalidate: 900 },
