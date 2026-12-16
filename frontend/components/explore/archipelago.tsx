@@ -59,6 +59,7 @@ interface ArchipelagoProps {
   toneClass: string;
   /** True once the learner has begun: shows the boat and the "you are here" ring. */
   started?: boolean;
+  className?: string;
 }
 
 /**
@@ -72,6 +73,7 @@ export function Archipelago({
   stops,
   toneClass,
   started,
+  className,
 }: ArchipelagoProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const shown = stops.slice(0, CHAIN_MAX);
@@ -89,6 +91,7 @@ export function Archipelago({
       className={cn(
         toneClass,
         "bg-cov-sea relative -mx-5 -mt-5 h-[104px] flex-none overflow-hidden rounded-t-lg border-b",
+        className,
       )}
     >
       <svg

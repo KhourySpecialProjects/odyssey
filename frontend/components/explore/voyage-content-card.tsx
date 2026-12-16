@@ -37,6 +37,54 @@ function nodeStop(
   };
 }
 
+/** Focus areas present in a voyage's droplets, in display order. */
+export function voyageFocusAreas(voyage: Voyage) {
+  const focus = new Set<string>();
+  for (const n of voyage.voyage_nodes ?? []) {
+    if (n.droplet?.focusArea) focus.add(n.droplet.focusArea);
+    for (const d of n.playlist?.droplets ?? []) focus.add(d.focusArea);
+  }
+  return FOCUS_ORDER.filter((fa) => focus.has(fa));
+}
+
+/** The voyage's Archipelago banner: one island per main-path node. */
+export function VoyageCover({
+  voyage,
+  completedNodeIds = new Set<number>(),
+  emblemUrls = {},
+  className,
+}: {
+  voyage: Voyage;
+  completedNodeIds?: ReadonlySet<number>;
+  emblemUrls?: Record<number, string>;
+  className?: string;
+}) {
+  const nodes = voyage.voyage_nodes ?? [];
+  const stats = voyageStats(voyage, completedNodeIds);
+  const statusById = new Map(stats.islands.map((i) => [i.nodeId, i.status]));
+  const rawStops = nodes
+    .filter((n) => n.isMainPath)
+    .sort((a, b) => a.orderIndex - b.orderIndex)
+    .map((n) => nodeStop(n, statusById.get(n.id) === "done", emblemUrls));
+  const cardTone =
+    rawStops.find((s) => s.toneClass)?.toneClass ?? DEFAULT_TONE_CLASS;
+  const stops: ChainStop[] = rawStops.map((s) => ({
+    ...s,
+    toneClass: s.toneClass ?? cardTone,
+  }));
+  const started = nodes.some((n) => completedNodeIds.has(n.id));
+
+  return (
+    <Archipelago
+      slug={voyage.slug}
+      stops={stops}
+      toneClass={cardTone}
+      started={started}
+      className={className}
+    />
+  );
+}
+
 export function VoyageContentCard({
   voyage,
   completedNodeIds = new Set<number>(),
@@ -49,23 +97,7 @@ export function VoyageContentCard({
     .filter((n) => n.isMainPath)
     .sort((a, b) => a.orderIndex - b.orderIndex);
   const titleById = new Map(mains.map((n) => [n.id, nodeTitle(n)]));
-  const statusById = new Map(stats.islands.map((i) => [i.nodeId, i.status]));
-  const rawStops = mains.map((n) =>
-    nodeStop(n, statusById.get(n.id) === "done", emblemUrls),
-  );
-  const cardTone =
-    rawStops.find((s) => s.toneClass)?.toneClass ?? DEFAULT_TONE_CLASS;
-  const stops: ChainStop[] = rawStops.map((s) => ({
-    ...s,
-    toneClass: s.toneClass ?? cardTone,
-  }));
-
-  const focus = new Set<string>();
-  for (const n of nodes) {
-    if (n.droplet?.focusArea) focus.add(n.droplet.focusArea);
-    for (const d of n.playlist?.droplets ?? []) focus.add(d.focusArea);
-  }
-  const focusAreas = FOCUS_ORDER.filter((fa) => focus.has(fa));
+  const focusAreas = voyageFocusAreas(voyage);
 
   const started = nodes.some((n) => completedNodeIds.has(n.id));
   const here = stats.islands.find((i) => i.isCurrent);
@@ -79,11 +111,10 @@ export function VoyageContentCard({
   return (
     <ContentCard
       cover={
-        <Archipelago
-          slug={voyage.slug}
-          stops={stops}
-          toneClass={cardTone}
-          started={started}
+        <VoyageCover
+          voyage={voyage}
+          completedNodeIds={completedNodeIds}
+          emblemUrls={emblemUrls}
         />
       }
       topRow={
