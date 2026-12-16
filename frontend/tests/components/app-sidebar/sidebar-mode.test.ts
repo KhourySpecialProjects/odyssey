@@ -11,6 +11,8 @@ it.each([
   ["/admin", "rail"],
   ["/admin/users", "rail"],
   ["/settings/friends", "rail"],
+  ["/docs", "rail"],
+  ["/docs/create/start", "rail"],
   ["/d/intro", "hidden"],
   ["/d/intro/lesson-1", "hidden"],
   ["/d/intro/present", "hidden"],

@@ -31,5 +31,6 @@ describe("Footer", () => {
       "/contributors",
     );
     expect(screen.getByText("What's new")).toHaveAttribute("href", "/features");
+    expect(screen.getByText("Docs")).toHaveAttribute("href", "/docs");
   });
 });

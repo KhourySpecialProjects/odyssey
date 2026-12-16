@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
   isContentCreator,
@@ -54,6 +55,12 @@ export default async function CreateRoute() {
           <p className="text-muted mt-3 text-sm md:text-xl">
             Draft, submit and track your droplets, playlists and voyages.
           </p>
+          <Link
+            href="/docs/create"
+            className="text-ui text-accent-text mt-2 inline-block underline-offset-2 hover:underline"
+          >
+            How creating works
+          </Link>
         </div>
         <Suspense fallback={null}>
           <CreateActions
