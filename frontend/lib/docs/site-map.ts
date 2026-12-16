@@ -1,0 +1,143 @@
+/**
+ * The /docs site map: the docs nav, in the order Previous and Next follow.
+ * Each page's words live in `content/docs/<path>.md` (`/docs` is `index.md`).
+ */
+
+export type DocsPage = {
+  href: string;
+  title: string;
+  /** The URL segments after /docs: [] for /docs itself. */
+  slug: string[];
+};
+
+/** A nav link that leaves the docs, such as What's new at /features. */
+export type DocsOutsideLink = { href: string; title: string; outside: true };
+
+export type DocsSection = {
+  title: string;
+  links: (DocsPage | DocsOutsideLink)[];
+};
+
+function page(href: string, title: string): DocsPage {
+  const rest = href.replace(/^\/docs\/?/, "");
+  return { href, title, slug: rest ? rest.split("/") : [] };
+}
+
+export const DOCS_SECTIONS: DocsSection[] = [
+  {
+    title: "Start here",
+    links: [
+      page("/docs", "Odyssey docs"),
+      page("/docs/lifecycle", "How a droplet goes live"),
+    ],
+  },
+  {
+    title: "Create",
+    links: [
+      page("/docs/create", "Create a droplet"),
+      page("/docs/create/access", "Get creator access"),
+      page("/docs/create/start", "Start a draft"),
+      page("/docs/create/editor", "Use the draft editor"),
+      page("/docs/create/overview", "Fill in the Overview"),
+    ],
+  },
+  {
+    title: "Write lessons",
+    links: [
+      page("/docs/lessons", "Build your lessons"),
+      page("/docs/lessons/block-editor", "Write in the block editor"),
+      page("/docs/lessons/text", "Add text, tables and callouts"),
+      page("/docs/lessons/media", "Add images, video and math"),
+      page("/docs/lessons/quizzes", "Add quizzes"),
+      page("/docs/lessons/code", "Add code, notebooks and sandboxes"),
+      page("/docs/lessons/slides", "Turn a lesson into slides"),
+      page("/docs/lessons/import", "Import a PDF, PowerPoint or Markdown file"),
+      page("/docs/lessons/classic", "Use the Classic editor"),
+      page("/docs/lessons/blocks", "Block reference"),
+    ],
+  },
+  {
+    title: "Pre-publish checks",
+    links: [
+      page("/docs/checks", "Run the Pre-publish checks"),
+      page("/docs/checks/list", "Pre-publish check reference"),
+    ],
+  },
+  {
+    title: "Publish",
+    links: [
+      page("/docs/publish/submit", "Submit for review"),
+      page("/docs/publish/badge", "Pick a badge"),
+      page("/docs/publish/feedback", "Answer feedback and resubmit"),
+      page("/docs/publish/edit-live", "Change a published droplet"),
+      page("/docs/publish/delete", "Delete a draft"),
+    ],
+  },
+  {
+    title: "Review",
+    links: [
+      page("/docs/review", "Review a droplet"),
+      page("/docs/review/queue", "Find drafts to review"),
+      page("/docs/review/read", "Read a draft"),
+      page("/docs/review/comment", "Comment on a draft"),
+      page("/docs/review/scorecard", "Score a draft"),
+      page("/docs/review/score-with-ai", "Score a draft with AI"),
+      page("/docs/review/decide", "Approve or request changes"),
+      page("/docs/review/rounds", "Answer replies and review later rounds"),
+      page("/docs/review/admin", "Configure review settings"),
+    ],
+  },
+  {
+    title: "Reference",
+    links: [
+      page("/docs/glossary", "Glossary"),
+      { href: "/features", title: "What's new", outside: true },
+    ],
+  },
+];
+
+export function isDocsPage(link: DocsPage | DocsOutsideLink): link is DocsPage {
+  return !("outside" in link);
+}
+
+/** Every docs page, in nav order. */
+export const DOCS_PAGES: DocsPage[] = DOCS_SECTIONS.flatMap((section) =>
+  section.links.filter(isDocsPage),
+);
+
+export function findDocsPage(slug: string[] = []): DocsPage | undefined {
+  const href = ["/docs", ...slug].join("/");
+  return DOCS_PAGES.find((p) => p.href === href);
+}
+
+export function docsSectionOf(href: string): DocsSection | undefined {
+  return DOCS_SECTIONS.find((section) =>
+    section.links.some((link) => link.href === href),
+  );
+}
+
+/** The pages before and after this one in nav order. */
+export function docsNeighbours(href: string): {
+  previous?: DocsPage;
+  next?: DocsPage;
+} {
+  const i = DOCS_PAGES.findIndex((p) => p.href === href);
+  if (i === -1) return {};
+  return { previous: DOCS_PAGES[i - 1], next: DOCS_PAGES[i + 1] };
+}
+
+/** Screenshot sizes, so images keep their space while they load. */
+export const DOCS_IMAGES: Record<string, { width: number; height: number }> = {
+  "/docs/01-create-page.png": { width: 1440, height: 790 },
+  "/docs/02-draft-editor.png": { width: 1440, height: 900 },
+  "/docs/03-overview.png": { width: 1440, height: 900 },
+  "/docs/04-block-menu.png": { width: 1440, height: 1180 },
+  "/docs/05-import-preview.png": { width: 768, height: 810 },
+  "/docs/06-checks.png": { width: 1440, height: 900 },
+  "/docs/08-author-comments.png": { width: 1440, height: 900 },
+  "/docs/09-review-page.png": { width: 1440, height: 790 },
+  "/docs/10-review-bar.png": { width: 1440, height: 900 },
+  "/docs/11-comment-box.png": { width: 1440, height: 900 },
+  "/docs/12-scorecard.png": { width: 1440, height: 900 },
+  "/docs/14-approve-dialog.png": { width: 1440, height: 900 },
+};
