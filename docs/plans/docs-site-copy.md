@@ -208,7 +208,7 @@ Draft ──Submit for review──▶ In review ──Approve & publish──�
 Published ──Edit droplet──▶ Live copy edit ──(the same steps)──▶ Published, updated in place
 ```
 
-1. **You write a draft.** Only you and your co-authors can see it.
+1. **You write a draft.** Only you, your co-authors and reviewers can see it.
 2. **You submit it for review.** Editing pauses, and the draft joins the review queue.
 3. **A reviewer reads it,** comments on it and scores it.
 4. **The reviewer decides.** They approve and publish it, so students can find it, or they request changes, which sends it back to you with their comments.
@@ -220,7 +220,7 @@ The Create page and the top of the draft editor show each droplet's status.
 
 | Status            | What it means                                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Draft             | Only its authors can see it. You can change anything.                                                                   |
+| Draft             | Only its authors and reviewers can see it. You can change anything.                                                     |
 | In review         | It's waiting for a reviewer. Editing is paused for its authors.                                                         |
 | Changes requested | A reviewer sent it back with comments. Make the changes, then resubmit.                                                 |
 | Published         | It's live. Students can find it, enroll and earn its badge.                                                             |
@@ -403,7 +403,7 @@ You don't need to do anything to get the lesson back. It becomes yours when they
 
 ### Preview and the tour
 
-- **Preview** shows the open lesson as a student sees it, or the droplet's page when you're on the Overview. It waits for your latest changes to save first, so it's always up to date.
+- **Preview** shows the open lesson as a student sees it, or the droplet's page when you're on the Overview. It waits up to 5 seconds for your latest changes to save first. On a slow connection it may miss your last edits, so open it again in a moment.
 - **The tour** runs the first time you open the editor in a browser. To see it again, click **Replay tour** in the sidebar.
 
 ### Next steps
@@ -483,7 +483,7 @@ A fact about your topic, shown on Odyssey's homepage. Claude, Anthropic's AI, wr
 
 ### Datasets
 
-Data files that students explore in Notebook Code blocks: CSV, JSON or XLSX, up to 25 MB each and 5 per droplet. Students load a dataset from any Notebook Code cell in the droplet, for example with `pd.read_csv("scores.csv")`. Learn how to [use datasets](/docs/lessons/code).
+Data files that students explore in Notebook Code blocks: CSV, JSON or XLSX, up to 25 MB each and 5 per droplet. Students load a dataset from any Notebook Code cell in the droplet, for example with `import pandas as pd`, then `pd.read_csv("scores.csv")`. Learn how to [use datasets](/docs/lessons/code).
 
 _Checks: each file loads and has rows, and each dataset's name appears in at least one code block._
 
@@ -826,7 +826,7 @@ numpy, pandas and matplotlib are ready to use, and other packages install the fi
 #### Use datasets
 
 1. Upload the files in the [Overview](/docs/create/overview)'s **Datasets** section: CSV, JSON or XLSX, up to 25 MB each and 5 per droplet.
-2. In a cell, load a file by its name, for example `pd.read_csv("scores.csv")`.
+2. In a cell, import pandas and load a file by its name, for example `import pandas as pd`, then `pd.read_csv("scores.csv")`.
 
 Only Notebook Code can read datasets. The checks flag datasets that no code block uses.
 
@@ -1153,7 +1153,7 @@ Some flags are fine as they are, such as a name the spelling check doesn't know.
 
 | Check                    | Looks for                                                                                                                                                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accessibility**        | Images without a caption, which screen readers use. Vague link text such as "click here", "link" or "read more", or a bare web address. Headings over 12 words.                                                                           |
+| **Accessibility**        | Images without a caption. Vague link text such as "click here", "link" or "read more", or a bare web address. Headings over 12 words.                                                                                                     |
 | **Images**               | Images that don't load or aren't really images, and images over 2 MB.                                                                                                                                                                     |
 | **Videos**               | Videos not on YouTube, Vimeo or Odyssey, and videos that are missing or private.                                                                                                                                                          |
 | **Links**                | Links that don't respond within 5 seconds, links without https, and links to test or local sites.                                                                                                                                         |
@@ -1816,7 +1816,7 @@ In the Strapi admin:
 | **Block menu**         | The list of blocks that opens when you type / or click + in the block editor.         |
 | **Classic editor**     | Odyssey's original lesson editor, used by older lessons.                              |
 | **Overview**           | A droplet's own page: description, learning objectives, tags and more.                |
-| **Draft**              | A droplet that isn't published yet. Only its authors can see it.                      |
+| **Draft**              | A droplet that isn't published yet. Only its authors and reviewers can see it.        |
 | **Live copy**          | A draft copy of a published droplet, named "[EDIT] …", for making changes.            |
 | **Author**             | Someone who can edit a droplet. A droplet can have several.                           |
 | **Reviewer**           | A System Admin or Content Editor who reviews other people's droplets.                 |
