@@ -35,6 +35,16 @@ export const ENROLLMENT_POPULATES = {
     },
     viewedLessons: { fields: ["id", "name", "slug"] },
   },
+  /** Droplet, lessons and viewed lesson ids: the Home hero's resume target */
+  hero: {
+    droplet: {
+      populate: {
+        lessons: { fields: ["id", "name", "slug", "orderIndex"] },
+      },
+      fields: ["id", "name", "slug", "type", "focusArea", "description"],
+    },
+    viewedLessons: { fields: ["id"] },
+  },
   /** Dashboard + usersFavorited — only for favorites grid */
   favorites: {
     droplet: {
