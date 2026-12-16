@@ -21,7 +21,10 @@ import {
   snoozeReminder,
   undoReminder,
 } from "@/lib/requests/reminders";
-import { useFeedUnreadStore } from "@/stores/feed-unread-store";
+import {
+  FEED_CHANGED_EVENT,
+  useFeedUnreadStore,
+} from "@/stores/feed-unread-store";
 import { toast } from "sonner";
 import { useStreakStore } from "@/stores/streak-store";
 import { makeReminderAnnouncement } from "@/testing/mocks/reminderMock";
@@ -130,6 +133,18 @@ describe("FeedClient", () => {
       archived: false,
     });
     expect(await screen.findByText("Announcement 0")).toBeInTheDocument();
+  });
+
+  it("refetches list and count when the header panel changes read state", async () => {
+    render(<FeedClient selectedRoles={["droplet"]} authUser={mockAuthUser} />);
+    await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      window.dispatchEvent(new Event(FEED_CHANGED_EVENT));
+    });
+
+    await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalledTimes(2));
+    expect(getUnreadAnnouncementCount).toHaveBeenCalledWith(["droplet"]);
   });
 
   it("loads next page when page changes", async () => {

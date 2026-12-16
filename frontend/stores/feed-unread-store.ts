@@ -17,6 +17,8 @@ export const useFeedUnreadStore = create<{
   setServerCount: (count: number) => void;
   setFeedCount: (count: number | null) => void;
   adjustFeedCount: (delta: number) => void;
+  /** ±delta on whichever count the badge shows, without taking over from the server */
+  adjustShownCount: (delta: number) => void;
   setStreakReadKey: (key: string | null, unsavedFor?: number | null) => void;
 }>()((set) => ({
   serverCount: null,
@@ -30,6 +32,17 @@ export const useFeedUnreadStore = create<{
       // Unclamped so a rollback undoes its own step; the badge hides <= 0
       feedCount: (s.feedCount ?? s.serverCount ?? 0) + delta,
     })),
+  adjustShownCount: (delta) =>
+    set((s) =>
+      s.feedCount !== null
+        ? { feedCount: s.feedCount + delta }
+        : s.serverCount !== null
+          ? { serverCount: s.serverCount + delta }
+          : {},
+    ),
   setStreakReadKey: (streakReadKey, unsavedFor = null) =>
     set({ streakReadKey, streakReadUnsaved: unsavedFor }),
 }));
+
+/** Fired on window when the header's notification panel changes read state, so an open My Feed refetches */
+export const FEED_CHANGED_EVENT = "odyssey:feed-changed";
