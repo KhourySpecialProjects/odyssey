@@ -34,7 +34,7 @@ interface ParsedContent {
 }
 
 // Figma's Activity icons where it has one (megaphone, layers), else today's
-const TYPE_ICONS: Record<Announcement["type"], typeof Droplet> = {
+export const TYPE_ICONS: Record<Announcement["type"], typeof Droplet> = {
   playlist: Layers,
   droplet: Droplet,
   group: UsersRound,

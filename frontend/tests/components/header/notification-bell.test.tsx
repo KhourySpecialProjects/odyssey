@@ -4,8 +4,14 @@ import { usePathname } from "next/navigation";
 import { NotificationBell } from "@/components/header/notification-bell";
 import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 import { useStreakStore } from "@/stores/streak-store";
+import { fetchAnnouncements } from "@/lib/requests/feed";
 
 jest.mock("next/navigation", () => ({ usePathname: jest.fn() }));
+jest.mock("@/lib/requests/feed", () => ({
+  fetchAnnouncements: jest.fn(),
+  markAnnouncementRead: jest.fn(),
+}));
+jest.mock("@/lib/requests/reminders", () => ({}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -17,6 +23,10 @@ beforeEach(() => {
   });
   useStreakStore.setState({ streak: null });
   jest.mocked(usePathname).mockReturnValue("/explore");
+  jest.mocked(fetchAnnouncements).mockResolvedValue({
+    data: [],
+    pagination: { page: 1, pageSize: 25, pageCount: 1, total: 0 },
+  });
 });
 
 describe("NotificationBell (ODY-1028)", () => {
@@ -29,9 +39,8 @@ describe("NotificationBell (ODY-1028)", () => {
     useFeedUnreadStore.setState({ serverCount });
     render(<NotificationBell userId={7} />);
 
-    const link = screen.getByRole("link", { name });
-    expect(link).toHaveAttribute("href", "/home");
-    expect(link).toHaveTextContent(pill ?? "");
+    const bell = screen.getByRole("button", { name });
+    expect(bell).toHaveTextContent(pill ?? "");
   });
 
   it("drops straight away when the live feed count changes", () => {
@@ -41,7 +50,7 @@ describe("NotificationBell (ODY-1028)", () => {
     act(() => useFeedUnreadStore.getState().adjustFeedCount(-1));
 
     expect(
-      screen.getByRole("link", { name: "Notifications, 4 unread" }),
+      screen.getByRole("button", { name: "Notifications, 4 unread" }),
     ).toBeInTheDocument();
   });
 
@@ -51,22 +60,18 @@ describe("NotificationBell (ODY-1028)", () => {
     expect(useFeedUnreadStore.getState().serverCount).toBeNull();
   });
 
-  it.each([
-    ["/home", "page"],
-    ["/home/droplets", null],
-    ["/explore", null],
-  ])("on %s has aria-current %s", (path, current) => {
-    jest.mocked(usePathname).mockReturnValue(path);
+  it("opens a panel of unread notifications instead of navigating", async () => {
     render(<NotificationBell userId={7} />);
 
-    const link = screen.getByRole("link", { name: "Notifications" });
-    if (current) {
-      expect(link).toHaveAttribute("aria-current", current);
-      expect(link).toHaveClass("bg-subtle");
-    } else {
-      expect(link).not.toHaveAttribute("aria-current");
-      expect(link).not.toHaveClass("bg-subtle");
-    }
+    const bell = screen.getByRole("button", { name: "Notifications" });
+    await userEvent.click(bell);
+
+    expect(bell).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("You're all caught up")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View all activity" }),
+    ).toHaveAttribute("href", "/home");
+    expect(fetchAnnouncements).toHaveBeenCalledWith(1, expect.any(Array));
   });
 
   it("renders as a menu row that closes the menu, active on /home", async () => {

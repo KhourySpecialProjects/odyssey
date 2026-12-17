@@ -26,6 +26,7 @@ import { LoginButton } from "./login-button";
 import { Logo } from "./logo";
 import { NavLinks } from "./nav-links";
 import { NotificationBell } from "./notification-bell";
+import { userTimeZone } from "@/lib/time-zones";
 import { profileHref, UserDropdown } from "./user-dropdown";
 
 /** A lesson reader page, /d/<droplet>/<lesson> (not the droplet's recap). */
@@ -225,7 +226,10 @@ export function Header({
           {user ? (
             <>
               {streak && <StreakPill streak={streak} />}
-              <NotificationBell userId={authorizedUser?.id ?? user.id} />
+              <NotificationBell
+                userId={authorizedUser?.id ?? user.id}
+                zone={userTimeZone(authorizedUser?.timeZone)}
+              />
               <UserDropdown
                 user={user}
                 authorizedUser={authorizedUser}
