@@ -301,6 +301,8 @@ interface CoverArtProps {
   /** SVG data URL from `emblemToDataUrl`; the focus-area icon is used without it. */
   emblemUrl?: string | null;
   progress?: CoverProgress;
+  /** "slice" fills the box and crops; "meet" shows the whole chart. */
+  fit?: "slice" | "meet";
 }
 
 const NO_PROGRESS: CoverProgress = {
@@ -322,6 +324,7 @@ export function CoverArt({
   focusArea,
   emblemUrl,
   progress = NO_PROGRESS,
+  fit = "slice",
 }: CoverArtProps) {
   const g = coverArtGeometry({ slug, kind: "banner", progress });
   const { cx: gx, cy: gy, size } = g.glyph;
@@ -332,7 +335,7 @@ export function CoverArt({
       aria-hidden="true"
       className="absolute inset-0 h-full w-full"
       viewBox={g.viewBox}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio={`xMidYMid ${fit}`}
       fill="none"
     >
       <rect
