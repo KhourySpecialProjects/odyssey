@@ -1,11 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, CheckCheck, Megaphone } from "lucide-react";
 import { toast } from "sonner";
 import type { Announcement } from "@/types";
-import { fetchAnnouncements, markAnnouncementRead } from "@/lib/requests/feed";
+import {
+  fetchAnnouncements,
+  getUnreadAnnouncementCount,
+  markAnnouncementRead,
+} from "@/lib/requests/feed";
 import {
   muteReminder,
   snoozeReminder,
@@ -50,6 +54,23 @@ function feedChanged(delta: number) {
   window.dispatchEvent(new Event(FEED_CHANGED_EVENT));
 }
 
+/**
+ * Set the badge from the server instead of undoing a step: an open My Feed
+ * recounts on the event, otherwise the server copy is re-read.
+ */
+function resyncCount() {
+  window.dispatchEvent(new Event(FEED_CHANGED_EVENT));
+  if (useFeedUnreadStore.getState().feedCount !== null) return;
+  getUnreadAnnouncementCount(DEFAULT_ROLES)
+    .then((count) => {
+      if (count !== null) useFeedUnreadStore.getState().setServerCount(count);
+    })
+    .catch(() => {});
+}
+
+const newestFirst = (a: Announcement, b: Announcement) =>
+  new Date(b.firstCreated).getTime() - new Date(a.firstCreated).getTime();
+
 /** Where a notification row goes */
 export function notificationHref(a: Announcement): string {
   if (a.type === "playlist" && a.playlist?.slug) return `/p/${a.playlist.slug}`;
@@ -73,41 +94,82 @@ export function NotificationPanel({
   const [total, setTotal] = useState(0);
   const [failed, setFailed] = useState(false);
   const streakCard = useStreakFeedCard(userId, "unread");
+  const listRef = useRef<HTMLDivElement>(null);
+  // A fetch is dropped if a change started after it, or a write is still in flight
+  const mutations = useRef(0);
+  const pending = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const load = useCallback(() => {
+  const itemCount = useRef(0);
+  useEffect(() => {
+    itemCount.current = items?.length ?? 0;
+  }, [items]);
+
+  // `quiet`: a refresh after a write, which keeps the list if it fails
+  const load = useCallback((quiet = false) => {
     let ignore = false;
+    const mutationsAtStart = mutations.current;
     setFailed(false);
     fetchAnnouncements(1, DEFAULT_ROLES)
       .then(({ data, pagination }) => {
-        if (ignore) return;
+        if (ignore || pending.current || mutations.current !== mutationsAtStart)
+          return;
         setItems(Array.isArray(data) ? data : []);
         setTotal(pagination.total);
       })
       .catch(() => {
-        if (!ignore) setFailed(true);
+        if (!ignore && (!quiet || itemCount.current === 0)) setFailed(true);
       });
     return () => {
       ignore = true;
     };
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
+
+  /** After a write settles, re-read the list (backfilling past the first page) */
+  const settled = () => {
+    pending.current -= 1;
+    if (mounted.current && !pending.current) load(true);
+  };
+
+  // Keyboard focus would fall to <body> when the focused row unmounts.
+  const moveFocusFrom = (id: number) => {
+    const row = listRef.current?.querySelector<HTMLElement>(
+      `[data-announcement-id="${id}"]`,
+    );
+    if (!row?.contains(document.activeElement)) return;
+    const next = (
+      row.nextElementSibling ?? row.previousElementSibling
+    )?.querySelector<HTMLElement>("a[href], button:not(:disabled)");
+    (next ?? listRef.current)?.focus();
+  };
 
   const remove = (id: number) => {
-    const index = items?.findIndex((a) => a.id === id) ?? -1;
-    const removed = items?.[index];
+    mutations.current += 1;
+    pending.current += 1;
+    moveFocusFrom(id);
+    const removed = items?.find((a) => a.id === id);
     setItems((prev) => prev && prev.filter((a) => a.id !== id));
     setTotal((t) => t - 1);
     feedChanged(-1);
-    // Puts the row back where it was if the server refused
+    // A refused write: put the row back in newest-first order, recount the badge
     return () => {
-      if (!removed) return;
-      setItems((prev) =>
-        !prev || prev.some((a) => a.id === id)
-          ? prev
-          : [...prev.slice(0, index), removed, ...prev.slice(index)],
-      );
-      setTotal((t) => t + 1);
-      feedChanged(1);
+      mutations.current += 1;
+      if (removed) {
+        setItems((prev) =>
+          !prev || prev.some((a) => a.id === id)
+            ? prev
+            : [...prev, removed].sort(newestFirst),
+        );
+        setTotal((t) => t + 1);
+      }
+      resyncCount();
     };
   };
 
@@ -120,6 +182,7 @@ export function NotificationPanel({
       restore();
       toast.error("Failed to mark as read");
     }
+    settled();
   };
 
   const remindLater = async (id: number, choice: RemindLaterChoice) => {
@@ -133,12 +196,17 @@ export function NotificationPanel({
     if (!result.ok) {
       restore();
       toast.error("Couldn't update this reminder");
+      settled();
       return;
     }
+    settled();
     const undo = async () => {
+      mutations.current += 1;
+      pending.current += 1;
       const undone = await safe(undoReminder(id));
-      if (!undone.ok) return toast.error("Couldn't undo");
-      feedChanged(1);
+      if (!undone.ok) toast.error("Couldn't undo");
+      resyncCount();
+      settled();
     };
     toast.success(
       choice !== "stop" && result.data ? (
@@ -166,14 +234,15 @@ export function NotificationPanel({
         <p>Couldn&apos;t load notifications.</p>
         <button
           type="button"
-          onClick={load}
+          onClick={() => load()}
           className="text-accent-text hover:text-accent-text-hover focus-visible:outline-focus mt-2 rounded-sm font-medium focus-visible:outline focus-visible:outline-2"
         >
           Try again
         </button>
       </div>
     );
-  } else if (items === null) {
+  } else if (items === null || (shown.length === 0 && total > 0)) {
+    // Also while a backfill fetches rows past the first page
     body = (
       <ul aria-busy="true" aria-label="Loading notifications">
         {[0, 1, 2].map((i) => (
@@ -188,6 +257,7 @@ export function NotificationPanel({
       </ul>
     );
   } else if (shown.length === 0 && !streakCard) {
+    // Only reached once the server reports nothing unread
     body = (
       <EmptyState
         icon={<CheckCheck className="text-muted size-6" aria-hidden="true" />}
@@ -231,7 +301,13 @@ export function NotificationPanel({
           </span>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+      <div
+        ref={listRef}
+        tabIndex={-1}
+        className="min-h-0 flex-1 overflow-y-auto outline-none"
+      >
+        {body}
+      </div>
       <div className="border-t p-1.5">
         <Link
           href="/home"

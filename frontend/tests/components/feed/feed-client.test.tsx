@@ -144,7 +144,11 @@ describe("FeedClient", () => {
     });
 
     await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalledTimes(2));
-    expect(getUnreadAnnouncementCount).toHaveBeenCalledWith(["droplet"]);
+    // A second count, not just the one from mounting with these filters
+    await waitFor(() =>
+      expect(getUnreadAnnouncementCount).toHaveBeenCalledTimes(2),
+    );
+    expect(getUnreadAnnouncementCount).toHaveBeenLastCalledWith(["droplet"]);
   });
 
   it("loads next page when page changes", async () => {

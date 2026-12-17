@@ -1,11 +1,24 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { Announcement } from "@/types";
 import {
   NotificationPanel,
   notificationHref,
   PANEL_LIMIT,
 } from "@/components/header/notification-panel";
-import { fetchAnnouncements, markAnnouncementRead } from "@/lib/requests/feed";
+import {
+  fetchAnnouncements,
+  getUnreadAnnouncementCount,
+  markAnnouncementRead,
+} from "@/lib/requests/feed";
+import { snoozeReminder, undoReminder } from "@/lib/requests/reminders";
 import {
   FEED_CHANGED_EVENT,
   useFeedUnreadStore,
@@ -16,6 +29,7 @@ import { toast } from "sonner";
 
 jest.mock("@/lib/requests/feed", () => ({
   fetchAnnouncements: jest.fn(),
+  getUnreadAnnouncementCount: jest.fn(),
   markAnnouncementRead: jest.fn(),
 }));
 jest.mock("@/lib/requests/reminders", () => ({
@@ -32,7 +46,8 @@ const post = (id: number, over: Partial<Announcement> = {}) =>
     id,
     type: "droplet",
     content: `Droplet ${id} has been updated`,
-    firstCreated: new Date(),
+    // Lower ids are newer
+    firstCreated: new Date(Date.UTC(2026, 11, 20 - id)),
     droplet: { id, name: `D${id}`, slug: `d-${id}` },
     ...over,
   }) as Announcement;
@@ -52,7 +67,20 @@ beforeEach(() => {
   useStreakStore.setState({ streak: null });
   jest.mocked(fetchAnnouncements).mockResolvedValue(page([post(1), post(2)]));
   jest.mocked(markAnnouncementRead).mockResolvedValue({ success: true });
+  jest.mocked(getUnreadAnnouncementCount).mockResolvedValue(5);
 });
+
+/** A promise this test settles by hand */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+const rowTexts = () =>
+  within(screen.getByRole("list", { name: "Unread notifications" }))
+    .getAllByRole("link")
+    .map((a) => a.textContent);
 
 describe("NotificationPanel", () => {
   it.each([
@@ -89,6 +117,10 @@ describe("NotificationPanel", () => {
   ])("%s marks it read, lowers the bell and tells My Feed", async (_, el) => {
     const changed = jest.fn();
     window.addEventListener(FEED_CHANGED_EVENT, changed);
+    jest
+      .mocked(fetchAnnouncements)
+      .mockResolvedValueOnce(page([post(1), post(2)]))
+      .mockResolvedValueOnce(page([post(2)]));
     renderPanel();
     await screen.findByText(/Droplet 1/);
 
@@ -101,19 +133,103 @@ describe("NotificationPanel", () => {
       feedCount: null,
     });
     expect(changed).toHaveBeenCalled();
+    // Then re-reads the list from the server
+    await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Droplet 1/)).not.toBeInTheDocument();
     window.removeEventListener(FEED_CHANGED_EVENT, changed);
   });
 
-  it("puts the row back when marking read fails", async () => {
-    jest.mocked(markAnnouncementRead).mockResolvedValue({ success: false });
+  it("backfills past the first page instead of claiming all caught up", async () => {
+    const refetch = deferred<ReturnType<typeof page>>();
+    jest
+      .mocked(fetchAnnouncements)
+      .mockResolvedValueOnce(page([post(1)], 2))
+      .mockReturnValueOnce(refetch.promise);
+    renderPanel();
+    await screen.findByText(/Droplet 1/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+
+    await waitFor(() => expect(fetchAnnouncements).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("You're all caught up")).not.toBeInTheDocument();
+    await act(async () => refetch.resolve(page([post(2)])));
+    expect(screen.getByText(/Droplet 2/)).toBeInTheDocument();
+  });
+
+  it("restores failed rows newest first and recounts the bell from the server", async () => {
+    const first = deferred<{ success: boolean }>();
+    const second = deferred<{ success: boolean }>();
+    jest
+      .mocked(markAnnouncementRead)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    jest
+      .mocked(fetchAnnouncements)
+      .mockResolvedValueOnce(page([post(1), post(2)]));
+    jest.mocked(fetchAnnouncements).mockRejectedValue(new Error("offline"));
     renderPanel();
     await screen.findByText(/Droplet 1/);
 
     fireEvent.click(screen.getAllByRole("button", { name: "Mark as read" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+    await act(async () => first.resolve({ success: false }));
+    await act(async () => second.resolve({ success: false }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(screen.getByText(/Droplet 1/)).toBeInTheDocument();
-    expect(useFeedUnreadStore.getState().serverCount).toBe(2);
+    expect(toast.error).toHaveBeenCalledTimes(2);
+    // A failed refresh keeps the restored list
+    expect(rowTexts()).toEqual([
+      "Droplet 1 has been updated",
+      "Droplet 2 has been updated",
+    ]);
+    await waitFor(() =>
+      expect(useFeedUnreadStore.getState().serverCount).toBe(5),
+    );
+  });
+
+  it("moves keyboard focus to the next row before removing one", async () => {
+    renderPanel();
+    await screen.findByText(/Droplet 1/);
+    const check = screen.getAllByRole("button", { name: "Mark as read" })[0];
+    check.focus();
+
+    fireEvent.click(check);
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: /Droplet 2/ }),
+    );
+  });
+
+  it("reloads its list and recounts the bell after Undo", async () => {
+    jest
+      .mocked(fetchAnnouncements)
+      .mockResolvedValue(page([makeReminderAnnouncement({ id: 1 })]));
+    jest.mocked(snoozeReminder).mockResolvedValue({
+      ok: true,
+      error: null,
+      data: { until: "x", dateLabel: "Mon, Nov 16" },
+    } as never);
+    jest
+      .mocked(undoReminder)
+      .mockResolvedValue({ ok: true, error: null, data: null } as never);
+    renderPanel();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remind me later" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Tomorrow" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const calls = jest.mocked(fetchAnnouncements).mock.calls.length;
+    const { action } = jest.mocked(toast.success).mock.calls[0][1] as {
+      action: { onClick: () => Promise<void> };
+    };
+    await act(() => action.onClick());
+
+    expect(undoReminder).toHaveBeenCalledWith(1);
+    expect(fetchAnnouncements).toHaveBeenCalledTimes(calls + 1);
+    expect(getUnreadAnnouncementCount).toHaveBeenCalled();
+    expect(
+      await screen.findByText("Pick up Git where you left off."),
+    ).toBeInTheDocument();
   });
 
   it("shows the empty state, and a retry after a failed load", async () => {
