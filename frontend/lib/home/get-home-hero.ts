@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { getCoCompletion } from "@/lib/recommendations/co-completion";
 import { getLearnerProfile } from "@/lib/learner-profile";
 import { pickHero, type HomeHero } from "@/lib/home/hero";
@@ -10,8 +11,10 @@ import {
   getUserCompletedVoyageNodeIds,
 } from "@/lib/requests/voyage-explore-server";
 
-/** What the Home hero shows, or null (also on any failure) so the page still renders. */
-export async function getHomeHero(userId: number): Promise<HomeHero | null> {
+/** What the Home hero shows, or null (also on any failure). Cached per request so the hero and Mentor tab share one read. */
+export const getHomeHero = cache(async function getHomeHero(
+  userId: number,
+): Promise<HomeHero | null> {
   try {
     const [enrollments, voyageEnrollments, completedNodeIds, voyages] =
       await Promise.all([
@@ -58,4 +61,4 @@ export async function getHomeHero(userId: number): Promise<HomeHero | null> {
     console.error("getHomeHero failed:", error);
     return null;
   }
-}
+});

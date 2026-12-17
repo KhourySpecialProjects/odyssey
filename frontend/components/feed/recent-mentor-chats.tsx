@@ -7,12 +7,45 @@ import {
   startedIn,
 } from "@/lib/mentor/chat-row";
 import { errorName } from "@/lib/mentor/chat-history";
-import { listMentorChats } from "@/lib/requests/mentor-chats";
+import {
+  listMentorChats,
+  type MentorChatSummary,
+} from "@/lib/requests/mentor-chats";
 
 const RECENT = 3;
 const MENTOR_CHATS_HREF = "/home/mentor-chats";
 const linkCls =
-  "rounded font-medium text-[#287697] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287697] dark:text-[#4AABCF]";
+  "rounded font-medium text-accent-text underline hover:text-accent-text-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus";
+
+/** One Mentor chat: title, where it started and a link back in. */
+export function MentorChatRow({ chat: c }: { chat: MentorChatSummary }) {
+  const where = startedIn(c);
+  const when = relativeTime(c.lastMessageAt);
+  const href = continueHref(c);
+  return (
+    <li className="text-sm">
+      <p className="truncate font-semibold text-slate-900 dark:text-slate-50">
+        {chatTitle(c)}
+      </p>
+      <p className="truncate text-xs text-slate-600 dark:text-slate-300">
+        {where && `Started in ${where}`}
+        {where && when && " · "}
+        {when}
+      </p>
+      <Link
+        href={href ?? MENTOR_CHATS_HREF}
+        aria-label={
+          href
+            ? `Continue in lesson: ${chatTitle(c)}`
+            : `View in Mentor chats: ${chatTitle(c)}`
+        }
+        className={`text-xs ${linkCls}`}
+      >
+        {href ? "Continue in lesson" : "View in Mentor chats"}
+      </Link>
+    </li>
+  );
+}
 
 /** The signed-in user's 3 newest Mentor chats on the Activity home; nothing if there are none or the list fails (ODY-937). */
 export async function RecentMentorChats() {
@@ -40,34 +73,9 @@ export async function RecentMentorChats() {
           </Link>
         </div>
         <ul className="space-y-2">
-          {chats.map((c) => {
-            const where = startedIn(c);
-            const when = relativeTime(c.lastMessageAt);
-            const href = continueHref(c);
-            return (
-              <li key={c.documentId} className="text-sm">
-                <p className="truncate font-semibold text-slate-900 dark:text-slate-50">
-                  {chatTitle(c)}
-                </p>
-                <p className="truncate text-xs text-slate-600 dark:text-slate-300">
-                  {where && `Started in ${where}`}
-                  {where && when && " · "}
-                  {when}
-                </p>
-                <Link
-                  href={href ?? MENTOR_CHATS_HREF}
-                  aria-label={
-                    href
-                      ? `Continue in lesson: ${chatTitle(c)}`
-                      : `View in Mentor chats: ${chatTitle(c)}`
-                  }
-                  className={`text-xs ${linkCls}`}
-                >
-                  {href ? "Continue in lesson" : "View in Mentor chats"}
-                </Link>
-              </li>
-            );
-          })}
+          {chats.map((c) => (
+            <MentorChatRow key={c.documentId} chat={c} />
+          ))}
         </ul>
       </section>
     );

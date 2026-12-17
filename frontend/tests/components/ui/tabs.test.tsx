@@ -33,12 +33,38 @@ describe("Tabs", () => {
     expect(screen.getByRole("tab", { name: "Alpha 3" })).toBeInTheDocument();
   });
 
+  it("reads the count label after the count", () => {
+    render(
+      <Tabs
+        aria-label="Sections"
+        items={[
+          {
+            value: "a",
+            label: "Alpha",
+            count: 4,
+            countLabel: "unread",
+            content: null,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("tab", { name: /4 unread/ })).toBeInTheDocument();
+  });
+
   it("switches on click and unmounts inactive panels", async () => {
     const user = userEvent.setup();
     render(<Tabs aria-label="Sections" items={items} />);
     await user.click(screen.getByRole("tab", { name: "Beta" }));
     expect(screen.getByText("Panel B")).toBeInTheDocument();
     expect(screen.queryByText("Panel A")).not.toBeInTheDocument();
+  });
+
+  it("keeps inactive panels mounted and hidden with forceMount", () => {
+    render(<Tabs aria-label="Sections" items={items} forceMount />);
+    expect(screen.getByText("Panel B")).toBeInTheDocument();
+    expect(
+      screen.getByText("Panel B").closest("[role=tabpanel]"),
+    ).toHaveAttribute("data-state", "inactive");
   });
 
   // Radix keeps an empty `hidden` div; a caller's `flex` would otherwise show it
