@@ -37,6 +37,34 @@ export const RELEASE = {
   released: "December 2026",
 };
 
+export interface Pillar {
+  title: string;
+  body: string;
+  /** Highlight ids this pillar links to. */
+  sections: string[];
+}
+
+/** Why V3 exists: the two problems and the two pillars from the V3 pitch. */
+export const OVERVIEW = {
+  title: "Why we built V3",
+  paragraphs: [
+    "Odyssey V1 set the foundation, and V2 made it easier to create droplets. Going into V3, two problems stood out. Droplets got stuck in review, so fewer of them reached students. And students stopped coming back once their class ended.",
+    "So V3 followed one plan: first get content published, then give learners reasons to come back. Along the way, pages got faster and dozens of bugs were fixed.",
+  ],
+  pillars: [
+    {
+      title: "Get content published faster",
+      body: "Reviewing a droplet was slow, and every reviewer judged it differently. The Scorecard, comment threads and pre-publish checks give authors and reviewers one shared structure. Authors catch problems before they submit, and talk through the rest with their reviewer in place.",
+      sections: ["review"],
+    },
+    {
+      title: "Keep students coming back",
+      body: "Most students opened Odyssey for a course and left when it ended. AI Mentor and notes help them learn more from each droplet. Streaks, badges, reminders and recommendations give them a reason to return, and something to take next.",
+      sections: ["mentor", "notes", "streaks"],
+    },
+  ] satisfies Pillar[],
+};
+
 export const HIGHLIGHTS: Highlight[] = [
   {
     id: "review",
