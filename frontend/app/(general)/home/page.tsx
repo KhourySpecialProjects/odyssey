@@ -11,8 +11,10 @@ import { HomeTabs } from "@/components/home/home-tabs";
 import { MentorChatsSkeleton } from "@/components/home/mentor-chats-skeleton";
 import { MentorChatsPanel } from "@/components/home/mentor-chats-panel";
 import { HomeHero } from "@/components/home/home-hero";
-import { RecommendationStrip } from "@/components/recommendations/recommendation-strip";
-import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";
+import {
+  ActivityRecommendations,
+  ActivityRecommendationsSkeleton,
+} from "@/components/recommendations/activity-recommendations";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getHomeHero } from "@/lib/home/get-home-hero";
 import type { HomeHero as HomeHeroData } from "@/lib/home/hero";
@@ -77,9 +79,7 @@ export default async function FeedPage({ searchParams }: Props) {
       <HomeTabs
         userId={authUser.id}
         forYou={
-          <Suspense
-            fallback={<RecommendationStrip recommendations={[]} isLoading />}
-          >
+          <Suspense fallback={<ActivityRecommendationsSkeleton />}>
             <RecommendedForYou userId={authUser.id} />
           </Suspense>
         }

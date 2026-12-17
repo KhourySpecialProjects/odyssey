@@ -54,6 +54,7 @@ jest.mock("@/lib/recommendations", () => ({
 
 jest.mock("@/components/recommendations/activity-recommendations", () => ({
   ActivityRecommendations: jest.fn(() => null),
+  ActivityRecommendationsSkeleton: jest.fn(() => null),
 }));
 
 const authUser = { id: 5, email: "a@b.edu", friendships: [] };
