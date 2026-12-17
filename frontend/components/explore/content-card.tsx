@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Briefcase, Code, Sprout, type LucideIcon } from "lucide-react";
 import { IconHeart, IconHeartFilled } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { cn, uppercaseFirstChar } from "@/lib/utils";
@@ -85,12 +84,6 @@ export function CardTitleLink({
     </h3>
   );
 }
-
-export const FOCUS_ICONS: Record<string, LucideIcon> = {
-  technical: Code,
-  professional: Briefcase,
-  personal: Sprout,
-};
 
 /**
  * The banner: example 1's sea chart with one island in the droplet's card

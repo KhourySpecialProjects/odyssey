@@ -8,7 +8,7 @@ import {
   type Dot,
   type IslandGeometry,
 } from "@/lib/cover-art";
-import { FOCUS_ICONS } from "./content-card";
+import { FOCUS_ICONS } from "./focus-icons";
 
 /** The full Odyssey mark (two sails and the hull; viewBox 34 20 156 156), drawn in the current colour. */
 export const SAIL_PATHS = [
