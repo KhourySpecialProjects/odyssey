@@ -4,6 +4,8 @@ description: "Learn how to build a droplet, from an empty draft to a course stud
 
 A droplet is a short course about one topic, made of lessons. Most droplets go through review before students see them. System Admin and Faculty authors publish their own droplets directly.
 
+![The Create menu in the top bar, with New droplet](/docs/27-create-menu.png)
+
 ## Build a droplet
 
 1. [Get creator access](/docs/create/access), if the **Create** menu doesn't offer **New droplet**.

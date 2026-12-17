@@ -16,6 +16,8 @@ This guide is for System Admins.
 
 Each field shows whether it's **Custom** or **Default**. To go back to the default, click **Reset to default**.
 
+![The Scorecard Prompts page with the Instructions field](/docs/34-scorecard-prompts.png)
+
 ## Change the criteria and spending limits
 
 In the Strapi admin:

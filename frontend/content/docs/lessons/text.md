@@ -17,6 +17,8 @@ For lists, use **Bullet List** or **Numbered List**. Press Tab to nest an item u
 
 Students see the first row as a header row. You can't merge or split cells.
 
+![A lesson with a Definition callout, an inline formula and a table](/docs/20-table-callout.png)
+
 ## Add a callout
 
 Callouts make a point stand out. Each type has its own colour and icon:

@@ -20,6 +20,8 @@ description: "Learn how to show code that students can read, edit and run."
    - **Runnable** ("Can run code") or **View Only** ("Cannot run code").
 5. (Optional) Click **Run Code** to test it. The result appears under **Output:** or **Error:**.
 
+![A Python Code Block in a lesson](/docs/23-code-block.png)
+
 You can also type a code fence to make a Code Block. Learn more about [typing shortcuts](/docs/lessons/block-editor).
 
 Students see the language and a **Runnable** badge. In an editable block, they can change the code, click **Done**, and click **Reset** to get yours back.

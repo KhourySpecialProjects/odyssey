@@ -1894,17 +1894,23 @@ These make the docs wrong or awkward until they're fixed. Most important first; 
 
 20. **New lessons may open in Classic.** On the local stack at `b5e986e6`, both lessons added with **New Lesson** saved `blocksVersion: "v1"` and opened in the Classic editor, with the switch on **Classic**. `lesson-renderer.tsx:482-500` is meant to move a new, empty lesson to the block editor, and `addLesson` sets "v2" only when blocks are passed (`lesson.ts:323-326`). The docs say new lessons open in the block editor. Check on dev; if it happens there, fix it or change the docs to say "click **BlockNote** first".
 21. **Badges depend on a flag.** The badge step before submitting, and the sidebar's **Pick a badge**, appear only when `ENABLE_BADGE_AI` is on (`use-badge-gate.tsx:6-32`). It's off on the local stack and on dev (checked on 2026-12-16: no Badge section in the draft sidebar), and submitting went straight to the confirm dialog. Generating options also needs `ANTHROPIC_API_KEY` (`badge-options.ts:218-223`). The docs say every droplet has a badge; confirm the flag is on in production, or say in the docs that badges may not be offered.
+22. **Two inline formulas in one paragraph freeze the block editor.** On the local stack, a lesson whose paragraph held two `inlineLatex` spans hung the tab at full CPU when opened in the draft editor; one span per paragraph opened fine, and the student view rendered both. Reproduce it on dev before fixing.
+23. **Inline math wraps inside its chip.** In the block editor, an inline formula with an operator, such as `n-1`, broke across two lines inside its chip ("n −" above, "1" below).
+24. **The badge error keeps the success line.** When badge design fails, the dialog still says "Claude designed 3 badges for this droplet. Pick the one you like." above "We couldn't make badges right now."
+25. **The reviewer's comment numbers can hide under the Scorecard.** At 1440 px with the Scorecard open, the number tag beside a highlighted comment sat under the Scorecard's edge. Seen once on the local stack.
 
 ## Screenshots
 
-There are 14 slots, marked `[Screenshot: …]`. Twelve are taken, at 1440 px wide in light mode, named by slot number in `docs/plans/docs-screenshots/`:
+Every docs page has at least one screenshot: 34 in all, in `frontend/public/docs/`, taken at 1440 px wide in light mode. Their sizes are in `DOCS_IMAGES` (`frontend/lib/docs/site-map.ts`).
 
-- 11 on the throwaway local stack, with fake users (Verify Creator, Verify Editor) and a sample droplet, "Python Lists and Loops".
-- 05, the import preview, on dev: a five-page sample PDF imported into a test draft, with two lessons selected to show **Merge Selected**. The shot is the dialog alone. The test draft was deleted afterwards.
+- 05, the import preview, is from dev: a five-page sample PDF imported into a test draft, which was deleted afterwards.
+- The rest are from the throwaway local stack, with fake users (Verify Creator, Verify Editor, Verify Learner, Verify Admin) and sample droplets: "Python Lists and Loops" as the draft, and "Intro to Git", "Read a Stack Trace" and "Big-O in Ten Minutes" as published droplets.
 
-Two stay placeholders for now:
+Two show a stand-in, because the real view needs an Anthropic key, which the local stack doesn't have:
 
-- 07, the Pick a badge dialog. It needs `ENABLE_BADGE_AI` and an Anthropic key, and the flag is off on dev (issue 21).
-- 13, a criterion's findings after **Score with AI**. Nobody reviews their own droplet, and a System Admin publishes instead of submitting, so it needs a draft submitted by a second account (a GitHub sign-in with the Content Creator role) and reviewed by a Content Editor on dev. Skipped for this PR.
+- 07 shows the sidebar's **Badge** section, not the Pick a badge dialog with three options.
+- 13 shows the Scorecard with **Score with AI**, not a criterion's findings.
+
+Retake both on dev once `ENABLE_BADGE_AI` is on there (issue 21), with a draft submitted by a second account.
 
 Still to do for all of them: a second set at phone width for the Create page, the review bar and the checks page.

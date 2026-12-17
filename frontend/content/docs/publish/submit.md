@@ -19,6 +19,8 @@ Make sure that:
 2. If Odyssey asks, [pick a badge](/docs/publish/badge).
 3. Click **Confirm**. Odyssey shows "Droplet submitted for review".
 
+![The dialog that confirms Submit for review](/docs/31-submit-dialog.png)
+
 The draft joins the review queue, and reviewers are notified.
 
 ## While your draft is in review

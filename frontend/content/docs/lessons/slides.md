@@ -14,6 +14,8 @@ Turn on **Presentation** in the draft editor's sidebar.
 2. Select **Slide Break** from the block menu. The block shows "New Slide".
 3. Repeat for each slide.
 
+![A lesson split by New Slide breaks, with Presentation on in the sidebar](/docs/24-slide-breaks.png)
+
 ## Make a two-column slide
 
 1. On the slide break, set the toggle to **Two Columns** ("Set next slide to two-column layout"). Odyssey adds a **Column Break** halfway through the slide.

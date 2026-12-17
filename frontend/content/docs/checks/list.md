@@ -2,6 +2,8 @@
 description: "Review what each of the 23 checks looks for, and the limits it uses."
 ---
 
+![The Learning objectives check opened, with two flags to fix or dismiss](/docs/29-check-flags.png)
+
 ## Content
 
 | Check                    | Looks for                                                                                                                                                      |

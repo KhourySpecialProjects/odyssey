@@ -35,9 +35,10 @@ describe("docs content", () => {
   });
 
   it.each(files.map((f) => [f.page.href, f] as const))(
-    "%s has a lede, unique headings and Next steps last",
+    "%s has a lede, a screenshot, unique headings and Next steps last",
     (_, { description, body }) => {
       expect(description.length).toBeGreaterThan(20);
+      expect(body).toMatch(/!\[[^\]]+\]\(\/docs\/[^)]+\.png\)/);
       const ids = docsHeadings(body).map((h) => h.id);
       expect(new Set(ids).size).toBe(ids.length);
       if (ids.includes("next-steps")) expect(ids.at(-1)).toBe("next-steps");

@@ -28,3 +28,5 @@ description: "Look up the terms Odyssey uses for creating and reviewing droplets
 | **Badge**              | The emblem students earn by finishing a droplet.                                      |
 | **Notebook Code**      | A Python cell students run in the browser; the only block that can use datasets.      |
 | **Slide break**        | A block that starts a new slide when the droplet is shown as a presentation.          |
+
+![A published droplet's Overview, with its lessons and learning objectives](/docs/38-droplet-page.png)

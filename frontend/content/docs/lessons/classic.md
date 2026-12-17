@@ -30,6 +30,8 @@ Click the round button on the right edge of the page (**Add Block**), then choos
 
 Odyssey adds the block at the end of the lesson. An empty lesson says "No Blocks" and "Use the add button to get started!".
 
+![The Classic editor with the Add Block menu open](/docs/25-classic-editor.png)
+
 ## Move and delete blocks
 
 - **Move:** Click **Move block up** or **Move block down** beside the block.
