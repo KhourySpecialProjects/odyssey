@@ -12,6 +12,8 @@ Only the droplet's authors can pick its badge, and not while the droplet is in r
 
 If the droplet has no badge, Odyssey asks you to pick one when you click **Submit for review**, **Publish** or **Publish changes**. To pick one earlier, click **Pick a badge** in the sidebar's **Badge** section.
 
+![The sidebar's Badge section with Pick a badge](/docs/07-badge-section.png)
+
 1. Wait while Odyssey shows "Designing your badges…". When they're ready, it says "Claude designed 3 badges for this droplet. Pick the one you like."
 2. Select a badge. (Optional) For three new designs, click **New options**.
 3. Click **Pick**. Odyssey continues with your submit or publish.

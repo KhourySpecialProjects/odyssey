@@ -4,6 +4,8 @@ description: "Learn how to get AI-suggested scores, with the passages behind the
 
 Score with AI scores every lesson and the whole droplet, and points to the passages behind each score. Its suggestions don't count until you confirm them.
 
+![The Scorecard before scoring, with the Score with AI button](/docs/13-score-with-ai.png)
+
 ## Run Score with AI
 
 1. In the Scorecard, click **Score with AI**. "It takes a minute or two."

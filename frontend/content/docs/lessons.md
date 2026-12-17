@@ -12,6 +12,8 @@ Lessons are the pages of a droplet. Students read them in the order you set. Eac
 
 (Optional) To reuse a lesson from another droplet, select **Add Existing Lesson** instead. Choose a published droplet and one of its lessons, then click **Duplicate Lesson**. You get your own copy, in the same editor as the original, so your changes don't affect it.
 
+![The Add lesson menu with New Lesson and Add Existing Lesson](/docs/19-add-lesson-menu.png)
+
 To start from slides or notes, [import a PDF, PowerPoint or Markdown file](/docs/lessons/import).
 
 ## Arrange, rename and delete lessons

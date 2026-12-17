@@ -2,6 +2,8 @@
 description: "Learn how to create droplets on Odyssey, and how reviewers check them before students see them."
 ---
 
+![Explore, where students find published droplets](/docs/37-explore.png)
+
 ## Create droplets
 
 - [Create a droplet](/docs/create): Build a droplet, from an empty draft to a course students can take.

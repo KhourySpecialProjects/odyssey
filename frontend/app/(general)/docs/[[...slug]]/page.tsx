@@ -48,9 +48,9 @@ export default async function DocsRoute({ params }: Props) {
         </div>
       </details>
 
-      <div className="grid gap-10 md:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-cols-[13.5rem_minmax(0,1fr)_12rem]">
+      <div className="grid gap-10 md:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_12rem]">
         <aside className="hidden md:block">
-          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-8">
+          <div className="bg-subtle sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-xl border p-3">
             <DocsNav current={page.href} />
           </div>
         </aside>

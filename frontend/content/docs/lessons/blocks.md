@@ -21,3 +21,5 @@ description: "Look up every lesson block, what it's for and which editor has it.
 | **Live Sandbox**                   | HTML, CSS and JavaScript, or React, with a preview | Yes          | No                                      | [Code, notebooks and sandboxes](/docs/lessons/code) |
 | **Slide Break**                    | Starts a new slide                                 | Yes          | Yes                                     | [Slides](/docs/lessons/slides)                      |
 | **Column Break**                   | Splits a slide into two columns                    | Yes          | No                                      | [Slides](/docs/lessons/slides)                      |
+
+![A lesson as students see it: a heading, a code block and a Definition callout](/docs/26-student-lesson.png)

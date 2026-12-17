@@ -6,6 +6,8 @@ description: "Learn how replies, resubmissions and carried-over comments work wh
 
 After you request changes, authors can reply to each comment. Threads read like a chat, with your replies on one side and theirs on the other. To answer, enter your reply in **Reply…** and press Enter.
 
+![A comment thread with the reviewer's comment and the author's new reply](/docs/33-reply-thread.png)
+
 - **Edit or delete your reply** until someone replies after it.
 - **Resolve a comment** to close its thread: "Resolved · replies are closed".
 - **New replies** show a dot on the comment's tag and a **New** label. The Review page lists droplets with replies waiting for you under **Waiting on you**.

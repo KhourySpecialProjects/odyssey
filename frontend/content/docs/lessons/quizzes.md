@@ -13,6 +13,8 @@ Question and answer fields take **bold**, _italic_ and inline code.
 3. Under **Answer Options:**, type each option. Click **Add Option** for more, up to 6. To remove one, click its ×; a question keeps at least 2.
 4. Tick the checkbox beside every correct option. More than one can be correct.
 
+![A multiple-choice question in the block editor, with the correct option ticked](/docs/22-quiz.png)
+
 What students see:
 
 - **One correct option:** "Select one answer", with round buttons.

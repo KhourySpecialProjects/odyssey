@@ -26,6 +26,8 @@ Published ──Edit droplet──▶ Live copy edit ──(the same steps)─�
 
 The Create page and the top of the draft editor show each droplet's status.
 
+![The Create page with droplets in review, as a live copy edit and published](/docs/35-statuses.png)
+
 | Status            | What it means                                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Draft             | Only its authors and reviewers can see it. You can change anything.                                                     |

@@ -4,6 +4,8 @@ description: "Learn how to read a submitted droplet, comment on it, score it and
 
 System Admins and Content Editors review droplets. You never review a droplet you're an author of: on your own droplet, you see the author's view, and someone else reviews it.
 
+![A draft in review, with Lessons to review, the Scorecard and the review bar](/docs/32-reviewer-view.png)
+
 ## Review a draft
 
 1. [Find a draft to review](/docs/review/queue) on the Review page.

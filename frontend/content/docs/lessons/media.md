@@ -41,6 +41,8 @@ Type `$$…$$` as the whole line, or use the **LaTeX** block:
 3. Check the **Preview**. Wrap the formula in `$$…$$` or `\[…\]` to show it on its own line (**Display**), or in `$…$` or `\(…\)` to keep it in the text (**Inline**).
 4. Save the formula.
 
+![A LaTeX formula on its own line, followed by an Important callout](/docs/21-formula.png)
+
 To change it later, click **Edit** on the block. If a formula has an error, the editor shows it as red text, and students would see "LaTeX Error:" and the problem, so fix it before you submit.
 
 ## Next steps

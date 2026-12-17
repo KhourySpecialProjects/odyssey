@@ -16,6 +16,8 @@ You need to be one of the droplet's authors, or a System Admin.
 
 Odyssey creates a draft named "[EDIT] &lt;droplet name>", or opens it if you already have one. The draft shows the Live copy edit status and the banner "Editing a live copy. Students keep seeing the published version until your changes are approved."
 
+![A live copy with the Live copy edit status and its banner](/docs/30-live-copy.png)
+
 To find it later, use the **Live copy** filter on the Create page, or click the published droplet's row.
 
 ## Publish your changes
