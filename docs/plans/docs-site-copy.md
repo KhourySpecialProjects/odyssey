@@ -1911,6 +1911,6 @@ Two show a stand-in, because the real view needs an Anthropic key, which the loc
 - 07 shows the sidebar's **Badge** section, not the Pick a badge dialog with three options.
 - 13 shows the Scorecard with **Score with AI**, not a criterion's findings.
 
-Retake both on dev once `ENABLE_BADGE_AI` is on there (issue 21), with a draft submitted by a second account.
+Retake both on dev once `ENABLE_BADGE_AI` is on there (issue 21). Take 07 before submitting, because a draft in review can't pick a badge. Take 13 on the submitted draft, from a second account that reviews it.
 
 Still to do for all of them: a second set at phone width for the Create page, the review bar and the checks page.

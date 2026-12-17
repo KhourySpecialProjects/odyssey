@@ -80,7 +80,7 @@ function makeComponents(cards: boolean): Components {
           width={size.width}
           height={size.height}
           unoptimized
-          className="bg-surface h-auto w-full rounded-lg border shadow-sm"
+          className="bg-surface h-auto w-auto max-w-full rounded-lg border shadow-sm"
         />
       );
     },
