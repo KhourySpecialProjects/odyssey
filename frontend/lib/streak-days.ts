@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidateTag } from "next/cache";
+import { cache } from "react";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { readJsonOrNull } from "@/lib/strapi-response";
 import {
@@ -136,6 +137,12 @@ export async function getStreakFor(
     revive: reviveOffer(dates, today, revivesLeft),
   };
 }
+
+/** getStreakFor shared per request: primitive args, so cache() hits across callers. */
+export const getCachedStreakFor = cache(
+  (id: number, timeZone: string | null | undefined) =>
+    getStreakFor({ id, timeZone }),
+);
 
 export type ReviveResult = { ok: true } | { ok: false; message: string };
 
