@@ -43,7 +43,8 @@ export function FeedContainer({
           {children}
         </div>
 
-        <aside className="flex w-full shrink-0 flex-col gap-4 px-4 py-6 lg:w-[280px]">
+        {/* 320px, then 384px on wide screens, so the streak calendar isn't cramped */}
+        <aside className="flex w-full shrink-0 flex-col gap-4 px-4 py-6 lg:w-80 2xl:w-96">
           {aside}
         </aside>
       </div>
