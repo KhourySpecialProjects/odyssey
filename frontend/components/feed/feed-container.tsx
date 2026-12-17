@@ -1,27 +1,16 @@
 "use client";
 
 import React, { useState, useLayoutEffect, useEffect } from "react";
-import { IconUserPlus } from "@tabler/icons-react";
-import { AuthorizedUser } from "@/types";
-import { FriendRequestFeedBlock } from "../friends/friend-request-feed-block";
-import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { getInitials } from "@/lib/utils";
 import { useFeedUnreadStore } from "@/stores/feed-unread-store";
 
 export function FeedContainer({
-  authUser,
   unreadCount,
+  aside,
   children,
 }: {
-  authUser: AuthorizedUser;
   unreadCount: number | null;
+  /** Cards for the right column; they stack under the content below lg. */
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [headerHeight, setHeaderHeight] = useState(69);
@@ -42,129 +31,21 @@ export function FeedContainer({
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  // Get pending requests (filtered for blocked)
-  const pendingRequests = (authUser.received_requests || []).filter(
-    (req) =>
-      !authUser.blocked?.some((b) => b.id === req.id) &&
-      !authUser.was_blocked?.some((b) => b.id === req.id),
-  );
-
-  // Get friends from friendships
-  const friendUsers = (authUser.friendships || [])
-    .flatMap((f) => f.authorized_users || [])
-    .filter((u) => u.id !== authUser.id);
-
   return (
     <>
       {/* Content row: center + right column. The left sidebar is the app's (ODY-1052) */}
       <div
-        className="flex items-stretch"
+        className="flex flex-col items-stretch lg:flex-row"
         style={{ "--header-h": `${headerHeight}px` } as React.CSSProperties}
       >
-        {/* Center */}
         {/* The page scrolls as a whole, so the feed gets room below the strip (ODY-959) */}
-        <div
-          className="min-w-0 flex-1"
-          style={{ minHeight: `calc(100vh - ${headerHeight}px)` }}
-        >
+        <div className="min-w-0 flex-1 lg:min-h-[calc(100vh-var(--header-h))]">
           {children}
         </div>
 
-        {/* Right column — Friends sidebar */}
-        <div className="hidden w-[280px] shrink-0 flex-col px-4 py-6 md:flex">
-          <div className="flex-1 overflow-y-auto rounded-lg border border-[#D0D5DD] bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-            <div className="p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-base font-semibold text-black dark:text-white">
-                  Friends
-                </h2>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    aria-label="Friend actions"
-                    className="rounded-full p-1.5 text-[#475569] hover:bg-slate-100 focus:outline-none dark:text-slate-400 dark:hover:bg-slate-800"
-                  >
-                    <IconUserPlus className="h-4 w-4" stroke={1.75} />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem asChild>
-                      <Link href="/settings/friends">Manage Friends</Link>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-
-              {/* Pending requests — only show if any exist */}
-              {pendingRequests.length > 0 && (
-                <div className="mb-4">
-                  <p className="mb-2 text-xs font-semibold tracking-wide text-[#667085] uppercase dark:text-slate-400">
-                    Pending Requests ({pendingRequests.length})
-                  </p>
-                  <ul className="space-y-2">
-                    {pendingRequests.slice(0, 3).map((request) => (
-                      <li key={request.id}>
-                        <FriendRequestFeedBlock
-                          user={authUser}
-                          request={request}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                  {pendingRequests.length > 3 && (
-                    <Link
-                      href="/settings/friends?tab=recieved_requests"
-                      className="mt-2 block text-center text-xs text-[#287697] hover:underline"
-                    >
-                      View all {pendingRequests.length} requests
-                    </Link>
-                  )}
-                  <div className="mt-3 border-t border-[#D0D5DD] dark:border-slate-700" />
-                </div>
-              )}
-
-              {/* Friends list */}
-              {friendUsers.length > 0 ? (
-                <>
-                  <ul className="space-y-1">
-                    {friendUsers.slice(0, 10).map((friend) => (
-                      <li key={friend.id}>
-                        <Link
-                          href={`/prof/${friend.email?.replace("@northeastern.edu", "")}`}
-                          className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                        >
-                          <Avatar variant="round" size="xs">
-                            <AvatarImage
-                              src={friend.profilePhoto || undefined}
-                            />
-                            <AvatarFallback className="text-xs">
-                              {getInitials(
-                                `${friend.firstName} ${friend.lastName}`,
-                              )}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="truncate text-sm text-[#344054] dark:text-slate-300">
-                            {friend.firstName} {friend.lastName}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  {friendUsers.length > 10 && (
-                    <Link
-                      href="/settings/friends"
-                      className="mt-1 block text-center text-xs text-[#287697] hover:underline"
-                    >
-                      View all {friendUsers.length} friends
-                    </Link>
-                  )}
-                </>
-              ) : (
-                <p className="text-center text-sm text-[#667085] dark:text-slate-400">
-                  You have no friends :(
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+        <aside className="flex w-full shrink-0 flex-col gap-4 px-4 py-6 lg:w-[280px]">
+          {aside}
+        </aside>
       </div>
     </>
   );
