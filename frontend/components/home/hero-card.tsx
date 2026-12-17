@@ -121,6 +121,7 @@ function VoyageShell({
           voyage={voyage}
           completedNodeIds={new Set(completedNodeIds)}
           className={cn(coverFill, "absolute inset-0 h-full")}
+          fit="meet"
         />
       }
       label={label}
@@ -137,7 +138,7 @@ function VoyageShell({
 export function HeroCard({ hero }: { hero: HomeHero }) {
   if (hero.kind === "droplet") {
     const { droplet, target, href } = hero;
-    const pct = target.total ? (target.completed / target.total) * 100 : 0;
+    const ratio = target.total ? target.completed / target.total : 0;
     return (
       <Shell
         cover={
@@ -145,7 +146,8 @@ export function HeroCard({ hero }: { hero: HomeHero }) {
             <CoverArt
               slug={droplet.slug}
               focusArea={droplet.focusArea}
-              progress={{ enrolled: true, complete: false, pct }}
+              progress={{ enrolled: true, complete: false, pct: ratio }}
+              fit="meet"
             />
           </div>
         }
@@ -156,7 +158,7 @@ export function HeroCard({ hero }: { hero: HomeHero }) {
         description={droplet.description}
       >
         <ProgressRow
-          value={pct}
+          value={ratio * 100}
           text={`${target.completed} of ${target.total} lessons · next: ${target.lesson.name}`}
         />
         <div className="mt-auto flex flex-wrap gap-2">

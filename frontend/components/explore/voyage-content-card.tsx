@@ -53,11 +53,13 @@ export function VoyageCover({
   completedNodeIds = new Set<number>(),
   emblemUrls = {},
   className,
+  fit,
 }: {
   voyage: Voyage;
   completedNodeIds?: ReadonlySet<number>;
   emblemUrls?: Record<number, string>;
   className?: string;
+  fit?: "slice" | "meet";
 }) {
   const nodes = voyage.voyage_nodes ?? [];
   const stats = voyageStats(voyage, completedNodeIds);
@@ -81,6 +83,7 @@ export function VoyageCover({
       toneClass={cardTone}
       started={started}
       className={className}
+      fit={fit}
     />
   );
 }

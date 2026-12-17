@@ -60,6 +60,8 @@ interface ArchipelagoProps {
   /** True once the learner has begun: shows the boat and the "you are here" ring. */
   started?: boolean;
   className?: string;
+  /** "slice" fills the box and crops; "meet" shows the whole chart. */
+  fit?: "slice" | "meet";
 }
 
 /**
@@ -74,6 +76,7 @@ export function Archipelago({
   toneClass,
   started,
   className,
+  fit = "slice",
 }: ArchipelagoProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const shown = stops.slice(0, CHAIN_MAX);
@@ -97,7 +100,7 @@ export function Archipelago({
       <svg
         className="absolute inset-0 h-full w-full"
         viewBox={g.viewBox}
-        preserveAspectRatio="xMidYMid slice"
+        preserveAspectRatio={`xMidYMid ${fit}`}
         fill="none"
       >
         <ChartGrid d={g.grid} />

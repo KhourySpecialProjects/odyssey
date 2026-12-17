@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { VoyageContentCard } from "@/components/explore/voyage-content-card";
 import { HeroCard } from "@/components/home/hero-card";
 import type { HomeHero } from "@/lib/home/hero";
 import { voyageStats } from "@/lib/voyage-stats";
@@ -124,5 +125,37 @@ describe("HeroCard", () => {
       />,
     );
     expect(screen.getByText(/popular on Odyssey/)).toBeInTheDocument();
+  });
+
+  it("links a voyage with nothing left to continue to its page", () => {
+    render(
+      <HeroCard
+        hero={{
+          kind: "voyage",
+          voyage,
+          stats: stats([1, 2, 3]),
+          completedNodeIds: [1, 2, 3],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Continue voyage" }),
+    ).toHaveAttribute("href", "/v/data-voyage");
+  });
+
+  it.each([
+    ["droplet hero", () => <HeroCard hero={heroes.droplet} />, "meet"],
+    ["voyage hero", () => <HeroCard hero={heroes.voyage} />, "meet"],
+    [
+      "Explore voyage card",
+      () => <VoyageContentCard voyage={voyage} />,
+      "slice",
+    ],
+  ])("fits the %s cover as %s", (_name, ui, fit) => {
+    const { container } = render(<ul>{ui()}</ul>);
+
+    const svg = container.querySelector("svg[preserveAspectRatio]");
+    expect(svg).toHaveAttribute("preserveAspectRatio", `xMidYMid ${fit}`);
   });
 });
