@@ -31,7 +31,7 @@ describe("ActivityRecommendations", () => {
     expect(titles()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Droplet ${n}`));
   });
 
-  it("keeps an empty live region until Refresh, then announces once", async () => {
+  it("announces each Refresh with its first pick, and a dismiss changes nothing", async () => {
     const nine = picks.slice(0, 9);
     const { container } = render(
       <ActivityRecommendations initialPicks={nine} />,
@@ -41,20 +41,20 @@ describe("ActivityRecommendations", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(titles()).toEqual([7, 8, 9, 1, 2, 3].map((n) => `Droplet ${n}`));
-    expect(region()).toHaveTextContent("Showing the next 6 picks");
+    expect(region()).toHaveTextContent(
+      "Showing 6 more picks, starting with Droplet 7",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(region()).toHaveTextContent(
+      "Showing 6 more picks, starting with Droplet 4",
+    );
 
     mockedDismiss.mockResolvedValue({ ok: true, error: null, data: null });
     await userEvent.click(
-      screen.getByRole("button", { name: "Not interested in Droplet 8" }),
+      screen.getByRole("button", { name: "Not interested in Droplet 5" }),
     );
-    expect(region()).toHaveTextContent("Showing the next 6 picks");
-  });
-
-  it("has no live region once picks fit on one page", () => {
-    const { container } = render(
-      <ActivityRecommendations initialPicks={picks.slice(0, 6)} />,
-    );
-    expect(container.querySelector("[aria-live]")).toBeNull();
+    expect(region()).toHaveTextContent("starting with Droplet 4");
   });
 
   it("removes a dismissed pick at once, fills its place and saves it", async () => {
@@ -84,16 +84,23 @@ describe("ActivityRecommendations", () => {
     expect(toast.error).toHaveBeenCalled();
   });
 
-  it("shows an Explore link when empty, and no Refresh with 6 or fewer", () => {
-    const { rerender } = render(<ActivityRecommendations initialPicks={[]} />);
+  it("shows an Explore link when empty", () => {
+    render(<ActivityRecommendations initialPicks={[]} />);
     expect(screen.getByRole("link", { name: /explore/i })).toHaveAttribute(
       "href",
       "/explore",
     );
+  });
 
-    rerender(<ActivityRecommendations initialPicks={picks.slice(0, 6)} />);
+  it("has no Refresh with 6 or fewer, and keeps an empty live region", () => {
+    const { container } = render(
+      <ActivityRecommendations initialPicks={picks.slice(0, 6)} />,
+    );
     expect(
       screen.queryByRole("button", { name: "Refresh" }),
     ).not.toBeInTheDocument();
+    expect(
+      container.querySelector('[aria-live="polite"]'),
+    ).toBeEmptyDOMElement();
   });
 });

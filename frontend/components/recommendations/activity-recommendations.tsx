@@ -55,19 +55,19 @@ export function ActivityRecommendations({
 
   return (
     <section className="flex flex-col gap-4">
+      {/* Always mounted, so a message is never the region's first content. */}
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
       {picks.length > PAGE && (
         <div className="flex justify-end">
-          {/* Always mounted with the button, so the first message is announced. */}
-          <p className="sr-only" aria-live="polite">
-            {announcement}
-          </p>
           <Button
             variant="outline"
             onClick={() => {
-              setStart((s) => (s + PAGE) % picks.length);
-              const count = Math.min(PAGE, picks.length);
+              const next = (from + PAGE) % picks.length;
+              setStart(next);
               setAnnouncement(
-                `Showing the next ${count} ${count === 1 ? "pick" : "picks"}`,
+                `Showing ${PAGE} more picks, starting with ${picks[next].droplet.name}`,
               );
             }}
           >
