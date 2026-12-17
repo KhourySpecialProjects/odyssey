@@ -68,4 +68,32 @@ describe("upcomingDueDates", () => {
     expect(out.map((r) => r.href)).toEqual(["/d/intro", "/p/path"]);
     expect(out[0].groupName).toBe("CS 101");
   });
+
+  it.each([
+    [
+      "keeps the earliest of two rows for the same item and group",
+      ["2026-12-22T12:00:00-06:00", "2026-12-18T12:00:00-06:00"],
+      ["2026-12-18T12:00:00-06:00"],
+    ],
+    [
+      "drops the item when its earliest row is past, as /g/[slug] does",
+      ["2026-12-15T12:00:00-06:00", "2026-12-22T12:00:00-06:00"],
+      [],
+    ],
+  ])("%s", (_name, isos, expected) => {
+    const out = run(isos.map((iso) => row(iso)));
+    expect(out.map((r) => r.dueDate.toISO())).toEqual(
+      expected.map((iso) => DateTime.fromISO(iso, { zone: ZONE }).toISO()),
+    );
+  });
+
+  it("lists the same item once per group", () => {
+    const out = run([
+      row("2026-12-18T12:00:00-06:00"),
+      row("2026-12-19T12:00:00-06:00", {
+        group: { id: 10, groupName: "CS 102" },
+      }),
+    ]);
+    expect(out.map((r) => r.groupName)).toEqual(["CS 101", "CS 102"]);
+  });
 });
