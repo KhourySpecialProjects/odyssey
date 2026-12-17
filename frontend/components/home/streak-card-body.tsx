@@ -14,7 +14,7 @@ function hint({ current, litToday }: Streak): string {
     : `Finish a lesson today to make it ${current + 1}.`;
 }
 
-/** The streak and its calendar; follows the header pill's store when it has a newer one. */
+/** The streak and its calendar; always prefers the store when set (safe: the header pill fills it from the same cached read). */
 export function StreakCardBody({ streak: fromServer }: { streak: Streak }) {
   const streak = useStreakStore((s) => s.streak) ?? fromServer;
   const icon = iconsFor(streak.current).icon ?? STREAK_ICONS[0];

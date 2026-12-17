@@ -26,15 +26,15 @@ export default async function ActivityLayout({
   // Streak and Due soon lead below lg; from lg up Friends is first (the design).
   const aside = (
     <>
-      <div className="order-2 lg:order-1">
+      <div className="order-2 empty:hidden lg:order-1">
         <FriendsCard authUser={authUser} />
       </div>
-      <div className="order-1 lg:order-2">
+      <div className="order-1 empty:hidden lg:order-2">
         <Suspense fallback={<CardSkeleton />}>
           <StreakCard email={user.email} />
         </Suspense>
       </div>
-      <div className="order-1 lg:order-3">
+      <div className="order-1 empty:hidden lg:order-3">
         <Suspense fallback={<CardSkeleton />}>
           <DueSoonCard email={user.email} />
         </Suspense>

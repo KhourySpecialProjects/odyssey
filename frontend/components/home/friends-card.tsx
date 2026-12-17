@@ -36,7 +36,7 @@ export function FriendsCard({ authUser }: { authUser: AuthorizedUser }) {
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="Friend actions"
-            className="text-muted hover:bg-subtle rounded-full p-1.5 focus:outline-none"
+            className="text-muted hover:bg-subtle focus-visible:outline-focus rounded-full p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <IconUserPlus className="h-4 w-4" stroke={1.75} />
           </DropdownMenuTrigger>
