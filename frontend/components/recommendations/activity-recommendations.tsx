@@ -36,7 +36,7 @@ export function ActivityRecommendations({
 }) {
   const { picks, dismiss } = useDismissablePicks(initialPicks);
   const [start, setStart] = useState(0);
-  const [refreshed, setRefreshed] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
 
   if (picks.length === 0) {
     return (
@@ -57,22 +57,24 @@ export function ActivityRecommendations({
     <section className="flex flex-col gap-4">
       {picks.length > PAGE && (
         <div className="flex justify-end">
+          {/* Always mounted with the button, so the first message is announced. */}
+          <p className="sr-only" aria-live="polite">
+            {announcement}
+          </p>
           <Button
             variant="outline"
             onClick={() => {
               setStart((s) => (s + PAGE) % picks.length);
-              setRefreshed(true);
+              const count = Math.min(PAGE, picks.length);
+              setAnnouncement(
+                `Showing the next ${count} ${count === 1 ? "pick" : "picks"}`,
+              );
             }}
           >
             <RefreshCw aria-hidden size={16} absoluteStrokeWidth />
             Refresh
           </Button>
         </div>
-      )}
-      {refreshed && (
-        <p className="sr-only" aria-live="polite">
-          Showing picks {from + 1}–{from + shown.length} of {picks.length}
-        </p>
       )}
       <ul className={GRID}>
         {shown.map((pick) => (

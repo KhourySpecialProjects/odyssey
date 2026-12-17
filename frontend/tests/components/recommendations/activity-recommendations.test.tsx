@@ -31,13 +31,30 @@ describe("ActivityRecommendations", () => {
     expect(titles()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Droplet ${n}`));
   });
 
-  it("announces the new range after Refresh, not on load", async () => {
-    render(<ActivityRecommendations initialPicks={picks} />);
-    expect(screen.queryByText(/Showing picks/)).not.toBeInTheDocument();
+  it("keeps an empty live region until Refresh, then announces once", async () => {
+    const nine = picks.slice(0, 9);
+    const { container } = render(
+      <ActivityRecommendations initialPicks={nine} />,
+    );
+    const region = () => container.querySelector('[aria-live="polite"]')!;
+    expect(region()).toBeEmptyDOMElement();
 
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    const note = screen.getByText("Showing picks 7–12 of 12");
-    expect(note).toHaveAttribute("aria-live", "polite");
+    expect(titles()).toEqual([7, 8, 9, 1, 2, 3].map((n) => `Droplet ${n}`));
+    expect(region()).toHaveTextContent("Showing the next 6 picks");
+
+    mockedDismiss.mockResolvedValue({ ok: true, error: null, data: null });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Not interested in Droplet 8" }),
+    );
+    expect(region()).toHaveTextContent("Showing the next 6 picks");
+  });
+
+  it("has no live region once picks fit on one page", () => {
+    const { container } = render(
+      <ActivityRecommendations initialPicks={picks.slice(0, 6)} />,
+    );
+    expect(container.querySelector("[aria-live]")).toBeNull();
   });
 
   it("removes a dismissed pick at once, fills its place and saves it", async () => {
