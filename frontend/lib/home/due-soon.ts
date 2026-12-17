@@ -28,20 +28,22 @@ export function upcomingDueDates(
   const weekEnd = startOfToday.plus({ days: DUE_SOON_DAYS + 1 });
 
   // One row per item and group, the earliest, as the group timeline does.
-  const earliest = new Map<string, { row: DueDate; index: number }>();
+  const earliest = new Map<
+    string,
+    { row: DueDate; item: { name: string; slug: string } }
+  >();
   dueDates.forEach((row, index) => {
     const item = row.droplet ?? row.playlist;
     if (!item || !row.dueDate) return;
     const key = `${row.droplet ? "d" : "p"}-${item.id}-${row.group?.id ?? index}`;
     const seen = earliest.get(key);
     if (!seen || String(row.dueDate) < String(seen.row.dueDate)) {
-      earliest.set(key, { row, index });
+      earliest.set(key, { row, item });
     }
   });
 
   return [...earliest.entries()]
-    .flatMap(([id, { row }]) => {
-      const item = (row.droplet ?? row.playlist)!;
+    .flatMap(([id, { row, item }]) => {
       const due = DateTime.fromISO(String(row.dueDate), { zone });
       if (!due.isValid || due < startOfToday) return [];
       return [

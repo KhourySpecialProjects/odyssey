@@ -22,7 +22,7 @@ export async function getHomeHero(userId: number): Promise<HomeHero | null> {
             lastProgressDate: { $notNull: true },
           },
           sort: ["lastProgressDate:desc"],
-          pagination: { pageSize: 10, page: 1 },
+          pagination: { pageSize: 50, page: 1 },
           populate: ENROLLMENT_POPULATES.hero,
         }),
         getCachedVoyageEnrollmentsByUser(userId),
@@ -44,7 +44,7 @@ export async function getHomeHero(userId: number): Promise<HomeHero | null> {
     // The profile and popularity only matter for the suggested voyage.
     const progress = pickHero(base);
     if (progress && progress.kind !== "suggested") return progress;
-    if (voyages.length === 0) return null;
+    if (!progress) return null;
     const [profile, popularity] = await Promise.all([
       getLearnerProfile(userId),
       getCoCompletion(),

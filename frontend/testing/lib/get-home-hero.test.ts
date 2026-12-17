@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 
 describe("getHomeHero", () => {
-  it("asks for the 10 most recently touched, unarchived enrollments", async () => {
+  it("asks for the 50 most recently touched, unarchived enrollments", async () => {
     await getHomeHero(42);
     expect(getEnrollmentsByAuthorizedUser).toHaveBeenCalledWith(
       42,
@@ -65,7 +65,7 @@ describe("getHomeHero", () => {
           lastProgressDate: { $notNull: true },
         },
         sort: ["lastProgressDate:desc"],
-        pagination: { pageSize: 10, page: 1 },
+        pagination: { pageSize: 50, page: 1 },
       }),
     );
   });
@@ -83,6 +83,13 @@ describe("getHomeHero", () => {
   it("suggests a voyage using the profile when nothing is in progress", async () => {
     const hero = await getHomeHero(42);
     expect(hero).toMatchObject({ kind: "suggested", matched: true });
+  });
+
+  it("skips the profile and popularity reads when no voyage could be suggested", async () => {
+    (getExploreVoyages as jest.Mock).mockResolvedValue([]);
+    await expect(getHomeHero(42)).resolves.toBeNull();
+    expect(getLearnerProfile).not.toHaveBeenCalled();
+    expect(getCoCompletion).not.toHaveBeenCalled();
   });
 
   it("resolves null when a read fails", async () => {

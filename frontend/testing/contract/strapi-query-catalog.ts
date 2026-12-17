@@ -1,4 +1,5 @@
 // Calls the capture test makes with sentinel args (ODY-635 D2). SKIPPED holds every other export.
+import { ENROLLMENT_POPULATES } from "@/lib/requests/enrollment-populates";
 import type { StrapiCollection } from "@/lib/strapi-document-id";
 
 export const SLUG = "ody635-sentinel";
@@ -696,6 +697,19 @@ export const CAPTURED: Record<string, Call<never>[]> = {
   >([
     call("getEnrollmentsByAuthorizedUser", (m) =>
       m.getEnrollmentsByAuthorizedUser(1),
+    ),
+    // The Home hero read (lib/home/get-home-hero.ts)
+    call("getEnrollmentsByAuthorizedUser", (m) =>
+      m.getEnrollmentsByAuthorizedUser(1, {
+        fields: ["id", "isComplete", "isArchived", "lastProgressDate"],
+        filters: {
+          isArchived: { $eq: false },
+          lastProgressDate: { $notNull: true },
+        },
+        sort: ["lastProgressDate:desc"],
+        pagination: { pageSize: 50, page: 1 },
+        populate: ENROLLMENT_POPULATES.hero,
+      }),
     ),
     call("getEnrollmentsForGroupMembers", (m) =>
       m.getEnrollmentsForGroupMembers([1], [1]),

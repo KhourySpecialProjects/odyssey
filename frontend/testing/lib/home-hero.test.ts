@@ -176,12 +176,52 @@ describe("pickHero", () => {
   it("never suggests a voyage the student is enrolled in", () => {
     const hero = pickHero(
       input({
-        voyages: [V1],
+        voyages: [V1, voyage(2, [21])],
         voyageEnrollments: [{ voyageId: 1, enrolledAt: "2026-12-01" }],
         completedNodeIds: [100, 101],
       }),
     );
-    expect(hero).toBeNull();
+    expect(hero).toMatchObject({ kind: "suggested", voyage: { id: 2 } });
+  });
+
+  it("picks the more recently touched of two in-progress voyages", () => {
+    const hero = pickHero(
+      input({
+        voyages: [V1, voyage(2, [21])],
+        voyageEnrollments: [
+          { voyageId: 1, enrolledAt: "2026-12-01" },
+          { voyageId: 2, enrolledAt: "2026-12-02" },
+        ],
+        enrollments: [enrollment(11, "2026-12-09")],
+      }),
+    );
+    expect(hero).toMatchObject({ kind: "voyage", voyage: { id: 1 } });
+  });
+
+  it("shows a droplet that sits in a finished voyage as a standalone droplet", () => {
+    const hero = pickHero(
+      input({
+        voyages: [V1],
+        voyageEnrollments: [{ voyageId: 1, enrolledAt: "2026-12-01" }],
+        completedNodeIds: [100, 101],
+        enrollments: [enrollment(11, "2026-12-09")],
+      }),
+    );
+    expect(hero).toMatchObject({ kind: "droplet", droplet: { id: 11 } });
+  });
+
+  it("uses enrolledAt when it is newer than every droplet touch", () => {
+    const hero = pickHero(
+      input({
+        voyages: [V1],
+        voyageEnrollments: [{ voyageId: 1, enrolledAt: "2026-12-10" }],
+        enrollments: [
+          enrollment(11, "2026-12-05"),
+          enrollment(5, "2026-12-08"),
+        ],
+      }),
+    );
+    expect(hero?.kind).toBe("voyage");
   });
 
   it("returns null with no voyages", () => {
