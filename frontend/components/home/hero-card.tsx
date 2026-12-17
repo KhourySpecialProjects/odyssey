@@ -120,7 +120,7 @@ function VoyageShell({
         <VoyageCover
           voyage={voyage}
           completedNodeIds={new Set(completedNodeIds)}
-          className={cn(coverFill, "absolute inset-0 h-full")}
+          className={cn(coverFill, "absolute inset-0")}
           fit="meet"
         />
       }
@@ -172,16 +172,13 @@ export function HeroCard({ hero }: { hero: HomeHero }) {
   }
 
   const { voyage, stats } = hero;
-  const completedNodeIds =
-    hero.kind === "voyage" ? hero.completedNodeIds : ([] as number[]);
-
   if (hero.kind === "voyage") {
     const { islands, islandsDone } = stats.counts;
     const next = stats.continueTarget;
     return (
       <VoyageShell
         voyage={voyage}
-        completedNodeIds={completedNodeIds}
+        completedNodeIds={hero.completedNodeIds}
         label="Voyage in progress"
       >
         <ProgressRow
@@ -198,11 +195,7 @@ export function HeroCard({ hero }: { hero: HomeHero }) {
   }
 
   return (
-    <VoyageShell
-      voyage={voyage}
-      completedNodeIds={completedNodeIds}
-      label="Suggested voyage"
-    >
+    <VoyageShell voyage={voyage} completedNodeIds={[]} label="Suggested voyage">
       <p className="text-meta text-muted">
         {plural(stats.counts.islands, "island")} ·{" "}
         {plural(stats.counts.droplets, "droplet")} ·{" "}

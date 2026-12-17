@@ -37,12 +37,12 @@ describe("HeroCard droplet cover", () => {
       />,
     );
 
-    expect(CoverArt).toHaveBeenCalledWith(
+    const props = jest.mocked(CoverArt).mock.calls[0][0];
+    expect(props).toEqual(
       expect.objectContaining({
         progress: { enrolled: true, complete: false, pct: 0.125 },
         fit: "meet",
       }),
-      undefined,
     );
   });
 });
