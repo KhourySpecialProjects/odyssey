@@ -25,16 +25,21 @@ function AskBox({ askHref }: { askHref: string }) {
 }
 
 /** The 5 newest Mentor chats plus an Ask box; the box alone when there are none or the read fails. */
-export async function MentorChatsPanel({ askHref }: { askHref: string }) {
-  let chats: MentorChatSummary[];
-  try {
-    const res = await listMentorChats();
-    if (!res.ok || res.data.length === 0) return <AskBox askHref={askHref} />;
-    chats = res.data;
-  } catch (error) {
+export async function MentorChatsPanel({
+  askHref,
+}: {
+  askHref: string | Promise<string>;
+}) {
+  // Start the chats read before waiting on askHref so the two run together.
+  const read = listMentorChats().catch((error: unknown) => {
     console.error("[mentor] home chats failed:", errorName(error));
-    return <AskBox askHref={askHref} />;
+    return null;
+  });
+  const [href, res] = await Promise.all([askHref, read]);
+  if (!res || !res.ok || res.data.length === 0) {
+    return <AskBox askHref={href} />;
   }
+  const chats: MentorChatSummary[] = res.data;
 
   return (
     <div className="flex flex-col gap-4">
@@ -59,7 +64,7 @@ export async function MentorChatsPanel({ askHref }: { askHref: string }) {
           ))}
         </ul>
       </section>
-      <AskBox askHref={askHref} />
+      <AskBox askHref={href} />
     </div>
   );
 }

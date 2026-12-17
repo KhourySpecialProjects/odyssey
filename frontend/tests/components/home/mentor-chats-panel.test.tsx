@@ -59,4 +59,27 @@ describe("MentorChatsPanel", () => {
     await show("/explore");
     expect(screen.getByText("Ask the Mentor")).toBeInTheDocument();
   });
+
+  it("starts the chats read without waiting for the Ask link", async () => {
+    jest.mocked(listMentorChats).mockResolvedValue({
+      ok: true,
+      data: [chat(1)],
+    } as never);
+
+    void MentorChatsPanel({ askHref: new Promise(() => {}) });
+
+    expect(listMentorChats).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts the Ask link as a promise", async () => {
+    jest.mocked(listMentorChats).mockResolvedValue({
+      ok: true,
+      data: [],
+    } as never);
+    render(await MentorChatsPanel({ askHref: Promise.resolve("/d/x/y") }));
+    expect(screen.getByRole("link", { name: "Open a lesson" })).toHaveAttribute(
+      "href",
+      "/d/x/y",
+    );
+  });
 });

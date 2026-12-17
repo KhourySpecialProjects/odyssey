@@ -3,6 +3,7 @@ import FeedPage from "@/app/(general)/home/page";
 import { HomeHero } from "@/components/home/home-hero";
 import { HeroSkeleton } from "@/components/home/hero-skeleton";
 import { HomeTabs } from "@/components/home/home-tabs";
+import { MentorChatsSkeleton } from "@/components/home/mentor-chats-skeleton";
 import { MentorChatsPanel } from "@/components/home/mentor-chats-panel";
 import { FeedCenterContent } from "@/components/feed/feed-center-content";
 import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";
@@ -172,6 +173,21 @@ describe("Activity feed page", () => {
     expect(tabs.props.userId).toBe(5);
   });
 
+  it("shows a skeleton while the Mentor chats load", async () => {
+    const { chatsSlot } = await renderPage();
+
+    expect(chatsSlot.props.fallback.type).toBe(MentorChatsSkeleton);
+  });
+
+  it("hands the panel the hero read unawaited so chats don't wait on it", async () => {
+    jest.mocked(getHomeHero).mockReturnValue(new Promise(() => {}));
+
+    const { chatsSlot } = await renderPage();
+    const panel = await stream(chatsSlot);
+
+    expect(panel.props.askHref).toBeInstanceOf(Promise);
+  });
+
   it.each([
     [{ kind: "droplet", href: "/d/git/branching" }, "/d/git/branching"],
     [
@@ -188,7 +204,7 @@ describe("Activity feed page", () => {
 
     expect(getHomeHero).toHaveBeenCalledWith(5);
     expect(panel.type).toBe(MentorChatsPanel);
-    expect(panel.props.askHref).toBe(href);
+    expect(await panel.props.askHref).toBe(href);
   });
 
   it("fetches for the URL's filters", async () => {

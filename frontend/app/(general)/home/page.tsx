@@ -8,6 +8,7 @@ import {
 } from "@/components/feed/feed-filter-params";
 import { HeroSkeleton } from "@/components/home/hero-skeleton";
 import { HomeTabs } from "@/components/home/home-tabs";
+import { MentorChatsSkeleton } from "@/components/home/mentor-chats-skeleton";
 import { MentorChatsPanel } from "@/components/home/mentor-chats-panel";
 import { HomeHero } from "@/components/home/home-hero";
 import { RecommendationStrip } from "@/components/recommendations/recommendation-strip";
@@ -94,7 +95,7 @@ export default async function FeedPage({ searchParams }: Props) {
           </Suspense>
         }
         mentorChats={
-          <Suspense fallback={null}>
+          <Suspense fallback={<MentorChatsSkeleton />}>
             <MentorChats userId={authUser.id} />
           </Suspense>
         }
@@ -123,8 +124,9 @@ function askHrefFor(hero: HomeHeroData | null): string {
   return "/explore";
 }
 
-async function MentorChats({ userId }: { userId: number }) {
-  return <MentorChatsPanel askHref={askHrefFor(await getHomeHero(userId))} />;
+/** The hero read (cached, never throws) runs alongside the chats read. */
+function MentorChats({ userId }: { userId: number }) {
+  return <MentorChatsPanel askHref={getHomeHero(userId).then(askHrefFor)} />;
 }
 
 async function SeededFeed({
