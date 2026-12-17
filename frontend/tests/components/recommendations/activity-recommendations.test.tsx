@@ -31,6 +31,15 @@ describe("ActivityRecommendations", () => {
     expect(titles()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Droplet ${n}`));
   });
 
+  it("announces the new range after Refresh, not on load", async () => {
+    render(<ActivityRecommendations initialPicks={picks} />);
+    expect(screen.queryByText(/Showing picks/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    const note = screen.getByText("Showing picks 7–12 of 12");
+    expect(note).toHaveAttribute("aria-live", "polite");
+  });
+
   it("removes a dismissed pick at once, fills its place and saves it", async () => {
     mockedDismiss.mockResolvedValue({ ok: true, error: null, data: null });
     render(<ActivityRecommendations initialPicks={picks} />);

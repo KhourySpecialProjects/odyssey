@@ -36,6 +36,7 @@ export function ActivityRecommendations({
 }) {
   const { picks, dismiss } = useDismissablePicks(initialPicks);
   const [start, setStart] = useState(0);
+  const [refreshed, setRefreshed] = useState(false);
 
   if (picks.length === 0) {
     return (
@@ -58,12 +59,20 @@ export function ActivityRecommendations({
         <div className="flex justify-end">
           <Button
             variant="outline"
-            onClick={() => setStart((s) => (s + PAGE) % picks.length)}
+            onClick={() => {
+              setStart((s) => (s + PAGE) % picks.length);
+              setRefreshed(true);
+            }}
           >
             <RefreshCw aria-hidden size={16} absoluteStrokeWidth />
             Refresh
           </Button>
         </div>
+      )}
+      {refreshed && (
+        <p className="sr-only" aria-live="polite">
+          Showing picks {from + 1}–{from + shown.length} of {picks.length}
+        </p>
       )}
       <ul className={GRID}>
         {shown.map((pick) => (
