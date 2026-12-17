@@ -183,8 +183,12 @@ describe("Activity feed page", () => {
     jest.mocked(getHomeHero).mockReturnValue(new Promise(() => {}));
 
     const { chatsSlot } = await renderPage();
-    const panel = await stream(chatsSlot);
+    const Chats = chatsSlot.props.children.type as (p: unknown) => unknown;
+    const panel = Chats(chatsSlot.props.children.props) as ReactElement<{
+      askHref: unknown;
+    }>;
 
+    expect(panel).not.toBeInstanceOf(Promise);
     expect(panel.props.askHref).toBeInstanceOf(Promise);
   });
 

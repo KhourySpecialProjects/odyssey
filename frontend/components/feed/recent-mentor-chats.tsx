@@ -15,7 +15,7 @@ import {
 const RECENT = 3;
 const MENTOR_CHATS_HREF = "/home/mentor-chats";
 const linkCls =
-  "rounded font-medium text-[#287697] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287697] dark:text-[#4AABCF]";
+  "rounded font-medium text-accent-text underline hover:text-accent-text-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus";
 
 /** One Mentor chat: title, where it started and a link back in. */
 export function MentorChatRow({ chat: c }: { chat: MentorChatSummary }) {

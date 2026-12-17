@@ -44,6 +44,7 @@ export function HomeTabs({
           value: "activity",
           label: "Activity",
           count: unread || undefined,
+          countLabel: "unread",
           content: activity,
         },
         { value: "mentor-chats", label: "Mentor chats", content: mentorChats },

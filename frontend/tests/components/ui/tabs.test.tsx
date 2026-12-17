@@ -33,6 +33,24 @@ describe("Tabs", () => {
     expect(screen.getByRole("tab", { name: "Alpha 3" })).toBeInTheDocument();
   });
 
+  it("reads the count label after the count", () => {
+    render(
+      <Tabs
+        aria-label="Sections"
+        items={[
+          {
+            value: "a",
+            label: "Alpha",
+            count: 4,
+            countLabel: "unread",
+            content: null,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("tab", { name: /4 unread/ })).toBeInTheDocument();
+  });
+
   it("switches on click and unmounts inactive panels", async () => {
     const user = userEvent.setup();
     render(<Tabs aria-label="Sections" items={items} />);

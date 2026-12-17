@@ -9,6 +9,8 @@ export type TabItem = {
   value: string;
   label: React.ReactNode;
   count?: number;
+  /** Read after the count by screen readers, e.g. "unread" */
+  countLabel?: string;
   disabled?: boolean;
 };
 
@@ -26,11 +28,12 @@ function clearPointerFocus(e: React.SyntheticEvent<HTMLElement>) {
   delete e.currentTarget.dataset.pointerFocus;
 }
 
-function Count({ count }: { count?: number }) {
+function Count({ count, countLabel }: { count?: number; countLabel?: string }) {
   if (count === undefined) return null;
   return (
     <span className="bg-muted text-muted group-data-[state=active]:bg-accent-soft group-data-[state=active]:text-accent-strong group-aria-[current=page]:bg-accent-soft group-aria-[current=page]:text-accent-strong rounded-full px-2 text-xs">
       {count}
+      {countLabel && <span className="sr-only"> {countLabel}</span>}
     </span>
   );
 }
@@ -79,7 +82,7 @@ export function Tabs({
             onBlur={clearPointerFocus}
           >
             {item.label}
-            <Count count={item.count} />
+            <Count count={item.count} countLabel={item.countLabel} />
           </TabsPrimitive.Trigger>
         ))}
       </TabsPrimitive.List>
@@ -120,7 +123,7 @@ export function TabLinks({
           className={cn(tabClass, activeClass)}
         >
           {item.label}
-          <Count count={item.count} />
+          <Count count={item.count} countLabel={item.countLabel} />
         </Link>
       ))}
     </nav>

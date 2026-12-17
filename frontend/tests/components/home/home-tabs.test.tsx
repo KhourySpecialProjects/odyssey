@@ -63,7 +63,9 @@ describe("HomeTabs", () => {
   it("shows the unread count on Activity only", () => {
     jest.mocked(useFeedUnreadCount).mockReturnValue(4);
     show();
-    expect(screen.getByRole("tab", { name: "Activity 4" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /4 unread/ })).toHaveTextContent(
+      "Activity",
+    );
     expect(screen.getByRole("tab", { name: "For you" })).toBeInTheDocument();
     expect(useFeedUnreadCount).toHaveBeenCalledWith(7);
   });
