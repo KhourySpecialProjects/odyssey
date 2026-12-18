@@ -53,72 +53,19 @@ export const OVERVIEW = {
   ],
   pillars: [
     {
-      title: "Get content published faster",
-      body: "Reviewing a droplet was slow, and every reviewer judged it differently. The Scorecard, comment threads and pre-publish checks give authors and reviewers one shared structure. Authors catch problems before they submit, and talk directly with their reviewer to create the best possible droplet.",
-      sections: ["review"],
-    },
-    {
       title: "Keep students coming back",
       body: "Most students opened Odyssey to complete an assignment. AI Mentor and notes help them learn more from each droplet. Streaks, badges, and reminders give them a reason to return. Recommendations help learners find the content they are actually interested in.",
       sections: ["mentor", "notes", "streaks"],
+    },
+    {
+      title: "Get content published faster",
+      body: "Reviewing a droplet was slow, and every reviewer judged it differently. The Scorecard, comment threads and pre-publish checks give authors and reviewers one shared structure. Authors catch problems before they submit, and talk directly with their reviewer to create the best possible droplet.",
+      sections: ["review"],
     },
   ] satisfies Pillar[],
 };
 
 export const HIGHLIGHTS: Highlight[] = [
-  {
-    id: "review",
-    label: "Review",
-    tone: "cov-professional-knowledge",
-    audience: "For creators and reviewers",
-    title: "Review and publishing",
-    lede: "Before V3, reviewers had to send all their feedback in one big chunk. Now the review process has been heavily streamlined with more support for both reviewers and content creators.",
-    parts: [
-      {
-        title: "Scorecard and Score with AI",
-        points: [
-          "Score each lesson and the whole droplet on five criteria: tone, style, flow, scaffolding and quality.",
-          "AI reads through every lesson and grades for each of the five criteria, highlighting evidence for every problem it found.",
-          "Comment on a whole block or only on a few words.",
-        ],
-        shot: {
-          src: "/whats-new/review-scorecard.webp",
-          alt: "A draft in review with the Scorecard open beside it. Each lesson has a row of score circles, the AI suggestions are waiting to be confirmed, and one comment on the description is pending.",
-          width: 1600,
-          height: 1300,
-        },
-      },
-      {
-        title: "Review comment threads",
-        points: [
-          "A reviewer can leave feedback directly on any part of a droplet. Now content creators know exactly where adjustments need to be made.",
-          "Authors reply to each comment in a thread, and the reviewer can reply back. Replies stay open while the draft is back in review.",
-          "Threads check for new replies every 30 seconds and when you come back to the tab, so there's no need to reload.",
-        ],
-        shot: {
-          src: "/whats-new/review-threads.webp",
-          alt: "An author's draft with the reviewer's feedback. Comment 1 on the description is open as a thread: the reviewer's comment, the author's reply, and a newer reply from the reviewer marked New.",
-          width: 1600,
-          height: 1300,
-        },
-      },
-      {
-        title: "Pre-publish checks",
-        points: [
-          "23 checks across content, structure, and media and accessibility.",
-          "They catch spelling, lowercase headings, repeated paragraphs, vague link text, missing objectives, and images, videos, links or datasets that don't load.",
-          "Go to lesson opens the exact spot that was flagged. Dismiss a flag for everyone, with Undo.",
-          "Results and dismissals carry over when you publish an edit.",
-        ],
-        shot: {
-          src: "/whats-new/review-checks.webp",
-          alt: "Pre-publish checks for a draft: 17 passed and 6 need attention, grouped into content, structure, and media and accessibility.",
-          width: 1600,
-          height: 1300,
-        },
-      },
-    ],
-  },
   {
     id: "mentor",
     label: "AI Mentor",
@@ -198,6 +145,59 @@ export const HIGHLIGHTS: Highlight[] = [
       },
     ],
   },
+  {
+    id: "review",
+    label: "Review",
+    tone: "cov-professional-knowledge",
+    audience: "For creators and reviewers",
+    title: "Review and publishing",
+    lede: "Before V3, reviewers had to send all their feedback in one big chunk. Now the review process has been heavily streamlined with more support for both reviewers and content creators.",
+    parts: [
+      {
+        title: "Scorecard and Score with AI",
+        points: [
+          "Score each lesson and the whole droplet on five criteria: tone, style, flow, scaffolding and quality.",
+          "AI reads through every lesson and grades for each of the five criteria, highlighting evidence for every problem it found.",
+          "Comment on a whole block or only on a few words.",
+        ],
+        shot: {
+          src: "/whats-new/review-scorecard.webp",
+          alt: "A draft in review with the Scorecard open beside it. Each lesson has a row of score circles, the AI suggestions are waiting to be confirmed, and one comment on the description is pending.",
+          width: 1600,
+          height: 1300,
+        },
+      },
+      {
+        title: "Review comment threads",
+        points: [
+          "A reviewer can leave feedback directly on any part of a droplet. Now content creators know exactly where adjustments need to be made.",
+          "Authors reply to each comment in a thread, and the reviewer can reply back. Replies stay open while the draft is back in review.",
+          "Threads check for new replies every 30 seconds and when you come back to the tab, so there's no need to reload.",
+        ],
+        shot: {
+          src: "/whats-new/review-threads.webp",
+          alt: "An author's draft with the reviewer's feedback. Comment 1 on the description is open as a thread: the reviewer's comment, the author's reply, and a newer reply from the reviewer marked New.",
+          width: 1600,
+          height: 1300,
+        },
+      },
+      {
+        title: "Pre-publish checks",
+        points: [
+          "23 checks across content, structure, and media and accessibility.",
+          "They catch spelling, lowercase headings, repeated paragraphs, vague link text, missing objectives, and images, videos, links or datasets that don't load.",
+          "Go to lesson opens the exact spot that was flagged. Dismiss a flag for everyone, with Undo.",
+          "Results and dismissals carry over when you publish an edit.",
+        ],
+        shot: {
+          src: "/whats-new/review-checks.webp",
+          alt: "Pre-publish checks for a draft: 17 passed and 6 need attention, grouped into content, structure, and media and accessibility.",
+          width: 1600,
+          height: 1300,
+        },
+      },
+    ],
+  },
 ];
 
 export const AREAS: Area[] = [
@@ -211,19 +211,6 @@ export const AREAS: Area[] = [
       "A notification bell with your unread count, and ⌘K search from anywhere.",
       "Explore has one filter bar with counts. Filters stay in the address bar, so you can share a search.",
       "Every card has a sea-chart cover. The boat moves as you progress, and a flag goes up when you finish.",
-    ],
-  },
-  {
-    title: "Reviewing and publishing",
-    items: [
-      "Submit a draft for review and withdraw it if you need to. The draft is read-only for its author while it's in review.",
-      "Authors see reviewer comments inside the lesson they're editing, with counts on the Overview and in the sidebar.",
-      "Nobody can review their own droplet, and Request changes needs a note.",
-      "Approve shows what goes live and warns about lessons you haven't opened.",
-      "Publishing an edit keeps every student's progress.",
-      "Older droplets can be edited and copied again.",
-      "System admins can edit the Score with AI prompt, with a live preview.",
-      "Score with AI has monthly and per-run spending caps.",
     ],
   },
   {
@@ -269,18 +256,6 @@ export const AREAS: Area[] = [
     ],
   },
   {
-    title: "Creating droplets",
-    items: [
-      "New droplet opens a dialog that asks for the type first.",
-      "Your drafts are a table with a status filter, and each row opens its draft.",
-      "The draft shows whether it's saved, with Retry if a save fails.",
-      "Delete a draft you created.",
-      "Paste a list of learning objectives and get one per line.",
-      "Info icons explain Type and Focus area.",
-      "Tags can include symbols such as parentheses.",
-    ],
-  },
-  {
     title: "Accessibility and design",
     items: [
       "One set of colours, type sizes and components across the app, in light and dark mode.",
@@ -296,6 +271,31 @@ export const AREAS: Area[] = [
       "Northeastern sign-in no longer loops back to the login page.",
       "Settings has your learning interests and the Mentor personalization switch.",
       "Changing your time zone works again.",
+    ],
+  },
+  {
+    title: "Creating droplets",
+    items: [
+      "New droplet opens a dialog that asks for the type first.",
+      "Your drafts are a table with a status filter, and each row opens its draft.",
+      "The draft shows whether it's saved, with Retry if a save fails.",
+      "Delete a draft you created.",
+      "Paste a list of learning objectives and get one per line.",
+      "Info icons explain Type and Focus area.",
+      "Tags can include symbols such as parentheses.",
+    ],
+  },
+  {
+    title: "Reviewing and publishing",
+    items: [
+      "Submit a draft for review and withdraw it if you need to. The draft is read-only for its author while it's in review.",
+      "Authors see reviewer comments inside the lesson they're editing, with counts on the Overview and in the sidebar.",
+      "Nobody can review their own droplet, and Request changes needs a note.",
+      "Approve shows what goes live and warns about lessons you haven't opened.",
+      "Publishing an edit keeps every student's progress.",
+      "Older droplets can be edited and copied again.",
+      "System admins can edit the Score with AI prompt, with a live preview.",
+      "Score with AI has monthly and per-run spending caps.",
     ],
   },
   {
