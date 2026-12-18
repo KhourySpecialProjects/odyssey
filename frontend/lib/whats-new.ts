@@ -48,18 +48,18 @@ export interface Pillar {
 export const OVERVIEW = {
   title: "Why we built V3",
   paragraphs: [
-    "Odyssey V1 set the foundation, and V2 made it easier to create droplets. Going into V3, two problems stood out. Droplets got stuck in review, so fewer of them reached students. And students stopped coming back once their class ended.",
-    "So V3 followed one plan: first get content published, then give learners reasons to come back. Along the way, pages got faster and dozens of bugs were fixed.",
+    "Odyssey is a micro-learning platform built for Northeastern students to learn a variety of topics outside of the classroom. Before V3, Odyssey had the systems for students and faculty to create content and engage with it.",
+    "However, there were 2 clear problems. Many students stopped using Odyssey once CS1200 ended, and a lot of content got stuck in review because of how slow the pipeline was. V3 fixes these problems.",
   ],
   pillars: [
     {
       title: "Get content published faster",
-      body: "Reviewing a droplet was slow, and every reviewer judged it differently. The Scorecard, comment threads and pre-publish checks give authors and reviewers one shared structure. Authors catch problems before they submit, and talk through the rest with their reviewer in place.",
+      body: "Reviewing a droplet was slow, and every reviewer judged it differently. The Scorecard, comment threads and pre-publish checks give authors and reviewers one shared structure. Authors catch problems before they submit, and talk directly with their reviewer to create the best possible droplet.",
       sections: ["review"],
     },
     {
       title: "Keep students coming back",
-      body: "Most students opened Odyssey for a course and left when it ended. AI Mentor and notes help them learn more from each droplet. Streaks, badges, reminders and recommendations give them a reason to return, and something to take next.",
+      body: "Most students opened Odyssey to complete an assignment. AI Mentor and notes help them learn more from each droplet. Streaks, badges, and reminders give them a reason to return. Recommendations help learners find the content they are actually interested in.",
       sections: ["mentor", "notes", "streaks"],
     },
   ] satisfies Pillar[],
@@ -72,14 +72,14 @@ export const HIGHLIGHTS: Highlight[] = [
     tone: "cov-professional-knowledge",
     audience: "For creators and reviewers",
     title: "Review and publishing",
-    lede: "Reviewers score every lesson in a Scorecard and AI can suggest those scores. Authors answer comments in threads and run pre-publish checks before they submit.",
+    lede: "Before V3, reviewers had to send all their feedback in one big chunk. Now the review process has been heavily streamlined with more support for both reviewers and content creators.",
     parts: [
       {
         title: "Scorecard and Score with AI",
         points: [
           "Score each lesson and the whole droplet on five criteria: tone, style, flow, scaffolding and quality.",
-          "Score with AI suggests every score and points to the passages behind it. You confirm each one before the author sees it.",
-          "Comment on a whole block or on a few words.",
+          "AI reads through every lesson and grades for each of the five criteria, highlighting evidence for every problem it found.",
+          "Comment on a whole block or only on a few words.",
         ],
         shot: {
           src: "/whats-new/review-scorecard.webp",
@@ -91,8 +91,8 @@ export const HIGHLIGHTS: Highlight[] = [
       {
         title: "Review comment threads",
         points: [
+          "A reviewer can leave feedback directly on any part of a droplet. Now content creators know exactly where adjustments need to be made.",
           "Authors reply to each comment in a thread, and the reviewer can reply back. Replies stay open while the draft is back in review.",
-          "Replies read like a chat. Press Enter to send, and edit or delete your own.",
           "Threads check for new replies every 30 seconds and when you come back to the tab, so there's no need to reload.",
         ],
         shot: {
@@ -105,7 +105,7 @@ export const HIGHLIGHTS: Highlight[] = [
       {
         title: "Pre-publish checks",
         points: [
-          "23 checks across content, structure, and media and accessibility, ready to run before you submit.",
+          "23 checks across content, structure, and media and accessibility.",
           "They catch spelling, lowercase headings, repeated paragraphs, vague link text, missing objectives, and images, videos, links or datasets that don't load.",
           "Go to lesson opens the exact spot that was flagged. Dismiss a flag for everyone, with Undo.",
           "Results and dismissals carry over when you publish an edit.",
@@ -125,8 +125,8 @@ export const HIGHLIGHTS: Highlight[] = [
     tone: "cov-technical-skill",
     audience: "For students",
     title: "AI Mentor",
-    lede: "Ask a question about the lesson you're reading. Mentor answers from Odyssey's lessons and shows where each answer came from.",
-    note: "Mentor appears in lessons once it's turned on for your course.",
+    lede: "Mentor is an agent that knows about how you use Odyssey such as the droplets you completed. Mentor will give you curated tips and hints to help you maximize your learning.",
+    // note: "Mentor appears in lessons once it's turned on for your course.",
     parts: [
       {
         points: [
@@ -134,7 +134,7 @@ export const HIGHLIGHTS: Highlight[] = [
           "Select any text in a lesson and choose Explain.",
           "Picked a wrong quiz answer? Explain my answer gives you a hint, not the answer.",
           "Answers link to the passages they came from.",
-          "Copy an answer, save it to your notes, or vote it up or down.",
+          "Copy an answer, save it to your notes, or vote it up or down to help improve Mentor.",
           "Your chats are saved. Pick one up in any lesson, or find them all under Mentor chats on Home.",
           "With personalization on, Mentor takes into account the droplets you've finished and the quiz questions you missed. You can turn it off in Settings.",
           "Mentor never sends your name, email or grades.",
@@ -154,7 +154,7 @@ export const HIGHLIGHTS: Highlight[] = [
     tone: "cov-personal-skill",
     audience: "For students",
     title: "Notes and highlights",
-    lede: "Notes and Mentor share one panel beside the lesson, and highlight mode saves a highlight the moment you select text.",
+    lede: "Notes has received a glow-up in V3. The Notes and Mentor can be found in the same panel and now there is a highlighting mode for quick, easy highlights.",
     parts: [
       {
         points: [
@@ -179,7 +179,7 @@ export const HIGHLIGHTS: Highlight[] = [
     tone: "cov-professional-skill",
     audience: "For students",
     title: "Streaks, badges and reminders",
-    lede: "More incentives to come back: a daily streak, a badge for droplets you finish, and a reminder when progress stalls.",
+    lede: "More incentives to come back to Odyssey. Collect all the badges Odyssey has to offer and push your streak to the limit!",
     parts: [
       {
         points: [
