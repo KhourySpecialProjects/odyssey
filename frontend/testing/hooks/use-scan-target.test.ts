@@ -16,7 +16,8 @@ class FakeHighlight {
 }
 const highlights = new Map<string, FakeHighlight>();
 const scrollIntoView = jest.fn();
-const animate = jest.fn();
+const cancel = jest.fn();
+const animate = jest.fn(() => ({ cancel }));
 
 const lit = () =>
   (highlights.get(SCAN_HIGHLIGHT)?.ranges ?? []).map((r) => r.toString());
@@ -31,6 +32,7 @@ const editor = (html: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  animate.mockImplementation(() => ({ cancel }));
   jest.useRealTimers();
   highlights.clear();
   Object.assign(CSS, { highlights });
@@ -50,21 +52,22 @@ afterAll(() => {
 });
 
 describe("useScanTarget (ODY-913)", () => {
-  it("scrolls to the block, flashes it and highlights its words there only", () => {
+  it("scrolls to the block's words and highlights them there only, with no block mark", () => {
     document.body.innerHTML =
       editorBlock("a", "We recieve the file.") +
       editorBlock("b", "We recieve <b>untill</b> noon, recieved untill-ish.");
-    go("?block=b&words=recieve%2Cuntill");
+    go("?block=b&words=recieve&words=untill");
 
     renderHook(() => useScanTarget());
 
-    const content = document.querySelector('[data-id="b"] .bn-block-content');
     expect(scrollIntoView).toHaveBeenCalledWith({
       block: "center",
       behavior: "smooth",
     });
-    expect(scrollIntoView.mock.contexts[0]).toBe(content);
-    expect(animate).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      document.querySelector('[data-id="b"] p'),
+    );
+    expect(animate).not.toHaveBeenCalled();
     // Whole words: not "recieved" or "untill-ish"
     expect(lit()).toEqual(["recieve", "untill"]);
     expect(window.location.search).toBe("");
@@ -77,7 +80,7 @@ describe("useScanTarget (ODY-913)", () => {
         editorBlock("p", "Frist again") +
         editorBlock("l3", "Frist later list", "bulletListItem"),
     );
-    go("?block=l1&words=Frist%2CSecnd");
+    go("?block=l1&words=Frist&words=Secnd");
 
     renderHook(() => useScanTarget());
 
@@ -98,14 +101,83 @@ describe("useScanTarget (ODY-913)", () => {
     expect(lit()).toEqual(["Teh"]);
   });
 
-  it("only scrolls for a flag with no words", () => {
+  it.each([
+    ["no words", "?block=a"],
+    ["words that aren't found", "?block=a&words=Nope"],
+  ])("marks the block, until a click or key, for %s", (_n, search) => {
     document.body.innerHTML = editorBlock("a", "Some text");
-    go("?block=a");
+    go(search);
 
     renderHook(() => useScanTarget());
 
     expect(scrollIntoView).toHaveBeenCalled();
     expect(highlights.size).toBe(0);
+    expect(animate).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ fill: "forwards", duration: 300 }),
+    );
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it.each(["pointerdown", "keydown"])(
+    "clears the block mark on the first %s, once",
+    (type) => {
+      document.body.innerHTML = editorBlock("a", "Some text");
+      go("?block=a");
+      renderHook(() => useScanTarget());
+
+      document.dispatchEvent(new Event(type));
+      document.dispatchEvent(new Event(type));
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("marks the block without a fade under reduced motion", () => {
+    (window.matchMedia as jest.Mock).mockImplementation(() => ({
+      matches: true,
+    }));
+    document.body.innerHTML = editorBlock("a", "Some text");
+    go("?block=a");
+
+    renderHook(() => useScanTarget());
+
+    expect(animate).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ duration: 0, fill: "forwards" }),
+    );
+  });
+
+  it("finds a lesson flag's sentence in any block and scrolls to it", () => {
+    document.body.innerHTML = editor(
+      editorBlock("a", "One short.") +
+        editorBlock("b", "Two short.") +
+        editorBlock("c", "A very long sentence here. Tail."),
+    );
+    go("?block=lesson&words=A%20very%20long%20sentence%20here.");
+
+    renderHook(() => useScanTarget());
+
+    expect(lit()).toEqual(["A very long sentence here."]);
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      document.querySelector('[data-id="c"] p'),
+    );
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("marks the lesson title when no lesson sentence is found", () => {
+    document.body.innerHTML =
+      `<h1 data-lesson-title>Basics</h1>` + editorBlock("a", "Short.");
+    go("?block=lesson&words=Gone.");
+
+    renderHook(() => useScanTarget());
+
+    expect(animate.mock.contexts[0]).toBe(
+      document.querySelector("[data-lesson-title]"),
+    );
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      document.querySelector("[data-lesson-title]"),
+    );
   });
 
   it("waits for the editor to mount", () => {
@@ -137,7 +209,7 @@ describe("useScanTarget (ODY-913)", () => {
 
   it("drops a word's highlight once it's fixed, and keeps the rest", async () => {
     document.body.innerHTML = editorBlock("a", "We recieve it untill noon.");
-    go("?block=a&words=recieve%2Cuntill");
+    go("?block=a&words=recieve&words=untill");
     renderHook(() => useScanTarget());
     expect(lit()).toEqual(["recieve", "untill"]);
 
@@ -159,7 +231,18 @@ describe("useScanTarget (ODY-913)", () => {
     expect(highlights.has(SCAN_HIGHLIGHT)).toBe(false);
   });
 
-  it("still scrolls, without motion or highlight, where neither is available", () => {
+  it("removes the block mark and its listeners when the lesson page closes", () => {
+    document.body.innerHTML = editorBlock("a", "Some text");
+    go("?block=a");
+    const { unmount } = renderHook(() => useScanTarget());
+
+    unmount();
+    document.dispatchEvent(new Event("pointerdown"));
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("still scrolls, without a highlight, where it isn't available", () => {
     delete (CSS as { highlights?: unknown }).highlights;
     (window.matchMedia as jest.Mock).mockImplementation(() => ({
       matches: true,
@@ -173,7 +256,10 @@ describe("useScanTarget (ODY-913)", () => {
       block: "center",
       behavior: "auto",
     });
-    expect(animate).not.toHaveBeenCalled();
+    expect(animate).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ duration: 0 }),
+    );
   });
 
   it("does nothing without a target in the URL", () => {
@@ -186,13 +272,27 @@ describe("useScanTarget (ODY-913)", () => {
 });
 
 describe("wordRanges", () => {
-  it("matches case-sensitively and escapes the words", () => {
+  it.each([
+    ["case and escaping", "Teh teh a.b axb", ["Teh", "a.b"], ["Teh", "a.b"]],
+    [
+      "a phrase across inline tags",
+      "the <b>the</b> end",
+      ["the the"],
+      ["the the"],
+    ],
+    [
+      "extra whitespace",
+      "do a sanity  check",
+      ["sanity check"],
+      ["sanity  check"],
+    ],
+    ["a bracket token", "Call it (twice.", ["(twice."], ["(twice."]],
+    ["whole words only", "recieved recieve", ["recieve"], ["recieve"]],
+    ["a blank word", "anything", [" "], []],
+  ])("matches %s", (_n, html, words, expected) => {
     const root = document.createElement("p");
-    root.textContent = "Teh teh a.b axb";
+    root.innerHTML = html;
 
-    expect(wordRanges([root], ["Teh", "a.b"]).map(String)).toEqual([
-      "Teh",
-      "a.b",
-    ]);
+    expect(wordRanges([root], words).map(String)).toEqual(expected);
   });
 });

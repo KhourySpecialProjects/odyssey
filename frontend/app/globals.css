@@ -494,8 +494,8 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
   background-color: var(--rc-draft);
   border-bottom: 2px solid var(--rc-accent);
 }
-/* A scan's spelling flag, opened from the scan page (ODY-913, hooks/use-scan-target.ts) */
-::highlight(scan-spelling) {
+/* The exact text of a scan flag, opened from the scan page (ODY-913, hooks/use-scan-target.ts) */
+::highlight(scan-flag) {
   background-color: #fef3c7;
   text-decoration: underline wavy #d97706;
   text-decoration-thickness: 1.5px;
