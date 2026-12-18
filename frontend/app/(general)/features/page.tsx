@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import {
   AREAS,
   HIGHLIGHTS,
+  OVERVIEW,
   RELEASE,
   type Highlight,
   type Shot,
@@ -85,6 +86,56 @@ function HighlightSection({ h, first }: { h: Highlight; first: boolean }) {
   );
 }
 
+/** The release's why: the two problems V3 set out to solve, and a pillar for each. */
+function Overview() {
+  const titles = new Map(HIGHLIGHTS.map((h) => [h.id, h.title]));
+  return (
+    <section
+      id="why-v3"
+      aria-labelledby="why-v3-title"
+      className="scroll-mt-24 border-t py-14 md:py-20"
+    >
+      <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
+        <div className="max-w-measure lg:col-span-5">
+          <h2
+            id="why-v3-title"
+            className="text-title-sm text-ink md:text-title font-semibold tracking-tight"
+          >
+            {OVERVIEW.title}
+          </h2>
+          {OVERVIEW.paragraphs.map((p) => (
+            <p key={p} className="text-card text-muted mt-4">
+              {p}
+            </p>
+          ))}
+        </div>
+        <div className="grid gap-10 sm:grid-cols-2 lg:col-span-7">
+          {OVERVIEW.pillars.map((pillar) => (
+            <div key={pillar.title} className="border-accent border-t-2 pt-5">
+              <h3 className="text-section text-ink font-semibold">
+                {pillar.title}
+              </h3>
+              <p className="text-body text-fg mt-3">{pillar.body}</p>
+              <ul className="text-ui mt-4 space-y-1">
+                {pillar.sections.map((id) => (
+                  <li key={id}>
+                    <a
+                      href={`#${id}`}
+                      className="text-accent-text focus-visible:outline-focus rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {titles.get(id)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function WhatsNewPage() {
   return (
     <div className="bg-canvas flex-grow">
@@ -104,6 +155,7 @@ export default function WhatsNewPage() {
       </header>
 
       <div className={SHELL}>
+        <Overview />
         {HIGHLIGHTS.map((h, i) => (
           <HighlightSection key={h.id} h={h} first={i === 0} />
         ))}

@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import sharp from "sharp";
 import { CHAIN_MAX } from "@/lib/cover-art";
-import { AREAS, HIGHLIGHTS } from "@/lib/whats-new";
+import { AREAS, HIGHLIGHTS, OVERVIEW } from "@/lib/whats-new";
 
 const PUBLIC = path.join(__dirname, "../../public");
 const shots = HIGHLIGHTS.flatMap((h) => h.parts.map((p) => p.shot));
@@ -25,6 +25,11 @@ describe("What's new page content", () => {
       expect(shot.alt.length).toBeGreaterThan(20);
     },
   );
+
+  it("links every highlight from exactly one overview pillar", () => {
+    const linked = OVERVIEW.pillars.flatMap((p) => p.sections);
+    expect(linked.sort()).toEqual(HIGHLIGHTS.map((h) => h.id).sort());
+  });
 
   it("lists no item twice", () => {
     const items = [
