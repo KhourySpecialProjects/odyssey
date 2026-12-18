@@ -6,26 +6,30 @@ The frontend uses Next.js 15 App Router with route groups that organize pages by
 
 ```
 app/
-├── (general)/          Dashboard, explore, feed, admin, settings, friends
+├── (general)/          Home, explore, admin, review, settings and the public pages
+│   ├── home/           Signed-in home: My Feed, plus droplets, playlists, voyages, badges, favorited, mentor-chats, archived
+│   ├── dashboard/      Redirects to /home/... (old links), as do feed/ and /activity
 │   ├── admin/          Admin panel (System Admin only, gated in admin/layout.tsx)
-│   ├── dashboard/      User's enrolled droplets, progress, due dates
-│   ├── explore/        Browse/search all published droplets and playlists
-│   ├── feed/           Announcements (friend, system, group, kudos, etc.)
-│   ├── settings/       User preferences, privacy, time zone
-│   └── friends/        Friend list, requests, blocked users
-├── (droplets)/         Droplet viewing — /d/[slug]
-│   └── d/[slug]/       Individual droplet with lessons, notes, highlights
-├── (playlists)/        Playlist viewing — /p/[slug]
-│   └── p/[slug]/       Curated droplet collections
-├── (creation)/         Content creation — /new/
-│   └── new/            Create droplet, playlist, or group
-├── (editing)/          Draft editing — /draft/
-│   └── draft/          Edit unpublished content
-├── (groups)/           Group pages — /g/[slug]
-│   └── g/[slug]/       Study groups with members, assigned content, due dates
+│   ├── explore/        Browse/search published droplets, playlists and voyages
+│   ├── review/         Review queue (Content Editor, System Admin)
+│   ├── my-content/     A creator's own content
+│   ├── settings/       Preferences, privacy, time zone; friends/ and notes/ subpages
+│   ├── docs/           Public docs site ([[...slug]], from content/docs via lib/docs)
+│   ├── features/       "What's new" page
+│   └── prof/[username]/, auth/login/, about/, faculty/, creation-request/, …
+├── (droplets)/         /d/[slug], its [lessonSlug] pages and recap/
+├── (presentation)/     /d/[slug]/present
+├── (playlists)/        /p/[slug]
+├── (voyages)/          /v/[slug]
+├── (creation)/         /new/droplet, /new/playlist, /new/voyage
+├── (editing)/          /draft/d|p|v/[slug]: drafts, review, pre-publish checks
+├── (groups)/           /g/[slug], /g/dashboard, /g/due-dates, /g/management
 └── api/
-    ├── auth/[...nextauth]/   NextAuth route handler
-    └── user-activity/        Activity tracking endpoint
+    ├── auth/[...nextauth]/      NextAuth route handler
+    ├── mentor/                  Mentor answers (see "Mentor route")
+    ├── run-code/                Code runner (Judge0 or Piston)
+    ├── dev/reminders/           Dev-only reminder clock
+    └── user-activity/[userId]/  Activity tracking endpoint (System Admin)
 ```
 
 Route groups (parenthesized names) share layouts without affecting the URL path. Each group can have its own `layout.tsx` with group-specific chrome (navigation, sidebars).
@@ -35,25 +39,29 @@ Route groups (parenthesized names) share layouts without affecting the URL path.
 ```
 components/
 ├── admin/        Admin panel: user management, content moderation, analytics
-├── dashboard/    Dashboard tiles, progress bars, enrollment cards
-├── droplets/     Droplet display: lesson viewer, completion tracking, rating
-├── explore/      Search bar, filter sidebar, droplet/playlist grid
-├── feed/         Announcement cards by type, feed layout
-├── new/          Creation forms: droplet wizard, playlist builder, group setup
-├── playlists/    Playlist cards, enrollment flow, droplet ordering
-├── shared/       Cross-cutting: header, footer, sidebar, modals, toasts
-└── ui/           38+ reusable primitives (buttons, inputs, cards, dialogs, etc.)
+├── app-sidebar/  Left sidebar on every signed-in page (ODY-1052)
+├── header/       Top bar, search, notification bell (see "Top bar")
+├── home/         /home hero, tabs and side panels
+├── dashboard/    Enrolled, favorited and archived grids under /home
+├── droplets/     Droplet display: lesson viewer, completion, rating, Mentor sidebar
+├── draft/        Draft editor, review comments, Scorecard panel, pre-publish checks
+├── explore/      Search, filters, droplet/playlist/voyage grids
+├── feed/         My Feed: announcement cards, reminders
+├── badges/, streaks/, recommendations/, onboarding/, voyages/, group/
+├── shared/       Access and creation-request managers, selectors
+└── ui/           ~50 reusable primitives (buttons, inputs, cards, dialogs, etc.)
 ```
 
 The `ui/` directory contains design system primitives. Many are Radix UI-based with Tailwind styling. New UI components go here; feature-specific components go in their domain directory.
 
 ### Top bar (ODY-1001)
 
-- `components/header/`: `HeaderWrapper` (server) reads the user, streak and, for reviewers only, `getReviewQueueCount()` (`lib/requests/review-queue.ts`, server-only, `CACHE_TAGS.droplets`), then renders the client `Header`.
-- It follows the Figma "Top bar" (Odyssey UI Redesign file): a 64px bar on the 1200px column, nav items with a 2px teal underline when current, a 240px search field with a `/` hint, and a 32px initials avatar.
+- `components/header/`: `HeaderWrapper` (server) reads the user, streak and, for reviewers only, `getReviewQueueCount()` (`lib/requests/review-queue.ts`, server-only, `CACHE_TAGS.droplets`), then renders the client `Header`. `NotificationBell` (ODY-1028) shows the My Feed unread count and opens a panel of unread notifications.
+- It follows the Figma "Top bar" (Odyssey UI Redesign file): a full-width 64px bar, nav items with a 2px teal underline when current, a 240px search field with a `/` hint, and a 32px initials avatar.
 - The links come from `config/general.ts` `mainNav`: Home → `/home` (old `/activity` links redirect there, `next.config.mjs`), Explore, Groups and Create for everyone (Create → `/creation-request` for people who can't create yet), Review for editors, Admin for system admins. `NavItem.menu` lists a section's existing pages, opened from the arrow beside its link (`SectionMenu` in `nav-links.tsx`); the label itself stays a link. `NavItem.activePrefix` marks a link current beyond its href (Groups on `/g/...`); the current link gets `aria-current="page"`.
 - Below `lg` the links move into the slide-out `Sheet` with Profile, Friends and Keyboard shortcuts. `HeaderSearch` opens on ⌘K/Ctrl+K or `/` (not while typing), searches `/explore?q=`, and on Explore focuses the page's own `input[type="search"]` instead.
 - On lesson pages (`isLessonPath`) below `md`, `useHideOnScroll` slides the bar away on scroll down; `motion-reduce:transition-none` makes it instant. The feed measures the bar with `.sticky.top-0.z-50`, so keep those classes.
+- Below the bar, `app/layout.tsx` wraps `<main>` in `AppSidebarFrame` (`components/app-sidebar/`, ODY-1052): signed-in users with an account get the left sidebar, its collapsed state kept in a cookie.
 
 ## Key Libraries and Their Roles
 
@@ -62,7 +70,7 @@ The `ui/` directory contains design system primitives. Many are Radix UI-based w
 - **Radix UI** — Accessible, unstyled component primitives (dialogs, dropdowns, tabs, etc.)
 - **Mantine** — Used selectively for specific components (not the primary UI library)
 - **Tailwind v3.4** — All styling. Config in `tailwind.config.ts`. Use `cn()` for conditional classes.
-- **Lucide React** — Icon library
+- **Lucide React** and **Tabler Icons** (`@tabler/icons-react`) — Icon libraries
 
 **Rich Text / Content Editing:**
 
@@ -73,7 +81,7 @@ The `ui/` directory contains design system primitives. Many are Radix UI-based w
 **State Management:**
 
 - **Zustand** — Client-side state (stores in `frontend/stores/`)
-- **nuqs** — URL search params as state (used in explore page for filters/sorting)
+- **nuqs** — URL search params as state (the `/my-content` toolbar and presentation slides; Explore uses `useSearchParams` directly)
 - **React `cache()`** — Per-request deduplication for server components (see `lib/requests/cached.ts`)
 
 **Validation:**
@@ -86,11 +94,11 @@ The `ui/` directory contains design system primitives. Many are Radix UI-based w
 
 **Fonts:**
 
-- **Lato** — Primary font loaded via Google Fonts in the root layout.
+- **Inter** — Primary font, loaded with `next/font/google` in the root layout.
 
 ## Auth Flow
 
-Authentication uses NextAuth with two providers: Azure AD (Northeastern SSO) and GitHub OAuth.
+Authentication uses NextAuth with two providers: Azure AD (Northeastern SSO) and GitHub OAuth. A third, test-only credentials provider (`e2e-test`, `lib/auth/test-signin.ts`, ODY-979) is added only with `E2E_TEST_SIGNIN=1` and all-local URLs.
 
 1. User clicks sign in → redirected to Azure AD or GitHub
 2. `signIn` callback (`lib/auth/options.ts`) checks the user's email exists in the `authorized-users` Strapi collection. If not found, sign-in is rejected.
@@ -128,11 +136,11 @@ Next.js 15 defaults to Server Components. Follow these rules:
 
 ## Server Actions
 
-All mutations go through Server Actions in `lib/actions.ts` (which has `"use server"` at the top).
+All mutations go through Server Actions: files with `"use server"` at the top, mostly `lib/requests/*.ts`, plus `lib/actions.ts` and `lib/actions/`.
 
 Pattern for every action:
 
-1. Validate input with Zod
+1. Check the caller with `requireRole` / `withAuth` (see `server-action-auth.md`), then validate input with Zod
 2. Call Strapi via raw `fetch()` (not `fetchAPI()` — actions use PUT/POST/DELETE which need response handling)
 3. Call `flattenAttributes()` on the raw response (required because raw `fetch()` doesn't auto-flatten like `fetchAPI()` does)
 4. Call `revalidateTag()` with the appropriate `CACHE_TAGS` constant to bust the cache
@@ -163,7 +171,7 @@ A reviewer of a droplet in review (System Admin or Content Editor, never an auth
   - **A spot:** a caret beside its letters, drawn as an `anchor-caret` span.
   - **A whole block or section:** no mark of its own; the layer, or the section, outlines it.
 - **Drawing, by kind of content:**
-  - **BlockNote lessons:** ProseMirror decorations from `anchorsPlugin`, added through `createBlockNoteExtension` (BlockNote drops TipTap extensions made with our copy of `@tiptap/core`). A spot is a widget decoration. Never edit the editor's DOM by hand.
+  - **BlockNote lessons:** ProseMirror decorations from `anchorsPlugin`, added through BlockNote's `createExtension` (BlockNote drops TipTap extensions made with our copy of `@tiptap/core`). A spot is a widget decoration. Never edit the editor's DOM by hand.
     - **Blocks with no saved text** (images, code, check-ins, formulas) take whole-block comments only: the text they show isn't saved as their text (`hasSavedText` in `lib/anchors/dom.ts`), and in a selection across blocks they count as "". Odyssey draws these blocks with React, which puts their `.bn-block-content` inside a `.react-renderer`, so find a block's content with `blockContentOf`, never `:scope > .bn-block-content`.
   - **Classic lessons and the Overview:** `ReviewTextView` writes read-only HTML outside React and draws marks with `drawAnchor`. Classic blocks have no lasting ids, so their comments are quotes within the whole lesson, and there are no whole-block comments.
 - **Making and opening comments.** `comment-layer.tsx` wraps the content:
@@ -233,12 +241,12 @@ After Send feedback, a droplet's authors see the sent comments beside the text t
 23 rule-based checks (49 rules) of a draft droplet, run on demand and saved, with no AI. The checks, the safe fetcher and how a scan runs are in `data-fetching.md` ("Fetching user-supplied URLs"); who may run one is in `server-action-auth.md` ("Overview scan").
 
 - **Route.** `/draft/d/[slug]/scan` (`app/(editing)/draft/d/[slug]/scan/page.tsx`) renders inside the draft layout, so the layout's gate applies: anyone who isn't an author, a System Admin or a Content Editor gets the 404. It sits beside `[lessonSlug]`, so the lesson lifecycle reserves the slugs `scan`, `recap` and `present` (#1209): a lesson named "Scan" gets `scan-lesson`.
-- **Data.** The page reads `getLatestOverviewScan` (cached under `CACHE_TAGS.overviewScan(id)`, which `runOverviewScan` revalidates) and a fresh read of the droplet's and lessons' `updatedAt`. `CHECKS` stays on the server; `buildScanView` (`lib/overview-scan/view.ts`) turns checks, the saved scan and the lessons into the `ScanView` the client page draws.
-- **View model.** Rows are a check's status, its rules and their flags. A lesson flag links to `/draft/d/<slug>/<lessonSlug>` ("Go to lesson", labelled `Lesson N · <name>`), with `?block=<blockId>` and, for a spelling flag, `&words=a,b` (ODY-913; `?block=title` for the lesson name). `hooks/use-scan-target.ts` in the lesson renderer reads them on mount: it scrolls to the BlockNote block (`blockContainer[data-id]`), the Classic block (`data-block-id` in `block_list_client.tsx`) or the `h1[data-lesson-title]`, flashes it with a Web Animation, and highlights the words with the CSS Custom Highlight API (`::highlight(scan-spelling)`), so the editor's DOM never changes. The highlight repaints as the author types, and the params are removed once the block is shown or after 8 s. A droplet-page flag links to `/draft/d/<slug>#scan-<section>` (`scanSectionId`, the ids on the draft droplet page). A flag on a deleted lesson has no link. `checksChanged` is set when the saved `rulesVersion` differs or a check or rule is missing; `editedSince` when the droplet's or any lesson's `updatedAt` is after `ranAt`, or a flagged lesson is gone.
+- **Data.** The page reads `getLatestOverviewScan` (cached under `CACHE_TAGS.overviewScan(id)`, which `runOverviewScan` revalidates) and a fresh `loadScanDocument` (`lib/overview-scan/scan.ts`), whose `contentHash` is compared with the saved scan's. `CHECKS` stays on the server; `buildScanView` (`lib/overview-scan/view.ts`) turns checks, the saved scan and the lessons into the `ScanView` the client page draws.
+- **View model.** Rows are a check's status, its rules and their flags. A lesson flag links to `/draft/d/<slug>/<lessonSlug>` ("Go to lesson", labelled `Lesson N · <name>`), with `?block=<blockId>` and, for a spelling flag, `&words=a,b` (ODY-913; `?block=title` for the lesson name). `hooks/use-scan-target.ts` in the lesson renderer reads them on mount: it scrolls to the BlockNote block (`blockContainer[data-id]`), the Classic block (`data-block-id` in `block_list_client.tsx`) or the `h1[data-lesson-title]`, flashes it with a Web Animation, and highlights the words with the CSS Custom Highlight API (`::highlight(scan-spelling)`), so the editor's DOM never changes. The highlight repaints as the author types, and the params are removed once the block is shown or after 8 s. A droplet-page flag links to `/draft/d/<slug>#scan-<section>` (`scanSectionId`, the ids on the draft droplet page). A flag on a deleted lesson has no link. `checksChanged` is set when the saved `rulesVersion` differs or a check or rule is missing; `editedSince` when the saved `contentHash` differs from the fresh one (ODY-878; older scans have none), or a flagged lesson is gone.
 - **Components** (`components/draft/overview-scan/`). `overview-scan-page.tsx` holds the header (Last run, the pills, Run checks / Run again with `aria-disabled` while running, the two notes, a `role="alert"` for errors and an `sr-only` `role="status"` that reads "Checks finished: …"), the three columns and the footer ("Rules version … · 49 rules"). `check-row.tsx` is one accordion row, named "<Title>, <status word>, N flags"; `status-circle.tsx` draws the circle beside the word (`STATUS_WORDS`); `focus.ts` is the shared focus ring.
 - **Entry points.** The sidebar's "Pre-publish checks" link shows when `canScan(roles, isAuthor)` (`lib/overview-scan/access.ts`, the same rule the action uses) and hides with `hideReviewActions`. While a reviewer has the Scorecard open, `review/scan-link.tsx` in the panel replaces it.
 - **Tests.** `testing/lib/overview-scan/seeded-droplets.test.ts` runs the real snapshot, all 23 checks and the safe fetcher (faked network) on the seeded droplets in `testing/mocks/overview-scan-droplets.ts`: one that passes everything, one with a problem per check, and one whose relative image can't be checked. ODY-796 ran the same droplets end to end in a browser against a local stack.
-- **Known limits.** `editedSince` also shows after someone only opens a lesson (lock heartbeats bump `updatedAt`) and misses an unflagged lesson being deleted (ODY-878). Lesson flags open the lesson but don't scroll to the block (ODY-879).
+- **Known limits.** On a scan saved before `contentHash` existed, `editedSince` shows only when a flagged lesson is gone.
 
 ## Mentor route (ODY-886)
 

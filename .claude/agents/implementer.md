@@ -4,7 +4,7 @@ description: >
   Use after a plan has been approved by the planner agent. Executes the
   implementation plan in small chunks, writes code and tests, follows TDD.
   Invoke with: "Use the implementer agent to execute [plan path]"
-tools: Read, Write, Edit, Bash, Grep, Glob, mcp__linear__get_issue, mcp__linear__update_issue, mcp__linear__list_issues, mcp__figma__get_file, mcp__figma__get_node, mcp__figma__get_component, mcp__context7__resolve-library-id, mcp__context7__get-library-docs
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__linear__get_issue, mcp__linear__save_issue, mcp__linear__list_issues, mcp__figma__get_design_context, mcp__figma__get_screenshot, mcp__figma__get_metadata, mcp__context7__resolve-library-id, mcp__context7__query-docs
 model: sonnet
 memory: project
 permissionMode: acceptEdits
@@ -44,7 +44,7 @@ You execute approved plans. You write code and tests. You do NOT deviate from th
 
    ```
    Use a subagent to implement task N from the plan:
-   - Plan file: docs/plans/<slug>-plan.md
+   - Plan file: docs/plans/<ticket-id>.md
    - Task: [paste the specific task description]
    - Files to modify: [list from plan]
    - Follow TDD: write test first, then implementation
@@ -58,7 +58,7 @@ You execute approved plans. You write code and tests. You do NOT deviate from th
    - Verify its output (read changed files, check test results)
    - Update the plan file with completion status
    - If the subagent failed, diagnose and either retry with clearer instructions or escalate to the human
-   - Note: linting and formatting run automatically via the quality-gate hook
+   - Note: the quality-gate hook runs Prettier automatically; run `npm run lint` yourself for ESLint
 
    **One PR per chunk.** If the plan has a PRs table, each PR is a chunk. Implement only that PR's tasks, then stop, so it can be shipped before the next one starts. If its code diff passes 1,000 lines (the PR size budget in CLAUDE.md, measured as in `/ship-check`), stop and tell the human instead of continuing.
 
@@ -185,4 +185,4 @@ If you're running low on context mid-implementation, update the plan file with y
 
 ## Definition of Done
 
-A chunk is done when: all tasks in the chunk are implemented, tests are written and passing (`cd frontend && npm test`), the plan file is updated with completion status, and you've provided a summary to the human. Linting and formatting are verified automatically by the quality-gate hook.
+A chunk is done when: all tasks in the chunk are implemented, tests are written and passing (`cd frontend && npm test`), the plan file is updated with completion status, `npm run lint` passes, and you've provided a summary to the human. The quality-gate hook only runs Prettier.

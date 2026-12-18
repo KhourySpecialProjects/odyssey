@@ -1,6 +1,6 @@
 # Backend Architecture (Strapi 5)
 
-- Strapi 5.56. Data access is the Document Service; the Entity Service is gone (guard: `backend/tests/no-entity-service.test.js`).
+- Strapi 5.66. Data access is the Document Service; the Entity Service is gone (guard: `backend/tests/no-entity-service.test.js`).
 - Responses are flat natively. The frontend sends `Strapi-Response-Format: v4` to keep the nested shape (see `data-fetching.md`).
 - Custom routes use `createCoreRouter` / `createCoreController` patterns.
 
@@ -26,9 +26,11 @@ api/
 ├── ai-scoring-run/       One AI scoring attempt for a review (tokens, runState)
 ├── ai-scoring-setting/   Single type: Score with AI's monthly cap, per-run ceiling and model prices (ODY-815)
 ├── announcement/         Feed items (friend, system, group, kudos, droplet, playlist, review_feedback, review_published, reminder)
+├── announcement-read/    One row per user per announcement they marked read (ODY-786)
 ├── authorized-user/      User profiles (email-based, linked to roles)
 ├── authorized-user-role/ Role definitions (System Admin, Content Creator, etc.)
 ├── creation-request/     Requests to become a Content Creator
+├── dataset/              A data file attached to a droplet (format, size, columns)
 ├── droplet/              Core learning units — the main content entity
 ├── droplet-lesson/       Join table: Droplet ↔ Lesson with ordering (orderIndex)
 ├── due-date/             Assignment deadlines for groups
@@ -41,6 +43,8 @@ api/
 ├── lesson/               Individual lesson pages within droplets
 ├── note/                 User notes on lessons (positioned vertically)
 ├── mentor-cached-reply/  One shared Mentor reply per version (a lesson summary or a quiz explanation), no student data (ODY-967)
+├── mentor-chat/          One saved Mentor conversation of one student, deleted after 30 days (ODY-937)
+├── mentor-message/       One question or answer in a saved Mentor chat (ODY-937)
 ├── mentor-feedback/      One rating per Mentor answer: ids-only citations, text only when shared (ODY-890)
 ├── droplet-badge/        A droplet's picked badge and up to 3 options, token-only routes (ODY-987)
 ├── mentor-setting/       Single type: Mentor's on/off switch, pilot groups, monthly cap and daily limit (ODY-884)
@@ -56,7 +60,11 @@ api/
 ├── review-comment/       Anchored review comments (replies via parent, carriedFrom; `addressedAt` is unused, kept one release)
 ├── review-criterion/     Rubric criteria (admin-edited, seeded)
 ├── review-score/         1-5 score per lesson (or overall) and criterion
-└── tag/                  Content categorization tags
+├── tag/                  Content categorization tags
+├── voyage/               A path of droplet and playlist nodes, with status and isArchived
+├── voyage-enrollment/    User ↔ Voyage progress
+├── voyage-node/          One step of a voyage (droplet or playlist, main path or branch, claimable)
+└── voyage-node-completion/ A user's completed voyage node
 ```
 
 ## Domain Model — Core Relationships
@@ -71,12 +79,14 @@ Droplet
 ├── slug: uid (auto-generated from name)
 ├── type: enum [knowledge, skill]
 ├── focusArea: enum [personal, professional, technical]
+├── difficulty: enum [beginner, intermediate, advanced]
 ├── status: enum [draft, edit, published] (default: draft)
 ├── description: text (max 500 chars)
 ├── overview: HTML (CKEditor, @_sh/strapi-plugin-ckeditor)
 ├── isHidden: boolean (default: false)
 ├── averageRating: decimal (0-5, default: 0)
 ├── funFact: text
+├── presentationEnabled: boolean (default: false)
 ├── originalDropletId: integer (links draft copies to published originals)
 ├── inReview: boolean
 ├── reviewRound: integer (server-owned submission count; +1 when inReview turns true)
@@ -94,7 +104,9 @@ Droplet
 ├── reviewDroplet → many-to-many AuthorizedUser (unused; deleted per ODY-808 D2)
 ├── announcements → one-to-many Announcement
 ├── droplet_lessons → one-to-many DropletLesson (join table records)
-└── learningObjectives → component[] (repeatable "droplets.learning-objective")
+├── datasets → one-to-many Dataset
+├── learningObjectives → component[] (repeatable "droplets.learning-objective")
+└── nextSteps → component ("droplets.resource")
 ```
 
 The 5 CKEditor fields (droplet `overview`; `content` on `droplets.generic`, `droplets.expandable`, `quizzes.question`, `quizzes.open-ended-question`) are HTML in `text` columns, custom field `plugin::ckeditor5.CKEditor`, presets `light`/`rich` in `backend/src/admin/app.tsx`.
@@ -113,6 +125,7 @@ Lesson
 ├── blocksV2: json (v2 BlockNote JSON — newer format)
 ├── orderIndex: integer (ordering within a droplet)
 ├── originalLessonId: integer (set on [EDIT]-draft lessons: id of the live lesson it was cloned from)
+├── lockedBy → one-to-one AuthorizedUser, lockedAt: datetime (editing lock, see "Lesson lock routes")
 │
 ├── droplets → many-to-many Droplet
 ├── enrollments → many-to-many Enrollment (via viewedLessons)
@@ -135,6 +148,7 @@ Enrollment
 ├── isArchived: boolean (default: false)
 ├── dueDate: datetime (nullable, set by group assignments)
 ├── completionDate: datetime (nullable, set when isComplete becomes true)
+├── lastProgressDate: datetime (nullable, first view of a lesson; see below)
 │
 ├── authorizedUser → many-to-one AuthorizedUser
 ├── droplet → many-to-one Droplet
@@ -148,23 +162,26 @@ Study groups with hierarchical membership.
 
 ```
 Group
-├── name, slug, description, semester, isArchived
-├── creator → one AuthorizedUser
+├── groupName, slug, description, semester, isArchived
+├── dropletDueDates, playlistDueDates: json
+├── creator → many-to-one AuthorizedUser
 ├── admins → many-to-many AuthorizedUser
 ├── managers → many-to-many AuthorizedUser
 ├── members → many-to-many AuthorizedUser
+├── users_archived → many-to-many AuthorizedUser (per-user archive)
 ├── droplets → many-to-many Droplet
 ├── playlists → many-to-many Playlist
-└── dueDates → one-to-many DueDate
+├── voyages → many-to-many Voyage
+└── announcements → one-to-many Announcement
 ```
 
 ### Other Key Types
 
-- **Announcement** — Feed items. Types: droplet, playlist, friend, system, group, kudos, review_feedback, review_published, reminder. Relations to droplet, playlist, group, sender/receiver users. A `reminder` row (one per learner and droplet) also uses `reminderCount` (integer, min 0), `reminderSnoozedUntil` (datetime) and `reminderMuted` (boolean, default false); NULL means 0, no snooze, not muted (ODY-931). Read state is per user: one `announcement-read` row (announcement, authorized_user) per read mark (ODY-786); the old shared `readAt` is only a backfill source. `GET /api/announcements?unreadBy=<userId>` leaves out that user's read rows server-side; deleting a read mark also clears its row's leftover `readAt`.
-- **Note** — User annotation on a lesson. Has `content` (text), `yPosition` (vertical placement), linked to enrollment and lesson.
+- **Announcement** — Feed items. Types: droplet, playlist, friend, system, group, kudos, review_feedback, review_published, reminder. Relations to droplet, playlist, group, sender/receiver users. A `reminder` row (one per learner and droplet) also uses `reminderCount` (integer, min 0), `reminderSnoozedUntil` (datetime) and `reminderMutedUntil` (datetime); NULL means 0, no snooze, not muted (ODY-931, ODY-932). Read state is per user: one `announcement-read` row (announcement, authorized_user) per read mark (ODY-786); the old shared `readAt` is only a backfill source. `GET /api/announcements?unreadBy=<userId>` leaves out that user's read rows server-side; deleting a read mark also clears its row's leftover `readAt`.
+- **Note** — User annotation on a lesson. Has `content` (text), `positionY` (vertical placement), linked to enrollment, lesson and optionally one highlight.
 - **Highlight** — A learner's highlight of one block's text: `color` (pink #f9a8d4, orange #fbd38d, yellow #fff300, green #86efac, blue #93c5fd), `text`, `position` (`{ start, end }` character offsets in the block's text) and `blockId`. A generic block's highlights use its id; other blocks' (callouts, expandables, code) use `blockNoteIdToNumber("<__component>:<id>")`, since Classic lessons' block ids are only unique within a type. A selection across blocks is saved as one highlight per block. `context` (`{ quote, prefix, suffix }`, ODY-198) lets the lesson viewer find a highlight again after the author edits the lesson (`frontend/lib/highlight-placement.ts`); one whose text was deleted is listed for the reader to move or remove, never dropped. Drawn by `HighlightLayer` (`components/droplets/lessons/highlight-layer.tsx`) and `lib/highlight-regions.ts`.
-- **Friendship** — Bidirectional with status: pending, accepted, rejected, blocked.
-- **Tag** — Simple `name` field, many-to-many with Droplet.
+- **Friendship** — Only a many-to-many `authorized_users` pair. Requests and blocks are self-relations on `authorized-user` (`sent_requests`/`received_requests`, `blocked`/`was_blocked`).
+- **Tag** — `name` (unique) and `slug`, many-to-many with Droplet.
 
 ### Review (ODY-798)
 
@@ -210,7 +227,7 @@ await strapi.documents(uid).delete({ documentId });
 ```
 
 - Single entries are addressed by `documentId`; the numeric `id` still works in `filters`.
-- The Query Engine (`strapi.db.query`) is used only inside `strapi.db.transaction`.
+- The Query Engine (`strapi.db.query`) is for transactions and row locks (`acquireLock`) and bulk `*Many` writes (e.g. `src/lib/mentor-chats.ts`); everything else uses the Document Service.
 
 ### Response shape
 
@@ -240,7 +257,7 @@ Publishing an `[EDIT]` draft (`publishDraftToOriginal`) is one Strapi transactio
 
 ### Lifecycle hooks on Strapi v5
 
-Hooks live in `src/api/*/content-types/*/lifecycles.ts` (droplet, lesson, playlist, creation-request, access-request). They are tested against a real v5 instance (ODY-599); facts checked in the Strapi 5.56.0 source and confirmed by those tests:
+Hooks live in `src/api/*/content-types/*/lifecycles.ts` (droplet, lesson, playlist, tag, creation-request, access-request). They are tested against a real v5 instance (ODY-599); facts checked in the Strapi 5.56.0 source and confirmed by those tests:
 
 - **One call per operation.** With Draft & Publish off, the document service's `create`, `update` and `delete` each make one `db.query` call, so `beforeCreate`/`afterCreate`/`beforeUpdate`/`afterUpdate` fire once per operation. Nothing runs twice for a "draft" and a "published" version, so Slack sends happen once. `event.params.where.id` is still the numeric row id.
 - **Required fields are validated before `beforeCreate`.** A create without `slug` fails with `slug must be defined`, even though the hook would generate one. Required checks used to be skipped because new rows were drafts, and D&P is now off. **Contract:** REST and document-service creates of droplets, lessons, playlists and tags must send a slug (any value); `beforeCreate` replaces it with one generated from `name`. Every frontend create already does (`"pending~slug"` in `createDroplet`/`createNewTag`, `"random"` in `addLesson`, `tempSlug` in `createPlaylist`, `publish-<uuid>` in publish-edit, real slugs when duplicating). Tests assert the rejection. The placeholder is also checked for format and uniqueness, so it must be a valid uid that no saved slug can equal. slugify never makes a `~`; a word like `"random"` breaks every later create once something named "Random" stores it.
@@ -317,7 +334,7 @@ Run the backend tests with `npm --prefix backend test` (see `testing-and-deploym
   - **Settings:** `ai-scoring-setting` is one of Odyssey's two single types (the other is `mentor-setting`): `monthlyCapUsd`, `perRunCapUsd` and `prices`, a repeatable `ai-scoring.model-price` component (`model`, `inputPerMillionUsd`, `outputPerMillionUsd`). Bootstrap seeds placeholders ($25 a month, $2 a run, the Sonnet 5.5 and Haiku 5.5 list prices) only when the row is missing, so an admin edit is never overwritten. `loadAiScoringSettings()` returns numbers (Postgres returns decimals as strings), prices keyed by model, and the placeholders if the row is gone. REST is read-only (`find`); change the amounts in the admin.
     - **Scorecard prompt text (ODY-898):** three nullable `text` fields, `instructions` (max 6000), `lessonScope` and `overallScope` (max 1500); `null` or blank means the code default. `POST /api/ai-scoring-setting/prompt` (`{ data: { instructions, lessonScope, overallScope } }`, each `null` or 1 to the limit characters after trimming, unknown keys 400) saves all three in one transaction, seeding the row if missing, and answers the same three; the caps stay closed to REST. **Who saved (ODY-915):** `data.userId` (optional, a positive `authorized-user` id; unknown id 400) sets the `promptUpdatedBy` relation (`authorized-user`, like `review.reviewer`, because the frontend session user is one) and `promptUpdatedAt`; with no `userId` the name is cleared and the time still set. The route allows only the Next.js server's API token (`global::service-token-only`), so `userId` can come only from that verified call. `saveAiScoringPrompt` sends `gate.user.id`, never client input, and the page shows "Last saved by <name> on <date>" (`loadPromptSavedBy`). Strapi admin edits skip the route and stay allowed.
     - **Per run:** `start`'s optional `prompt` (exactly those three keys, 1 to the limit non-blank characters each) is stored on `ai-scoring-run.prompt`, and `saveSuggestions` writes the run's `promptVersion` to `review-score.aiPromptVersion` beside `aiValue` (a kept score keeps its old one).
-    - **Follow-up:** once ODY-890's `src/lib/route-body.ts` lands, move this controller's inline body check there.
+    - **Follow-up:** move this controller's inline body check to `src/lib/route-body.ts` (ODY-890), which other custom controllers already use.
   - A monthly cap of $0 turns Score with AI off.
   - **Spend:** `spendThisMonthUsd(prices)` adds up `runCostUsd(run, prices)` over the runs created this month. The month starts at midnight on the 1st, Boston time, and is read from `createdAt` (`startedAt` waits for the first heartbeat). A run with no tokens yet costs $0. A model with no price pays the highest input and the highest output price, so a missing price never lets spend through.
   - **How close the dollars are:** a run's `inputTokens` adds uncached, cache-write and cache-read tokens, and all of them are priced at the input price. Anthropic bills cache reads at 0.1× and 5-minute cache writes at 1.25×. From the second lesson on, each lesson request reads back the prefix the one before it wrote, so a droplet with several lessons comes out high. A one-lesson droplet, or a run stopped after its first lesson, writes its cache and never reads it, so it comes out low by a quarter of its cache-write tokens. The Overall request has its own system prompt, so it reads nothing from the lessons' cache. Exact dollars would need the three counts stored apart.
@@ -464,9 +481,9 @@ ODY-804. Logic is in `src/lib/review-workflow.ts` (plus `review-move.ts` and `pu
 
 PostgreSQL via `DATABASE_*` env variables. Local dev uses Docker Compose (`docker-compose.yml`) with a `strapiDB` service. Production uses AWS RDS.
 
-Seed data: `initdb/data.sql` runs on first Docker Compose startup to populate the database from a `pg_dump` of the dev server.
+Seed data: `initdb/data.sql` runs on first Docker Compose startup to populate the database from a `pg_dump` of the dev server. It isn't committed; get it from a teammate (README).
 
-- **Join tables renamed in v5:** `*_links` to `*_lnk`, `*_components` to `*_cmps`, `files_related_morphs` to `files_related_mph`. Index names keep the old names, and the migration is one-way. Raw SQL must use the new names; `scripts/strapi-v5-cutover/unpublished-rows/01`/`02` use the v4 names on purpose and `03` still does until playbook 2.2.
+- **Join tables renamed in v5:** `*_links` to `*_lnk`, `*_components` to `*_cmps`, `files_related_morphs` to `files_related_mph`. Index names keep the old names, and the migration is one-way. Raw SQL must use the new names; `scripts/strapi-v5-cutover/unpublished-rows/01`/`02` use the v4 names on purpose; `03` uses the v5 names.
 - **No DB unique index on uid/slug fields in v5**, so two concurrent creates can race.
 - `unique: true` is app-level only (a SELECT before INSERT). For a real guard, declare a top-level `indexes` entry in schema.json (see `review-score`). Edit such schemas by hand, not in the Content-Type Builder.
 

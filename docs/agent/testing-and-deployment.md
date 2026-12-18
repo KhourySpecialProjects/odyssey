@@ -37,18 +37,22 @@ A run must leave `git status` clean. Needs Node 22.19 or later. CI runs these as
 
 ```
 frontend/
-├── testing/                    Unit test utilities and mocks
+├── testing/                    Unit tests, helpers and mocks
 │   ├── mocks/                  Reusable mock data (droplets, enrollments, users, etc.)
-│   └── requests/               Tests for lib/requests/ functions
-│       ├── droplet.test.ts
-│       ├── enrollment.test.ts
-│       └── ...
-├── tests/                      Component tests
+│   ├── helpers/                Shared test helpers (see below)
+│   ├── requests/               Tests for lib/requests/ functions
+│   │   ├── droplet.test.js
+│   │   ├── enrollments.test.js
+│   │   └── ...
+│   ├── lib/, hooks/, auth/, app/
+│   ├── security/               Guard tests (server-action auth, client query actions)
+│   └── contract/               Strapi query catalog
+├── tests/                      Component tests (plus tests/lib, tests/app, …)
 │   └── components/
 │       ├── droplets/
-│       ├── dashboard/
+│       ├── draft/
 │       └── ...
-└── coverage/                   Generated coverage reports
+└── coverage/                   Generated coverage reports (gitignored)
 ```
 
 ### Testing Patterns
@@ -56,7 +60,7 @@ frontend/
 **Request function tests** — Mock `fetchAPI`, verify query params and response handling:
 
 ```typescript
-// testing/requests/droplet.test.ts
+// testing/requests/droplet.test.js
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
 }));
@@ -140,7 +144,7 @@ describe("DropletCard", () => {
 
 - One test file per source file, mirroring the source directory structure
 - Test both happy path and error cases (`mockRejectedValue`, `{ ok: false }`)
-- Run specific test files during development: `npx jest testing/requests/droplet.test.ts`
+- Run specific test files during development: `npx jest testing/requests/droplet.test.js`
 - Run full suite before submitting a pull request: `cd frontend && npm test`
 - The quality-gate hook runs Prettier automatically, but does NOT run ESLint or tests — you must run those explicitly
 
@@ -149,48 +153,55 @@ describe("DropletCard", () => {
 ### Running E2E Tests
 
 ```bash
-cd frontend && npm run test:e2e           # Run all E2E tests (Firefox)
-cd frontend && npx playwright test         # Run with default config
+cd frontend && npm run test:e2e            # All E2E tests, in Docker (docker-compose.playwright.yml)
+cd frontend && npm run test:e2e:local      # Playwright directly, no Docker
 cd frontend && npx playwright test --ui    # Interactive UI mode
-cd frontend && npx playwright show-report  # View HTML report
+cd frontend && npm run e2e:show            # View HTML report
 ```
 
-Config: `frontend/playwright.config.ts`. Default browser: Firefox.
+Config: `frontend/playwright.config.ts`. The site under test is `E2E_BASE_URL`, the dev site by default. Default browser: Firefox (`E2E_BROWSER=chromium` or `PLAYWRIGHT_CHROMIUM_PATH` switch to Chromium). Details: `frontend/e2e/README.md`.
 
 ### Test Organization by Role
 
 ```
 frontend/e2e/
-├── unauthorizedUser/      Tests for unauthenticated visitors
-├── user/                  Tests for basic User role
-├── faculty/               Tests for Faculty role
-├── academicAdmin/         Tests for admin workflows
-├── contentCreator/        Tests for content creation flows
-├── contentEditor/         Tests for content editing flows
-├── systemAdmin/           Tests for System Admin features
-├── websiteCreator/        Tests for website-level features
-├── footer/                Footer link tests
-└── benchmarks/            Performance benchmark tests
+├── public/                Unauthenticated pages (no auth state needed)
+├── unauthorizedUser/      Signed-in users without app access
+├── user/                  Basic User role (incl. mentor, streaks)
+├── faculty/               Faculty role
+├── contentCreator/        Content creation flows
+├── contentEditor/         Content editing flows
+├── systemAdmin/           System Admin features
+├── footer/                Footer links and bug report flow
+├── local/                 Role smoke tests for the local verify stack
+├── global-setup.ts        Signs in the seeded roles (no-op unless E2E_TEST_SIGNIN=1)
+└── fixtures.ts            Shared helpers (BASE_URL)
 ```
 
-Each role directory contains tests scoped to that role's permissions. Tests authenticate as the appropriate role before running.
+Role directories hold `allowed-features.spec.ts` and `blocked-features.spec.ts`. Against the dev site they use a saved `auth.json` per role, recorded by hand with `npm run save:<role>` (gitignored).
+
+### Local verify stack
+
+`bash scripts/verify/stack.sh up|status|down|reset` (ODY-978) runs Strapi on SQLite plus Next on 127.0.0.1, with fake seed users (one per role) and droplets; no Docker, never reads `.env*` files. It also starts Next with the test-only sign-in (ODY-979), so `global-setup.ts` saves one state per role in `frontend/e2e/.auth/` and `e2e/local` can run. Usage and safety rules: `scripts/verify/README.md`.
 
 ### Reports
 
 - Playwright HTML reports: `frontend/playwright-report/`
-- Test results/artifacts: `frontend/test-results/`
+- Test results/artifacts: `frontend/test-results/` and `frontend/e2e/test-results.json`
 
 ## CI Pipeline
 
 ### What CI Runs (GitHub Actions)
 
-The CI pipeline runs on pull requests to `develop` and `production`:
+The workflows run on pushes to `develop` and `production` and on pull requests into them (and into `feature/**`, `bug/**`, `improvement/**`, `dependabot/**` and `claude/**`):
 
-1. **Prettier** — Format check on all files
-2. **ESLint** — the frontend flat config (`frontend/eslint.config.mjs`: core recommended + Next) on `app`, `components`, `lib`, `hooks` and `types`
-3. **Jest** — All unit tests
-4. **Frontend build** — `next build` (catches TypeScript errors)
-5. **Backend build** — Strapi build
+1. **Prettier** (`prettier.yml`) — `npx prettier . --check` on all files
+2. **ESLint** (`prettier.yml`, `lint` job) — the frontend flat config (`frontend/eslint.config.mjs`: core recommended + Next) on `app`, `components`, `lib`, `hooks` and `types`
+3. **Jest** (`test.yml`) — frontend and backend, as a matrix (backend on Node 24.22.3)
+4. **Frontend build** (`build.yml`) — `next build` (catches TypeScript errors)
+5. **Backend build** (`build.yml`) — Strapi build, after checking the lockfile has one `ckeditor5`
+
+`pull-request.yml` also checks branch names: PRs into `production` must come from `develop`, and PRs into `develop` from `feature/`, `bug/`, `improvement/`, `dependabot/` or `claude/`.
 
 ### Running CI Locally
 
@@ -199,15 +210,10 @@ Use the `/ci` slash command in Claude Code:
 ```
 /ci          # Full pipeline: prettier + lint + tests + builds
 /ci quick    # Skip builds, just prettier + lint + tests
+/ci agent    # scripts/ci-local.sh --agent: adds backend Jest, one summary line
 ```
 
 The command runs each check sequentially, reports pass/fail with relevant output, and gives a final verdict (READY TO PUSH or NOT READY TO PUSH).
-
-### Dependency audits (feature/strapi-v5, temporary)
-
-Dependabot only targets `develop`, and reads its config from `production`. At every `develop` → `feature/strapi-v5` merge and before the ODY-602 rehearsal, run `cd backend && npm audit`.
-Compare advisory names against the Decision Record in `docs/plans/ODY-701.md`, and triage any new name before merging.
-Delete this subsection when v5 merges to `develop`.
 
 ### Quality Gate Hook
 
@@ -233,11 +239,11 @@ This means formatting is always clean, but you must run linting and tests explic
 ### Deployment Pipeline
 
 1. Feature branches merge into `develop` via PR
-2. `develop` deploys to dev environment automatically (GitHub Actions → Docker image → AWS ECS)
-3. `develop` merges into `production` for production release
-4. `production` deploys to production via the same pipeline
+2. A push to `develop` deploys to the dev environment (`dev2-image-push.yml`: Docker images → ECR → AWS ECS)
+3. `develop` merges into `production` for production release (the only branch allowed to)
+4. A push to `production` deploys to production (`prod-image-push.yml`, same steps)
 
-Docker images are built by GitHub Actions (`prod-image-push.yml`, `dev2-image-push.yml`) and pushed to a container registry. AWS ECS pulls the images and runs them behind an ALB with SSL termination.
+Each workflow builds a frontend and a backend image and pushes them to AWS ECR as `:latest`, then registers a new task definition and forces a new ECS deployment. AWS ECS pulls the images and runs them behind an ALB with SSL termination.
 
 ### Infrastructure
 

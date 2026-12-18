@@ -92,7 +92,7 @@ Each agent is invoked by asking Claude Code to use it:
 
 ```
 "Use the planner agent to plan [task description]"
-"Use the implementer agent to execute docs/plans/<slug>-plan.md"
+"Use the implementer agent to execute docs/plans/ODY-342.md"
 "Use the reviewer agent to review the latest changes"
 "Use the auditor agent to audit the changes on this branch"
 "Use the wrap-up agent"

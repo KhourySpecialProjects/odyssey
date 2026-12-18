@@ -8,7 +8,7 @@ invocation: auto
 
 ## The Golden Rule
 
-All Strapi GET requests go through `fetchAPI()` in `lib/utils.ts`. All mutations go through Server Actions in `lib/actions.ts` using raw `fetch()`.
+All Strapi GET requests go through `fetchAPI()` in `lib/utils.ts`. All mutations go through Server Actions (`"use server"` files: `lib/actions.ts` and most of `lib/requests/*.ts`) using raw `fetch()`.
 
 ## Writing a New Request Function
 
@@ -54,7 +54,7 @@ CACHE_TAGS.lesson; // all lesson queries
 CACHE_TAGS.tags; // all tag queries
 CACHE_TAGS.announcements; // feed queries
 CACHE_TAGS.users; // user listing queries
-CACHE_TAGS.allEnrollments; // admin enrollment views
+CACHE_TAGS.allEnrollments; // sweeps every user's enrollments after content mutations
 ```
 
 **Per-user tags** — scoped to individual users:
@@ -114,16 +114,16 @@ export async function updateThing(
 
 ### Invalidation Matrix
 
-| Mutation                | Tags to invalidate                                            |
-| ----------------------- | ------------------------------------------------------------- |
-| Create/update droplet   | `CACHE_TAGS.droplets`                                         |
-| Create/update lesson    | `CACHE_TAGS.lesson`, `CACHE_TAGS.droplets`                    |
-| Enroll/complete/rate    | `CACHE_TAGS.enrollments(userId)`, `CACHE_TAGS.allEnrollments` |
-| Add/remove friend       | `CACHE_TAGS.friendships(userId)`                              |
-| Create/delete note      | `CACHE_TAGS.notes(userId)`                                    |
-| Create/delete highlight | `CACHE_TAGS.highlights(userId)`                               |
-| Update user profile     | `CACHE_TAGS.users`                                            |
-| Publish announcement    | `CACHE_TAGS.announcements`                                    |
+| Mutation                | Tags to invalidate                                                             |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| Create/update droplet   | `CACHE_TAGS.droplets`                                                          |
+| Create/update lesson    | `CACHE_TAGS.lesson`, `CACHE_TAGS.droplets` (+ `allEnrollments` on add/delete)  |
+| Enroll/complete/rate    | `CACHE_TAGS.enrollments(userId)`                                               |
+| Add/remove friend       | `CACHE_TAGS.friendships(userId)`, `CACHE_TAGS.userSocial(userId)` (both users) |
+| Create/delete note      | `CACHE_TAGS.notes(userId)`                                                     |
+| Create/delete highlight | `CACHE_TAGS.highlights(userId)`                                                |
+| Update user profile     | `CACHE_TAGS.users`                                                             |
+| Publish announcement    | `CACHE_TAGS.announcements`                                                     |
 
 ## The flattenAttributes Rule
 
@@ -151,8 +151,8 @@ Available presets:
 
 - `ENROLLMENT_POPULATES.minimal` — just IDs
 - `ENROLLMENT_POPULATES.withLessonIds` — includes viewedLessons
-- `ENROLLMENT_POPULATES.dashboard` — droplet name/slug/lessons for progress
-- `ENROLLMENT_POPULATES.favorites` — droplet with tags
+- `ENROLLMENT_POPULATES.dashboard` — full droplet display data, tags and viewedLessons
+- `ENROLLMENT_POPULATES.favorites` — dashboard plus `usersFavorited`
 
 ## Common Mistakes
 

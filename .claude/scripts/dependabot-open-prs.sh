@@ -2,9 +2,9 @@
 # Opens the PRs for the Dependabot pipeline (.claude/commands/dependabot.md).
 #
 # For each review card on the newest claude/review-cards-dependabot-* branch, it:
-#   - copies the card's claude/<name> branch to improvement/<name>, because
-#     check-branches only accepts feature/, bug/, improvement/ or dependabot/
-#     branches into develop;
+#   - copies the card's claude/<name> branch to improvement/<name> (left over
+#     from before check-branches accepted claude/; dropping it is a to-do in
+#     docs/agent/dependabot-workflow.md);
 #   - opens a PR into develop with the card's title and body;
 #   - with --close, closes the Dependabot PR on the card's "Supersedes #N" line,
 #     with a comment linking the new PR.

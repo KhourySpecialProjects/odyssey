@@ -46,7 +46,7 @@ Make sure to have the following technologies installed before proceeding.
 
 Navigate to the Odyssey Github repository [here](https://github.com/KhourySpecialProjects/odyssey)
 
-The `develop` branch of the repository contains the most up-to-date code that will eventually be merged into the `main` branch, so clone from that branch using the following command: 
+The `develop` branch of the repository contains the most up-to-date code that will eventually be merged into the `production` branch, so clone from that branch using the following command: 
 
 ```
 git clone -b develop https://github.com/KhourySpecialProjects/odyssey.git

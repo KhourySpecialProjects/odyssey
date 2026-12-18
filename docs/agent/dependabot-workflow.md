@@ -39,9 +39,11 @@ step 5 is the developer's, and why it's a single command.
 - **GraphQL is blocked in cloud sessions.** `gh pr list` and `gh pr checks`
   fail there with 403; `gh api` REST calls work.
 - **Branch names decide `check-branches`, not PR titles.** Cloud agents can
-  only push `claude/` branches, and `check-branches` only accepts `feature/`,
-  `bug/`, `improvement/` or `dependabot/` into develop. So the open script
-  copies each `claude/` branch to `improvement/<name>` before opening its PR.
+  only push `claude/` branches, and `check-branches` then accepted only
+  `feature/`, `bug/`, `improvement/` or `dependabot/` into develop. So the open
+  script copies each `claude/` branch to `improvement/<name>` before opening
+  its PR. `claude/` is now accepted too (`pull-request.yml`), so the copy is no
+  longer needed.
 - **A PR's version can move between triage and fix.** #1277 went from 5.61.1
   to 5.62.0. Use the PR's current diff unless a developer okayed another
   version.
@@ -64,9 +66,9 @@ Still to do:
    the record, and someone relays it.
 2. **Create a `dependabot-hold` label** on GitHub, and put it on any PR the team
    wants left alone. It replaces hold lists written into the routine's brief.
-3. **Optional: allow `claude/` in `.github/workflows/pull-request.yml`.** Then
-   the open script wouldn't need `improvement/` copies. It's a team decision,
-   because it changes the branch rule for everyone.
+3. **Drop the `improvement/` copies from `dependabot-open-prs.sh`.**
+   `.github/workflows/pull-request.yml` now accepts `claude/` branches into
+   develop, so the script could open PRs straight from them.
 4. **Optional: start the routine when Dependabot opens a PR,** with a GitHub
    event trigger as well as the Tuesday schedule (`/schedule`).
 

@@ -23,7 +23,11 @@ Every exported function in a `"use server"` file is a public POST endpoint. Anyo
         user,
       );
       if (!owner.ok) return { ok: false, error: owner.error, data: null };
-      return updateDroplet(dropletId, { presentationEnabled: enabled });
+      return applyDropletUpdate(
+        dropletId,
+        { presentationEnabled: enabled },
+        { regenerateSlug: false },
+      );
     });
   }
   ```

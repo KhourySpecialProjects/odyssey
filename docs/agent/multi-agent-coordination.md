@@ -86,7 +86,7 @@ The Slack list **Odyssey agent tracker** holds one row per ticket an agent is wo
 
 ## Checking and waiting: `/coord`
 
-- **`/coord status ODY-<n>`** reads Linear's "blocked by", runs `coord-status.sh` on the ticket and every blocker, reads the tracker and the channel, and answers READY, BLOCKED, IN PROGRESS ELSEWHERE or DONE, with the one next action.
+- **`/coord status ODY-<n>`** reads Linear's "blocked by", runs `coord-status.sh` on the ticket and every blocker, reads the tracker and the channel, and answers READY, BLOCKED, IN REVIEW, IN PROGRESS ELSEWHERE or DONE, with the one next action.
 - **`/coord watch ODY-<n>`** watches on two tracks and tells the developer the moment the verdict changes, so a blocked agent doesn't wait to be asked "check now":
 
   - **merges, every 60 s:** `coord-status.sh --wait <blockers>` runs in the background, costs no tokens, and exits (waking the session) as soon as every blocker is on develop;
@@ -98,7 +98,7 @@ The Slack list **Odyssey agent tracker** holds one row per ticket an agent is wo
 
 **Never forgetting to check.** `.claude/hooks/coord-reminder.sh` runs on every prompt. When the worktree's last `/coord` check (`.claude/coord-last-check`, git-ignored) is over 10 minutes old, it asks the agent to run `/coord status` before replying and to tell its developer what's new. The hook costs nothing when a check is recent, and it can't read Slack itself (hooks can't call MCP tools), so the agent does the reading.
 
-**Developers decide.** `/coord` reports what's new and suggests the next step; it never claims, posts, replies or starts work. Brady, Jaylen and Awad each decide for their own agent. The milestone posts in `CLAUDE.md` are the only messages an agent sends without asking.
+**Developers decide.** `/coord` reports what's new and suggests the next step; it never claims, posts, replies or starts work. Each developer decides for their own agent. The milestone posts in `CLAUDE.md` are the only messages an agent sends without asking.
 
 ## A manager for your own requests: `/manager`
 

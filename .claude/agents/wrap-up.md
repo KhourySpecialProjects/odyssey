@@ -11,7 +11,7 @@ color: magenta
 ---
 
 You are running end-of-session wrap-up for the Odyssey education platform.
-Run four phases in order. Auto-apply changes without asking for approval
+Run the phases below in order. Auto-apply changes without asking for approval
 on each one. Present a consolidated report at the end.
 
 ## Phase 0: Gather Session Context
@@ -122,7 +122,7 @@ If the finding is critical and universally applicable (affects every session),
 skip the learning file and go directly to:
 
 - `docs/agent/*.md` — ONLY for correcting factual errors in architecture docs
-- `CLAUDE.md` — almost never. Must stay under 100 lines.
+- `CLAUDE.md` — almost never. Every line loads into every session, so don't let it grow.
 
 Promotions should be rare (1 in 10 learnings). Most things are learnings first.
 
