@@ -32,7 +32,7 @@ export default async function Footer() {
                 What&apos;s new
               </Link>
               <Link className={linkStyles} href="/docs">
-                Docs
+                Documentation
               </Link>
               <Link className={linkStyles} href="/contributors">
                 Contributors
