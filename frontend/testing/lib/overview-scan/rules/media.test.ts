@@ -39,6 +39,10 @@ function run(
 
 const withBlock = (block: ScanBlock) => scanDoc({ lessons: [lesson([block])] });
 
+// The same flags, each carrying the link text its link highlights (ODY-1055)
+const onText = (text: string, ...messages: string[]) =>
+  on(...messages).map((f) => ({ ...f, words: [text] }));
+
 // Expected flags on the one block (id "b") of lesson 1
 const on = (...messages: string[]) =>
   messages.map((message) => ({
@@ -141,22 +145,6 @@ describe("the offline media rules", () => {
       "descriptive text",
       linked("pandas guide"),
       [],
-    ],
-    ...["Click here", "read more", "https://x.org", "www.x.org"].map(
-      (text): [string, string, string, ScanBlock, string[]] => [
-        "accessibility",
-        "link-text",
-        `"${text}"`,
-        linked(text),
-        [`The link text "${text}" doesn't say where it goes.`],
-      ],
-    ),
-    [
-      "accessibility",
-      "link-text",
-      "a mailto link reading here",
-      linked("here", "mailto:a@example.com"),
-      ['The link text "here" doesn\'t say where it goes.'],
     ],
     ["accessibility", "heading-length", "12 words", heading(12), []],
     [
@@ -349,6 +337,26 @@ describe("the offline media rules", () => {
     expect(await run(checkId, ruleId, withBlock(block))).toEqual(
       on(...messages),
     );
+  });
+
+  it.each([
+    ["Click here", "https://pandas.pydata.org/"],
+    ["read more", "https://pandas.pydata.org/"],
+    ["https://x.org", "https://pandas.pydata.org/"],
+    ["www.x.org", "https://pandas.pydata.org/"],
+    ["here", "mailto:a@example.com"],
+  ])("link-text: %p carries its text as words", async (text, url) => {
+    expect(
+      await run("accessibility", "link-text", withBlock(linked(text, url))),
+    ).toEqual(
+      onText(text, `The link text "${text}" doesn't say where it goes.`),
+    );
+  });
+
+  it("https: an image link with no text adds no words", async () => {
+    expect(
+      await run("links", "https", withBlock(linked("", "http://x.org/"))),
+    ).toEqual(on('The link "" uses http, not https.'));
   });
 
   it.each([
@@ -716,7 +724,7 @@ describe("the network media rules", () => {
           withBlock(linked("guide", url)),
           fetchUrl,
         ),
-      ).toEqual(on(...messages));
+      ).toEqual(onText("guide", ...messages));
       expect(fetchUrl.mock.calls).toEqual([[url]]);
     });
 
@@ -751,6 +759,7 @@ describe("the network media rules", () => {
           blockId: "next-steps",
           message: `The link "${url}" doesn't load (404 Not Found).`,
           severity: "warn",
+          words: [url],
         },
       ]);
     });
@@ -764,7 +773,11 @@ describe("the network media rules", () => {
     ])("https: %s", async (url, flagged) => {
       expect(
         await run("links", "https", withBlock(linked("guide", url))),
-      ).toEqual(flagged ? on('The link "guide" uses http, not https.') : []);
+      ).toEqual(
+        flagged
+          ? onText("guide", 'The link "guide" uses http, not https.')
+          : [],
+      );
     });
 
     it.each<[string, string | null]>([
@@ -784,7 +797,8 @@ describe("the network media rules", () => {
         await run("links", "not-dev", withBlock(linked("guide", url))),
       ).toEqual(
         host
-          ? on(
+          ? onText(
+              "guide",
               `The link "guide" points at ${host}, which students can't reach.`,
             )
           : [],

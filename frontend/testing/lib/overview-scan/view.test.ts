@@ -29,12 +29,14 @@ const flag = (
   partId: string,
   blockId: string | null = null,
   words?: string[],
+  wholeLesson?: true,
 ): Flag => ({
   partId,
   blockId,
   message: "msg",
   severity: "warn",
   ...(words && { words }),
+  ...(wholeLesson && { wholeLesson }),
 });
 const ruleResult = (
   id: string,
@@ -229,7 +231,7 @@ describe("buildScanView", () => {
       "a lesson's spelling",
       flag("12", "b1", ["recieve", "don’t"]),
       "Lesson 2 · Second",
-      "/draft/d/drop/second?block=b1&words=recieve%2Cdon%E2%80%99t",
+      "/draft/d/drop/second?block=b1&words=recieve&words=don%E2%80%99t",
     ],
     [
       "a lesson name's spelling",
@@ -238,10 +240,28 @@ describe("buildScanView", () => {
       "/draft/d/drop/second?block=title&words=Teh",
     ],
     [
-      "a whole-lesson flag",
+      "a lesson flag with no block",
       flag("12"),
       "Lesson 2 · Second",
-      "/draft/d/drop/second",
+      "/draft/d/drop/second?block=title",
+    ],
+    [
+      "a whole-lesson flag with sentences",
+      flag("12", null, ["One, two.", "Three."], true),
+      "Lesson 2 · Second",
+      "/draft/d/drop/second?block=lesson&words=One%2C+two.&words=Three.",
+    ],
+    [
+      "a whole-lesson flag with no words",
+      flag("12", null, undefined, true),
+      "Lesson 2 · Second",
+      "/draft/d/drop/second?block=title",
+    ],
+    [
+      "an empty word",
+      flag("12", "b1", ["", "x"]),
+      "Lesson 2 · Second",
+      "/draft/d/drop/second?block=b1&words=x",
     ],
     [
       "a mapped section",

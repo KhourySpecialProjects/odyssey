@@ -165,16 +165,18 @@ function flagView(
   };
 }
 
-/** The block a lesson flag's link scrolls to, and the words it highlights (ODY-913). */
+/** The targets a lesson flag's link scrolls to, and the words it highlights (ODY-913). */
 export const SCAN_TARGET_TITLE = "title";
+export const SCAN_TARGET_LESSON = "lesson";
 
-function lessonTarget({ blockId, words }: Flag): string {
+function lessonTarget({ blockId, words, wholeLesson }: Flag): string {
   const params = new URLSearchParams();
-  // A flag with no block is on the lesson's name when it has words
-  const block = blockId ?? (words?.length ? SCAN_TARGET_TITLE : null);
-  if (!block) return "";
-  params.set("block", block);
-  if (words?.length) params.set("words", words.join(","));
+  const hasWords = !!words?.some(Boolean);
+  params.set(
+    "block",
+    wholeLesson && hasWords ? SCAN_TARGET_LESSON : blockId ?? SCAN_TARGET_TITLE,
+  );
+  words?.filter(Boolean).forEach((w) => params.append("words", w));
   return `?${params}`;
 }
 

@@ -25,6 +25,7 @@ type Text = {
   part: ScanPart;
   blockId: string | null;
   text: string;
+  items?: readonly string[];
   code?: readonly string[];
 };
 
@@ -40,7 +41,9 @@ function readableText(doc: ScanDocument): Text[] {
         b.type === "table"
           ? b.rows.map((row) => row.join(" | ")).join(" | ")
           : blockText(b);
-      if (text) out.push({ part, blockId: b.id, text, code: b.inlineCode });
+      const items = b.type === "list" ? b.items : undefined;
+      if (text)
+        out.push({ part, blockId: b.id, text, items, code: b.inlineCode });
     }
   }
   out.push({
@@ -109,6 +112,14 @@ function findSwear(text: string): string | null {
   return null;
 }
 
+/** A sentence's first `max` words, cut after the last word's final character. */
+const firstWords = (s: string, max: number): string => {
+  const ms = [...s.matchAll(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)];
+  if (ms.length <= max) return s;
+  const last = ms[max - 1];
+  return s.slice(0, last.index + last[0].length);
+};
+
 const masked = (w: string) => w[0] + "*".repeat(Math.max(1, w.length - 1));
 
 /** `"a", "b" and "c"`, naming at most five. */
@@ -121,15 +132,59 @@ function quoteList(list: readonly string[]): string {
     : shown[0];
 }
 
+/** The whitespace-delimited token around position `i`. */
+const tokenAt = (text: string, i: number) =>
+  text.slice(0, i).match(/\S*$/)![0] + text.slice(i).match(/^\S*/)![0];
+
+/** Index of the first `open` left unpaired by a `close`, or -1. */
+function unpairedOpener(text: string, open: string, close: string): number {
+  const stack: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === open) stack.push(i);
+    else if (text[i] === close) stack.pop();
+  }
+  return stack.length ? stack[0] : -1;
+}
+
 /** A bracket or quote that opens more often than it closes, or null. */
-function unclosedMark(text: string): string | null {
+function unclosedMark(text: string): { label: string; at: number } | null {
   const count = (re: RegExp) => (text.match(re) || []).length;
-  if (count(/\(/g) > count(/\)/g)) return '"("';
-  if (count(/\[/g) > count(/\]/g)) return '"["';
-  if (count(/“/g) > count(/”/g)) return '"“"';
+  if (count(/\(/g) > count(/\)/g))
+    return { label: '"("', at: unpairedOpener(text, "(", ")") };
+  if (count(/\[/g) > count(/\]/g))
+    return { label: '"["', at: unpairedOpener(text, "[", "]") };
+  if (count(/“/g) > count(/”/g))
+    return { label: '"“"', at: unpairedOpener(text, "“", "”") };
   // A " after a digit is an inch mark ("a 15\" laptop"), not a quote
-  if (count(/(?<!\d)"/g) % 2 === 1) return 'double quote (")';
+  if (count(/(?<!\d)"/g) % 2 === 1) {
+    const quotes = [...text.matchAll(/(?<!\d)"/g)];
+    return {
+      label: 'double quote (")',
+      at: quotes[quotes.length - 1].index!,
+    };
+  }
   return null;
+}
+
+/** The text to highlight for an opener at `at`: its token, or null if none is exact. */
+function unclosedToken(s: Text, at: number): string | null {
+  let text = s.text;
+  // List items are joined with ". ", which the page text doesn't have
+  if (s.items) {
+    let start = 0;
+    for (const item of s.items) {
+      if (at < start + item.length + 2) {
+        text = item;
+        at -= start;
+        break;
+      }
+      start += item.length + 2;
+    }
+  }
+  const token = tokenAt(text, at);
+  if (token.length > 1) return token;
+  const next = text.slice(at + 1).match(/^\s+(\S+)/);
+  return next ? `${token} ${next[1]}` : null;
 }
 
 /** Why a block counts as empty, or null when it isn't. */
@@ -253,11 +308,14 @@ export const CONTENT_CHECKS: readonly Check[] = [
               const mixed = mixedCase(b.text, b.inlineCode);
               return mixed
                 ? [
-                    flag(
-                      part,
-                      b.id,
-                      `"${b.text}" mixes sentence case and Title Case: "${mixed.lower}" is lowercase but "${mixed.upper}" is capitalized. Use one style for the whole heading.`,
-                    ),
+                    {
+                      ...flag(
+                        part,
+                        b.id,
+                        `"${b.text}" mixes sentence case and Title Case: "${mixed.lower}" is lowercase but "${mixed.upper}" is capitalized. Use one style for the whole heading.`,
+                      ),
+                      words: [mixed.lower, mixed.upper],
+                    },
                   ]
                 : [];
             }),
@@ -271,11 +329,14 @@ export const CONTENT_CHECKS: readonly Check[] = [
             const hit = findSwear(s.text);
             return hit
               ? [
-                  flag(
-                    s.part,
-                    s.blockId,
-                    `Contains a swear word or slur ("${masked(hit)}").`,
-                  ),
+                  {
+                    ...flag(
+                      s.part,
+                      s.blockId,
+                      `Contains a swear word or slur ("${masked(hit)}").`,
+                    ),
+                    words: [hit],
+                  },
                 ]
               : [];
           }),
@@ -323,7 +384,14 @@ export const CONTENT_CHECKS: readonly Check[] = [
             const m = [...s.text.matchAll(/\b([A-Za-z]+)\s+\1\b/gi)].find(
               (hit) => !DOUBLED_ALLOW.has(hit[1].toLowerCase()),
             );
-            return m ? [flag(s.part, s.blockId, `Repeats "${m[0]}".`)] : [];
+            return m
+              ? [
+                  {
+                    ...flag(s.part, s.blockId, `Repeats "${m[0]}".`),
+                    words: [m[0]],
+                  },
+                ]
+              : [];
           }),
       },
       {
@@ -332,8 +400,18 @@ export const CONTENT_CHECKS: readonly Check[] = [
         run: (doc) =>
           readableText(doc).flatMap((s) => {
             const mark = unclosedMark(s.text);
+            const token = mark && unclosedToken(s, mark.at);
             return mark
-              ? [flag(s.part, s.blockId, `An opening ${mark} is never closed.`)]
+              ? [
+                  {
+                    ...flag(
+                      s.part,
+                      s.blockId,
+                      `An opening ${mark.label} is never closed.`,
+                    ),
+                    ...(token && { words: [token] }),
+                  },
+                ]
               : [];
           }),
       },
@@ -357,15 +435,29 @@ export const CONTENT_CHECKS: readonly Check[] = [
               .join(" ");
             const count = sentences(text).length;
             const avg = count ? words(text).length / count : 0;
-            return avg > CONFIG.maxAvgSentenceWords
-              ? [
-                  flag(
-                    part,
-                    null,
-                    `Sentences average ${Math.round(avg)} words (limit ${CONFIG.maxAvgSentenceWords}).`,
-                  ),
-                ]
-              : [];
+            if (avg <= CONFIG.maxAvgSentenceWords) return [];
+            // The longest sentences, for the link to highlight (ODY-1055)
+            const long = part.blocks
+              .filter((b) => b.type === "paragraph" || b.type === "callout")
+              .flatMap((b) => sentences(blockText(b)))
+              .map((s) => ({ s, n: words(s).length }))
+              .sort((x, y) => y.n - x.n);
+            const over = long.filter((x) => x.n > CONFIG.maxAvgSentenceWords);
+            // Long picks keep their first words, so the highlight stays short
+            const picks = (over.length ? over : long.slice(0, 1))
+              .slice(0, 3)
+              .map((x) => firstWords(x.s, CONFIG.maxPickWords));
+            return [
+              {
+                ...flag(
+                  part,
+                  null,
+                  `Sentences average ${Math.round(avg)} words (limit ${CONFIG.maxAvgSentenceWords}).`,
+                ),
+                wholeLesson: true as const,
+                ...(picks.length && { words: picks }),
+              },
+            ];
           }),
       },
       {
@@ -407,11 +499,14 @@ export const CONTENT_CHECKS: readonly Check[] = [
               const m = re.exec(s.text);
               return m
                 ? [
-                    flag(
-                      s.part,
-                      s.blockId,
-                      `Uses "${m[0]}". Try "${replacement}".`,
-                    ),
+                    {
+                      ...flag(
+                        s.part,
+                        s.blockId,
+                        `Uses "${m[0]}". Try "${replacement}".`,
+                      ),
+                      words: [m[0]],
+                    },
                   ]
                 : [];
             }),
