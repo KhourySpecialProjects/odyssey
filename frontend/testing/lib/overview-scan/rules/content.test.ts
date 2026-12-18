@@ -41,12 +41,14 @@ const warn = (
   blockId: string | null,
   message: string,
   words?: string[],
+  extra?: { wholeLesson: true },
 ) => ({
   partId,
   blockId,
   message,
   severity: "warn",
   ...(words && { words }),
+  ...extra,
 });
 const NOT_KNOWN = "in the dictionary or the tech word list.";
 
@@ -80,8 +82,10 @@ describe("content checks", () => {
         ]),
       ),
       [
-        warn("1", "a", 'Contains a swear word or slur ("f***").'),
-        warn("1", "q", 'Contains a swear word or slur ("b*******").'),
+        warn("1", "a", 'Contains a swear word or slur ("f***").', ["f*ck"]),
+        warn("1", "q", 'Contains a swear word or slur ("b*******").', [
+          "bullshit",
+        ]),
       ],
     ],
     [
@@ -132,22 +136,30 @@ describe("content checks", () => {
       "spelling",
       "doubled-words",
       withLessons(lesson([p("a", "Read the the file.")])),
-      [warn("1", "a", 'Repeats "the the".')],
+      [warn("1", "a", 'Repeats "the the".', ["the the"])],
     ],
     [
       "spelling",
       "unclosed",
       withLessons(lesson([p("a", "Call it (twice."), p("b", "Say “hi.")])),
       [
-        warn("1", "a", 'An opening "(" is never closed.'),
-        warn("1", "b", 'An opening "“" is never closed.'),
+        warn("1", "a", 'An opening "(" is never closed.', ["(twice."]),
+        warn("1", "b", 'An opening "“" is never closed.', ["“hi."]),
       ],
     ],
     [
       "readability",
       "sentence-length",
       withLessons(lesson([p("a", `${nWords(26)}.`)])),
-      [warn("1", null, "Sentences average 26 words (limit 25).")],
+      [
+        warn(
+          "1",
+          null,
+          "Sentences average 26 words (limit 25).",
+          [`${nWords(26)}.`],
+          { wholeLesson: true },
+        ),
+      ],
     ],
     [
       "readability",
@@ -165,9 +177,9 @@ describe("content checks", () => {
         ]),
       ),
       [
-        warn("1", "a", 'Uses "whitelist". Try "allowlist".'),
-        warn("1", "a", 'Uses "guys". Try "everyone".'),
-        warn("1", "b", 'Uses "Whitelisted". Try "allowlist".'),
+        warn("1", "a", 'Uses "whitelist". Try "allowlist".', ["whitelist"]),
+        warn("1", "a", 'Uses "guys". Try "everyone".', ["guys"]),
+        warn("1", "b", 'Uses "Whitelisted". Try "allowlist".', ["Whitelisted"]),
       ],
     ],
     [
@@ -351,7 +363,37 @@ describe("style/sentence-case (ODY-903)", () => {
         "sentence-case",
         withLessons(lesson([h("a", heading)])),
       ),
-    ).toEqual([warn("1", "a", mixed(heading, lower, upper))]);
+    ).toEqual([warn("1", "a", mixed(heading, lower, upper), [lower, upper])]);
+  });
+});
+
+describe("readability/sentence-length picks (ODY-1055)", () => {
+  it("picks the 3 longest paragraph sentences, ignoring list items", async () => {
+    const sentence = (n: number) => `${Array(n).fill("w").join(" ")}.`;
+    const list: ScanBlock = {
+      id: "l",
+      type: "list",
+      items: [sentence(90)],
+    } as ScanBlock;
+    const flags = await run(
+      "readability",
+      "sentence-length",
+      withLessons(
+        lesson([
+          p("a", sentence(30)),
+          p("b", sentence(40)),
+          p("c", sentence(35)),
+          p("d", sentence(10)),
+          list,
+        ]),
+      ),
+    );
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toMatchObject({
+      blockId: null,
+      wholeLesson: true,
+      words: [sentence(40), sentence(35), sentence(30)],
+    });
   });
 });
 
@@ -372,7 +414,7 @@ describe("rules made more lenient (ODY-903)", () => {
         "doubled-words",
         one("He said that that was in the the file."),
       ),
-    ).toEqual([warn("1", "a", 'Repeats "the the".')]);
+    ).toEqual([warn("1", "a", 'Repeats "the the".', ["the the"])]);
   });
 
   it('reads a " after a digit as an inch mark, and names an unclosed one clearly', async () => {
@@ -380,7 +422,7 @@ describe("rules made more lenient (ODY-903)", () => {
       [],
     );
     expect(await run("spelling", "unclosed", one('Say "hi.'))).toEqual([
-      warn("1", "a", 'An opening double quote (") is never closed.'),
+      warn("1", "a", 'An opening double quote (") is never closed.', ['"hi.']),
     ]);
   });
 
