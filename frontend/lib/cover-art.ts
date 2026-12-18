@@ -110,6 +110,7 @@ export const islandShape = (rand: () => number, n = 7): IslandVertex[] =>
   }));
 
 const f = (v: number) => v.toFixed(1);
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Closed Catmull-Rom curve (as cubic Beziers) through the island's vertices. */
 export function blob(
@@ -212,7 +213,9 @@ function scatterTrees(
     const y = cy + Math.sin(a) * rr * SQUASH;
     if (Math.hypot(x - cx, (y - cy) / SQUASH) < avoidR) continue;
     const t = 2.1 + rand() * 1.3;
-    out.push({ x, y, r: t });
+    // Rounded: Node and browsers can differ in the last digits of sin and
+    // cos, which would make a server-rendered cover fail to hydrate
+    out.push({ x: round3(x), y: round3(y), r: round3(t) });
   }
   return out;
 }
@@ -230,9 +233,9 @@ function scatterRocks(
     const a = rand() * Math.PI * 2;
     const rr = r * radiusAt(shape, a) * (1.3 + rand() * 0.18);
     out.push({
-      x: cx + Math.cos(a) * rr,
-      y: cy + Math.sin(a) * rr * SQUASH,
-      r: 0.9 + rand() * 0.9,
+      x: round3(cx + Math.cos(a) * rr),
+      y: round3(cy + Math.sin(a) * rr * SQUASH),
+      r: round3(0.9 + rand() * 0.9),
     });
   }
   return out;
