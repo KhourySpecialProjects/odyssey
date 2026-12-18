@@ -28,39 +28,14 @@ import {
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAuthorizedUserId } from "@/lib/auth/current-user-id";
 import { ExploreSearchProvider } from "@/components/explore/explore-search-provider";
-import { USER_POPULATES } from "@/lib/requests/user-populates";
 import { getEmblemUrls } from "@/lib/badges/explore-emblems";
-
-// Fields read by DropletTile / SortedDropletsGrid. Keep in sync with those
-// components; full lesson content is never needed for tiles.
-const DROPLET_TILE_FIELDS = [
-  "name",
-  "slug",
-  "type",
-  "focusArea",
-  "difficulty",
-  "description",
-  "averageRating",
-  "status",
-  "createdAt",
-];
-const DROPLET_TILE_POPULATE = {
-  lessons: { fields: ["id", "name", "slug", "orderIndex"] },
-  tags: { fields: ["name", "slug"] },
-  authorized_users: USER_POPULATES.authorName,
-};
-
-// What the playlist card's islands need: each droplet's focus area and type
-// (its colour) and lesson ids. Lesson names, content and authors are never read.
-const PLAYLIST_TILE_POPULATE = {
-  droplets: {
-    fields: ["id", "slug", "name", "focusArea", "type"],
-    populate: {
-      lessons: { fields: ["id"] },
-    },
-  },
-  authorized_users: { fields: ["id"] },
-};
+import {
+  DROPLET_TILE_FIELDS,
+  DROPLET_TILE_POPULATE,
+  PLAYLIST_TILE_FIELDS,
+  PLAYLIST_TILE_POPULATE,
+  PUBLISHED_DROPLETS,
+} from "@/lib/explore-tile-fields";
 
 export const metadata: Metadata = {
   title: "Explore",
@@ -90,13 +65,9 @@ export default async function ExplorePage({
     ? (rawContentType as ContentType)
     : "droplets";
   const { sortKey } = sorting.find((item) => item.slug === sort) || defaultSort;
-  const publishedDroplets = [
-    { status: { $eq: "published" } },
-    { isHidden: false },
-  ];
   const dropletFilters = {
     $and: [
-      ...publishedDroplets,
+      ...PUBLISHED_DROPLETS,
       type
         ? { $or: type.split(",").map((val) => ({ type: { $eq: val } })) }
         : {},
@@ -146,15 +117,7 @@ export default async function ExplorePage({
       contentType === "playlists"
         ? getPlaylists({
             filters: playlistFilters,
-            fields: [
-              "id",
-              "name",
-              "slug",
-              "isPublic",
-              "description",
-              "duration",
-              "isArchived",
-            ],
+            fields: PLAYLIST_TILE_FIELDS,
             populate: PLAYLIST_TILE_POPULATE,
           })
         : getPlaylists({
@@ -165,7 +128,7 @@ export default async function ExplorePage({
       contentType === "voyages" ? getExploreVoyages() : getVoyages(),
       onDroplets
         ? getDroplets({
-            filters: { $and: publishedDroplets },
+            filters: { $and: PUBLISHED_DROPLETS },
             fields: ["focusArea", "type", "difficulty"],
             populate: { tags: { fields: ["slug"] } },
           })
