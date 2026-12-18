@@ -49,7 +49,7 @@ export const OVERVIEW = {
   title: "Why we built V3",
   paragraphs: [
     "Odyssey is a micro-learning platform built for Northeastern students to learn a variety of topics outside of the classroom. Before V3, Odyssey had the systems for students and faculty to create content and engage with it.",
-    "However, there were 2 clear problems. Many students stopped using Odyssey once CS1200 ended, and a lot of content got stuck in review because of how slow the pipeline was. V3 fixes these problems.",
+    "However, there were 2 clear problems. Many students stopped using Odyssey once CS1200 ended, and a lot of content got stuck in review because of blockers in the pipeline. V3 offers several solutions to fix these problems.",
   ],
   pillars: [
     {
