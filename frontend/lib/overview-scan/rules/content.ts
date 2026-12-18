@@ -112,7 +112,13 @@ function findSwear(text: string): string | null {
   return null;
 }
 
-const MAX_PICK_CHARS = 300;
+/** A sentence's first `max` words, cut after the last word's final character. */
+const firstWords = (s: string, max: number): string => {
+  const ms = [...s.matchAll(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)];
+  if (ms.length <= max) return s;
+  const last = ms[max - 1];
+  return s.slice(0, last.index + last[0].length);
+};
 
 const masked = (w: string) => w[0] + "*".repeat(Math.max(1, w.length - 1));
 
@@ -437,11 +443,10 @@ export const CONTENT_CHECKS: readonly Check[] = [
               .map((s) => ({ s, n: words(s).length }))
               .sort((x, y) => y.n - x.n);
             const over = long.filter((x) => x.n > CONFIG.maxAvgSentenceWords);
-            // Very long picks are an unpunctuated wall of text, not a sentence
-            const fit = (over.length ? over : long.slice(0, 1)).filter(
-              (x) => x.s.length <= MAX_PICK_CHARS,
-            );
-            const picks = fit.slice(0, 3).map((x) => x.s);
+            // Long picks keep their first words, so the highlight stays short
+            const picks = (over.length ? over : long.slice(0, 1))
+              .slice(0, 3)
+              .map((x) => firstWords(x.s, CONFIG.maxPickWords));
             return [
               {
                 ...flag(

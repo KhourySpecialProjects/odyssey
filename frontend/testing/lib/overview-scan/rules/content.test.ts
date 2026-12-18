@@ -156,7 +156,7 @@ describe("content checks", () => {
           "1",
           null,
           "Sentences average 26 words (limit 25).",
-          [`${nWords(26)}.`],
+          [nWords(20)],
           { wholeLesson: true },
         ),
       ],
@@ -392,7 +392,11 @@ describe("readability/sentence-length picks (ODY-1055)", () => {
     expect(flags[0]).toMatchObject({
       blockId: null,
       wholeLesson: true,
-      words: [sentence(40), sentence(35), sentence(30)],
+      words: [
+        sentence(40).slice(0, 39),
+        sentence(35).slice(0, 39),
+        sentence(30).slice(0, 39),
+      ],
     });
   });
 });
@@ -429,7 +433,7 @@ describe("rules made more lenient (ODY-903)", () => {
   it.each([
     [
       "a list item, without the join dot",
-      [{ id: "a", type: "list", items: ["see (note", "Next item"] }],
+      [{ id: "a", type: "list", items: ["First item", "Second", "see (note"] }],
       ["(note"],
     ],
     [
@@ -450,17 +454,21 @@ describe("rules made more lenient (ODY-903)", () => {
     },
   );
 
-  it("adds no words when every sentence pick is over 300 characters", async () => {
+  it("passes a long sentence as its first 20 words, and a short pick whole", async () => {
     const [f] = await run(
       "readability",
       "sentence-length",
-      withLessons(lesson([p("a", nWords(80))])),
+      withLessons(lesson([p("a", `${nWords(60)}.`), p("b", `${nWords(30)}.`)])),
     );
-    expect(f).toEqual(
-      warn("1", null, "Sentences average 80 words (limit 25).", undefined, {
-        wholeLesson: true,
-      }),
+    expect(f.words).toEqual([nWords(20), nWords(20)]);
+    const [g] = await run(
+      "readability",
+      "sentence-length",
+      withLessons(
+        lesson([p("a", `${nWords(60)}.`), p("b", "Short one here.")]),
+      ),
     );
+    expect(g.words).toEqual([nWords(20)]);
   });
 
   it("doesn't end a sentence at an abbreviation such as e.g. or i.e.", async () => {

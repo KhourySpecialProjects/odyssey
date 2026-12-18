@@ -120,6 +120,7 @@ export const CONFIG = {
     "vs.",
   ] as readonly string[],
   maxAvgSentenceWords: 25,
+  maxPickWords: 20,
   maxParagraphSentences: 5,
   maxLessonNameChars: 60,
   inclusiveTerms: {
