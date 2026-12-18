@@ -38,7 +38,7 @@ beforeEach(() => {
   Object.assign(CSS, { highlights });
   Object.assign(globalThis, { Highlight: FakeHighlight });
   Element.prototype.scrollIntoView = scrollIntoView;
-  Element.prototype.animate = animate;
+  Element.prototype.animate = animate as unknown as Element["animate"];
   (window.matchMedia as jest.Mock).mockImplementation(() => ({
     matches: false,
   }));
