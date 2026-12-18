@@ -13,13 +13,13 @@
 
 ## Troubleshooting
 
-| Symptom                                      | Likely cause                                   | Fix                                                                              |
-| -------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| Reviewer can't find plan file                | Planner wrote to wrong path or was interrupted | Check `docs/plans/` — rerun planner if empty                                     |
-| Auditor `git diff production` returns empty  | Already merged or wrong branch                 | `git log --oneline -5` to verify feature branch                                  |
-| Implementer says "plan is unclear"           | Planner left ambiguity                         | Re-invoke planner with the specific question                                     |
-| `suggest-next.sh` gives wrong suggestion     | Stale plan files or wrong branch               | Check `docs/plans/` and `git branch`                                             |
-| Hook blocks a legitimate edit                | `protect-files.sh` pattern too broad           | Check `.claude/hooks/protect-files.sh`                                           |
-| Agent keeps failing same lint error          | Runaway detection triggers after 3             | Read the error, fix manually, resume                                             |
-| Superpowers skill activates instead of agent | CLAUDE.md override not loaded                  | Restart Claude Code; verify Superpowers section in CLAUDE.md                     |
-| Agent runs out of context mid-task           | Task too large for one invocation              | Agent should write progress to plan file and stop cleanly; re-invoke to continue |
+| Symptom                                      | Likely cause                                            | Fix                                                                              |
+| -------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Reviewer can't find plan file                | Planner wrote to wrong path or was interrupted          | Check `docs/plans/` — rerun planner if empty                                     |
+| Auditor `git diff production` returns empty  | Already merged or wrong branch                          | `git log --oneline -5` to verify feature branch                                  |
+| Implementer says "plan is unclear"           | Planner left ambiguity                                  | Re-invoke planner with the specific question                                     |
+| `suggest-next.sh` gives wrong suggestion     | Stale plan files or wrong branch                        | Check `docs/plans/` and `git branch`                                             |
+| Hook blocks a legitimate edit                | `protect-files.sh` pattern too broad                    | Check `.claude/hooks/protect-files.sh`                                           |
+| Agent keeps failing same lint error          | No hook stops it (`quality-gate.sh` only runs Prettier) | Read the error, fix manually, resume                                             |
+| Superpowers skill activates instead of agent | CLAUDE.md override not loaded                           | Restart Claude Code; verify Superpowers section in CLAUDE.md                     |
+| Agent runs out of context mid-task           | Task too large for one invocation                       | Agent should write progress to plan file and stop cleanly; re-invoke to continue |

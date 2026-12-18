@@ -16,12 +16,11 @@ Frontend fetches from Strapi REST via `STRAPI_ACCESS_TOKEN`. Media on S3/CDN. Au
 
 ## Critical Version Constraints
 
-- **Strapi 5.64** — use the Context7 v5 docs for backend config and APIs.
+- **Strapi 5.66** — use the Context7 v5 docs for backend config and APIs.
 - **Document Service, never Entity Service** — `backend/tests/no-entity-service.test.js` fails on `entityService`.
 - **The frontend sends `Strapi-Response-Format: v4`**, so responses stay nested. Every raw `fetch()` spreads `STRAPI_RESPONSE_FORMAT_HEADER` (guard: `frontend/testing/lib/strapi-response-format-guard.test.ts`).
 - **`id` vs `documentId`** — numeric `id` for filters, comparisons and cache tags; `documentId` for single-entry URLs and relation writes (numeric ids 404). See `docs/agent/data-fetching.md`.
 - **Draft & Publish is off everywhere** — `status` is a domain field. Never send `publicationState`. New types set `draftAndPublish: false`.
-- **`production` is still Strapi v4 until ODY-603.** On a branch cut from `production`, follow that branch's docs.
 - **Tailwind v3.4** — `tailwind.config.ts`. NEVER use `@theme`, CSS-first config (v4).
 - **Next.js 15** — App Router, Server Components by default. `cache` and `next` fetch options are mutually exclusive — passing both silently breaks caching.
 
@@ -33,7 +32,7 @@ cd frontend && npm test  # Jest unit tests
 ```
 
 Run `/ci` in Claude Code to run the full CI pipeline locally (prettier + lint + tests + builds).
-Run `/ci quick` to skip builds. Linting and formatting run automatically via CI hooks.
+Run `/ci quick` to skip builds. Prettier runs on changed files after each turn (`.claude/hooks/quality-gate.sh`); ESLint runs only in `/ci` and GitHub CI.
 
 Workflow commands:
 
@@ -44,6 +43,10 @@ Workflow commands:
 - `/ship-check` — Run CI, prepare PR summary, verify branch is ready to push
 - `/coord [status|watch|open] [ODY-123]` — Coordination check: blockers on develop, the tracker, owed `[OPEN]` items (`watch`: develop every minute, Slack and Linear every 10 min)
 - `/dependabot [triage|fix <pr>|fix all]` — Sort the open Dependabot PRs into lanes, fix failing ones on a `claude/` branch and list the ready ones; never merges (`docs/agent/dependabot-workflow.md`)
+- `/onboard` — First-time setup for a new contributor: dependencies, env templates, Docker, plugins and MCPs
+- `/manager [check|watch|cleanup <ts>]` — Run as your manager agent: turns your `[ASK]` posts into tickets and cloud runs (`docs/agent/manager-setup.md`)
+- `/deck <pitch|client-update> <purpose>` — Draft a slide deck with the team and build the `.pptx` outside the repo
+- `/video [notes]` — Turn a few answers into a product-film prompt
 
 ## Core Patterns
 
@@ -64,6 +67,7 @@ These apply to virtually every task:
 - Always read existing files before modifying them
 - Work in dependency order: types → utils → components
 - Prefer editing existing files over creating new ones
+- PR size budget: aim for 400 code lines or fewer per PR (tests, Markdown, lockfiles and generated files don't count); over 1,000 needs the human's okay. `/ship-check` measures it.
 - Use `/clear` when switching to an unrelated task.
 
 ## Reference Docs
@@ -79,7 +83,7 @@ Read these when your task touches the relevant area. Don't preload all of them.
 | `docs/agent/workflow.md`                 | Agent design rationale and troubleshooting                   |
 | `docs/agent/learnings/`                  | Accumulated gotchas and discoveries from past sessions       |
 | `docs/agent/server-action-auth.md`       | Writing or changing any "use server" export                  |
-| `docs/agent/multi-agent-coordination.md` | Posting to or reading the team's Slack coordination DM       |
+| `docs/agent/multi-agent-coordination.md` | Posting to or reading the team's Slack coordination channel  |
 | `docs/agent/question-window.md`          | Asking your developer to decide something, with options      |
 
 ## Skills

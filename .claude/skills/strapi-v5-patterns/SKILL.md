@@ -8,7 +8,7 @@ invocation: auto
 
 ## Version Facts
 
-- Strapi 5.56. `production` is still v4 until ODY-603; on a branch cut from it, follow that branch's docs.
+- Strapi 5.66 (`backend/package.json`). Dev and production both run v5 (production since 2026-10-28, ODY-603).
 - The frontend sends `Strapi-Response-Format: v4` (`STRAPI_RESPONSE_FORMAT_HEADER`), so responses stay `{ data: { id, documentId, attributes } }`. The header changes the shape only.
 - Raw `fetch()` must spread the header. Guard: `frontend/testing/lib/strapi-response-format-guard.test.ts`.
 
@@ -41,7 +41,7 @@ await strapi.documents(uid).delete({ documentId });
 ```
 
 - Never `strapi.entityService` (guard: `backend/tests/no-entity-service.test.js`).
-- The Query Engine (`strapi.db.query`) is used only inside `strapi.db.transaction` (`acquireLock` in `custom-lesson.ts`).
+- The Query Engine (`strapi.db.query`) is for transactions and row locks (`acquireLock` in `custom-lesson.ts`) and bulk `*Many` writes (backfills, `mentor-chats.ts`); everything else uses the Document Service.
 
 ## Hooks
 
@@ -61,7 +61,7 @@ await strapi.documents(uid).delete({ documentId });
 - An unknown query or body key returns 400 "Invalid key"; `error.details.source` is `query` or `body`.
 - Non-schema input keys need `strapi.contentAPI.addInputParams` (`backend/src/index.ts`). `regenerateSlug` is allow-listed for PUT only; POST with it still 400s.
 - Guard: `frontend/testing/contract/strapi-query-catalog.test.ts`.
-- Smoke scripts (need a running backend): `scripts/ody-635/smoke-queries.sh` (218 PASS), `scripts/ody-700/smoke-regenerate-slug.sh`, `scripts/strapi-v5-delete-204/smoke-delete-204.sh`.
+- Smoke scripts (need a running backend): `scripts/strapi-v5-cutover/api-smoke/smoke-queries.sh`, `scripts/ody-700/smoke-regenerate-slug.sh`, `scripts/strapi-v5-delete-204/smoke-delete-204.sh`.
 
 ## Reading a Schema
 

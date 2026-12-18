@@ -2,7 +2,7 @@
 
 Date: 2026-10-06
 Author: Jaylen Zeng + Claude (ODY-605)
-Status: new
+Status: promoted — `CLAUDE.md` Core Patterns, `docs/agent/data-fetching.md` (v4 header bullets), `strapi-v5-patterns` skill
 
 ## What we learned
 

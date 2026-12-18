@@ -2,7 +2,7 @@
 
 Date: 2026-10-06
 Author: Jaylen Zeng + Claude (ODY-605)
-Status: new
+Status: promoted — `docs/agent/backend-architecture.md` (Strapi 5 notes), `data-fetching.md` pitfall 7, `strapi-v5-patterns` skill
 
 ## What we learned
 

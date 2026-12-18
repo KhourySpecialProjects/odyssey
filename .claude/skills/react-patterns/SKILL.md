@@ -18,13 +18,15 @@ Odyssey uses Next.js 15 with App Router. Key differences from 14:
 
 ```
 app/
-├── (general)/       Dashboard, explore, feed, admin, settings, friends
+├── (general)/       Home, dashboard, explore, feed, my-content, review, admin, settings
 ├── (droplets)/      /d/[slug] — droplet viewing
 ├── (playlists)/     /p/[slug] — playlist viewing
 ├── (creation)/      /new/ — content creation
 ├── (editing)/       /draft/ — draft editing
 ├── (groups)/        /g/[slug] — group pages
-└── api/auth/[...nextauth]/  — NextAuth (only API route)
+├── (presentation)/  /d/[slug]/present — presentation mode
+├── (voyages)/       /v/[slug] — voyage pages
+└── api/             auth/[...nextauth] (NextAuth), mentor, run-code, user-activity, dev
 ```
 
 Route groups (parenthesized) share layouts without affecting URL paths.
@@ -85,16 +87,18 @@ export default async function DropletPage({
 "use client";
 
 import { useState, useTransition } from "react";
-import { completeLesson } from "@/lib/actions";
+import { updateViewedLessons } from "@/lib/requests/enrollment";
 
-export function CompleteButton({ enrollmentId, lessonId, userId }: Props) {
+export function CompleteButton({ enrollmentId, lessonId, lessonIds }: Props) {
   const [isPending, startTransition] = useTransition();
 
   return (
     <button
       disabled={isPending}
       onClick={() =>
-        startTransition(() => completeLesson(enrollmentId, lessonId, userId))
+        startTransition(async () => {
+          await updateViewedLessons(enrollmentId, lessonId, lessonIds);
+        })
       }
     >
       {isPending ? "Completing..." : "Mark Complete"}
@@ -115,11 +119,13 @@ export default async function ExplorePage() {
 // Multiple parallel fetches
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
-  const userId = session.user.strapiUserId;
+  const userId = await getAuthorizedUserId(session?.user); // lib/auth/current-user-id.ts
+  const email = session?.user?.email;
+  if (userId === undefined || !email) redirect("/");
 
   const [enrollments, userSocial, groups] = await Promise.all([
     getCachedEnrollmentsDashboard(userId),
-    getCachedUserSocial(session.user.email),
+    getCachedUserSocial(email),
     getCachedUserGroups(userId),
   ]);
 
@@ -280,7 +286,7 @@ export const useDebugToggleStore = create<DebugToggleStore>((set) => ({
 
 ## Auth
 
-NextAuth with Azure AD + GitHub OAuth. Session checked via `getCurrentUser()`. Middleware protects `/admin/*` (System Admin only) and `/d/*` (any authenticated user). Roles defined in `lib/globals.ts`.
+NextAuth with Azure AD + GitHub OAuth. Session checked via `getCurrentUser()` (`lib/auth/session.ts`). Middleware only checks for a session token (`/admin`, `/d`, `/home`, `/g`, …); roles are checked in `app/(general)/admin/layout.tsx` and in each Server Action via `requireRole`. Roles defined in `lib/globals.ts`.
 
 ## Styling
 

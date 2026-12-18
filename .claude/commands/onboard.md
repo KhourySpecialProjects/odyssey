@@ -142,7 +142,7 @@ resolved:
 claude plugin list 2>&1
 ```
 
-Expected: `typescript-lsp`, `code-simplifier`, `superpowers`. For each
+Expected: `typescript-lsp`, `code-simplifier`, `superpowers`, `slack`. For each
 missing plugin, install it automatically — do not just record it as MANUAL:
 
 ```bash
@@ -203,8 +203,8 @@ Odyssey Onboarding
 ✓ Tooling — node 24.22.3, npm 11.19.1, docker 24.0.7, jq 1.7, claude 1.x
 ⤳ Dependencies — node_modules already present (skipped)
 ✓ frontend/.env.local — created from template (18 values need filling)
-✓ Docker — 3 containers running (postgres, strapi, …)
-✓ Plugins — typescript-lsp, code-simplifier, superpowers
+✓ Docker — 4 containers running (strapiDB, strapi, frontend, piston)
+✓ Plugins — typescript-lsp, code-simplifier, superpowers, slack
 ✓ Project MCPs — playwright, context7
 ✓ User MCPs — linear added, figma added
 ✓ CI (quick) — prettier, lint, tests all passed

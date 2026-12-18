@@ -12,8 +12,10 @@ invocation: auto
 frontend/
 ├── testing/
 │   ├── requests/         Request function tests (.js and .ts files)
-│   ├── mocks/            Shared mock data (enrollmentsMock.js, authorizedUsersMock.js, etc.)
-│   └── utils/            Test utilities
+│   ├── mocks/            Shared mock data (enrollmentsMock.js, reviewsMock.ts, etc.)
+│   ├── helpers/          Test utilities (server-action-auth.ts, dialog.ts, …)
+│   └── actions/, components/, contract/, lib/, …   Tests by area
+├── lib/testing/          mock-helpers.ts (makeEmptyResponse), document-id-mock.ts
 ```
 
 ## The Four Mock Patterns
@@ -64,13 +66,13 @@ describe("getDropletBySlug", () => {
 ### 2. Mocking Server Actions (for component tests)
 
 ```typescript
-jest.mock("@/lib/actions", () => ({
-  completeLesson: jest.fn(),
-  rateDroplet: jest.fn(),
+jest.mock("@/lib/requests/enrollment", () => ({
+  updateViewedLessons: jest.fn(),
+  changeEnrollmentRating: jest.fn(),
   createEnrollment: jest.fn(),
 }));
 
-import { completeLesson } from "@/lib/actions";
+import { updateViewedLessons } from "@/lib/requests/enrollment";
 ```
 
 ### 3. Mocking next-auth (for components that check session)
@@ -80,8 +82,8 @@ jest.mock("next-auth/react", () => ({
   useSession: jest.fn(() => ({
     data: {
       user: {
-        strapiUserId: 42,
-        roles: [{ name: "User" }],
+        id: 42, // Strapi authorized-user id
+        roles: ["User"], // AuthorizedUserRoleTitle values
         name: "Test User",
       },
     },
@@ -105,7 +107,7 @@ jest.mock("next/navigation", () => ({
 
 ## Mock Data Conventions
 
-Shared mock data lives in `frontend/testing/mocks/`. Actual files:
+Shared mock data lives in `frontend/testing/mocks/`. The older ones:
 
 ```
 testing/mocks/
@@ -116,9 +118,11 @@ testing/mocks/
 └── strapiMock.js
 ```
 
+Newer mocks are TypeScript (`reviewsMock.ts`, `streakMock.ts`, `recommendations.ts`, …).
+
 **Rules:**
 
-- One mock file per content type, named `{type}Mock.js` (JavaScript, not TypeScript)
+- One mock file per content type; match the neighbours (older ones are `{type}Mock.js`, newer ones `.ts`)
 - Some mocks use **nested Strapi format** (`{ id, attributes: {} }`) for testing the flatten path — these are passed through `flattenAttributes()` in the test itself
 - When mocking `fetchAPI` return values, use flat data (fetchAPI auto-flattens)
 - When testing functions that call raw `fetch()` + `flattenAttributes()`, use nested format
@@ -251,16 +255,16 @@ const review = await strapi
 
 ```bash
 # Single test file
-cd frontend && npx jest testing/requests/droplet.test.ts
+cd frontend && npx jest testing/requests/droplet.test.js
 
 # All tests in a directory
 cd frontend && npx jest testing/requests/
 
 # With coverage
-cd frontend && npx jest --coverage testing/requests/droplet.test.ts
+cd frontend && npx jest --coverage testing/requests/droplet.test.js
 
 # Watch mode (during development)
-cd frontend && npx jest --watch testing/requests/droplet.test.ts
+cd frontend && npx jest --watch testing/requests/droplet.test.js
 
 # Full suite
 cd frontend && npm test

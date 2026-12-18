@@ -36,7 +36,7 @@ For every schema field change (add, remove, rename, change type):
 
 ### 5. Server Actions
 
-- [ ] `frontend/lib/actions.ts` — if the field is writable, does a Server Action create/update it?
+- [ ] `frontend/lib/requests/{type}.ts` (most are `"use server"`) or `frontend/lib/actions.ts` — if the field is writable, does a Server Action create/update it?
 - [ ] Does the Zod validation schema in `frontend/lib/validations/{type}.ts` need the new field?
 - [ ] Relation writes send documentIds (`resolveDocumentIds`); a new non-schema input key needs `addInputParams` (strict REST returns 400 otherwise)
 
@@ -71,14 +71,14 @@ Removing a field is more dangerous than adding one:
 - [ ] Grep the entire frontend for the field name — find every reference
 - [ ] Check if any Zod schema validates this field
 - [ ] Check if any cache tag invalidation depends on mutations to this field
-- [ ] Run `cd frontend && npm test` to catch type errors from missing fields
+- [ ] Run `cd frontend && npx tsc --noEmit` to catch type errors from missing fields (Jest uses babel-jest and doesn't type-check)
 
 ## Verification
 
 After making all changes:
 
 ```bash
-cd frontend && npm test          # Catch type errors and broken tests
+cd frontend && npm test          # Broken tests (no type-checking)
 npm --prefix backend test        # Backend Jest (lifecycles, guards)
 cd frontend && npm run build     # Catch any build-time TypeScript errors
 ```

@@ -23,9 +23,8 @@ const droplets = await fetchAPI<Droplet[]>("/droplets", {
 3. Adds `Content-Type: application/json`
 4. Spreads `STRAPI_RESPONSE_FORMAT_HEADER` (`Strapi-Response-Format: v4`)
 5. Passes `next` or `cache` option to the underlying `fetch()` call
-6. Adds `pagination[withCount]=false` to flattened requests (flattening drops `meta`); set `withCount` yourself or `flattenResponse: false` to keep it
-7. Calls `flattenAttributes()` on `data.data` by default (set `flattenResponse: false` to skip)
-8. Throws on non-2xx responses with status code in the error message
+6. Calls `flattenAttributes()` on `data.data` by default (set `flattenResponse: false` to skip and keep `meta`)
+7. Throws on non-2xx responses with status code in the error message
 
 ### Strapi v5 response format
 
@@ -58,7 +57,7 @@ fetchAPI("/droplets", {
 
 ## Request Functions
 
-One file per content type in `frontend/lib/requests/`:
+Roughly one file per content type in `frontend/lib/requests/` (main ones below; `ls` for the rest, e.g. overview scans, Mentor, streaks, badges):
 
 ```
 requests/
@@ -68,7 +67,8 @@ requests/
 ├── cached.ts                 React cache() wrappers for deduplication
 ├── data.ts                   General data utilities
 ├── droplet.ts                Droplet CRUD, search, filtering
-├── enrollment.ts             Enrollment creation, completion, rating
+├── enrollment.ts             Enrollment creation, completion, rating (guarded actions)
+├── enrollment-server.ts      Server-only enrollment reads and helpers (no auth)
 ├── enrollment-populates.ts   Reusable populate presets for enrollments
 ├── feed.ts                   Announcement queries
 ├── friends.ts                Friendship management
@@ -80,9 +80,12 @@ requests/
 ├── playlist.ts               Playlist CRUD, enrollment
 ├── playlist-enrollment.ts    Playlist-specific enrollment logic
 ├── posthog.ts                PostHog event helpers
+├── reviews.ts                Review workflow, comments, scores, Scorecard panel
 ├── tag.ts                    Tag CRUD
 ├── user-activity.ts          Activity tracking
-└── user-populates.ts         Reusable populate presets for users
+├── user-populates.ts         Reusable populate presets for users
+├── voyage.ts                 Voyage CRUD and nodes
+└── voyage-enrollment.ts      Voyage enrollment and node claims
 ```
 
 Every request function calls `fetchAPI()`. The pattern:
@@ -106,7 +109,7 @@ export async function getDropletBySlug(slug: string): Promise<Droplet | null> {
 
 Common populate configurations are extracted into dedicated files to avoid duplication:
 
-- `enrollment-populates.ts` — Presets: `minimal` (just IDs), `withLessonIds` (includes viewedLessons), `dashboard` (includes droplet name/slug/lessons for progress display), `favorites` (includes droplet with tags)
+- `enrollment-populates.ts` — Presets: `minimal` (just IDs), `withLessonIds` (includes viewedLessons), `dashboard` (includes droplet name/slug/lessons for progress display), `hero` (the /home hero card), `favorites` (includes droplet with tags)
 - `user-populates.ts` — Presets for user data at different detail levels
 
 Import and spread these into `urlParams.populate` instead of duplicating populate objects.
@@ -118,20 +121,24 @@ Import and spread these into `urlParams.populate` instead of duplicating populat
 ```typescript
 import { cache } from "react";
 
-export const getCachedUser = cache(async (userId: number) => {
-  return getAuthorizedUserById(userId);
-});
+export const getCachedUser = cache((email: string) =>
+  getAuthorizedUserByEmail(email, USER_POPULATES.profile, CACHE_TAGS.users),
+);
 
-export const getCachedEnrollments = cache(async (userId: number) => {
-  return getEnrollmentsByUser(userId);
-});
+export const getCachedEnrollments = cache((authorizedUserId: number) =>
+  getEnrollmentsByAuthorizedUser(authorizedUserId),
+);
 
-export const getCachedDropletBySlug = cache(async (slug: string) => {
-  return getDropletBySlug(slug);
-});
+export const getCachedDropletBySlug = cache((slug: string) =>
+  getDropletBySlug(slug, {
+    populate: {
+      /* … */
+    },
+  }),
+);
 ```
 
-**What `cache()` does:** Deduplicates identical calls within a single server render. If three Server Components on the same page all call `getCachedUser(42)`, Strapi is hit once. The cache lasts for the duration of one HTTP request — not across requests.
+**What `cache()` does:** Deduplicates identical calls within a single server render. If three Server Components on the same page all call `getCachedUser(email)`, Strapi is hit once. The cache lasts for the duration of one HTTP request — not across requests.
 
 **When to use cached wrappers:** In Server Components where the same data is needed by multiple components in the same render tree. Don't use them in Server Actions or API routes.
 
@@ -143,11 +150,12 @@ All cache tags are defined in `frontend/lib/cache-tags.ts`. Two scoping levels:
 
 **Global tags** — shared across all users:
 
-- `CACHE_TAGS.droplets`, `CACHE_TAGS.playlists`, `CACHE_TAGS.authors`, `CACHE_TAGS.lesson`
+- `CACHE_TAGS.droplets`, `CACHE_TAGS.playlists`, `CACHE_TAGS.voyages`, `CACHE_TAGS.authors`, `CACHE_TAGS.lesson`, `CACHE_TAGS.datasets`
 - `CACHE_TAGS.announcements`, `CACHE_TAGS.tags`, `CACHE_TAGS.reports`
 - `CACHE_TAGS.accessRequests`, `CACHE_TAGS.creationRequests`
-- `CACHE_TAGS.allGroups`, `CACHE_TAGS.allDueDates`, `CACHE_TAGS.allEnrollments`
-- `CACHE_TAGS.users`
+- `CACHE_TAGS.allGroups`, `CACHE_TAGS.allDueDates`, `CACHE_TAGS.allEnrollments`, `CACHE_TAGS.allVoyageEnrollments`
+- `CACHE_TAGS.users`, `CACHE_TAGS.allUserContent`, `CACHE_TAGS.allUserDashboards`
+- `CACHE_TAGS.dropletBadges` (900s), `CACHE_TAGS.mentorSetting` (60s), `CACHE_TAGS.coCompletion` (3600s)
 
 **Per-user tags** — scoped to individual users (functions that return a string):
 
@@ -157,8 +165,9 @@ All cache tags are defined in `frontend/lib/cache-tags.ts`. Two scoping levels:
 - `CACHE_TAGS.highlights(userId)` → `"highlights-{userId}"`
 - `CACHE_TAGS.learnerProfile(userId)` → `"learner-profile-{userId}"`
 - `CACHE_TAGS.recommendations(userId)` → `"recommendations-{userId}"`
+- Also `user(email)`, `userSocial`, `userContent`, `userDashboard`, `userFeed`, `userGroups`, `voyageEnrollments`, `favorites`, `streak` and `mentorChats`, all keyed by user id except `user(email)`
 
-Per-droplet: `CACHE_TAGS.review(dropletId)` → `"review-{dropletId}"` (read by `getReviewForDroplet` and `getMyReview`, invalidated by the `lib/requests/reviews.ts` writes).
+Per-droplet: `CACHE_TAGS.review(dropletId)` → `"review-{dropletId}"` (read by `getReviewForDroplet` and `getMyReview`, invalidated by the `lib/requests/reviews.ts` writes), plus `overviewScan(dropletId)` and `dropletBadge(dropletId)`.
 
 ### Invalidation Pattern
 

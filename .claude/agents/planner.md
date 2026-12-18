@@ -4,7 +4,7 @@ description: >
   Use when starting a new feature, bug fix, or refactor. Explores intent and
   alternatives for non-trivial tasks, then writes a spec and implementation
   plan. Does NOT write code. Invoke with: "Use the planner agent to plan [task]"
-tools: Read, Write, Grep, Glob, Agent(Explore), mcp__linear__create_issue, mcp__linear__get_issue, mcp__linear__update_issue, mcp__linear__list_issues, mcp__figma__get_file, mcp__figma__get_node, mcp__figma__get_component
+tools: Read, Write, Grep, Glob, Agent(Explore), mcp__linear__save_issue, mcp__linear__get_issue, mcp__linear__list_issues, mcp__figma__get_design_context, mcp__figma__get_screenshot, mcp__figma__get_metadata
 disallowedTools: Edit, Bash
 model: opus
 memory: project

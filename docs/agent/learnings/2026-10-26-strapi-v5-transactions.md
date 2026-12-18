@@ -2,7 +2,7 @@
 
 Date: 2026-10-26
 Author: Jaylen Zeng + Claude (ODY-800)
-Status: new
+Status: promoted — `docs/agent/backend-architecture.md` ("Strapi 5.56 source facts", publish-edit slug, Postgres aborts); the `onCommit` bullet is only here
 
 ## What we learned
 
