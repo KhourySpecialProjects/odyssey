@@ -59,7 +59,7 @@ frontend/
 
 **Request function tests** — Mock `fetchAPI`, verify query params and response handling:
 
-```typescript
+```javascript
 // testing/requests/droplet.test.js
 jest.mock("@/lib/utils", () => ({
   fetchAPI: jest.fn(),
@@ -71,9 +71,7 @@ import { CACHE_TAGS } from "@/lib/cache-tags";
 
 describe("getDropletBySlug", () => {
   it("fetches a droplet with correct filters and cache tags", async () => {
-    (fetchAPI as jest.Mock).mockResolvedValue([
-      { id: 1, name: "Test", slug: "test" },
-    ]);
+    fetchAPI.mockResolvedValue([{ id: 1, name: "Test", slug: "test" }]);
 
     const result = await getDropletBySlug("test");
 
@@ -92,7 +90,7 @@ describe("getDropletBySlug", () => {
   });
 
   it("returns null when no droplet found", async () => {
-    (fetchAPI as jest.Mock).mockResolvedValue([]);
+    fetchAPI.mockResolvedValue([]);
     const result = await getDropletBySlug("nonexistent");
     expect(result).toBeNull();
   });
@@ -182,7 +180,7 @@ Role directories hold `allowed-features.spec.ts` and `blocked-features.spec.ts`.
 
 ### Local verify stack
 
-`bash scripts/verify/stack.sh up|status|down|reset` (ODY-978) runs Strapi on SQLite plus Next on 127.0.0.1, with fake seed users (one per role) and droplets; no Docker, never reads `.env*` files. It also starts Next with the test-only sign-in (ODY-979), so `global-setup.ts` saves one state per role in `frontend/e2e/.auth/` and `e2e/local` can run. Usage and safety rules: `scripts/verify/README.md`.
+`bash scripts/verify/stack.sh up|status|down|reset` (ODY-978) runs Strapi on SQLite plus Next on 127.0.0.1, with fake seed users (one per role) and droplets; no Docker. The script doesn't source or copy `.env*` files, but Strapi and Next still load them, so values it doesn't override can leak in (see the README's warning). It also starts Next with the test-only sign-in (ODY-979), so `global-setup.ts` saves one state per role in `frontend/e2e/.auth/` and `e2e/local` can run. Usage and safety rules: `scripts/verify/README.md`.
 
 ### Reports
 

@@ -116,7 +116,7 @@ export async function updateThing(
 
 | Mutation                | Tags to invalidate                                                             |
 | ----------------------- | ------------------------------------------------------------------------------ |
-| Create/update droplet   | `CACHE_TAGS.droplets`                                                          |
+| Create/update droplet   | `CACHE_TAGS.droplets`, `CACHE_TAGS.allEnrollments`                             |
 | Create/update lesson    | `CACHE_TAGS.lesson`, `CACHE_TAGS.droplets` (+ `allEnrollments` on add/delete)  |
 | Enroll/complete/rate    | `CACHE_TAGS.enrollments(userId)`                                               |
 | Add/remove friend       | `CACHE_TAGS.friendships(userId)`, `CACHE_TAGS.userSocial(userId)` (both users) |

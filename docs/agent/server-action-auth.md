@@ -9,25 +9,16 @@ Every exported function in a `"use server"` file is a public POST endpoint. Anyo
 - **`withAuth`** (`lib/auth/guards.ts`) — for actions shaped `{ ok, error, data }`. Runs `requireRole` and only calls the handler on success.
 
   ```ts
-  export async function togglePresentationEnabled(
-    dropletId: number,
-    enabled: boolean,
+  export async function updateDroplet(
+    id: number,
+    data: Partial<z.infer<typeof DropletSchema>>,
+    options: { regenerateSlug?: boolean } = { regenerateSlug: false },
   ) {
     return withAuth([], async (user) => {
-      const droplet = await getDropletById(dropletId, {
-        fields: ["id"],
-        populate: { authorized_users: { fields: ["id"] } },
-      });
-      const owner = assertOwner(
-        droplet?.authorized_users?.map((u) => u.id),
-        user,
-      );
-      if (!owner.ok) return { ok: false, error: owner.error, data: null };
-      return applyDropletUpdate(
-        dropletId,
-        { presentationEnabled: enabled },
-        { regenerateSlug: false },
-      );
+      // Ownership, roles and the in-review content freeze in one check.
+      const check = await checkDropletUpdate(user, id, data, options);
+      if (!check.ok) return { ok: false, error: check.error, data: null };
+      return applyDropletUpdate(id, data, options);
     });
   }
   ```
@@ -96,7 +87,7 @@ While a droplet is in review, every one of its authors (any role, System Admin i
 - `editReply` and `deleteReply` (ODY-881): `withAuth([])`, then the caller must still have author or non-author reviewer access and be the reply's own author (`assertOwner`, no bypass). They refuse a top-level comment, a published droplet, a thread closed by a sent resolve, and (`conflict`) a later reply by someone else. The caller's own later replies don't block.
 - `getThreadStamp` (ODY-881): `withAuth([])`, a read-only change-check for the thread refresh. One no-store query for the droplet's newest reply (raw, for the count), whose droplet authors give the `access` check (author or non-author reviewer, else `forbidden`). With no reply, a caller without a reviewer role costs one extra authors lookup.
 - `deleteLessonRecord` (`lib/requests/lesson-delete.ts`, no `"use server"`) is the raw delete for server callers (`deepDeleteDroplet`, publish). The guarded `deleteLesson` action wraps it.
-- `applyDropletUpdate` in `droplet.ts` is not exported and does no auth. Only call it from code that has already checked (`togglePresentationEnabled`, `setDropletHidden`, `updateDroplet`).
+- `applyDropletUpdate` in `droplet.ts` is not exported and does no auth. Only call it from code that has already checked (`togglePresentationEnabled`, `setDropletHidden`, `updateDroplet`). `togglePresentationEnabled` only checks ownership, so it skips the in-review freeze that `checkDropletUpdate` applies.
 - `getLessonLockStatus` returns `review: { inReview, isReviewer } | null`, and `acquireLessonLock` refuses a frozen caller, so `useEditingLock` never takes the lock for an author during review.
 - Tests mock `@/lib/auth/review-freeze` to `{ ok: true }` in files that don't care about auth (and set it again after any `jest.resetAllMocks()`).
 

@@ -96,9 +96,9 @@ export function CompleteButton({ enrollmentId, lessonId, lessonIds }: Props) {
     <button
       disabled={isPending}
       onClick={() =>
-        startTransition(() =>
-          updateViewedLessons(enrollmentId, lessonId, lessonIds),
-        )
+        startTransition(async () => {
+          await updateViewedLessons(enrollmentId, lessonId, lessonIds);
+        })
       }
     >
       {isPending ? "Completing..." : "Mark Complete"}
@@ -120,10 +120,12 @@ export default async function ExplorePage() {
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   const userId = await getAuthorizedUserId(session?.user); // lib/auth/current-user-id.ts
+  const email = session?.user?.email;
+  if (userId === undefined || !email) redirect("/");
 
   const [enrollments, userSocial, groups] = await Promise.all([
     getCachedEnrollmentsDashboard(userId),
-    getCachedUserSocial(session.user.email),
+    getCachedUserSocial(email),
     getCachedUserGroups(userId),
   ]);
 
