@@ -1,15 +1,23 @@
 import { Suspense } from "react";
 import { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { RecentMentorChats } from "@/components/feed/recent-mentor-chats";
 import { FeedCenterContent } from "@/components/feed/feed-center-content";
 import {
   parseFilters,
   toFeedRoles,
 } from "@/components/feed/feed-filter-params";
-import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";
-import { RecommendationStrip } from "@/components/recommendations/recommendation-strip";
+import { HeroSkeleton } from "@/components/home/hero-skeleton";
+import { HomeTabs } from "@/components/home/home-tabs";
+import { MentorChatsSkeleton } from "@/components/home/mentor-chats-skeleton";
+import { MentorChatsPanel } from "@/components/home/mentor-chats-panel";
+import { HomeHero } from "@/components/home/home-hero";
+import {
+  ActivityRecommendations,
+  ActivityRecommendationsSkeleton,
+} from "@/components/recommendations/activity-recommendations";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getHomeHero } from "@/lib/home/get-home-hero";
+import type { HomeHero as HomeHeroData } from "@/lib/home/hero";
 import { getRecommendations } from "@/lib/recommendations";
 import { getCachedUserSocial } from "@/lib/requests/cached";
 import {
@@ -65,27 +73,33 @@ export default async function FeedPage({ searchParams }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <Suspense
-        fallback={
-          <div className="mb-6 shrink-0">
-            <RecommendationStrip recommendations={[]} isLoading />
-          </div>
+      <Suspense fallback={<HeroSkeleton />}>
+        <HomeHero userId={authUser.id} />
+      </Suspense>
+      <HomeTabs
+        userId={authUser.id}
+        forYou={
+          <Suspense fallback={<ActivityRecommendationsSkeleton />}>
+            <RecommendedForYou userId={authUser.id} />
+          </Suspense>
         }
-      >
-        <RecommendedForYou userId={authUser.id} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <RecentMentorChats />
-      </Suspense>
-      <div className="min-h-0 flex-1">
-        <Suspense fallback={<FeedCenterContent authUser={authUser} pending />}>
-          <SeededFeed
-            authUser={authUser}
-            roles={roles}
-            initialPage={initialPage}
-          />
-        </Suspense>
-      </div>
+        activity={
+          <Suspense
+            fallback={<FeedCenterContent authUser={authUser} pending />}
+          >
+            <SeededFeed
+              authUser={authUser}
+              roles={roles}
+              initialPage={initialPage}
+            />
+          </Suspense>
+        }
+        mentorChats={
+          <Suspense fallback={<MentorChatsSkeleton />}>
+            <MentorChats userId={authUser.id} />
+          </Suspense>
+        }
+      />
     </div>
   );
 }
@@ -99,6 +113,20 @@ async function RecommendedForYou({ userId }: { userId: number }) {
     limit: ACTIVITY_PICKS,
   });
   return <ActivityRecommendations initialPicks={picks} />;
+}
+
+/** Where the Ask box points: the hero's resume target, else Explore. */
+function askHrefFor(hero: HomeHeroData | null): string {
+  if (hero?.kind === "droplet") return hero.href;
+  if (hero?.kind === "voyage" && hero.stats.continueTarget) {
+    return hero.stats.continueTarget.href;
+  }
+  return "/explore";
+}
+
+/** The hero read (cached, never throws) runs alongside the chats read. */
+function MentorChats({ userId }: { userId: number }) {
+  return <MentorChatsPanel askHref={getHomeHero(userId).then(askHrefFor)} />;
 }
 
 async function SeededFeed({

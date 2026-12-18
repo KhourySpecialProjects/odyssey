@@ -1,13 +1,34 @@
 "use client";
 
 import { useState } from "react";
+import { RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useDismissablePicks } from "@/components/recommendations/recommendation-picks";
-import { RecommendationStrip } from "@/components/recommendations/recommendation-strip";
+import { RecommendationCard } from "@/components/recommendations/recommendation-card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Recommendation } from "@/types";
 
-const PAGE_SIZE = 3;
+const PAGE = 6;
+const GRID = "grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3";
 
-/** Activity's strip: Refresh pages through the loaded picks, and ✕ hides one for good. */
+/** The For you tab's loading state. */
+export function ActivityRecommendationsSkeleton() {
+  return (
+    <div aria-busy>
+      <p className="sr-only">Loading recommendations</p>
+      <ul aria-hidden className={GRID}>
+        {Array.from({ length: PAGE }, (_, i) => (
+          <li key={i}>
+            <Skeleton className="h-64 rounded-lg" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** For you: Refresh pages through the loaded picks, and the dismiss button hides one for good. */
 export function ActivityRecommendations({
   initialPicks,
 }: {
@@ -15,24 +36,55 @@ export function ActivityRecommendations({
 }) {
   const { picks, dismiss } = useDismissablePicks(initialPicks);
   const [start, setStart] = useState(0);
+  const [announcement, setAnnouncement] = useState("");
 
-  if (picks.length === 0) return null;
+  if (picks.length === 0) {
+    return (
+      <p className="text-muted text-sm">
+        No picks right now.{" "}
+        <Link href="/explore" className="text-accent-text underline">
+          Explore droplets
+        </Link>
+      </p>
+    );
+  }
 
   // Shown from `start`, wrapping round, so a dismissed pick's place fills at once
   const from = start % picks.length;
-  const shown = [...picks.slice(from), ...picks.slice(0, from)];
+  const shown = [...picks.slice(from), ...picks.slice(0, from)].slice(0, PAGE);
 
   return (
-    <div className="mb-6 shrink-0">
-      <RecommendationStrip
-        recommendations={shown}
-        onRefresh={
-          picks.length > PAGE_SIZE
-            ? () => setStart((s) => (s + PAGE_SIZE) % picks.length)
-            : undefined
-        }
-        onDismiss={dismiss}
-      />
-    </div>
+    <section className="flex flex-col gap-4">
+      {/* Always mounted, so a message is never the region's first content. */}
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+      {picks.length > PAGE && (
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            onClick={() => {
+              const next = (from + PAGE) % picks.length;
+              setStart(next);
+              setAnnouncement(
+                `Showing ${PAGE} more picks, starting with ${picks[next].droplet.name}`,
+              );
+            }}
+          >
+            <RefreshCw aria-hidden size={16} absoluteStrokeWidth />
+            Refresh
+          </Button>
+        </div>
+      )}
+      <ul className={GRID}>
+        {shown.map((pick) => (
+          <RecommendationCard
+            key={pick.droplet.id}
+            recommendation={pick}
+            onDismiss={dismiss}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }

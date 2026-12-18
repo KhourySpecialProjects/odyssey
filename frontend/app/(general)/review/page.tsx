@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isAuthorizedUserAdmin, isContentEditor } from "@/lib/utils";
 import { redirect } from "next/navigation";
@@ -43,6 +44,12 @@ export default async function CreateRoute() {
             Newest submissions first. Read every lesson, then approve to publish
             or request changes with a comment.
           </p>
+          <Link
+            href="/docs/review"
+            className="text-ui text-accent-text mt-2 inline-block underline-offset-2 hover:underline"
+          >
+            How reviewing works
+          </Link>
         </div>
 
         <AwaitingReplyList rows={waiting.ok ? waiting.data : []} />

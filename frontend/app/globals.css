@@ -1007,10 +1007,15 @@ html:not(.dark) .sp-wrapper .cm-editor ::selection {
 :root {
   --cov-sand: 244 229 192;
   --cov-flag: 249 168 37;
+  /* What's new chart: the light blue that fills a badge on hover, and its icon */
+  --cov-fill: 172 216 236;
+  --cov-on-fill: 18 55 74;
 }
 .dark {
   --cov-sand: 125 109 75;
   --cov-flag: 251 191 36;
+  --cov-fill: 156 214 236;
+  --cov-on-fill: 12 36 52;
 }
 
 /* Emblem drawn as a mask filled with the card's ink, on the `sea` field only

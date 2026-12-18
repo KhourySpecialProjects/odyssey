@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { AuthorizedUserRoleTitle as Role } from "@/lib/globals";
 import { getCachedUser } from "@/lib/requests/cached";
 import { getReviewQueueCount } from "@/lib/requests/review-queue";
-import { getStreakFor } from "@/lib/streak-days";
+import { getCachedStreakFor } from "@/lib/streak-days";
 import { makeStreak } from "@/testing/mocks/streakMock";
 
 jest.mock("@/lib/auth/session", () => ({ getCurrentUser: jest.fn() }));
@@ -11,10 +11,10 @@ jest.mock("@/lib/requests/cached", () => ({ getCachedUser: jest.fn() }));
 jest.mock("@/lib/requests/review-queue", () => ({
   getReviewQueueCount: jest.fn(),
 }));
-jest.mock("@/lib/streak-days", () => ({ getStreakFor: jest.fn() }));
+jest.mock("@/lib/streak-days", () => ({ getCachedStreakFor: jest.fn() }));
 jest.mock("@/components/header/index", () => ({ Header: () => null }));
 
-const mockedGetStreakFor = jest.mocked(getStreakFor);
+const mockedGetStreakFor = jest.mocked(getCachedStreakFor);
 const mockedCount = jest.mocked(getReviewQueueCount);
 const propsOf = async () => (await HeaderWrapper()).props;
 const signInAs = (...roles: Role[]) =>
@@ -36,10 +36,7 @@ describe("HeaderWrapper", () => {
     mockedGetStreakFor.mockResolvedValue(streak);
 
     expect((await propsOf()).streak).toBe(streak);
-    expect(mockedGetStreakFor).toHaveBeenCalledWith({
-      id: 7,
-      timeZone: "America/Chicago",
-    });
+    expect(mockedGetStreakFor).toHaveBeenCalledWith(7, "America/Chicago");
   });
 
   it("hides the pill, not the header, when the streak can't be read", async () => {

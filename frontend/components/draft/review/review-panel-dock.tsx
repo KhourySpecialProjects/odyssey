@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useId,
@@ -17,6 +18,7 @@ import {
 } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useFooterClearance } from "@/hooks/use-footer-clearance";
 import type { PanelWidth } from "@/hooks/use-panel-width";
 import { useSharedReviewComments } from "./review-comments-context";
 import { PanelResizeHandle } from "./panel-resize-handle";
@@ -61,7 +63,14 @@ export function ReviewPanelDock({
   useEffect(() => setQueryRead(true), []);
   const modal = queryRead && !isXl && !rail;
   const asideId = useId();
-  const aside = useRef<HTMLElement>(null);
+  const aside = useRef<HTMLElement | null>(null);
+  const [asideEl, setAsideEl] = useState<HTMLElement | null>(null);
+  const setAside = useCallback((el: HTMLElement | null) => {
+    aside.current = el;
+    setAsideEl(el);
+  }, []);
+  // Stops above the site footer, like the draft sidebar
+  useFooterClearance(asideEl, true);
   const mounted = useRef(false);
 
   useLayoutEffect(() => {
@@ -129,7 +138,7 @@ export function ReviewPanelDock({
         />
       )}
       <aside
-        ref={aside}
+        ref={setAside}
         id={asideId}
         aria-label={rail ? "Scorecard (collapsed)" : "Scorecard"}
         {...(modal ? { role: "dialog", "aria-modal": true } : {})}

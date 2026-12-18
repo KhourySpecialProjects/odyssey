@@ -8,7 +8,7 @@ import {
   type Dot,
   type IslandGeometry,
 } from "@/lib/cover-art";
-import { FOCUS_ICONS } from "./content-card";
+import { FOCUS_ICONS } from "./focus-icons";
 
 /** The full Odyssey mark (two sails and the hull; viewBox 34 20 156 156), drawn in the current colour. */
 export const SAIL_PATHS = [
@@ -301,6 +301,8 @@ interface CoverArtProps {
   /** SVG data URL from `emblemToDataUrl`; the focus-area icon is used without it. */
   emblemUrl?: string | null;
   progress?: CoverProgress;
+  /** "slice" fills the box and crops; "meet" shows the whole chart. */
+  fit?: "slice" | "meet";
 }
 
 const NO_PROGRESS: CoverProgress = {
@@ -322,6 +324,7 @@ export function CoverArt({
   focusArea,
   emblemUrl,
   progress = NO_PROGRESS,
+  fit = "slice",
 }: CoverArtProps) {
   const g = coverArtGeometry({ slug, kind: "banner", progress });
   const { cx: gx, cy: gy, size } = g.glyph;
@@ -332,7 +335,7 @@ export function CoverArt({
       aria-hidden="true"
       className="absolute inset-0 h-full w-full"
       viewBox={g.viewBox}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio={`xMidYMid ${fit}`}
       fill="none"
     >
       <rect

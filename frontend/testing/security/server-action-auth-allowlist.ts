@@ -8,7 +8,7 @@ export const PUBLIC_ACTIONS: Record<string, string> = {
   "lib/actions.ts#createAccessRequest":
     "ODY-510: the access-request form is for people with no account yet. It validates with accessRequestSchema, rate-limits per caller address and only creates a pending request.",
   "lib/requests/galleries.ts#getGalleryBySlug":
-    "The logged-out /features page shows a gallery. A fixed query by slug: the caller picks no fields or populate, and galleries are marketing content with no drafts.",
+    "Galleries are public marketing content with no drafts. A fixed query by slug: the caller picks no fields or populate.",
   "lib/requests/droplet.ts#getRandomFunFactDroplet":
     "Logged-out Explore pages show a fun fact. A fixed query that takes no arguments and returns only published, visible droplets (id, name, slug, funFact).",
   "lib/requests/voyage.ts#getVoyages":

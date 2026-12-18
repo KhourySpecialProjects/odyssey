@@ -29,7 +29,10 @@ export default async function Footer() {
                 About Odyssey
               </Link>
               <Link className={linkStyles} href="/features">
-                Features
+                What&apos;s new
+              </Link>
+              <Link className={linkStyles} href="/docs">
+                Docs
               </Link>
               <Link className={linkStyles} href="/contributors">
                 Contributors

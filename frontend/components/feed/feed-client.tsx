@@ -21,7 +21,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { feedListClass } from "./feed-row";
 import { FILTER_VALUES, toFeedRoles } from "./feed-filter-params";
-import { useFeedUnreadStore } from "@/stores/feed-unread-store";
+import {
+  FEED_CHANGED_EVENT,
+  useFeedUnreadStore,
+} from "@/stores/feed-unread-store";
 import {
   checkMyReminder,
   muteReminder,
@@ -206,6 +209,16 @@ export function FeedClient({
       mounted.current = false;
       useFeedUnreadStore.getState().setFeedCount(null);
     };
+  }, []);
+
+  // The header's notification panel changed read state: refetch list and count.
+  useEffect(() => {
+    const onChange = () => {
+      mutations.current += 1;
+      setRefresh((r) => ({ key: r.key + 1, silent: true }));
+    };
+    window.addEventListener(FEED_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(FEED_CHANGED_EVENT, onChange);
   }, []);
 
   // Once per mount, when not pending (ODY-931). A raise refetches the list and, through

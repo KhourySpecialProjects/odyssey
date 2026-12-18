@@ -1,8 +1,13 @@
 import { ReactElement } from "react";
 import FeedPage from "@/app/(general)/home/page";
-import { RecentMentorChats } from "@/components/feed/recent-mentor-chats";
+import { HomeHero } from "@/components/home/home-hero";
+import { HeroSkeleton } from "@/components/home/hero-skeleton";
+import { HomeTabs } from "@/components/home/home-tabs";
+import { MentorChatsSkeleton } from "@/components/home/mentor-chats-skeleton";
+import { MentorChatsPanel } from "@/components/home/mentor-chats-panel";
 import { FeedCenterContent } from "@/components/feed/feed-center-content";
 import { ActivityRecommendations } from "@/components/recommendations/activity-recommendations";
+import { getHomeHero } from "@/lib/home/get-home-hero";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getRecommendations } from "@/lib/recommendations";
 import { getCachedUserSocial } from "@/lib/requests/cached";
@@ -13,13 +18,23 @@ jest.mock("next/navigation", () => ({
   redirect: jest.fn(),
 }));
 
+jest.mock("@/components/home/home-hero", () => ({
+  HomeHero: jest.fn(() => null),
+}));
+
 jest.mock("@/components/feed/feed-center-content", () => ({
   FeedCenterContent: jest.fn(() => null),
 }));
 
-jest.mock("@/components/feed/recent-mentor-chats", () => ({
-  RecentMentorChats: jest.fn(() => null),
+jest.mock("@/components/home/home-tabs", () => ({
+  HomeTabs: jest.fn(() => null),
 }));
+
+jest.mock("@/components/home/mentor-chats-panel", () => ({
+  MentorChatsPanel: jest.fn(() => null),
+}));
+
+jest.mock("@/lib/home/get-home-hero", () => ({ getHomeHero: jest.fn() }));
 
 jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
@@ -39,6 +54,7 @@ jest.mock("@/lib/recommendations", () => ({
 
 jest.mock("@/components/recommendations/activity-recommendations", () => ({
   ActivityRecommendations: jest.fn(() => null),
+  ActivityRecommendationsSkeleton: jest.fn(() => null),
 }));
 
 const authUser = { id: 5, email: "a@b.edu", friendships: [] };
@@ -60,21 +76,28 @@ const stream = async (slot: Slot) => {
   )) as ReactElement<Props>;
 };
 
-/** Renders the page, then what streams into each <Suspense>: the strip and the feed. The recent chats card sits between them. */
+type TabsProps = {
+  userId: number;
+  forYou: Slot;
+  activity: Slot;
+  mentorChats: Slot;
+};
+
+/** Renders the page, then what streams into each tab panel's <Suspense>. */
 async function renderPage(search: Record<string, string | string[]> = {}) {
   const page = (await FeedPage({
     searchParams: Promise.resolve(search),
-  })) as ReactElement<{
-    children: [Slot, Slot, ReactElement<{ children: Slot }>];
-  }>;
-  const [stripSlot, chatsSlot, feedBox] = page.props.children;
-  const feedSlot = feedBox.props.children;
+  })) as ReactElement<{ children: [Slot, ReactElement<TabsProps>] }>;
+  const [heroSlot, tabs] = page.props.children;
+  const { forYou, activity, mentorChats } = tabs.props;
   return {
     shell: page,
-    chatsSlot,
-    feedSlot,
-    streamed: await stream(feedSlot),
-    strip: await stream(stripSlot),
+    heroSlot,
+    tabs,
+    chatsSlot: mentorChats,
+    feedSlot: activity,
+    streamed: await stream(activity),
+    strip: await stream(forYou),
   };
 }
 
@@ -102,6 +125,14 @@ describe("Activity feed page", () => {
     });
     expect(strip.type).toBe(ActivityRecommendations);
     expect(strip.props.initialPicks).toBe(picks);
+  });
+
+  it("streams the hero above the picks behind a skeleton, without waiting on it", async () => {
+    const { heroSlot } = await renderPage();
+
+    expect(heroSlot.props.fallback.type).toBe(HeroSkeleton);
+    expect(heroSlot.props.children.type).toBe(HomeHero);
+    expect(heroSlot.props.children.props).toEqual({ userId: 5 });
   });
 
   it("server-renders page 1 of the unread feed as initial data", async () => {
@@ -135,11 +166,50 @@ describe("Activity feed page", () => {
     expect(page.props.fallback.props).toEqual({ authUser, pending: true });
   });
 
-  it("renders the recent Mentor chats card between the picks and the feed", async () => {
-    const { shell, chatsSlot } = await renderPage();
+  it("puts the picks, feed and Mentor chats into the tabs", async () => {
+    const { shell, tabs } = await renderPage();
 
     expect(shell.props).toMatchObject({ className: "flex h-full flex-col" });
-    expect(chatsSlot.props.children.type).toBe(RecentMentorChats);
+    expect(tabs.type).toBe(HomeTabs);
+    expect(tabs.props.userId).toBe(5);
+  });
+
+  it("shows a skeleton while the Mentor chats load", async () => {
+    const { chatsSlot } = await renderPage();
+
+    expect(chatsSlot.props.fallback.type).toBe(MentorChatsSkeleton);
+  });
+
+  it("hands the panel the hero read unawaited so chats don't wait on it", async () => {
+    jest.mocked(getHomeHero).mockReturnValue(new Promise(() => {}));
+
+    const { chatsSlot } = await renderPage();
+    const Chats = chatsSlot.props.children.type as (p: unknown) => unknown;
+    const panel = Chats(chatsSlot.props.children.props) as ReactElement<{
+      askHref: unknown;
+    }>;
+
+    expect(panel).not.toBeInstanceOf(Promise);
+    expect(panel.props.askHref).toBeInstanceOf(Promise);
+  });
+
+  it.each([
+    [{ kind: "droplet", href: "/d/git/branching" }, "/d/git/branching"],
+    [
+      { kind: "voyage", stats: { continueTarget: { href: "/d/beta" } } },
+      "/d/beta",
+    ],
+    [{ kind: "suggested" }, "/explore"],
+    [null, "/explore"],
+  ])("points the Ask box at %j -> %s", async (hero, href) => {
+    jest.mocked(getHomeHero).mockResolvedValue(hero as never);
+
+    const { chatsSlot } = await renderPage();
+    const panel = await stream(chatsSlot);
+
+    expect(getHomeHero).toHaveBeenCalledWith(5);
+    expect(panel.type).toBe(MentorChatsPanel);
+    expect(await panel.props.askHref).toBe(href);
   });
 
   it("fetches for the URL's filters", async () => {

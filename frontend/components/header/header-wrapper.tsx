@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { AuthorizedUser } from "@/types";
 import { getCachedUser } from "@/lib/requests/cached";
 import { getReviewQueueCount } from "@/lib/requests/review-queue";
-import { getStreakFor } from "@/lib/streak-days";
+import { getCachedStreakFor } from "@/lib/streak-days";
 import type { Streak } from "@/lib/streaks";
 import { Header } from "./index";
 
@@ -14,10 +14,10 @@ async function readStreak(email: string): Promise<{
 }> {
   const authorizedUser = (await getCachedUser(email)) as AuthorizedUser;
   if (!authorizedUser?.id) return { authorizedUser, streak: null };
-  const streak = await getStreakFor({
-    id: authorizedUser.id,
-    timeZone: authorizedUser.timeZone,
-  }).catch(() => null);
+  const streak = await getCachedStreakFor(
+    authorizedUser.id,
+    authorizedUser.timeZone,
+  ).catch(() => null);
   return { authorizedUser, streak };
 }
 

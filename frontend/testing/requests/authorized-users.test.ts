@@ -657,6 +657,49 @@ describe("Authorized User Tests", () => {
       result.forEach((c) => expect(c).not.toHaveProperty("email"));
     });
 
+    it("should match and order creator emails regardless of case", async () => {
+      mockFetch.mockResolvedValueOnce(
+        makeFetchResponse({
+          data: [
+            {
+              id: 7,
+              attributes: {
+                email: "br.cai@northeastern.edu",
+                firstName: "Brady",
+              },
+            },
+            {
+              id: 6,
+              attributes: {
+                email: "A.Buisir@northeastern.edu",
+                firstName: "Awad",
+              },
+            },
+            {
+              id: 5,
+              attributes: {
+                email: "ja.zeng@northeastern.edu",
+                firstName: "Jaylen",
+              },
+            },
+          ],
+        }),
+      );
+
+      const result = await fetchWebsiteCreators();
+
+      expect(result.map((c) => c.firstName)).toEqual([
+        "Jaylen",
+        "Awad",
+        "Brady",
+      ]);
+      const url = decodeURIComponent(mockFetch.mock.calls[0][0]);
+      expect(url).toContain(
+        "filters[$or][0][email][$eqi]=sella.j@northeastern.edu",
+      );
+      expect(url).toContain("[email][$eqi]=a.buisir@northeastern.edu");
+    });
+
     it("should read from the data cache under the authors tag", async () => {
       mockFetch.mockResolvedValueOnce(makeFetchResponse({ data: [] }));
 

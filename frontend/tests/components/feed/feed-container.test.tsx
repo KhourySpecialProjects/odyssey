@@ -1,11 +1,6 @@
 import { render } from "@testing-library/react";
 import { FeedContainer } from "@/components/feed/feed-container";
 import { useFeedUnreadStore } from "@/stores/feed-unread-store";
-import type { AuthorizedUser } from "@/types";
-
-jest.mock("@/components/friends/friend-request-feed-block", () => ({
-  FriendRequestFeedBlock: () => null,
-}));
 
 beforeEach(() => {
   useFeedUnreadStore.setState({
@@ -21,10 +16,7 @@ describe("FeedContainer unread seeding (ODY-1028)", () => {
     ["leaves the stored count alone when the read failed", null, 6],
   ])("%s", (_name, unreadCount, expected) => {
     render(
-      <FeedContainer
-        authUser={{ id: 7 } as AuthorizedUser}
-        unreadCount={unreadCount}
-      >
+      <FeedContainer unreadCount={unreadCount}>
         <div />
       </FeedContainer>,
     );

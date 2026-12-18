@@ -107,7 +107,9 @@ describe("Header (ODY-1001)", () => {
     renderHeader(signedIn(Role.User), { streak: makeStreak() });
 
     const streakBtn = screen.getByRole("button", { name: "Streak" });
-    const bell = screen.getByRole("link", { name: "Notifications, 2 unread" });
+    const bell = screen.getByRole("button", {
+      name: "Notifications, 2 unread",
+    });
     const account = screen.getByRole("button", { name: /Account menu/ });
     expect(
       streakBtn.compareDocumentPosition(bell) &
@@ -123,7 +125,7 @@ describe("Header (ODY-1001)", () => {
     useFeedUnreadStore.setState({ serverCount: 2 });
     renderHeader(signedIn(Role.User));
     expect(
-      screen.getByRole("link", { name: "Notifications, 2 unread" }),
+      screen.getByRole("button", { name: "Notifications, 2 unread" }),
     ).toHaveClass("hidden", "sm:flex");
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
@@ -142,6 +144,7 @@ describe("Header (ODY-1001)", () => {
     renderHeader(undefined);
 
     expect(screen.queryByRole("link", { name: /^Notifications/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Notifications/ })).toBeNull();
   });
 
   it("adds Review, with the queue count, and Admin for an admin", () => {
