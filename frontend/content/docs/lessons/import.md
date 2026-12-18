@@ -8,6 +8,9 @@ When you import a PDF or PowerPoint file, AI splits it into lessons, and you rev
 
 1. In the sidebar, next to **Lessons**, click **Import lessons**, then **Import from File (PDF/PPTX)**.
 2. Drop a .pdf or .pptx file of up to 25 MB into the box, or click the box to choose one.
+
+   ![The Import from PDF or PPTX dialog, with the box to drop a file into](/docs/49-import-file.png)
+
 3. Click **Extract & Split Lessons**. Odyssey reads the text, and AI splits it into lessons.
 4. Review the preview: "N lessons detected. Edit titles, reorder, merge, or delete before creating." You can:
    - **Rename** a lesson by editing its title.

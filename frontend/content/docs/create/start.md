@@ -25,6 +25,8 @@ Click a row to open the droplet. A draft opens in the draft editor. A published 
    - **Skill:** "A Skill Droplet applies student knowledge through guided examples for use in some application. Students will reinforce their understanding through hands-on exposure via guided walkthroughs and DIY activities."
 4. Click **Create draft**. The draft editor opens.
 
+![The New droplet dialog with a name entered and Skill selected](/docs/42-new-droplet.png)
+
 You set the focus area, difficulty and tags later, on the [Overview](/docs/create/overview). New droplets start with the Technical focus area.
 
 ## If the name is taken

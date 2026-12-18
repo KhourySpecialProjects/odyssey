@@ -12,6 +12,8 @@ Odyssey tells you in three places:
 - **Create page:** The droplet shows as Changes requested, with the reviewer's note under its name.
 - **Draft editor:** A banner says "Changes requested by &lt;reviewer>", with their note and "Make the changes, then resubmit for review."
 
+![A lesson with the Changes requested banner, the reviewer's note and a highlighted comment](/docs/40-changes-requested.png)
+
 ## Read the comments
 
 In each lesson, the text a reviewer commented on is highlighted, with a numbered tag in the margin. A strip above the lesson counts the comments, for example "3 comments from Sam on this lesson · Round 1 · sent Dec 3".

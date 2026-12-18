@@ -14,6 +14,8 @@ You need to be one of the droplet's authors, or a System Admin.
 2. In its sidebar, click the pencil (**Edit droplet**).
 3. Click **Create Draft & Edit**.
 
+![The Edit Droplet Content dialog with Create Draft & Edit](/docs/52-edit-live-dialog.png)
+
 Odyssey creates a draft named "[EDIT] &lt;droplet name>", or opens it if you already have one. The draft shows the Live copy edit status and the banner "Editing a live copy. Students keep seeing the published version until your changes are approved."
 
 ![A live copy with the Live copy edit status and its banner](/docs/30-live-copy.png)

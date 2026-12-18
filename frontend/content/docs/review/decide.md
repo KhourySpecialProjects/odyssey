@@ -12,6 +12,8 @@ Request changes when something needs to change before students see the droplet.
 
 Odyssey sends your pending comments, notifies each author and returns you to the Review page. Their replies appear under **Waiting on you**.
 
+![The Request changes dialog with the Comment for the authors box](/docs/41-request-changes.png)
+
 ## Approve & publish
 
 Approve when the droplet is ready for students. Before you can approve, confirm the Overall Score for every criterion.

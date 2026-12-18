@@ -37,6 +37,8 @@ Notebook Code is a Python cell, like one in a Jupyter notebook. Notebook cells s
 
 numpy, pandas and matplotlib are ready to use, and other packages install the first time they're imported. matplotlib charts appear under the cell, without `plt.show()`. The first run shows "Initializing Python runtime..." while Python loads.
 
+![A Notebook Code cell after Run cell, with its output under the code](/docs/46-notebook-code.png)
+
 ### Use datasets
 
 1. Upload the files in the [Overview](/docs/create/overview)'s **Datasets** section: CSV, JSON or XLSX, up to 25 MB each and 5 per droplet.

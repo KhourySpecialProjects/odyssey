@@ -2,7 +2,7 @@
 description: "Learn how to add, move and format blocks, and the typing shortcuts that save time."
 ---
 
-The block editor is where you write new lessons. Every paragraph, heading, image or quiz is a block, and you build a lesson by adding blocks one after another. The editor switch calls it **BlockNote**, after the open-source editor it's built on.
+The block editor is the one we recommend for new lessons. Every paragraph, heading, image or quiz is a block, and you build a lesson by adding blocks one after another. The editor switch calls it **BlockNote**, after the open-source editor it's built on.
 
 ![A lesson in the block editor with the block menu open](/docs/04-block-menu.png)
 
@@ -30,6 +30,9 @@ Hover over a block to show its handle on the left.
 
 - **Move:** Drag the handle up or down.
 - **Delete:** Click the handle (**Open block menu**), then **Delete**.
+- **Color:** Click the handle, then **Colors**, and pick a **Text** or **Background** color.
+
+![The block menu open beside a paragraph's handle, with Delete and Colors](/docs/45-block-handle-menu.png)
 
 ## Format text
 
@@ -42,6 +45,8 @@ Select text to open the formatting toolbar:
 - The block-type menu at the start of the toolbar, to turn the block into a paragraph, heading or list.
 
 For inline code, type the text between backticks, like `` `print()` ``. There's no toolbar button for it.
+
+![Selected text with the formatting toolbar above it](/docs/44-format-toolbar.png)
 
 ## Typing shortcuts
 

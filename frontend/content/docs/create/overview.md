@@ -45,6 +45,8 @@ What a student can do after finishing the droplet. Students read them under "By 
 
 Enter each objective in **New Learning Objective...** and press Enter. To add several at once, paste a list: each line becomes an objective, Odyssey removes bullets and numbers, and it skips blank lines and duplicates.
 
+![Three learning objectives with the New Learning Objective box below them](/docs/43-objectives.png)
+
 _Checks: at least 3 objectives, each starting with a verb such as Write, Explain, Build or Compare._
 
 ## Learn More

@@ -2,7 +2,7 @@
 description: "Learn how to edit lessons in the Classic editor, and how to switch an empty lesson between editors."
 ---
 
-The Classic editor is Odyssey's original lesson editor. Lessons written before the block editor arrived still open in it, and so do copies of them. Students see Classic lessons the same way as block-editor lessons.
+The Classic editor is Odyssey's original lesson editor. Lessons written before the block editor arrived still open in it, and so do copies of them. A lesson you add with **New Lesson** starts in it too, until you switch it. Students see Classic lessons the same way as block-editor lessons.
 
 ## Switch editors
 
@@ -10,6 +10,8 @@ You can switch a lesson's editor only while it's empty.
 
 1. Open the empty lesson. A switch above the content shows **Classic** and **BlockNote**, the block editor.
 2. Click the editor you want.
+
+![A new, empty lesson with the Classic and BlockNote switch above it](/docs/50-editor-switch.png)
 
 > Switch before you start writing. Switching saves an empty lesson in the new editor, so anything already in the lesson is lost.
 

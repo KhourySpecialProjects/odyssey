@@ -36,6 +36,8 @@ The score key reads **Good 4–5**, **OK 3**, **Needs work 1–2** and **Not sco
 2. Under **Score it yourself**, select a score from 1 to 5. If AI suggested a score, the picker reads **Disagree? Change the score.**
 3. When the card's scores are right, click **Confirm scores**. To take a confirmation back, click **Undo**.
 
+![A lesson card on the Scorecard with Tone open and the Score it yourself buttons](/docs/54-score-yourself.png)
+
 Each criterion's detail shows its score ("4 out of 5"), **Why**, and **Points**: the passages that cost points.
 
 ## Add a summary note

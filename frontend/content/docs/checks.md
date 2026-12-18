@@ -45,6 +45,8 @@ Some flags are fine as they are, such as a name the spelling check doesn't know.
 - **A flag comes back** if its message changes, for example from "Sentences average 27 words" to "Sentences average 28 words".
 - **During review,** only the reviewer can dismiss flags.
 
+![A dismissed flag, greyed out with who dismissed it and when, and Undo](/docs/51-dismissed-flag.png)
+
 ## Limits
 
 - **Runs:** up to 10 an hour.

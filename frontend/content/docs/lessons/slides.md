@@ -38,7 +38,9 @@ AI adds slide breaks and image layouts to the open lesson. You can use it up to 
 
 ## Preview the slides
 
-Click **Preview presentation** in the sidebar.
+Click the presentation icon (**Preview presentation**) at the top of the sidebar. The presentation opens in a new tab, on a title slide. Use the arrow keys, or the arrows at the sides, to move between slides, and press Esc to exit.
+
+![A slide in the presentation, with the lesson name, slide dots and slide count along the bottom](/docs/48-presentation.png)
 
 ## Next steps
 
