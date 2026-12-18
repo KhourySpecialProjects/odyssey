@@ -16,6 +16,8 @@ While you review, a bar is pinned to the bottom of the page. It shows:
 
 The Overview lists every lesson under **Lessons to review**, each marked **Viewed** or **Not viewed yet**. Click **Start reading** to open the first lesson you haven't viewed.
 
+![The Lessons to review list, with each lesson marked Viewed or Not viewed yet](/docs/53-lessons-to-review.png)
+
 On a live copy, changed lessons are also marked **Changed in this edit**, and removed lessons are listed after "Removed in this edit:".
 
 A lesson counts as viewed once you open it. Your browser keeps the count, and it starts over each round.

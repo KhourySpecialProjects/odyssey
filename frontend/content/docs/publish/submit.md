@@ -27,6 +27,8 @@ The draft joins the review queue, and reviewers are notified.
 
 Editing pauses, so the reviewer reads a version that doesn't change. The Overview says "In review. Editing is paused until the reviewer sends it back."
 
+![A draft's Overview in review, with the In review status and its banner](/docs/39-in-review.png)
+
 You can still:
 
 - Use **Preview**.

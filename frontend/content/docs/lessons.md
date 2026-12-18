@@ -8,7 +8,8 @@ Lessons are the pages of a droplet. Students read them in the order you set. Eac
 
 1. In the draft editor's sidebar, next to **Lessons**, click **+** (**Add lesson**).
 2. Select **New Lesson**.
-3. Enter the lesson's name and press Enter. Odyssey adds the lesson at the end and opens it in the block editor.
+3. Enter the lesson's name and press Enter. Odyssey adds the lesson at the end.
+4. In the new lesson, click **BlockNote** above the content before you type anything. New lessons start in the Classic editor.
 
 (Optional) To reuse a lesson from another droplet, select **Add Existing Lesson** instead. Choose a published droplet and one of its lessons, then click **Duplicate Lesson**. You get your own copy, in the same editor as the original, so your changes don't affect it.
 
@@ -25,7 +26,7 @@ To start from slides or notes, [import a PDF, PowerPoint or Markdown file](/docs
 
 ## Choose an editor
 
-Odyssey has two lesson editors. New and imported lessons open in the block editor, and we recommend it for all new work. Lessons written before the block editor arrived still open in the Classic editor.
+Odyssey has two lesson editors. We recommend the block editor for all new work. Imported lessons open in it. A lesson you add with **New Lesson** starts in the Classic editor until you switch it, and lessons written before the block editor arrived stay in Classic.
 
 |                                     | Block editor                         | Classic editor                            |
 | ----------------------------------- | ------------------------------------ | ----------------------------------------- |

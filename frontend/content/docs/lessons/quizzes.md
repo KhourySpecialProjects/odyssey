@@ -23,6 +23,8 @@ What students see:
 
 Options appear in the order you wrote them.
 
+![A question answered wrong, showing Not Quite, the student's pick and Try Again](/docs/47-quiz-not-quite.png)
+
 ## Add a true/false question
 
 1. Select **True/False Quiz** from the block menu.

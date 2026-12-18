@@ -7,9 +7,9 @@ description: "Look up the terms Odyssey uses for creating and reviewing droplets
 | **Droplet**            | A short course about one topic, made of lessons.                                      |
 | **Lesson**             | One page of a droplet.                                                                |
 | **Block**              | One piece of a lesson: a paragraph, image, quiz, code cell and so on.                 |
-| **Block editor**       | The lesson editor for new lessons, built on BlockNote. Type / to add a block.         |
+| **Block editor**       | The recommended lesson editor, built on BlockNote. Type / to add a block.             |
 | **Block menu**         | The list of blocks that opens when you type / or click + in the block editor.         |
-| **Classic editor**     | Odyssey's original lesson editor, used by older lessons.                              |
+| **Classic editor**     | The original lesson editor. Older lessons use it, and new ones until you switch.      |
 | **Overview**           | A droplet's own page: description, learning objectives, tags and more.                |
 | **Draft**              | A droplet that isn't published yet. Only its authors and reviewers can see it.        |
 | **Live copy**          | A draft copy of a published droplet, named "[EDIT] …", for making changes.            |

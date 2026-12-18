@@ -51,6 +51,8 @@ Each comment has a numbered tag in the margin. Hover over a tag to highlight its
 
 A strip above each lesson counts its comments, for example "4 comments on this lesson · 2 pending · sent when you request changes".
 
+![A pending comment: the strip above the lesson, a dashed underline and the numbered tag in the margin](/docs/55-pending-comment.png)
+
 ## Next steps
 
 - [Score a draft](/docs/review/scorecard): Score each lesson and the whole droplet.
