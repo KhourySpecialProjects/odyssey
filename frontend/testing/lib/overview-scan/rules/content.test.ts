@@ -426,6 +426,43 @@ describe("rules made more lenient (ODY-903)", () => {
     ]);
   });
 
+  it.each([
+    [
+      "a list item, without the join dot",
+      [{ id: "a", type: "list", items: ["see (note", "Next item"] }],
+      ["(note"],
+    ],
+    [
+      "a lone opener, with the next token",
+      [p("a", "Call it ( twice. Use f(x) here.")],
+      ["( twice."],
+    ],
+    ["a lone opener with nothing after it", [p("a", "Call it (")], undefined],
+  ] as [string, ScanBlock[], string[] | undefined][])(
+    "unclosed words for %s",
+    async (_name, blocks, words) => {
+      const [f] = await run(
+        "spelling",
+        "unclosed",
+        withLessons(lesson(blocks)),
+      );
+      expect(f.words).toEqual(words);
+    },
+  );
+
+  it("adds no words when every sentence pick is over 300 characters", async () => {
+    const [f] = await run(
+      "readability",
+      "sentence-length",
+      withLessons(lesson([p("a", nWords(80))])),
+    );
+    expect(f).toEqual(
+      warn("1", null, "Sentences average 80 words (limit 25).", undefined, {
+        wholeLesson: true,
+      }),
+    );
+  });
+
   it("doesn't end a sentence at an abbreviation such as e.g. or i.e.", async () => {
     // 5 sentences, the limit; splitting at "e.g." and "i.e." would make 7
     expect(
