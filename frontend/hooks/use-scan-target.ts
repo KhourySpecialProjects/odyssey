@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect } from "react";
-import { SCAN_TARGET_TITLE } from "@/lib/overview-scan/view";
+import {
+  SCAN_TARGET_LESSON,
+  SCAN_TARGET_TITLE,
+} from "@/lib/overview-scan/view";
 
-// A scan flag's Go to lesson (ODY-913) adds ?block=<id>, and &words=a,b for a
-// spelling flag. The lesson opens scrolled to that block, which flashes once,
-// and the words stay highlighted while they're there to fix. Nothing here
-// changes the page's DOM: the flash is a Web Animation and the highlight is a
-// CSS Custom Highlight, so the BlockNote editor never sees an edit.
+// A scan flag's Go to lesson (ODY-913) adds ?block=<id>&words=… . Exact text is
+// highlighted, else the block is marked until a click or key press. The DOM is
+// never changed: CSS Custom Highlights and Web Animations only (ODY-1055).
 
-export const SCAN_HIGHLIGHT = "scan-spelling";
+export const SCAN_HIGHLIGHT = "scan-flag";
 const POLL_MS = 50;
 // The editor mounts after the lock check, which can take a few seconds
 const GIVE_UP_MS = 8000;
-const FLASH_MS = 600;
 
 const reducedMotion = () =>
   !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -36,6 +36,14 @@ const OUTER = '[data-node-type="blockOuter"]';
  * A list's flag names its first item, so the items after it come too.
  */
 export function targetElements(id: string): HTMLElement[] {
+  if (id === SCAN_TARGET_LESSON) {
+    const roots = [
+      ...document.querySelectorAll<HTMLElement>(
+        `${CONTAINER} > .bn-block-content, [data-block-id]`,
+      ),
+    ];
+    return roots.filter((el) => !roots.some((o) => o !== el && o.contains(el)));
+  }
   if (id === SCAN_TARGET_TITLE) {
     const title = document.querySelector<HTMLElement>("[data-lesson-title]");
     return title ? [title] : [];
@@ -68,28 +76,52 @@ export function targetElements(id: string): HTMLElement[] {
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ALNUM = /[A-Za-z0-9]/;
 
-/** A Range over every whole-word, case-sensitive match of `words` in `roots`. */
+/** One word's pattern: whitespace is flexible, and a letter or digit edge must be a whole word. */
+function wordPattern(word: string): string {
+  const body = escapeRe(word).replace(/\s+/g, "\\s+");
+  // The scan's word boundaries (lib/overview-scan/text.ts `words`)
+  const before = ALNUM.test(word[0]) ? "(?<![A-Za-z0-9]|[A-Za-z0-9]['’-])" : "";
+  const after = ALNUM.test(word.at(-1)!)
+    ? "(?![A-Za-z0-9]|['’-][A-Za-z0-9])"
+    : "";
+  return `${before}${body}${after}`;
+}
+
+/** A Range over every case-sensitive match of `words` in `roots`, across inline tags. */
 export function wordRanges(
   roots: readonly Node[],
   words: readonly string[],
 ): Range[] {
-  if (!words.length) return [];
-  // The scan's word boundaries (lib/overview-scan/text.ts `words`)
-  const pattern = new RegExp(
-    `(?<![A-Za-z0-9]|[A-Za-z0-9]['’-])(?:${words.map(escapeRe).join("|")})(?![A-Za-z0-9]|['’-][A-Za-z0-9])`,
-    "g",
-  );
+  const list = words
+    .filter((w) => w.trim())
+    .sort((a, b) => b.length - a.length);
+  if (!list.length) return [];
+  const pattern = new RegExp(list.map(wordPattern).join("|"), "g");
   const ranges: Range[] = [];
   for (const root of roots) {
+    const nodes: { node: Node; start: number }[] = [];
+    let text = "";
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      for (const m of (node.textContent ?? "").matchAll(pattern)) {
-        const range = document.createRange();
-        range.setStart(node, m.index!);
-        range.setEnd(node, m.index! + m[0].length);
-        ranges.push(range);
-      }
+      nodes.push({ node, start: text.length });
+      text += node.textContent ?? "";
+    }
+    // The node holding offset `at`, and the offset inside it
+    const locate = (at: number) => {
+      let i = nodes.length - 1;
+      while (i > 0 && nodes[i].start > at) i--;
+      return { node: nodes[i].node, offset: at - nodes[i].start };
+    };
+    for (const m of text.matchAll(pattern)) {
+      if (!m[0]) continue;
+      const from = locate(m.index!);
+      const to = locate(m.index! + m[0].length - 1);
+      const range = document.createRange();
+      range.setStart(from.node, from.offset);
+      range.setEnd(to.node, to.offset + 1);
+      ranges.push(range);
     }
   }
   return ranges;
@@ -99,7 +131,7 @@ function readTarget(): { block: string; words: string[] } | null {
   const params = new URLSearchParams(window.location.search);
   const block = params.get("block");
   if (!block) return null;
-  const words = (params.get("words") ?? "").split(",").filter(Boolean);
+  const words = params.getAll("words").filter(Boolean);
   return { block, words };
 }
 
@@ -124,35 +156,76 @@ export function useScanTarget() {
     let observer: MutationObserver | undefined;
     const started = Date.now();
 
-    const show = (els: HTMLElement[]) => {
-      els[0].scrollIntoView({
+    let animations: Animation[] = [];
+    const stopMark = () => {
+      animations.forEach((a) => a.cancel());
+      animations = [];
+      document.removeEventListener("pointerdown", stopMark, true);
+      document.removeEventListener("keydown", stopMark, true);
+    };
+    // Held until the first click or key press: a block with no text can't hold a highlight
+    const markBlocks = (els: HTMLElement[]) => {
+      animations = els.flatMap((el) => {
+        const a = el.animate?.(
+          [
+            {
+              backgroundColor: "transparent",
+              boxShadow: "inset 0 0 0 2px transparent",
+            },
+            {
+              backgroundColor: "rgba(251, 191, 36, 0.2)",
+              boxShadow: "inset 0 0 0 2px rgba(217, 119, 6, 0.7)",
+            },
+          ],
+          {
+            duration: reducedMotion() ? 0 : 300,
+            easing: "ease-out",
+            fill: "forwards",
+          },
+        );
+        return a ? [a] : [];
+      });
+      document.addEventListener("pointerdown", stopMark, true);
+      document.addEventListener("keydown", stopMark, true);
+    };
+    const scrollTo = (el: Element | null | undefined) =>
+      el?.scrollIntoView({
         block: "center",
         behavior: reducedMotion() ? "auto" : "smooth",
       });
-      if (!reducedMotion())
+
+    const show = (els: HTMLElement[]) => {
+      const first =
+        target.words.length && canHighlight()
+          ? wordRanges(els, target.words)
+          : [];
+      if (first.length) {
+        scrollTo(first[0].startContainer.parentElement);
+        // Repainted as the author types, so a fixed word loses its highlight
+        const paint = () => {
+          const ranges = wordRanges(els, target.words);
+          if (ranges.length)
+            CSS.highlights.set(SCAN_HIGHLIGHT, new Highlight(...ranges));
+          else CSS.highlights.delete(SCAN_HIGHLIGHT);
+        };
+        paint();
+        observer = new MutationObserver(paint);
         els.forEach((el) =>
-          el.animate?.([{ backgroundColor: "rgba(253, 230, 138, 0.7)" }, {}], {
-            duration: FLASH_MS,
-            easing: "ease-out",
+          observer!.observe(el, {
+            subtree: true,
+            childList: true,
+            characterData: true,
           }),
         );
-      if (!target.words.length || !canHighlight()) return;
-      // Repainted as the author types, so a fixed word loses its highlight
-      const paint = () => {
-        const ranges = wordRanges(els, target.words);
-        if (ranges.length)
-          CSS.highlights.set(SCAN_HIGHLIGHT, new Highlight(...ranges));
-        else CSS.highlights.delete(SCAN_HIGHLIGHT);
-      };
-      paint();
-      observer = new MutationObserver(paint);
-      els.forEach((el) =>
-        observer!.observe(el, {
-          subtree: true,
-          childList: true,
-          characterData: true,
-        }),
-      );
+        return;
+      }
+      const marked =
+        target.block === SCAN_TARGET_LESSON
+          ? targetElements(SCAN_TARGET_TITLE)
+          : els;
+      if (!marked.length) return;
+      scrollTo(marked[0]);
+      markBlocks(marked);
     };
 
     const attempt = () => {
@@ -171,6 +244,7 @@ export function useScanTarget() {
     return () => {
       clearInterval(poll);
       observer?.disconnect();
+      stopMark();
       if (canHighlight()) CSS.highlights.delete(SCAN_HIGHLIGHT);
     };
   }, []);

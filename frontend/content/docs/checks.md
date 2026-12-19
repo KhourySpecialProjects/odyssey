@@ -32,7 +32,7 @@ The summary at the top shows "N passed", "N need attention" and "N couldn't chec
 
 Click a check to open it. It lists its rules and every flag. Each flag says where it is, for example "Lesson 2 · Loops", and what's wrong.
 
-- **Go to lesson →** opens the lesson at the flagged block and flashes it. Misspelled words stay highlighted until you fix them.
+- **Go to lesson →** opens the lesson at the flagged text and highlights it. The highlight goes when you change that text or leave the page. When a check has no exact text to show, or the text has changed since the run, the block stays marked until you click or press a key.
 - **Go to droplet page →** opens the Overview at the flagged section.
 
 If you edited the draft after the last run, you see "Edited since the checks last ran. Run them again to see current results." If the checks themselves changed, you see "The checks changed since this run. Run them again to see every result."

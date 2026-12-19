@@ -227,6 +227,10 @@ function allLinks(doc: ScanDocument) {
   ];
 }
 
+/** Adds the link's text for the lesson link to highlight; an image link has none (ODY-1055). */
+const withText = (f: Flag, text: string): Flag =>
+  text.trim() ? { ...f, words: [text] } : f;
+
 const accessibility: Check = {
   id: "accessibility",
   group: "media",
@@ -263,10 +267,13 @@ const accessibility: Check = {
                 );
               })
               .map((link) =>
-                flag(
-                  part,
-                  block.id,
-                  `The link text "${link.text}" doesn't say where it goes.`,
+                withText(
+                  flag(
+                    part,
+                    block.id,
+                    `The link text "${link.text}" doesn't say where it goes.`,
+                  ),
+                  link.text,
                 ),
               ),
           ),
@@ -435,7 +442,7 @@ const links: Check = {
             `The link "${l.text}"`,
             results[i],
           );
-          return problem ? [problem] : [];
+          return problem ? [withText(problem, l.text)] : [];
         });
       },
     },
@@ -447,10 +454,13 @@ const links: Check = {
         allLinks(doc)
           .filter((l) => /^http:/i.test(l.url.trim()))
           .map((l) =>
-            flag(
-              l.part,
-              l.blockId,
-              `The link "${l.text}" uses http, not https.`,
+            withText(
+              flag(
+                l.part,
+                l.blockId,
+                `The link "${l.text}" uses http, not https.`,
+              ),
+              l.text,
             ),
           ),
     },
@@ -462,10 +472,13 @@ const links: Check = {
           const host = hostOf(l.url);
           return CONFIG.nonProdHosts.some((re) => re.test(host))
             ? [
-                flag(
-                  l.part,
-                  l.blockId,
-                  `The link "${l.text}" points at ${host}, which students can't reach.`,
+                withText(
+                  flag(
+                    l.part,
+                    l.blockId,
+                    `The link "${l.text}" points at ${host}, which students can't reach.`,
+                  ),
+                  l.text,
                 ),
               ]
             : [];
