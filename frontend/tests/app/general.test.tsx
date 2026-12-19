@@ -9,6 +9,7 @@ import SignIn from "@/app/(general)/auth/login/page";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getLoginProviders } from "@/lib/auth/login-providers";
 import { getRandomFunFactDroplet } from "@/lib/requests/droplet";
+import { getLandingShowcase } from "@/lib/landing-showcase";
 
 jest.mock("@/lib/auth/session", () => ({
   getCurrentUser: jest.fn(),
@@ -27,6 +28,15 @@ jest.mock("next-auth/react", () => ({
 
 jest.mock("@/lib/requests/droplet", () => ({
   getRandomFunFactDroplet: jest.fn(),
+}));
+
+jest.mock("@/lib/landing-showcase", () => ({
+  getLandingShowcase: jest.fn(async () => ({
+    droplets: [],
+    playlist: null,
+    emblemUrls: {},
+    badge: null,
+  })),
 }));
 
 jest.mock("@/lib/auth/login-providers", () => ({
@@ -60,26 +70,35 @@ describe("General Pages", () => {
   });
 
   describe("HomeRoute", () => {
-    it("renders the anonymous calls to action", () => {
-      render(<HomeRoute />);
+    it("renders the anonymous calls to action", async () => {
+      render(await HomeRoute());
 
       expect(
-        screen.getByRole("link", { name: "Start Exploring" }),
-      ).toHaveAttribute("href", "/explore");
+        screen.getByRole("heading", {
+          level: 1,
+          name: "Short lessons that teach back.",
+        }),
+      ).toBeInTheDocument();
       expect(
-        screen.getByRole("link", { name: "Request Access" }),
+        screen.getByRole("link", { name: "Start exploring" }),
+      ).toHaveAttribute("href", "/explore");
+      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+        "href",
+        "/auth/login",
+      );
+      expect(
+        screen.getByRole("link", { name: "Request access to create droplets" }),
       ).toHaveAttribute("href", "/request-access");
+      expect(screen.getByRole("search")).toHaveAttribute("action", "/explore");
       expect(
         screen.queryByRole("link", { name: /Create a Droplet/ }),
       ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("link", { name: /Request Creation Role/ }),
-      ).not.toBeInTheDocument();
     });
 
-    it("reads no session and fetches no data", () => {
-      render(<HomeRoute />);
+    it("reads no session, only the public showcase", async () => {
+      render(await HomeRoute());
 
+      expect(getLandingShowcase).toHaveBeenCalledTimes(1);
       expect(getCurrentUser).not.toHaveBeenCalled();
       expect(getServerSession).not.toHaveBeenCalled();
       expect(getRandomFunFactDroplet).not.toHaveBeenCalled();
